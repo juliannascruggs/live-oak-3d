@@ -488,7 +488,7 @@
     {
      "id": "o0_1",
      "wall": "w0_11",
-     "kind": "window",
+     "kind": "door",
      "at": 0.4167,
      "width": 1.5,
      "hinge": null,
@@ -500,7 +500,7 @@
     {
      "id": "o0_2",
      "wall": "w0_13",
-     "kind": "window",
+     "kind": "door",
      "at": 0.0833,
      "width": 4.8333,
      "hinge": null,
@@ -572,7 +572,7 @@
     {
      "id": "o0_8",
      "wall": "w0_26",
-     "kind": "window",
+     "kind": "door",
      "at": 0.2497,
      "width": 2.5003,
      "hinge": null,
@@ -584,7 +584,7 @@
     {
      "id": "o0_9",
      "wall": "w0_29",
-     "kind": "window",
+     "kind": "door",
      "at": 0.9168,
      "width": 5.1669,
      "hinge": null,
@@ -6528,7 +6528,7 @@
     {
      "id": "o1_5",
      "wall": "w1_16",
-     "kind": "window",
+     "kind": "door",
      "at": 5.9998,
      "width": 5.1669,
      "hinge": null,
@@ -6540,7 +6540,7 @@
     {
      "id": "o1_6",
      "wall": "w1_18",
-     "kind": "window",
+     "kind": "door",
      "at": 0.4997,
      "width": 3.0003,
      "hinge": null,
@@ -6588,7 +6588,7 @@
     {
      "id": "o1_10",
      "wall": "w1_26",
-     "kind": "window",
+     "kind": "door",
      "at": 0.4997,
      "width": 2.667,
      "hinge": null,
@@ -6600,7 +6600,7 @@
     {
      "id": "o1_11",
      "wall": "w1_27",
-     "kind": "window",
+     "kind": "door",
      "at": 3.1664,
      "width": 5.3335,
      "hinge": null,
@@ -6612,7 +6612,7 @@
     {
      "id": "o1_12",
      "wall": "w1_30",
-     "kind": "window",
+     "kind": "door",
      "at": 0.2497,
      "width": 4.6669,
      "hinge": null,
@@ -6636,7 +6636,7 @@
     {
      "id": "o1_14",
      "wall": "w1_4",
-     "kind": "window",
+     "kind": "door",
      "at": 3.5,
      "width": 5.1667,
      "hinge": null,
@@ -6648,7 +6648,7 @@
     {
      "id": "o1_15",
      "wall": "w1_4",
-     "kind": "window",
+     "kind": "door",
      "at": 13.9167,
      "width": 2.25,
      "hinge": null,
@@ -6660,7 +6660,7 @@
     {
      "id": "o1_16",
      "wall": "w1_6",
-     "kind": "window",
+     "kind": "door",
      "at": 0.25,
      "width": 2.5,
      "hinge": null,
@@ -6672,7 +6672,7 @@
     {
      "id": "o1_17",
      "wall": "w1_9",
-     "kind": "window",
+     "kind": "door",
      "at": 3.5,
      "width": 5.1667,
      "hinge": null,

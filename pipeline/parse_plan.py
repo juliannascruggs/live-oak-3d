@@ -480,6 +480,10 @@ for fl in floors:
     f = fl['level']
     fl['outline'] = derive_outline(fl['walls'], fl.pop('_wide'))
     mark_exterior(fl['walls'], fl['outline'])
+    # a glazing/jamb symbol on an interior wall is a sliding/bifold door (closets), never a window: windows need outside air
+    extw = {w['id'] for w in fl['walls'] if w.get('exterior')}
+    for o in fl['openings']:
+        if o['kind'] == 'window' and o['wall'] not in extw: o['kind'] = 'door'
     print('gap doors', gap_doors(f, fl['walls'], fl['openings']))
     print('stub doors', stub_doors(f, fl['walls'], fl['openings']))
     fl['rooms'] = rooms_for(f, fl['walls'], fl['openings'], fl['_runs'], fl['outline'])
