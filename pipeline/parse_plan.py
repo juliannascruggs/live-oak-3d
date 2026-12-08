@@ -35,7 +35,7 @@ def frame(l):
     if ux < -1e-9 or (abs(ux) < 1e-9 and uy < 0): ux, uy = -ux, -uy
     return ux, uy, n
 
-def walls_for(ls):
+def walls_for(ls, maxd=9.01):
     black = [l for l in ls if l['c'] == 0]
     for l in black:
         l['u'] = frame(l)
@@ -51,7 +51,7 @@ def walls_for(ls):
         for i, (l1, s1, o1) in enumerate(info):
             for l2, s2, o2 in info[i+1:]:
                 d = o2 - o1
-                if d > 9.01: break
+                if d > maxd: break
                 if d < 2.99: continue
                 lo, hi = max(s1[0], s2[0]), min(s1[1], s2[1])
                 if hi - lo < 4: continue
@@ -91,6 +91,7 @@ def build_floor(f):
     ls = [l for l in lines if floor_of(l['a'][0]) == f]
     runs = walls_for(ls)
     # bridge gaps between collinear runs (<=72in) as openings -> single wall runs w/ gaps
+    wide = [dict(r, _f=f) for r in walls_for(ls, 14.6) if r['t'] > 9.01 and r['hi'] - r['lo'] >= 36]
     walls, openings = [], []
     runs.sort(key=lambda r: (r['ang'], round(r['o']), r['lo']))
     colored = [l for l in ls if l['c'] != 0]
@@ -164,7 +165,7 @@ def build_floor(f):
         flush(cur)
     used = {h for r in runs for h in r['h']} | {h for o in openings for h in o['src'][4:].split(',')}
     fixtures = detect_fixtures(f, ls, used, stairs)
-    return walls, openings, stairs, runs, fixtures
+    return walls, openings, stairs, runs, fixtures, wide
 
 
 from shapely.strtree import STRtree
@@ -339,9 +340,13 @@ def name_rooms(fl, outline):
     for r in rooms:
         for k_ in ('_area', '_short', '_long'): r.pop(k_, None)
 
-def derive_outline(walls, close=0.5):
+def derive_outline(walls, wide=(), close=0.5):
     """True exterior footprint: union of wall bands, morphologically closed, holes filled, rectilinear-simplified."""
-    g = unary_union([LineString([w['a'], w['b']]).buffer(w['t'] / 2 + 0.02, cap_style=2) for w in walls])
+    bands = [LineString([w['a'], w['b']]).buffer(w['t'] / 2 + 0.02, cap_style=2) for w in walls]
+    for r in wide:
+        a, b = to_xy(r, r['lo']), to_xy(r, r['hi'])
+        bands.append(LineString([tf(a, 0 if r['_f'] == 0 else 1), tf(b, 0 if r['_f'] == 0 else 1)]).buffer(r['t'] / 24 + 0.02, cap_style=2))
+    g = unary_union(bands)
     g = g.buffer(close, join_style=2).buffer(-close, join_style=2)
     big = max(g.geoms, key=lambda p: p.area) if hasattr(g, 'geoms') else g
     poly = Polygon(big.exterior).simplify(0.15)
@@ -349,12 +354,12 @@ def derive_outline(walls, close=0.5):
 
 floors = []
 for f in (0, 1):
-    walls, openings, stairs, runs, fixtures = build_floor(f)
-    floors.append(dict(level=f, z=0 if f == 0 else 10.0, ceiling=10.0, walls=walls, openings=openings, stairs=stairs, fixtures=fixtures, _runs=runs))
+    walls, openings, stairs, runs, fixtures, wide = build_floor(f)
+    floors.append(dict(level=f, z=0 if f == 0 else 10.0, ceiling=10.0, walls=walls, openings=openings, stairs=stairs, fixtures=fixtures, _runs=runs, _wide=wide))
 # outline: convex-ish union of exterior-ish wall geometry (concave hull via buffer)
 for fl in floors:
     f = fl['level']
-    fl['outline'] = derive_outline(fl['walls'])
+    fl['outline'] = derive_outline(fl['walls'], fl.pop('_wide'))
     mark_exterior(fl['walls'], fl['outline'])
     fl['rooms'] = rooms_for(f, fl['walls'], fl['openings'], fl['_runs'], fl['outline'])
     name_rooms(fl, fl['outline'])
