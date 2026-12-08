@@ -92,40 +92,6 @@ def build_floor(f):
     runs = walls_for(ls)
     # bridge gaps between collinear runs (<=72in) as openings -> single wall runs w/ gaps
     wide = [dict(r, _f=f) for r in walls_for(ls, 14.6) if r['t'] > 9.01 and r['hi'] - r['lo'] >= 36]
-    walls, openings = [], []
-    runs.sort(key=lambda r: (r['ang'], round(r['o']), r['lo']))
-    colored = [l for l in ls if l['c'] != 0]
-    wid = 0
-    for r in runs:
-        wid += 1
-        a, b = to_xy(r, r['lo']), to_xy(r, r['hi'])
-        r['id'] = f'w{f}_{wid}'
-        walls.append(dict(id=r['id'], a=tf(a, f), b=tf(b, f), t=round(r['t'] / 12, 4), exterior=False,
-                          src='dxf:' + ','.join(sorted(set(r['h'])))))
-    # openings: colour-line clusters lying on wall bands (windows/doors drawn in colour); plus true gaps
-    oid = 0
-    used = set()
-    for r in sorted(runs, key=lambda r: r['id']):
-        items = []
-        for l in colored:
-            if l['h'] in used: continue
-            ends = [(q[0]*r['u'][0] + q[1]*r['u'][1], q[0]*r['n'][0] + q[1]*r['n'][1]) for q in (l['a'], l['b'])]
-            if all(abs(o - r['o']) <= r['t'] / 2 + 2.5 for _, o in ends) and all(r['lo'] - 1 <= s_ <= r['hi'] + 1 for s_, _ in ends):
-                items.append((min(e[0] for e in ends), max(e[0] for e in ends), l))
-        items.sort(key=lambda i: i[0]); cl = []
-        for it in items:
-            if cl and it[0] <= cl[-1]['hi'] + 4: cl[-1]['hi'] = max(cl[-1]['hi'], it[1]); cl[-1]['it'].append(it)
-            else: cl.append(dict(lo=it[0], hi=it[1], it=[it]))
-        for c in cl:
-            w_ = c['hi'] - c['lo']
-            if w_ < 14: continue
-            cols = collections.Counter(i[2]['c'] for i in c['it'])
-            kind = COL_KIND.get(cols.most_common(1)[0][0], 'opening')
-            if 4 in cols and 13 not in cols: kind = 'door'
-            hs = sorted({i[2]['h'] for i in c['it']}); used.update(hs)
-            oid += 1
-            openings.append(dict(id=f'o{f}_{oid}', wall=r['id'], kind=kind, at=round((c['lo'] - r['lo']) / 12, 4), width=round(w_ / 12, 4),
-                                 hinge=None, swing=None, sill=None, head=None, src='dxf:' + ','.join(hs + r['h'][:1]), _gap=(r, c['lo'], c['hi'])))
     # stairs: >=6 parallel equal short lines, spacing 10-12in
     stairs = []
     short = collections.defaultdict(list)
@@ -163,6 +129,55 @@ def build_floor(f):
             if 9.0 <= d <= 24 and abs(frame(l)[2]-frame(cur[0])[2]) < 3: cur.append(l)
             else: flush(cur); cur = [l]
         flush(cur)
+    # thick (masonry/block) walls 9-14.6in on the ground floor: add as walls unless duplicating a wall or inside a stair box
+    sboxes = []
+    for st in stairs:
+        hs = set(st['src'][4:].split(','))
+        pts = [p for l in ls if l['h'] in hs for p in (l['a'], l['b'])]
+        if pts: sboxes.append((min(p[0] for p in pts) - 6, min(p[1] for p in pts) - 6, max(p[0] for p in pts) + 6, max(p[1] for p in pts) + 6))
+    for r in (wide if f == 0 else []):
+        a_, b_ = to_xy(r, r['lo']), to_xy(r, r['hi'])
+        if any(bx[0] <= (a_[0]+b_[0])/2 <= bx[2] and bx[1] <= (a_[1]+b_[1])/2 <= bx[3] for bx in sboxes): continue
+        pieces = [(r['lo'], r['hi'])]
+        for q in runs:  # trim spans already drawn by a wall lying inside this band
+            if abs(q['ang'] - r['ang']) > 1e-6 or abs(q['o'] - r['o']) > (q['t'] + r['t']) / 2: continue
+            pieces = [pc for lo, hi in pieces for pc in ((lo, min(hi, q['lo'])), (max(lo, q['hi']), hi)) if pc[1] - pc[0] > 0]
+        for lo, hi in pieces:
+            if hi - lo >= 12: runs.append(dict({k: v for k, v in r.items() if k != '_f'}, lo=lo, hi=hi))
+    walls, openings = [], []
+    runs.sort(key=lambda r: (r['ang'], round(r['o']), r['lo']))
+    colored = [l for l in ls if l['c'] != 0]
+    wid = 0
+    for r in runs:
+        wid += 1
+        a, b = to_xy(r, r['lo']), to_xy(r, r['hi'])
+        r['id'] = f'w{f}_{wid}'
+        walls.append(dict(id=r['id'], a=tf(a, f), b=tf(b, f), t=round(r['t'] / 12, 4), exterior=False,
+                          src='dxf:' + ','.join(sorted(set(r['h'])))))
+    # openings: colour-line clusters lying on wall bands (windows/doors drawn in colour); plus true gaps
+    oid = 0
+    used = set()
+    for r in sorted(runs, key=lambda r: r['id']):
+        items = []
+        for l in colored:
+            if l['h'] in used: continue
+            ends = [(q[0]*r['u'][0] + q[1]*r['u'][1], q[0]*r['n'][0] + q[1]*r['n'][1]) for q in (l['a'], l['b'])]
+            if all(abs(o - r['o']) <= r['t'] / 2 + 2.5 for _, o in ends) and all(r['lo'] - 1 <= s_ <= r['hi'] + 1 for s_, _ in ends):
+                items.append((min(e[0] for e in ends), max(e[0] for e in ends), l))
+        items.sort(key=lambda i: i[0]); cl = []
+        for it in items:
+            if cl and it[0] <= cl[-1]['hi'] + 4: cl[-1]['hi'] = max(cl[-1]['hi'], it[1]); cl[-1]['it'].append(it)
+            else: cl.append(dict(lo=it[0], hi=it[1], it=[it]))
+        for c in cl:
+            w_ = c['hi'] - c['lo']
+            if w_ < 14: continue
+            cols = collections.Counter(i[2]['c'] for i in c['it'])
+            kind = COL_KIND.get(cols.most_common(1)[0][0], 'opening')
+            if 4 in cols and 13 not in cols: kind = 'door'
+            hs = sorted({i[2]['h'] for i in c['it']}); used.update(hs)
+            oid += 1
+            openings.append(dict(id=f'o{f}_{oid}', wall=r['id'], kind=kind, at=round((c['lo'] - r['lo']) / 12, 4), width=round(w_ / 12, 4),
+                                 hinge=None, swing=None, sill=None, head=None, src='dxf:' + ','.join(hs + r['h'][:1]), _gap=(r, c['lo'], c['hi'])))
     used = {h for r in runs for h in r['h']} | {h for o in openings for h in o['src'][4:].split(',')}
     fixtures = detect_fixtures(f, ls, used, stairs)
     return walls, openings, stairs, runs, fixtures, wide
