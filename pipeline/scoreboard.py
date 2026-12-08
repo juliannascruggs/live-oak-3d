@@ -36,8 +36,9 @@ def room_metrics(d):
         for l in f['labels']:
             tot += 1; p = Point(l['at'])
             ok += sum(1 for g in polys if g.contains(p)) == 1
-        for r in f['rooms']:
-            if r.get('key_area_sf'): errs.append(abs(r['area_sf'] - r['key_area_sf']) / r['key_area_sf'])
+        for r in f['rooms']:  # key = room-sized dim text (both sides >=5 ft) -- window/door sizes like 4x2 are excluded
+            ks = [d for d in h['answer_key'] if d['level'] == f['level'] and min(d['w'], d['d']) >= 5 and polys[f['rooms'].index(r)].contains(Point(d['at']))]
+            if len(ks) == 1: errs.append(abs(r['area_sf'] - ks[0]['area']) / ks[0]['area'])
     # answer-key dims that fell in no room count as 100% error
     return dict(label_recall=round(ok / tot, 4) if tot else None, labels=tot, rooms=nrooms,
                 area_err=round(statistics.median(errs), 4) if errs else None, area_n=len(errs))
@@ -73,7 +74,9 @@ def main():
     jl = os.path.join(HERE, 'scoreboard.jsonl'); prev = None
     if os.path.exists(jl):
         L = [x for x in open(jl).read().splitlines() if x.strip()]
-        if L: prev = json.loads(L[-1])
+        L = [json.loads(x) for x in L]
+        kept = [x for x in L if '+dirty' not in x['git']]  # ratchet baseline = last clean (committed) run
+        prev = kept[-1] if kept else (L[-1] if L else None)
     if '--no-write' not in sys.argv:
         open(jl, 'a').write(json.dumps(rec) + '\n')
     cols = ['label_recall', 'area_err', 'wall_overlaps', 'reach_pass', 'doorless', 'rooms', 'runtime_s']

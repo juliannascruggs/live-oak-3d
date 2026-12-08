@@ -264,7 +264,7 @@ def snap_extend(walls, reach=10 / 12):
         out.append(LineString([a, b]))
     return out
 
-GAP_FT = 3.6
+GAP_FT = 5
 def close_gaps(walls, geoms, maxgap):
     """Close doorway-sized gaps: a dangling wall end looks along its own axis for another wall within maxgap."""
     out = []
