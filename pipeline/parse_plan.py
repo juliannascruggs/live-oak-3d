@@ -448,7 +448,9 @@ def name_rooms(fl, outline):
         elif k['vanity'] or k['sink']: r['name'] = 'bath'
     named = [r for r in rooms if r['name'] != 'other']
     rest = [r for r in rooms if r['name'] == 'other']
-    if rest:
+    # an open-plan kitchen region (>=300 sf) already is the living space; then the next big room is a bedroom
+    openplan = any(r['name'] == 'kitchen' and r['_area'] >= 300 for r in rooms)
+    if rest and not openplan:
         big = max(rest, key=lambda r: r['_area'])
         if big['_area'] > 120: big['name'] = 'living'
     for r in rest:
