@@ -322,6 +322,44 @@ def gap_doors(f, walls, openings, lo=1.8, hi=4.6):
             if changed: break
     return n
 
+def stub_doors(f, walls, openings, lo=1.8, hi=4.6):
+    """Doorway = interior wall that stops lo..hi ft short of another wall along its own axis:
+    extend the wall across the gap and cut a door opening there (the gap is the door)."""
+    n = 0
+    for A in list(walls):
+        if A.get('exterior'): continue
+        for end in ('a', 'b'):
+            ln = [LineString([w['a'], w['b']]) for w in walls]
+            bands = [g.buffer(w['t'] / 2, cap_style=2) for g, w in zip(ln, walls)]
+            i = walls.index(A)
+            a, b = A['a'], A['b']; L = math.dist(a, b)
+            if L < 1e-6: break
+            ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+            p, sgn = (a, -1) if end == 'a' else (b, 1)
+            pt = Point(p)
+            if any(j != i and bands[j].distance(pt) < 0.1 for j in range(len(walls))): continue
+            ray = LineString([p, (p[0] + sgn * ux * hi, p[1] + sgn * uy * hi)])
+            best = None
+            for j, bd in enumerate(bands):
+                if j == i: continue
+                x = ray.intersection(bd)
+                if not x.is_empty:
+                    d = pt.distance(x)
+                    if d > 0.05 and (best is None or d < best[0]): best = (d, j)
+            if not best or not lo <= best[0] <= hi: continue
+            d = best[0]
+            q = [round(p[0] + sgn * ux * d, 4), round(p[1] + sgn * uy * d, 4)]
+            n += 1
+            if end == 'b':
+                at = L; A['b'] = q; g = ('ft', list(p), q)
+            else:
+                for o in openings:
+                    if o['wall'] == A['id']: o['at'] = round(o['at'] + d, 4)
+                at = 0.0; A['a'] = q; g = ('ft', q, list(p))
+            openings.append(dict(id=f'o{f}_s{n}', wall=A['id'], kind='door', at=round(at, 4), width=round(d, 4), hinge=None, swing=None,
+                                 sill=None, head=None, src='gap:' + A['id'] + '>' + walls[best[1]]['id'], _gap=g))
+    return n
+
 def rooms_for(f, walls, openings, runs, outline):
     geoms = snap_extend(walls)
     geoms += close_gaps(walls, geoms[:len(walls)], GAP_FT)
@@ -396,6 +434,7 @@ for fl in floors:
     fl['outline'] = derive_outline(fl['walls'], fl.pop('_wide'))
     mark_exterior(fl['walls'], fl['outline'])
     print('gap doors', gap_doors(f, fl['walls'], fl['openings']))
+    print('stub doors', stub_doors(f, fl['walls'], fl['openings']))
     fl['rooms'] = rooms_for(f, fl['walls'], fl['openings'], fl['_runs'], fl['outline'])
     name_rooms(fl, fl['outline'])
     for o in fl['openings']: o.pop('_gap')
