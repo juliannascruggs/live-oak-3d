@@ -186,5 +186,8 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
   camera.fov=fov;camera.updateProjectionMatrix();camera.position.set(...eye);camera.lookAt(...target);
   orbit.enabled=false;mode='photo';renderer.render(scene,camera);
  };
+ window.qaScene=scene;
+ window.qaFloor=f=>{floor=f;visibility();};
+ window.qaTop=(f,cx,cz,h)=>{floor=f;visibility();roof.visible=false;levels[0].visible=f!=='upper';camera.fov=40;camera.updateProjectionMatrix();camera.position.set(cx,h,cz+.01);camera.up.set(0,0,-1);camera.lookAt(cx,0,cz);orbit.enabled=false;mode='photo';renderer.render(scene,camera);};
 }
 redraw();materialForm();objectForm();frame(performance.now());$('startup').hidden=true;document.body.dataset.ready='true';

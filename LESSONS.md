@@ -57,3 +57,6 @@ Check: the run is timed end to end, and anything over 20 minutes is a failure.
 ## R13. Ratchet (parser changes)
 Rule: run `pipeline/scoreboard.py` before and after every parse_plan_pdf.py change. Keep the change (git commit) only if mean label_recall does not drop and mean area_err does not rise; otherwise revert. Plans' room labels and dimension text are the answer key. Scores are appended to pipeline/scoreboard.jsonl.
 - R13 notes: tried and reverted (regressed mean label_recall): min-run 2ft with 14in cap (b); stroke-width filter at 0.2-0.4x dominant long-line width (c) (Hank walls are thin strokes, filter wiped them). Kept: (a) dash/hatch drop, (d) face polygonize with opening spans, (e) Voronoi split.
+- R14 A single line run that bounds a cabinet/counter outline (fixture box on one side, open floor on the other) is a cabinet face, not a partition; never extrude it to ceiling height. (From owner #13: "random walls in front of the cabinets".)
+- R15 Door jambs drawn as paired short lines (FPG colour 255) across a wall band are doors even when no swing arc exists; every enclosed room must get one (owner #15/#16).
+- R16 Stair flights are bounded by the stair walls on BOTH floors; anything under a flight on the far side is a closet, never part of a bedroom (owner #14).

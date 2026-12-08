@@ -1,0 +1,11 @@
+{"note":"Owner facts applied by hand because the parser could not yet derive them. Each is a training target: the tool should learn to produce these without the override.",
+ "items":[
+ {"item":13,"what":"partitions 40C/41B/47F/480/481/485 are cabinet faces, not walls","src":"owner:BRIEF-v4#13","rule":"R14"},
+ {"item":14,"what":"U stair: lower flight up from front, landing at back, upper flight turns left; closet under upper flight on bedroom side","src":"owner:BRIEF-v4#14"},
+ {"item":15,"what":"bedroom door at partition 4 d0.83-3.33 (FPG jambs); closet in bedroom bath","src":"owner:BRIEF-v4#15"},
+ {"item":16,"what":"coat closet front wall with door at FPG jambs x33.75-35.25","src":"owner:BRIEF-v4#16"},
+ {"item":17,"what":"fireplace wall with low firebox + TV; desk + skylight (photos 006/018)","src":"owner:BRIEF-v4#17"},
+ {"item":20,"what":"partitions 70B/700 removed (primary bedroom middle wall, hallway blocker)","src":"owner:BRIEF-v4#20"},
+ {"item":21,"what":"washer + dryer pair in laundry closet","src":"owner:BRIEF-v4#21"},
+ {"item":22,"what":"blocky built-in at FPG X-box; desk position inferred","src":"owner:BRIEF-v4#22"},
+ {"item":23,"what":"shower glass over east tub","src":"owner:BRIEF-v4#23"}]}

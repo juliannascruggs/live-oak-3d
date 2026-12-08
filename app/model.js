@@ -1,5 +1,6 @@
 import * as T from 'three';
 import plan from './plan-data.js';
+import {buildInterior,stairHole} from './interior.js';
 import {siteLayout as layout} from './site-data.js';
 
 export const FF2=11+10/12, CEILING2=FF2+9+4/12, ROOF=22.15, GRADE=-2;
@@ -349,7 +350,7 @@ export function createHouse(root){
  const site=buildSite(root);
  const levels=plan.floors.map((f,i)=>{
   const y=i?FF2:0,g=group(root,i?'Upper floor':'Ground floor');
-  const hole=i?[[39.65,-15.22],[46.18,-15.22],[46.18,-5.44],[39.65,-5.44]]:null;
+  const hole=i?stairHole:null;
   poly(g,'Floor slab',f.outline,y,i?FF2-10:.65,stone,'floors',hole);
   // The ordered perimeter keeps each thick masonry run inward of the measured face.
   f.outline.forEach((a,j)=>{
@@ -385,15 +386,7 @@ export function createHouse(root){
   f.interior.forEach(({handle,ends,thickness,openings})=>wall(g,`Partition ${handle}`,...ends,y,i?CEILING2-FF2:10,thickness,'interior',openings));
   return g;
  });
- const stairs=group(levels[0],'Two-flight stair');const step=FF2/18;
- for(let j=0;j<8;j++){const h=(j+1)*step;box(stairs,'Lower tread',3.1,h,.83,41.22,h/2,-4.5-j*.83,walkway);}
- box(stairs,'Landing',6.3,9*step,3.65,42.82,4.5*step,-12.48,walkway);
- for(let j=0;j<9;j++){const h=(j+10)*step;box(stairs,'Upper tread',3.1,.2,.83,44.51,h-.1,-10.24+j*.83,walkway);}
- const kitchen=group(levels[0],'Existing kitchen · indicative');
- box(kitchen,'Back cabinets',11.7,2.85,1.95,12.5,1.425,-21.65,walkway,'cabinets');
- box(kitchen,'Back counter',11.85,.17,2.11,12.5,2.92,-21.65,stone,'counters');
- box(kitchen,'Existing island base',6.4,2.8,2.4,14,1.4,-15.3,walkway,'cabinets');
- box(kitchen,'Existing island counter',6.65,.19,2.75,14,2.9,-15.3,stone,'counters');
+ buildInterior(levels,{box,group},{FF2});
  const roof=group(root,'Sloped roof and parapet');const [lower,outline]=plan.floors.map(f=>f.outline);
  poly(roof,'Drainage roof',outline,roofHeight,.7,asphalt).userData.roofSurface=true;
  // Partition the exposed part of the orthogonal lower outline into cells;
