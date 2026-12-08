@@ -17,6 +17,7 @@ Run order (all in this dir):
 | 4513-hank-ave | 2024-147762 BP | 2024-138803 PR | 40 | 30 MB |
 | 803-herndon-ln | 2024-088517 BP | 2024-035776 PR | 39 | 102 MB |
 | 4700-banister-ln | 2024-127075 BP | 2024-110348 PR | 36 | 29 MB |
+| 4407-merle-dr | (duplex) | 2023-021136 PR | 38 | 28 MB |
 
 Each plans/ has a Record Set PDF (the stamped plan set), which was verified with pymupdf: 20, 18 and 19 pages.
 
