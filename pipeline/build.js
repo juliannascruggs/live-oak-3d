@@ -1,0 +1,156 @@
+// Generic JSON -> three.js house builder. Plan x east, y north, z up (group is rotated so z is world-up).
+export const PALETTE = {
+  stucco_white:'#ece8de', cmu_gray:'#8d8f8c', wood_black:'#2b2723', wood_light:'#c49a62',
+  glass:'#9fc4d6', metal_black:'#2f3335', interior:'#e9e4d8', floor:'#b89a72', roof:'#4a4d4f',
+  door:'#6b4a2e', ground_gravel_orange:'#c98a4b', ground_grass:'#6f9a4f', driveway:'#9a9791',
+  neighbor:'#bdb6aa', trunk:'#5a4026', leaf:'#4f7f3a', stair:'#a97343'
+};
+const FIX = { toilet:[1.3,'#f4f4f4'], tub:[1.8,'#fafafa'], shower:[7,'#cfe3ea'], vanity:[2.8,'#8a6a48'], sink:[3,'#e8e8e8'],
+  range:[3,'#444a4d'], fridge:[6,'#cfd2d3'], washer:[3,'#dde0e1'], dryer:[3,'#dde0e1'], fireplace:[4,'#555'], closet:[7,'#a58f72'],
+  island:[3,'#d9d2c4'], counter:[3,'#d9d2c4'], desk:[2.5,'#8a6a48'], skylight:[0.3,'#9fc4d6'], builtin:[6,'#a58f72'] };
+const SIDES = { north:{n:[0,1]}, south:{n:[0,-1]}, east:{n:[1,0]}, west:{n:[-1,0]} };
+
+export function buildHouse(THREE, data, opts = {}) {
+  const { house, facades, site } = data;
+  const root = new THREE.Group(); root.name = 'house'; root.rotation.x = -Math.PI / 2;
+  const mats = new Map();
+  const mat = (hex, extra = {}) => { const k = hex + JSON.stringify(extra); if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color: hex, roughness: .85, ...extra })); return mats.get(k); };
+  const col = k => PALETTE[k] || PALETTE.stucco_white;
+  const groups = {};
+  const grp = n => groups[n] || (groups[n] = Object.assign(new THREE.Group(), { name: n }), root.add(groups[n]), groups[n]);
+  const add = (g, mesh, src, kind) => {
+    if (!src) { console.warn('build.js: skipping object without src', kind, mesh.name); mesh.geometry?.dispose(); return null; }
+    mesh.userData.src = src; mesh.userData.kind = kind; mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); return mesh;
+  };
+  const box = (cx, cy, cz, sx, sy, sz, rotz, material) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material); m.position.set(cx, cy, cz); m.rotation.z = rotz || 0; return m;
+  };
+  const shapeOf = poly => new THREE.Shape(poly.map(p => new THREE.Vector2(p[0], p[1])));
+  const slab = (poly, z0, z1, material) => { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shapeOf(poly), { depth: z1 - z0, bevelEnabled: false }), material); m.position.z = z0; return m; };
+  const bbox = poly => { const xs = poly.map(p => p[0]), ys = poly.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+
+  const floors = house.floors;
+  const cen = (() => { const b = bbox(floors[0].outline); return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; })();
+  const zonesFor = (side, level) => facades?.sides?.[side]?.floors?.[String(level)]?.zones || [];
+
+  for (const fl of floors) {
+    const g = grp('floor' + fl.level);
+    const zTop = fl.z + fl.ceiling;
+    // floor slabs per room (ground) or outline when no rooms
+    const rooms = fl.rooms && fl.rooms.length ? fl.rooms : [{ poly: fl.outline, src: fl.src || 'outline' , id: 'outline'}];
+    for (const r of rooms) {
+      const m = add(g, slab(r.poly, fl.z - 0.4, fl.z, mat(PALETTE.floor)), r.src, 'floor'); if (m) m.userData.room = r.name || r.id;
+    }
+    // walls
+    for (const w of fl.walls) {
+      const dx = w.b[0] - w.a[0], dy = w.b[1] - w.a[1], L = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+      const ux = dx / L, uy = dy / L, nx = -uy, ny = ux; // left normal
+      let side = null, outSign = 1;
+      if (w.exterior) {
+        const mx = (w.a[0] + w.b[0]) / 2, my = (w.a[1] + w.b[1]) / 2;
+        outSign = ((mx - cen[0]) * nx + (my - cen[1]) * ny) >= 0 ? 1 : -1;
+        const ox = nx * outSign, oy = ny * outSign;
+        side = Math.abs(ox) > Math.abs(oy) ? (ox > 0 ? 'east' : 'west') : (oy > 0 ? 'north' : 'south');
+      }
+      const zones = side ? zonesFor(side, fl.level) : [];
+      const bb = side ? bbox(fl.outline) : null;
+      // fraction along side, left->right as seen from outside
+      const frac = u => { const x = w.a[0] + ux * u, y = w.a[1] + uy * u;
+        const f = side === 'north' ? (bb[2] - x) / (bb[2] - bb[0]) : side === 'south' ? (x - bb[0]) / (bb[2] - bb[0])
+          : side === 'east' ? (y - bb[1]) / (bb[3] - bb[1]) : (bb[3] - y) / (bb[3] - bb[1]); return f; };
+      const zoneAt = u => { const f = frac(u); return zones.find(z => f >= z.from - 1e-9 && f <= z.to + 1e-9) || zones[0]; };
+      const cutsFor = (u0, u1) => { const c = [u0, u1]; for (const z of zones) for (const f of [z.from, z.to]) {
+        for (let k = 0; k <= 40; k++) {} // placeholder no-op
+        // invert frac numerically (linear in u)
+        const f0 = frac(0), f1 = frac(L); if (Math.abs(f1 - f0) < 1e-9) continue;
+        const u = (f - f0) / (f1 - f0) * L; if (u > u0 + 1e-6 && u < u1 - 1e-6) c.push(u); }
+        return [...new Set(c)].sort((a, b) => a - b); };
+      const piece = (u0, u1, z0, z1, tag) => {
+        if (u1 - u0 < 1e-4 || z1 - z0 < 1e-4) return;
+        const cuts = cutsFor(u0, u1);
+        for (let i = 0; i < cuts.length - 1; i++) {
+          const a = cuts[i], b = cuts[i + 1], um = (a + b) / 2, zn = side ? zoneAt(um) : null;
+          const outer = zn ? mat(col(zn.material)) : mat(PALETTE.interior), inner = mat(PALETTE.interior);
+          // BoxGeometry face order: +x,-x,+y,-y,+z,-z ; local +y = left normal
+          const m6 = [inner, inner, outSign > 0 ? outer : inner, outSign > 0 ? inner : outer, inner, inner];
+          const cx = w.a[0] + ux * um, cy = w.a[1] + uy * um;
+          const mesh = add(g, box(cx, cy, (z0 + z1) / 2, b - a, w.t, z1 - z0, ang, m6), w.src, 'wall');
+          if (mesh) { mesh.userData.wall = w.id; mesh.userData.part = tag; if (zn) mesh.userData.zone = zn.src; }
+        }
+      };
+      const ops = (fl.openings || []).filter(o => o.wall === w.id).sort((a, b) => a.at - b.at);
+      let cur = 0;
+      for (const o of ops) {
+        const sill = o.sill ?? 0, head = o.head ?? (o.kind === 'window' ? 7 : 6.8);
+        piece(cur, o.at, fl.z, zTop, 'full');
+        if (sill > 0) piece(o.at, o.at + o.width, fl.z, fl.z + sill, 'sill');
+        piece(o.at, o.at + o.width, fl.z + head, zTop, 'lintel');
+        const cx = w.a[0] + ux * (o.at + o.width / 2), cy = w.a[1] + uy * (o.at + o.width / 2);
+        if (o.kind === 'window' || o.kind === 'slider') {
+          add(g, box(cx, cy, fl.z + (sill + head) / 2, o.width, 0.08, head - sill, ang, mat(PALETTE.glass, { transparent: true, opacity: .35, roughness: .1 })), o.src, 'glass');
+        } else if (o.kind === 'door') {
+          // leaf swung 90deg about hinge
+          const hingeA = o.hinge !== 'b', hu = hingeA ? o.at : o.at + o.width;
+          const hx = w.a[0] + ux * hu, hy = w.a[1] + uy * hu;
+          const dir = hingeA ? 1 : -1, s = (o.swing === 'out' || o.swing === 'left') ? -1 : 1;
+          // swung leaf lies along the normal; closed-ish: lie at 60deg open for visibility
+          const a2 = Math.atan2(uy * dir, ux * dir) + s * Math.PI / 3 * 1;
+          const cxl = hx + Math.cos(a2) * o.width / 2, cyl = hy + Math.sin(a2) * o.width / 2;
+          add(g, box(cxl, cyl, fl.z + head / 2, o.width, 0.13, head, a2, mat(PALETTE.door)), o.src, 'door');
+        }
+        cur = o.at + o.width;
+      }
+      piece(cur, L, fl.z, zTop, 'full');
+    }
+    // stairs
+    for (const s of fl.stairs || []) {
+      const d = Math.hypot(...s.run_dir), rx = s.run_dir[0] / d, ry = s.run_dir[1] / d, px = -ry, py = rx;
+      const pr = s.poly.map(p => p[0] * rx + p[1] * ry), pp = s.poly.map(p => p[0] * px + p[1] * py);
+      const r0 = Math.min(...pr), r1 = Math.max(...pr), p0 = Math.min(...pp), p1 = Math.max(...pp);
+      const next = floors.find(f => f.level === s.up_to), rise = (next ? next.z : fl.z + fl.ceiling) - fl.z, run = (r1 - r0) / s.treads;
+      for (let i = 0; i < s.treads; i++) {
+        const h = rise * (i + 1) / s.treads, rc = r0 + run * (i + .5), pc = (p0 + p1) / 2;
+        add(g, box(rc * rx + pc * px, rc * ry + pc * py, fl.z + h / 2, run, p1 - p0, h, Math.atan2(ry, rx), mat(PALETTE.stair)), s.src, 'stair');
+      }
+    }
+    // fixtures
+    for (const f of fl.fixtures || []) {
+      const [h, c] = FIX[f.kind] || [3, '#999'], b = bbox(f.poly);
+      const m = add(g, box((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, fl.z + h / 2, b[2] - b[0], b[3] - b[1], h, (f.rot || 0) * Math.PI / 180, mat(c)), f.src, 'fixture');
+      if (m) m.userData.fixture = f.kind;
+    }
+  }
+  // roof: one slab per floor outline at its ceiling, covers union; no holes
+  const rg = grp('roof'); rg.userData.roof = true;
+  for (const fl of floors) add(rg, slab(fl.outline, fl.z + fl.ceiling, fl.z + fl.ceiling + 0.5, mat(PALETTE.roof)), fl.outline_src || fl.walls[0]?.src, 'roof');
+  rg.visible = !opts.hideRoof;
+  // ledges
+  const lg = grp('ledges');
+  const ob = bbox(floors[0].outline);
+  for (const [side, sd] of Object.entries(facades?.sides || {})) for (const l of sd.ledges || []) {
+    const [x0, y0, x1, y1] = ob; let ax, ay, bx, by; // left->right from outside
+    if (side === 'north') { ax = x1; ay = y1; bx = x0; by = y1; } else if (side === 'south') { ax = x0; ay = y0; bx = x1; by = y0; }
+    else if (side === 'east') { ax = x1; ay = y0; bx = x1; by = y1; } else { ax = x0; ay = y1; bx = x0; by = y0; }
+    const sx = ax + (bx - ax) * l.from, sy = ay + (by - ay) * l.from, ex = ax + (bx - ax) * l.to, ey = ay + (by - ay) * l.to;
+    const len = Math.hypot(ex - sx, ey - sy), n = SIDES[side].n;
+    add(lg, box((sx + ex) / 2 + n[0] * l.depth / 2, (sy + ey) / 2 + n[1] * l.depth / 2, l.z, n[0] ? l.depth : len, n[1] ? l.depth : len, 0.25, 0, mat(PALETTE.stucco_white)), l.src, 'ledge');
+  }
+  // site
+  if (site && opts.site !== false) {
+    const sg = grp('site');
+    const gk = 'ground_' + (site.ground || '').replace(/_.*/, '') ; 
+    const gc = PALETTE['ground_' + (site.ground || 'grass').split('_').pop()] || PALETTE.ground_grass;
+    if (site.lot) add(sg, slab(site.lot, -2.2, -2.0, mat(gc)), site.lot_src || 'site:lot', 'lot');
+    if (site.driveway) add(sg, slab(site.driveway, -2.0, -1.9, mat(PALETTE.driveway)), site.driveway_src || 'site:driveway', 'driveway');
+    (site.walks || []).forEach((w, i) => add(sg, slab(w, -2.0, -1.92, mat(PALETTE.driveway)), 'site:walk' + i, 'walk'));
+    for (const n of site.neighbors || []) add(sg, slab(n.poly, -2, n.height - 2, mat(PALETTE.neighbor)), n.src, 'neighbor');
+    for (const t of site.trees || []) {
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(.35, .5, t.h * .45, 8), mat(PALETTE.trunk)); tr.rotation.x = Math.PI / 2; tr.position.set(t.at[0], t.at[1], -2 + t.h * .225); add(sg, tr, t.src, 'tree');
+      const cr = new THREE.Mesh(new THREE.SphereGeometry(t.r, 16, 12), mat(PALETTE.leaf)); cr.position.set(t.at[0], t.at[1], -2 + t.h * .45 + t.r * .8); add(sg, cr, t.src, 'tree');
+    }
+    for (const f of site.fences || []) { const p = f.line; for (let i = 0; i < p.length - 1; i++) { const dx = p[i + 1][0] - p[i][0], dy = p[i + 1][1] - p[i][1];
+      add(sg, box((p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2, -2 + 3, Math.hypot(dx, dy), .15, 6, Math.atan2(dy, dx), mat('#8a6a48')), f.src, 'fence'); } }
+    (site.poles || []).forEach((p, i) => add(sg, box(p[0], p[1], 14, .6, .6, 32, 0, mat(PALETTE.trunk)), 'site:pole' + i, 'pole'));
+  }
+  return root;
+}

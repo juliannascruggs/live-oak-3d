@@ -1,0 +1,393 @@
+[
+ {
+  "id": 1,
+  "text": "Carport is NOT enclosed on the north side; no big black panel",
+  "stage": "site",
+  "check": {
+   "type": "carport_side_open",
+   "side": "north"
+  }
+ },
+ {
+  "id": 2,
+  "text": "No fence inside the carport (rocks there, fence only along west lot side)",
+  "stage": "site",
+  "check": {
+   "type": "no_fence_in_carport"
+  }
+ },
+ {
+  "id": 3,
+  "text": "North carport gray wall runs north-south, not east",
+  "stage": "site",
+  "check": {
+   "type": "carport_wall_axis"
+  }
+ },
+ {
+  "id": 4,
+  "text": "Post at NW corner of carport",
+  "stage": "site",
+  "check": {
+   "type": "carport_post",
+   "corner": "NW"
+  }
+ },
+ {
+  "id": 5,
+  "text": "No random post on path carport to front door",
+  "stage": "site",
+  "check": {
+   "type": "object_absent",
+   "kind": "post_on_walk"
+  }
+ },
+ {
+  "id": 6,
+  "text": "Walkway from carport to front door exists",
+  "stage": "site",
+  "check": {
+   "type": "walk_exists"
+  }
+ },
+ {
+  "id": 7,
+  "text": "Window left of the front door",
+  "stage": "photos",
+  "check": {
+   "type": "facade_openings_min",
+   "side": "street_front",
+   "floor": 0,
+   "min": 1
+  }
+ },
+ {
+  "id": 8,
+  "text": "Two projecting ledges: above black siding upper floor and below upper windows",
+  "stage": "photos",
+  "check": {
+   "type": "ledges_min",
+   "side": "street_front",
+   "min": 2
+  }
+ },
+ {
+  "id": 9,
+  "text": "One or two wall sconces on first floor by entry",
+  "stage": "photos",
+  "check": {
+   "type": "sconces_min",
+   "side": "street_front",
+   "floor": 0,
+   "min": 1
+  }
+ },
+ {
+  "id": 10,
+  "text": "Photo 3: overhangs above siding, missing window, window left of stucco piece",
+  "stage": "photos",
+  "check": [
+   {
+    "type": "ledges_min",
+    "side": "street_front",
+    "min": 1
+   },
+   {
+    "type": "facade_openings_min",
+    "side": "street_front",
+    "floor": 0,
+    "min": 1
+   }
+  ]
+ },
+ {
+  "id": 11,
+  "text": "2nd floor only white stucco + black wood on N/E/S; no blue anywhere; gray block on west; fireplace stucco mass",
+  "stage": "photos",
+  "check": [
+   {
+    "type": "material_only",
+    "side": [
+     "north",
+     "east",
+     "south"
+    ],
+    "floor": 1,
+    "materials": [
+     "stucco_white",
+     "wood_black"
+    ]
+   },
+   {
+    "type": "material_absent",
+    "materials": [
+     "blue"
+    ]
+   },
+   {
+    "type": "material_present",
+    "side": "west",
+    "floor": 0,
+    "material": "cmu_gray"
+   },
+   {
+    "type": "projection",
+    "kind": "fireplace",
+    "material": "stucco_white",
+    "min": 1
+   }
+  ]
+ },
+ {
+  "id": 12,
+  "text": "2nd floor overhangs 1st (not punched in); only fireplace mass projects",
+  "stage": "build",
+  "check": [
+   {
+    "type": "upper_overhangs"
+   },
+   {
+    "type": "projection",
+    "kind": "fireplace",
+    "min": 1
+   }
+  ]
+ },
+ {
+  "id": 13,
+  "text": "Kitchen: no random walls in front of cabinets; island matches photos",
+  "stage": "build",
+  "check": {
+   "type": "manual",
+   "note": "island/cabinet placement needs photo comparison (009,010,012,013)"
+  }
+ },
+ {
+  "id": 14,
+  "text": "Stairs exist on both floors, never inside a bedroom",
+  "stage": "plan",
+  "check": [
+   {
+    "type": "stairs_exist",
+    "floor": 0
+   },
+   {
+    "type": "stairs_exist",
+    "floor": 1
+   },
+   {
+    "type": "stairs_not_in",
+    "rooms": [
+     "bedroom",
+     "bath",
+     "powder"
+    ]
+   }
+  ]
+ },
+ {
+  "id": 15,
+  "text": "Ground-floor bedroom door; bath door; bath has shower, toilet, vanity, closet",
+  "stage": "plan",
+  "check": [
+   {
+    "type": "room_has_door",
+    "room": "bedroom",
+    "floor": 0
+   },
+   {
+    "type": "room_has_door",
+    "room": "bath",
+    "floor": 0
+   },
+   {
+    "type": "fixture_in_room",
+    "kind": "shower",
+    "room": "bath",
+    "floor": 0,
+    "min": 1
+   },
+   {
+    "type": "fixture_in_room",
+    "kind": "toilet",
+    "room": "bath",
+    "floor": 0,
+    "min": 1
+   },
+   {
+    "type": "fixture_in_room",
+    "kind": "vanity",
+    "room": "bath",
+    "floor": 0,
+    "min": 1
+   },
+   {
+    "type": "room_exists",
+    "room": "closet",
+    "floor": 0
+   }
+  ]
+ },
+ {
+  "id": 16,
+  "text": "Coat closet with door under stairs; powder bath with toilet+basin; no unreachable room",
+  "stage": "plan",
+  "check": [
+   {
+    "type": "room_has_door",
+    "room": "closet",
+    "floor": 0
+   },
+   {
+    "type": "room_has_door",
+    "room": "powder",
+    "floor": 0
+   },
+   {
+    "type": "fixture_in_room",
+    "kind": "toilet",
+    "room": "powder",
+    "floor": 0,
+    "min": 1
+   },
+   {
+    "type": "fixture_in_room",
+    "kind": "sink",
+    "room": "powder",
+    "floor": 0,
+    "min": 1
+   }
+  ]
+ },
+ {
+  "id": 17,
+  "text": "Living: fireplace, desk, skylight (windows left of fireplace/slider checked in photos)",
+  "stage": "plan",
+  "check": [
+   {
+    "type": "fixture_on_floor",
+    "kind": "fireplace",
+    "floor": 0
+   },
+   {
+    "type": "fixture_on_floor",
+    "kind": "desk",
+    "floor": 0
+   },
+   {
+    "type": "fixture_on_floor",
+    "kind": "skylight",
+    "floor": 0
+   }
+  ]
+ },
+ {
+  "id": 18,
+  "text": "Second living room and bedrooms match FPG exactly",
+  "stage": "plan",
+  "check": {
+   "type": "manual",
+   "note": "compare to FPG plan"
+  }
+ },
+ {
+  "id": 19,
+  "text": "Doors into every 2nd-floor bedroom and bathroom",
+  "stage": "plan",
+  "check": [
+   {
+    "type": "room_has_door",
+    "room": "bedroom",
+    "floor": 1
+   },
+   {
+    "type": "room_has_door",
+    "room": "bath",
+    "floor": 1
+   }
+  ]
+ },
+ {
+  "id": 20,
+  "text": "No wall in middle of primary bedroom (2nd floor)",
+  "stage": "plan",
+  "check": {
+   "type": "no_wall_in_room",
+   "room": "bedroom",
+   "floor": 1
+  }
+ },
+ {
+  "id": 21,
+  "text": "Laundry closet on 2nd floor",
+  "stage": "plan",
+  "check": [
+   {
+    "type": "room_exists",
+    "room": "laundry",
+    "floor": 1
+   },
+   {
+    "type": "room_has_door",
+    "room": "laundry",
+    "floor": 1
+   }
+  ]
+ },
+ {
+  "id": 22,
+  "text": "Primary bedroom: blocky built-in and desk",
+  "stage": "plan",
+  "check": [
+   {
+    "type": "fixture_in_room",
+    "kind": "builtin",
+    "room": "bedroom",
+    "floor": 1,
+    "min": 1
+   },
+   {
+    "type": "fixture_in_room",
+    "kind": "desk",
+    "room": "bedroom",
+    "floor": 1,
+    "min": 1
+   }
+  ]
+ },
+ {
+  "id": 23,
+  "text": "Upstairs baths finished: tub, shower, toilet, vanity",
+  "stage": "plan",
+  "check": [
+   {
+    "type": "fixture_in_room",
+    "kind": "tub",
+    "room": "bath",
+    "floor": 1,
+    "min": 1
+   },
+   {
+    "type": "fixture_in_room",
+    "kind": "shower",
+    "room": "bath",
+    "floor": 1,
+    "min": 1
+   },
+   {
+    "type": "fixture_in_room",
+    "kind": "toilet",
+    "room": "bath",
+    "floor": 1,
+    "min": 1
+   },
+   {
+    "type": "fixture_in_room",
+    "kind": "vanity",
+    "room": "bath",
+    "floor": 1,
+    "min": 1
+   }
+  ]
+ }
+]

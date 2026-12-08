@@ -1,0 +1,15 @@
+PASS load — HTTP 200, 1 initialized viewport
+photoFeatures: {'pass': True, 'missing': []}
+roof: {'pass': True, 'floors': [{'hits': 4674, 'samples': 4674}, {'hits': 4361, 'samples': 4361}]}
+openings: {'pass': True, 'built': 21, 'openingCounts': {'Bouldin': 5, 'Carport end': 2, 'Interior lot side': 7, 'Courtyard return': 2, 'Courtyard long wall': 1, 'Live Oak end': 4}, 'expected': {'Bouldin': 5, 'Carport end': 2, 'Interior lot side': 7, 'Courtyard return': 2, 'Courtyard long wall': 1, 'Live Oak end': 4}}
+driveway: {'pass': True, 'hits': 61, 'samples': 61, 'first': 'carport', 'last': 'street'}
+PASS walk — 5.5 ft eye height; W moved camera >0.15 ft
+PASS material — terrazzo, 12 × 24 in tile
+PASS cabinet — 1 cabinet added
+PASS deck — 12 in lift, 42 in rail, 0 in corner rise
+PASS measure — 59′ 9″; 0 in error (limit 6 in)
+PASS GLB — 4,251,072 bytes; 1665 meshes; deck included from ground-only view
+PASS extras — save/load and JSON import; 3 yard objects, rotate/delete; 3 deck accessories; sloped roof mesh
+PASS console — 0 console errors, 0 uncaught page errors
+PASS iPad emulation — touch joystick moved camera >0.15 ft; 0 horizontal overflow
+PASS captures — 3 listing-photo viewpoints

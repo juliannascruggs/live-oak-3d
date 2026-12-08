@@ -1,0 +1,6 @@
+{"sides":{
+"north":{"floors":{"0":{"zones":[{"material":"stucco_white","from":0,"to":0.6,"src":"fx:n0a"},{"material":"wood_black","from":0.6,"to":1,"src":"fx:n0b"}],"openings_seen":1,"sconces":0},"1":{"zones":[{"material":"wood_light","from":0,"to":1,"src":"fx:n1"}],"openings_seen":1,"sconces":0}},"ledges":[{"z":10,"depth":1.5,"from":0.1,"to":0.9,"src":"fx:ledge"}],"projections":[]},
+"south":{"floors":{"0":{"zones":[{"material":"cmu_gray","from":0,"to":1,"src":"fx:s0"}],"openings_seen":1,"sconces":0},"1":{"zones":[{"material":"stucco_white","from":0,"to":1,"src":"fx:s1"}],"openings_seen":0,"sconces":0}},"ledges":[],"projections":[]},
+"east":{"floors":{"0":{"zones":[{"material":"stucco_white","from":0,"to":1,"src":"fx:e0"}],"openings_seen":1,"sconces":0},"1":{"zones":[{"material":"metal_black","from":0,"to":1,"src":"fx:e1"}],"openings_seen":0,"sconces":0}},"ledges":[],"projections":[]},
+"west":{"floors":{"0":{"zones":[{"material":"stucco_white","from":0,"to":1,"src":"fx:w0"}],"openings_seen":0,"sconces":0},"1":{"zones":[{"material":"stucco_white","from":0,"to":1,"src":"fx:w1"}],"openings_seen":0,"sconces":0}},"ledges":[],"projections":[]}},
+"interior":[],"orientation":{"street_front":"north","notes":"fixture"}}

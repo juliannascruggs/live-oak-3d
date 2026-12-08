@@ -1,0 +1,33 @@
+{"source":"mini-fixture","units_per_ft":12,"carport":null,"floors":[
+{"level":0,"z":0,"ceiling":9,"outline":[[0,0],[24,0],[24,16],[0,16]],
+ "walls":[
+ {"id":"w1","a":[0,0],"b":[24,0],"t":0.5,"exterior":true,"src":"fx:w1"},
+ {"id":"w2","a":[24,0],"b":[24,16],"t":0.5,"exterior":true,"src":"fx:w2"},
+ {"id":"w3","a":[24,16],"b":[0,16],"t":0.5,"exterior":true,"src":"fx:w3"},
+ {"id":"w4","a":[0,16],"b":[0,0],"t":0.5,"exterior":true,"src":"fx:w4"},
+ {"id":"w5","a":[14,0],"b":[14,16],"t":0.35,"exterior":false,"src":"fx:w5"},
+ {"id":"w6","a":[14,8],"b":[24,8],"t":0.35,"exterior":false,"src":"fx:w6"}],
+ "openings":[
+ {"id":"o1","wall":"w3","kind":"door","at":9,"width":3,"hinge":"a","swing":"in","sill":0,"head":6.8,"src":"fx:o1"},
+ {"id":"o2","wall":"w5","kind":"door","at":2,"width":2.7,"hinge":"a","swing":"right","sill":0,"head":6.8,"src":"fx:o2"},
+ {"id":"o3","wall":"w5","kind":"door","at":11,"width":2.5,"hinge":"a","swing":"left","sill":0,"head":6.8,"src":"fx:o3"},
+ {"id":"o4","wall":"w1","kind":"window","at":4,"width":5,"hinge":null,"swing":null,"sill":3,"head":7,"src":"fx:o4"},
+ {"id":"o5","wall":"w2","kind":"window","at":2.5,"width":3,"hinge":null,"swing":null,"sill":3,"head":7,"src":"fx:o5"}],
+ "stairs":[{"id":"s1","poly":[[1,10],[4,10],[4,15.5],[1,15.5]],"run_dir":[0,-1],"treads":12,"up_to":1,"src":"fx:s1"}],
+ "fixtures":[
+ {"id":"f1","kind":"toilet","poly":[[22,13],[23.2,13],[23.2,14.5],[22,14.5]],"rot":0,"src":"fx:f1"},
+ {"id":"f2","kind":"tub","poly":[[14.5,9],[19.5,9],[19.5,11.5],[14.5,11.5]],"rot":0,"src":"fx:f2"},
+ {"id":"f3","kind":"range","poly":[[8,14.5],[10.5,14.5],[10.5,15.75],[8,15.75]],"rot":0,"src":"fx:f3"}],
+ "rooms":[
+ {"id":"r1","name":"living","poly":[[0,0],[14,0],[14,16],[0,16]],"src":"fx:r1"},
+ {"id":"r2","name":"bath","poly":[[14,8],[24,8],[24,16],[14,16]],"src":"fx:r2"},
+ {"id":"r3","name":"bedroom","poly":[[14,0],[24,0],[24,8],[14,8]],"src":"fx:r3"}]},
+{"level":1,"z":10,"ceiling":9,"outline":[[0,0],[24,0],[24,16],[0,16]],
+ "walls":[
+ {"id":"u1","a":[0,0],"b":[24,0],"t":0.5,"exterior":true,"src":"fx:u1"},
+ {"id":"u2","a":[24,0],"b":[24,16],"t":0.5,"exterior":true,"src":"fx:u2"},
+ {"id":"u3","a":[24,16],"b":[0,16],"t":0.5,"exterior":true,"src":"fx:u3"},
+ {"id":"u4","a":[0,16],"b":[0,0],"t":0.5,"exterior":true,"src":"fx:u4"}],
+ "openings":[{"id":"o6","wall":"u3","kind":"window","at":10,"width":4,"hinge":null,"swing":null,"sill":3,"head":7,"src":"fx:o6"}],
+ "stairs":[],"fixtures":[],
+ "rooms":[{"id":"r4","name":"other","poly":[[0,0],[24,0],[24,16],[0,16]],"src":"fx:r4"}]}]}

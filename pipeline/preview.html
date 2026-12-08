@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>pipeline preview</title>
+<style>html,body{margin:0;background:#dfe6ea}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {buildHouse} from './build.js';
+const q=new URLSearchParams(location.search), set=q.get('set')||'mini', view=q.get('view')||'iso';
+const j=n=>fetch(`fixtures/${set}/${n}.json`).then(r=>r.json());
+const [house,facades,site]=await Promise.all([j('house'),j('facades'),j('site')]);
+const top=view==='top';
+const root=buildHouse(THREE,{house,facades,site},{hideRoof:top});
+const scene=new THREE.Scene(); scene.background=new THREE.Color('#dfe6ea'); scene.add(root);
+scene.add(new THREE.HemisphereLight('#ffffff','#8a8a80',1.1));
+const sun=new THREE.DirectionalLight('#fff',1.6); sun.position.set(30,60,40); scene.add(sun);
+const W=1200,H=800, r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.setSize(W,H); document.body.appendChild(r.domElement);
+const cam=new THREE.PerspectiveCamera(35,W/H,.5,800);
+if(top){cam.position.set(12,70,-7.9);cam.up.set(0,0,-1);cam.lookAt(12,0,-8);}
+else{cam.position.set(-30,34,38);cam.lookAt(12,4,-8);}
+r.render(scene,cam);
+let n=0;root.traverse(o=>{if(o.isMesh)n++;});
+window.__done={meshes:n,missingSrc:(()=>{let c=0;root.traverse(o=>{if(o.isMesh&&!o.userData.src)c++});return c})()};
+</script>

@@ -1,0 +1,44 @@
+42 photos
+  site_img1: exterior ['south', 'east']
+  site_img3: exterior ['east']
+  site_img4: exterior ['east']
+  site_img6: exterior ['south', 'east']
+  mls_img17: interior living
+  mls_img36: exterior []
+  mls_img25: interior bath
+  mls_img35: interior bath
+  mls_img30: interior bath
+  mls_img4: exterior ['south']
+  mls_img12: interior kitchen
+  mls_img1: exterior ['south', 'east']
+  mls_img8: interior dining
+  mls_img22: interior den
+  mls_img3: exterior ['east']
+  mls_img23: interior bedroom
+  mls_img10: interior dining
+  mls_img28: interior bedroom
+  mls_img29: interior bedroom
+  mls_img16: interior living
+  mls_img15: interior kitchen
+  mls_img31: interior office
+  mls_img11: interior kitchen
+  mls_img24: interior bedroom
+  mls_img33: interior bedroom
+  mls_img13: interior kitchen
+  mls_img9: interior living
+  mls_img18: interior living
+  mls_img2: exterior ['south', 'east']
+  mls_img20: interior living
+  mls_img38: other []
+  mls_img27: interior den
+  mls_img26: interior den
+  mls_img21: interior powder
+  mls_img19: interior living
+  mls_img32: interior bedroom
+  mls_img14: interior dining
+  mls_img37: exterior ['south']
+  mls_img34: interior bath
+  mls_img7: interior entry
+  mls_img39: exterior ['south', 'east']
+  mls_img6: exterior ['south']
+done {'photos': 42, 'exterior': 12, 'interior': 29, 'errors': [], 'cache_hits': 42, 'seconds': 0.0} -> /Users/julianna/.hermes/projects/live-oak-3d/pipeline/out/liveoak/facades.json

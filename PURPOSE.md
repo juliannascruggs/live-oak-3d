@@ -1,0 +1,25 @@
+# PURPOSE — Live Oak / House-to-3D (Ace Assistant topic 2448)
+
+Julianna's own words, kept and added to and never rewritten away. Newest clarification at the bottom. Read all of it before every task in this thread.
+
+## The purpose (Dec 6–7 2026)
+1. **The product:** recreate anyone's real space in 3D, accurately and automatically, from what's already available (listing photos, floor plans, city permit plans, aerial). Then give ANY designer, on ANY computer, easy tools to redesign that space and "wow" their clients. Benchmark: at Art Basel a guy took 3 photos of Julianna, paid $40, and got back a very realistic 3D/video of her. Do that for architecture and design.
+2. **Speed:** about 20 minutes per house, for a house twice the size of 900 W Live Oak. Fully automatic.
+3. **No hand-holding:** the system must NOT need her feedback. "Don't waste my time just making the 3D model right." Her corrections are only worth giving if every one becomes a general rule plus an automatic check, so it's never needed again.
+4. **Train yourself, at scale, 24/7:** learn from every house, not just hers. Training sources: MLS listing photos (thousands of homes, especially new builds), floor plans and permit plan sets in Austin Build + Connect, aerials. The system should keep getting smarter without her.
+5. **End experience:** a website or app that's dead easy (iPad or desktop): move things around, swap materials from product links at true scale, add decks, kitchens and landscaping. Unreal Engine for full walkthroughs; Ace drives it, and she won't relearn Unreal.
+6. **900 W Live Oak is the example and the test house,** not the goal. Her 23 corrections (BRIEF-v4.md) are its acceptance tests.
+7. **This topic (2448) is the big job** for the coming stretch. Keep working it until it's amazing.
+
+## How Ace must work here (from her corrections)
+- Before every task: does this step move the TOOL forward, or am I hand-fixing one model? Hand-fixing one house is the wrong move unless it's directly a test case for the tool.
+- Never send her a model to proofread. Send her what the tool did on its own: time taken, the score on the acceptance tests, what it learned.
+- When she gives feedback: classify it into LESSONS.md, add an automatic check, fix the pipeline, re-run.
+- Ask her only what no source can answer, and every answer becomes a rule.
+- Measure everything: time per house, accuracy per check.
+
+## Clarifications log (append; never delete)
+- 2026-12-06: original 10-min voice memo (Unreal, CubiCasa or scans not needed, product links, roof deck, yard, website not an app).
+- 2026-12-07 a.m.: Floor Plan Graphics as-built plan is the authority for what was built.
+- 2026-12-07 p.m.: she's not here to fix one model. Build the automatic ~20-minute tool; feedback must train the system.
+- 2026-12-07 evening: self-training at scale, 24/7, on all MLS and AB+C houses; Art Basel 3-photo benchmark; tools for any designer; a purpose-keeper process that re-anchors Ace BEFORE each task; a "Staying on task" topic to develop that.

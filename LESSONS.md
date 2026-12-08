@@ -1,0 +1,51 @@
+# House-to-3D: lessons from Julianna's corrections
+
+Every correction Julianna gives turns into a RULE plus an AUTOMATIC CHECK, never only a one-house patch. The goal is a tool that turns any house into a correct 3D model in about 20 minutes with no feedback from her.
+
+Source: her 900 W Live Oak walkthrough (Dec 7 2026), 23 fixes. Each fix below is generalized.
+
+## R1. Never invent. Every object needs evidence.
+Errors: a black panel enclosing the carport, a fence placed in the carport, a random post on the walk, made-up trees, a back fence that was really rocks.
+Rule: every object in the model carries a source (plan line ID, photo ID plus region, or aerial). An object with no source is not drawn.
+Check: the export lists each object's source, and the build fails on any object with no source. Site extras (fences, posts, panels) need a photo or aerial citation.
+
+## R2. The as-built measured plan is the authority for everything it draws.
+Errors: interior walls made up, stairs in a bedroom, an unreachable room, doubled walls, a wall in the middle of the primary bedroom, a wall blocking the hall.
+Rule: walls, doors, swings, windows, stairs, closets and fixtures come from deterministic parsing of the plan (DXF lines, or a vectorized PDF/image), never from an AI reading of a picture. Older permit plans are hints only.
+Checks: every room is reachable from the entry (flood fill through doors); every bedroom and bath has a door; the stairs sit in circulation space, not inside a room; no two walls overlap; the wall count matches the plan's wall pairs.
+
+## R3. Rooms come finished.
+Errors: missing doors, bath fixtures, closets, coat closet, powder bath, laundry, fireplace, desk, built-ins, skylight.
+Rule: every fixture symbol in the plan (toilet, tub, shower, vanity, range, fridge, washer, fireplace, closet rod) gets a 3D stand-in. Every door gap gets a door leaf with its swing.
+Check: the plan's fixture symbol count equals the model's fixture count.
+
+## R4. Facades come from the photos as a structured read, never free-form.
+Errors: blue block that doesn't exist, a second floor that wasn't all stucco, wrong siding on the ground floor, missing windows (left of the front door, left of the fireplace, left of the slider), missing sconces.
+Rule: for each side and each floor, record the material zones (stucco, brick or block with its color, wood, metal) with photo citations, and the openings seen. Materials come from a fixed palette, and a color is used only if a photo shows it.
+Check: each photo of a side and the matching render get compared zone by zone, with a material-mismatch count of 0. The window count per side from the photos must equal the plan's count, and any difference gets flagged for the plan to settle.
+
+## R5. Massing: overhangs versus recesses.
+Errors: the first floor was punched in when really the second floor cantilevers out; overhangs missing above the dark siding and below the upper windows; the slider wall wasn't flush; the fireplace mass wasn't projecting.
+Rule: build the shape of each floor from that floor's own outline (upper over lower). The difference between them is an overhang, never a recess, unless the plan shows the lower wall set back. Ledges and soffits are read from the photos as horizontal bands, each with a height.
+Check: the upper outline minus the lower outline equals the overhang area, and walls stay flush wherever the plan shows them flush.
+
+## R6. Site: what's actually there.
+Errors: wrong driveway, carport wall turned the wrong way, missing corner post and walkway, walk grading, tree on the wrong lot, missing neighbor house, missing power lines.
+Rule: take the lot, driveway, walkways, neighbor footprints and trees from the aerial plus the county parcel. Poles and wires come from the photos and the aerial. Trees go on whichever lot the aerial shows them on.
+
+## R7. Speed: the target is about 20 minutes for a 4,000 sq ft house.
+Error: version 1 took about 2 hours of hand-built, AI-written code for one house.
+Rule: one general pipeline: plan → house.json → a generic 3D builder. The AI is used only for the photo read (R4) and for symbols it can't classify. No custom code per house.
+Check: the run is timed end to end, and anything over 20 minutes is a failure.
+
+## R8. Feedback loop
+- 900 W Live Oak is the gold test house. Her 23 fixes are its acceptance tests. Every change to the pipeline has to keep all of them passing.
+- When she gives feedback: (1) classify it under R1–R7 or add a new rule, (2) add an automatic check that would have caught it, (3) fix the pipeline, not just the house, (4) re-run the gold test.
+- Ask her only about things no source can settle, one question at a time, and each answer becomes a rule.
+
+## From first automatic photo/site run (Dec 7 2026, scored 9/14 of owner facts, ~4 min cold)
+- R9 Vision reads are noisy run to run. Every photo read gets ≥3 votes (different prompts or seeds); keep only majority answers and record agreement as confidence.
+- R10 Side labels from photos must be tied to plan/street geometry (which street the camera faces), never the model's own compass guess.
+- R11 Pale blue-gray read ≠ gray block: ambiguous material calls are resolved by comparing with the brightest/darkest known surfaces in the same photo, never by snapping to the nearest palette name.
+- R12 Tree-on-which-lot and power lines are checked geometrically against the parcel polygon and street edge, not read as text.
+- Schema gap: carport (open sides) needs its own field; added to the to-do.

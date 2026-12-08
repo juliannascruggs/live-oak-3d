@@ -1,0 +1,235 @@
+{
+  "lot": [
+    [
+      35.95,
+      34.59
+    ],
+    [
+      -25.48,
+      -78.14
+    ],
+    [
+      -68.82,
+      -61.63
+    ],
+    [
+      -7.4,
+      51.12
+    ]
+  ],
+  "driveway": [
+    [
+      0.45,
+      59.82
+    ],
+    [
+      5.82,
+      50.23
+    ],
+    [
+      3.28,
+      40.91
+    ]
+  ],
+  "walks": [
+    [
+      [
+        -27.2,
+        -74.23
+      ],
+      [
+        -20.99,
+        -69.72
+      ],
+      [
+        -13.66,
+        -66.9
+      ]
+    ],
+    [
+      [
+        -20.15,
+        2.81
+      ],
+      [
+        -11.96,
+        2.81
+      ],
+      [
+        -11.96,
+        -1.98
+      ]
+    ]
+  ],
+  "neighbors": [
+    {
+      "poly": [
+        [
+          -81.11,
+          -26.26
+        ],
+        [
+          -49.78,
+          -40.93
+        ],
+        [
+          -35.11,
+          4.51
+        ],
+        [
+          -54.58,
+          14.67
+        ],
+        [
+          -49.5,
+          30.47
+        ],
+        [
+          -66.15,
+          37.81
+        ]
+      ],
+      "height": 10,
+      "src": "Esri World Imagery z20 (site_aerial.png; crop (61320790, 110537337))#roof; height is a story-based estimate or 10 ft default"
+    },
+    {
+      "poly": [
+        [
+          10.9,
+          -36.42
+        ],
+        [
+          35.17,
+          -53.91
+        ],
+        [
+          25.29,
+          -68.02
+        ],
+        [
+          0.74,
+          -50.81
+        ]
+      ],
+      "height": 10,
+      "src": "Esri World Imagery z20 (site_aerial.png; crop (61320790, 110537337))#roof; height is a story-based estimate or 10 ft default"
+    }
+  ],
+  "trees": [
+    {
+      "at": [
+        -48.65,
+        -50.24
+      ],
+      "r": 6.77,
+      "h": 13.55,
+      "lot": "own",
+      "src": "Esri World Imagery z20 (site_aerial.png; crop (61320790, 110537337))#canopy; height estimated from canopy diameter"
+    },
+    {
+      "at": [
+        -17.33,
+        -59.56
+      ],
+      "r": 5.93,
+      "h": 11.85,
+      "lot": "own",
+      "src": "Esri World Imagery z20 (site_aerial.png; crop (61320790, 110537337))#canopy; height estimated from canopy diameter"
+    },
+    {
+      "at": [
+        8.64,
+        -30.49
+      ],
+      "r": 5.08,
+      "h": 10.16,
+      "lot": "neighbor",
+      "src": "Esri World Imagery z20 (site_aerial.png; crop (61320790, 110537337))#canopy; height estimated from canopy diameter"
+    },
+    {
+      "at": [
+        -30.03,
+        -4.24
+      ],
+      "r": 8.47,
+      "h": 16.93,
+      "lot": "own",
+      "src": "Esri World Imagery z20 (site_aerial.png; crop (61320790, 110537337))#canopy; height estimated from canopy diameter"
+    },
+    {
+      "at": [
+        -52.6,
+        11.28
+      ],
+      "r": 9.03,
+      "h": 18.06,
+      "lot": "neighbor",
+      "src": "Esri World Imagery z20 (site_aerial.png; crop (61320790, 110537337))#canopy; height estimated from canopy diameter"
+    }
+  ],
+  "poles": [
+    [
+      -19.3,
+      -83.83
+    ]
+  ],
+  "wires": [],
+  "fences": [
+    {
+      "line": [
+        [
+          -56.84,
+          -54.76
+        ],
+        [
+          -20.71,
+          -68.02
+        ],
+        [
+          -12.53,
+          -50.81
+        ]
+      ],
+      "kind": "masonry",
+      "src": "Esri World Imagery z20 (site_aerial.png; crop (61320790, 110537337))#fence"
+    },
+    {
+      "line": [
+        [
+          -61.35,
+          -60.69
+        ],
+        [
+          -11.96,
+          -77.06
+        ]
+      ],
+      "kind": "masonry",
+      "src": "Esri World Imagery z20 (site_aerial.png; crop (61320790, 110537337))#fence"
+    }
+  ],
+  "ground": "gravel_orange",
+  "meta": {
+    "parcel": {
+      "PROP_ID": 834380,
+      "situs_address": "900 W LIVE OAK ST   78704",
+      "legal_desc": "LOT 9 BLK 9 BOULDIN SOUTH EXTENSION"
+    },
+    "origin_lat_lon": [
+      30.246122,
+      -97.761952
+    ],
+    "feet_per_pixel": 0.4231234178633881,
+    "plan_origin_supplied": false,
+    "sources": {
+      "lot": "https://gis.traviscountytx.gov/server1/rest/services/Boundaries_and_Jurisdictions/TCAD_public/MapServer/0/query (PROP_ID=834380)",
+      "driveway": "Esri World Imagery z20 (site_aerial.png; crop (61320790, 110537337))",
+      "walks": "Esri World Imagery z20 (site_aerial.png; crop (61320790, 110537337))",
+      "poles": "Esri World Imagery z20 (site_aerial.png; crop (61320790, 110537337))",
+      "ground": "Esri World Imagery z20 (site_aerial.png; crop (61320790, 110537337))",
+      "wires": "Esri World Imagery z20 (site_aerial.png; crop (61320790, 110537337))"
+    },
+    "vision_cache_hit": true,
+    "seconds": 0.147
+  }
+}

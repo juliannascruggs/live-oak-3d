@@ -1,0 +1,618 @@
+{
+ "sides": {
+  "south": {
+   "floors": {
+    "0": {
+     "zones": [
+      {
+       "material": "cmu_gray",
+       "from": 0.0,
+       "to": 0.25,
+       "src": "photo:mls_img1,mls_img2,mls_img37,mls_img39,mls_img4,mls_img6,site_img1,site_img6"
+      },
+      {
+       "material": "glass",
+       "from": 0.25,
+       "to": 0.4,
+       "src": "photo:mls_img1,mls_img2,mls_img37,mls_img39,mls_img4,mls_img6,site_img1,site_img6"
+      },
+      {
+       "material": "cmu_gray",
+       "from": 0.4,
+       "to": 1.0,
+       "src": "photo:mls_img1,mls_img2,mls_img37,mls_img39,mls_img4,mls_img6,site_img1,site_img6"
+      }
+     ],
+     "openings_seen": 4,
+     "sconces": 1,
+     "sconces_max": 4
+    },
+    "1": {
+     "zones": [
+      {
+       "material": "stucco_white",
+       "from": 0.0,
+       "to": 0.4,
+       "src": "photo:mls_img1,mls_img2,mls_img37,mls_img39,mls_img4,mls_img6,site_img1,site_img6"
+      },
+      {
+       "material": "wood_black",
+       "from": 0.4,
+       "to": 0.45,
+       "src": "photo:mls_img1,mls_img2,mls_img37,mls_img39,mls_img4,mls_img6,site_img1,site_img6"
+      },
+      {
+       "material": "stucco_white",
+       "from": 0.45,
+       "to": 1.0,
+       "src": "photo:mls_img1,mls_img2,mls_img37,mls_img39,mls_img4,mls_img6,site_img1,site_img6"
+      }
+     ],
+     "openings_seen": 4,
+     "sconces": 0,
+     "sconces_max": 0
+    }
+   },
+   "ledges": [
+    {
+     "z": 10.1,
+     "depth": 4.0,
+     "from": 0,
+     "to": 1.0,
+     "votes": 6,
+     "where": "Continuous white horizontal fascia immediately above ground-floor gray block wall, extending rightward across the carport roof.",
+     "src": "photo:mls_img1,photo:mls_img37,photo:mls_img4,photo:mls_img6,photo:site_img1,photo:site_img6"
+    },
+    {
+     "z": 20.5,
+     "depth": 1.41,
+     "from": 0,
+     "to": 1,
+     "votes": 4,
+     "where": "Broad white roof-edge fascia above upper-floor black wood siding.",
+     "src": "photo:mls_img1,photo:mls_img4,photo:mls_img6,photo:site_img6"
+    }
+   ],
+   "projections": [],
+   "upper_overhangs_lower": true,
+   "photos": [
+    "mls_img1",
+    "mls_img2",
+    "mls_img37",
+    "mls_img39",
+    "mls_img4",
+    "mls_img6",
+    "site_img1",
+    "site_img6"
+   ]
+  },
+  "east": {
+   "floors": {
+    "0": {
+     "zones": [
+      {
+       "material": "cmu_gray",
+       "from": 0.0,
+       "to": 1.0,
+       "src": "photo:mls_img1,mls_img2,mls_img3,mls_img39,site_img1,site_img3,site_img4,site_img6"
+      }
+     ],
+     "openings_seen": 3,
+     "sconces": 2,
+     "sconces_max": 5
+    },
+    "1": {
+     "zones": [
+      {
+       "material": "stucco_white",
+       "from": 0.0,
+       "to": 0.35,
+       "src": "photo:mls_img1,mls_img2,mls_img3,mls_img39,site_img1,site_img3,site_img4,site_img6"
+      },
+      {
+       "material": "wood_black",
+       "from": 0.35,
+       "to": 0.9,
+       "src": "photo:mls_img1,mls_img2,mls_img3,mls_img39,site_img1,site_img3,site_img4,site_img6"
+      },
+      {
+       "material": "stucco_white",
+       "from": 0.9,
+       "to": 1.0,
+       "src": "photo:mls_img1,mls_img2,mls_img3,mls_img39,site_img1,site_img3,site_img4,site_img6"
+      }
+     ],
+     "openings_seen": 3,
+     "sconces": 0,
+     "sconces_max": 0
+    }
+   },
+   "ledges": [
+    {
+     "z": 10.0,
+     "depth": 1.56,
+     "from": 0,
+     "to": 1,
+     "votes": 7,
+     "where": "Projecting underside of the large white upper-floor corner mass.",
+     "src": "photo:mls_img1,photo:mls_img2,photo:mls_img3,photo:mls_img39,photo:site_img1,photo:site_img3,photo:site_img4"
+    },
+    {
+     "z": 10.0,
+     "depth": 0.5,
+     "from": 0.75,
+     "to": 1,
+     "votes": 1,
+     "where": "Flat carport roof edge extending beyond the end of the upper-floor volume.",
+     "src": "photo:mls_img1"
+    },
+    {
+     "z": 12.0,
+     "depth": 0.6,
+     "from": 0.491,
+     "to": 0.78,
+     "votes": 1,
+     "where": "Sill ledge at the base of the recessed dark upper wall and window.",
+     "src": "photo:mls_img3"
+    },
+    {
+     "z": 19.5,
+     "depth": 1.38,
+     "from": 0,
+     "to": 1,
+     "votes": 6,
+     "where": "White head band and soffit above the recessed dark upper siding.",
+     "src": "photo:mls_img1,photo:mls_img2,photo:mls_img3,photo:site_img1,photo:site_img3,photo:site_img4"
+    }
+   ],
+   "projections": [
+    {
+     "kind": "fireplace",
+     "from": 0.126,
+     "to": 0.359,
+     "depth": 1.5,
+     "floor": 0,
+     "material": "stucco_white",
+     "votes": 2,
+     "src": "photo:mls_img3,photo:site_img3"
+    }
+   ],
+   "upper_overhangs_lower": true,
+   "photos": [
+    "mls_img1",
+    "mls_img2",
+    "mls_img3",
+    "mls_img39",
+    "site_img1",
+    "site_img3",
+    "site_img4",
+    "site_img6"
+   ]
+  }
+ },
+ "interior": [
+  {
+   "photo": "mls_img17",
+   "room": "living",
+   "hints": [
+    "dark wall on left features an integrated modern fireplace and large wall-mounted display above",
+    "full-height sliding glass doors on right wall looking out onto patio/courtyard"
+   ]
+  },
+  {
+   "photo": "mls_img25",
+   "room": "bath",
+   "hints": [
+    "walk-in shower on left with glass sliding door and pebble tile floor",
+    "toilet centered between shower and vanity",
+    "floating vanity on right with vessel sink and mirror above"
+   ]
+  },
+  {
+   "photo": "mls_img35",
+   "room": "bath",
+   "hints": [
+    "freestanding bathtub in center against tiled back wall",
+    "tall narrow frosted window behind bathtub",
+    "rainfall shower head and shower controls on right wall next to glass enclosure",
+    "penny round tile floor throughout shower and tub area"
+   ]
+  },
+  {
+   "photo": "mls_img30",
+   "room": "bath",
+   "hints": [
+    "bathtub with tiled surround on left wall",
+    "toilet situated between tub and vanity",
+    "vanity with vessel sink and mirror in foreground right",
+    "vertical window on right wall next to mirror"
+   ]
+  },
+  {
+   "photo": "mls_img12",
+   "room": "kitchen",
+   "hints": [
+    "large marble waterfall island in center foreground with dark blue base and 4 brass stools",
+    "sink faucet mounted on island",
+    "cooktop with stainless range hood on left back wall",
+    "narrow horizontal slit window in backsplash wall behind cooktop",
+    "open suspended metal shelves across patterned tile backsplash",
+    "white cabinets along back and right walls",
+    "dining table with emerald green velvet chairs in right foreground"
+   ]
+  },
+  {
+   "photo": "mls_img8",
+   "room": "dining",
+   "hints": [
+    "Open-plan dining and living area, with dining table in the right foreground and living room directly beyond it.",
+    "A dark, full-height projecting fireplace/media wall is on the left side of the living room.",
+    "A television is mounted on the fireplace/media wall, with a horizontal fireplace opening below.",
+    "A tall, narrow window with a full-height white curtain is immediately to the left of the fireplace projection.",
+    "The far wall has a large black-framed, four-panel sliding glass door assembly opening onto an outdoor area.",
+    "An additional tall glazed opening is visible toward the far-right corner, separated from the main sliding door assembly by a narrow wall section and white curtains.",
+    "Living room seating is arranged facing the fireplace/media wall on the left.",
+    "A white partition wall occupies the left foreground and ends before the narrow window beside the fireplace.",
+    "Continuous tan concrete flooring connects the dining and living areas without a visible threshold.",
+    "Flat white ceiling with recessed lighting and a ceiling fan centered over the living area."
+   ]
+  },
+  {
+   "photo": "mls_img22",
+   "room": "den",
+   "hints": [
+    "An open door is visible at the right foreground.",
+    "A tall, narrow black-framed window is on the right wall near the back corner.",
+    "An armchair sits in the back corner beside the window, with a tall mirror on the back wall to its left.",
+    "A freestanding wood cabinet sits along the right wall between the door and the armchair."
+   ]
+  },
+  {
+   "photo": "mls_img23",
+   "room": "bedroom",
+   "hints": [
+    "Large sliding glass door with vertical blinds on the left wall looks out onto a fenced outdoor area.",
+    "Open doorway near the center of the adjoining wall leads directly into a bathroom, with a toilet on the left and a wall-mounted vanity on the right.",
+    "Bed occupies the left foreground beside the glass door; a chair sits to the right of the bathroom doorway, below and to the right of a wall mirror."
+   ]
+  },
+  {
+   "photo": "mls_img10",
+   "room": "dining",
+   "hints": [
+    "dining table with green velvet chairs in foreground",
+    "kitchen island with dark navy base and white marble counter to the right",
+    "kitchen cabinets, stainless refrigerator, microwave and range hood on right wall",
+    "large multi-panel sliding glass doors along left wall opening to patio",
+    "living room area adjacent to dining on left"
+   ]
+  },
+  {
+   "photo": "mls_img28",
+   "room": "bedroom",
+   "hints": [
+    "bed centered against far wall",
+    "tall narrow window on far left wall corner",
+    "vertical window with white shade to right of headboard",
+    "solid wall to the right with framed art"
+   ]
+  },
+  {
+   "photo": "mls_img29",
+   "room": "bedroom",
+   "hints": [
+    "bed placed against far wall",
+    "narrow vertical window with shade to the right of the bed",
+    "wall to the right with artwork and plant in corner"
+   ]
+  },
+  {
+   "photo": "mls_img16",
+   "room": "living",
+   "hints": [
+    "dark accent/fireplace wall on left with TV and modern fireplace",
+    "large floor-to-ceiling sliding glass doors on right wall leading to patio"
+   ]
+  },
+  {
+   "photo": "mls_img15",
+   "room": "kitchen",
+   "hints": [
+    "island with dark blue base and marble countertop in foreground/center",
+    "cooktop and stainless vent hood on back wall centered behind island sink",
+    "narrow horizontal slit window in backsplash wall to right of range hood",
+    "refrigerator and microwave cabinet tower on left wall",
+    "open floating shelves on right side of back wall turning onto right wall",
+    "white shaker base cabinets along right wall"
+   ]
+  },
+  {
+   "photo": "mls_img31",
+   "room": "office",
+   "hints": [
+    "built-in marble-top desk nook along left wall",
+    "office chair and printer on desk",
+    "opening on right leads to lounge area with lounge chair, rug, and arched floor mirror"
+   ]
+  },
+  {
+   "photo": "mls_img11",
+   "room": "kitchen",
+   "hints": [
+    "kitchen island with dark blue base and white marble countertop runs across center-right",
+    "dining table with green velvet chairs in foreground left",
+    "back wall has white cabinets, recessed stainless steel refrigerator, microwave niche, and patterned tile backsplash with stainless range hood on the right",
+    "living space with couch and large window visible to the far left"
+   ]
+  },
+  {
+   "photo": "mls_img33",
+   "room": "bedroom",
+   "hints": [
+    "bed centered against far wall",
+    "large black-frame window on left wall",
+    "narrow black-frame window on right wall above bedside table",
+    "dark wood floor"
+   ]
+  },
+  {
+   "photo": "mls_img24",
+   "room": "bedroom",
+   "hints": [
+    "bed centered against back wall",
+    "nightstands flanking headboard",
+    "doorway to hall/entry on left side of bed wall",
+    "stained concrete floor"
+   ]
+  },
+  {
+   "photo": "mls_img13",
+   "room": "kitchen",
+   "hints": [
+    "large marble waterfall kitchen island in foreground with navy blue base and sink",
+    "cooktop with stainless steel range hood and pot filler on rear tiled wall",
+    "horizontal slit window set low into backsplash behind island/cooktop",
+    "suspended floating black shelves along back and right tiled walls",
+    "white cabinetry along left and far right walls"
+   ]
+  },
+  {
+   "photo": "mls_img18",
+   "room": "living",
+   "hints": [
+    "fireplace and TV mounted on dark accent wall on the left",
+    "large multi-panel black-framed sliding glass doors along the rear wall opening to back patio",
+    "leather sofa on the right facing two armchairs on the left, centered around wood coffee table",
+    "edge of kitchen counter/island visible on far right"
+   ]
+  },
+  {
+   "photo": "mls_img9",
+   "room": "living",
+   "hints": [
+    "large black-framed sliding glass doors on left open to outdoor patio/courtyard",
+    "recessed alcove on rear wall with shelf and artwork",
+    "tall white cabinets on right wall",
+    "polished concrete floor"
+   ]
+  },
+  {
+   "photo": "mls_img20",
+   "room": "living",
+   "hints": [
+    "central fireplace projection on back wall with TV mounted above modern fireplace insert",
+    "narrow vertical windows flanking both sides of the fireplace bump-out",
+    "large multi-panel sliding glass door on the right wall opening to outdoor patio",
+    "dining area adjacent to the left"
+   ]
+  },
+  {
+   "photo": "mls_img27",
+   "room": "den",
+   "hints": [
+    "sofa against back wall flanked by wood end tables",
+    "single vertical window with shade on back wall to left of center",
+    "ceiling/wall-mounted projector centered above sofa",
+    "half-wall partition on right side defining the space",
+    "art frames on left wall",
+    "two bean bag armchairs in foreground"
+   ]
+  },
+  {
+   "photo": "mls_img26",
+   "room": "den",
+   "hints": [
+    "sofa along far right wall",
+    "single window with blind on far wall to the left of sofa",
+    "projector mounted high on wall/ceiling above sofa",
+    "art hanging on left wall",
+    "beanbag lounge seating in foreground on cowhide rug"
+   ]
+  },
+  {
+   "photo": "mls_img21",
+   "room": "powder",
+   "hints": [
+    "floating black vanity with marble top and white vessel sink set against right wall extending into corner",
+    "large wall mirror above vanity",
+    "towel ring on left wall adjacent to vanity"
+   ]
+  },
+  {
+   "photo": "mls_img19",
+   "room": "living",
+   "hints": [
+    "fireplace on left wall with TV above",
+    "large sliding glass door system along back wall opening to patio",
+    "patio with seating area and fence visible outside sliders",
+    "sofa on right facing fireplace on left",
+    "kitchen island or counter visible on far right edge"
+   ]
+  },
+  {
+   "photo": "mls_img32",
+   "room": "bedroom",
+   "hints": [
+    "reading nook with lounge chair and ottoman in room corner",
+    "tall arched mirror leaning against wall on the right reflecting door and hallway"
+   ]
+  },
+  {
+   "photo": "mls_img14",
+   "room": "dining",
+   "hints": [
+    "dining table with green velvet chairs in center foreground",
+    "kitchen island with barstools on far left",
+    "white cabinetry and pantry tower on back wall",
+    "white trellis patterned backsplash behind coffee station on left",
+    "hallway doorway leading to rear room in background right",
+    "exterior glass door visible along right wall"
+   ]
+  },
+  {
+   "photo": "mls_img34",
+   "room": "bath",
+   "hints": [
+    "vanity with vessel sink on right against mirror wall",
+    "walk-in shower visible to the left through doorway"
+   ]
+  },
+  {
+   "photo": "mls_img7",
+   "room": "entry",
+   "hints": [
+    "glass front door on left foreground with smart lock",
+    "hallway extends forward into open living area",
+    "console table along right wall of entry hall",
+    "dark accent wall/column on left side opening into living room",
+    "large floor-to-ceiling glass sliding doors at rear of living room facing backyard/patio"
+   ]
+  }
+ ],
+ "orientation": {
+  "street_front": "south",
+  "streets_seen_from_sides": {
+   "live_oak": [
+    "south"
+   ],
+   "bouldin": [
+    "east",
+    "south"
+   ]
+  },
+  "notes": "TCAD lot 834380: W Live Oak St along the lot short (south) edge, Bouldin Ave along the long east edge. Per-photo side = compass side the visible wall faces.",
+  "per_photo": {
+   "mls_img36": [],
+   "mls_img4": [
+    {
+     "side": "south",
+     "evidence": "Street-facing elevation with driveway entering the open carport at the right end of the house, consistent with access from W Live Oak St and the carport occupying the eastern end.",
+     "street": "live_oak"
+    }
+   ],
+   "mls_img1": [
+    {
+     "side": "south",
+     "evidence": "Short elevation on the left of the house facing W Live Oak St. A neighboring house is visible immediately to the west. The address wall and enclosed patio face this street.",
+     "street": "live_oak"
+    },
+    {
+     "side": "east",
+     "evidence": "Long elevation extending rightward from the white corner mass along Bouldin Ave, with an open carport at the far end. The intersecting street signs mark the southeast lot corner.",
+     "street": "bouldin"
+    }
+   ],
+   "mls_img3": [
+    {
+     "side": "east",
+     "evidence": "The foreground street runs parallel to this facade, with the corner apparently off to the left. From Bouldin Ave looking west, the south edge along W Live Oak St would be to the left.",
+     "street": "bouldin"
+    }
+   ],
+   "mls_img2": [
+    {
+     "side": "south",
+     "evidence": "Faces W Live Oak St, street sign visible at corner",
+     "street": "live_oak"
+    },
+    {
+     "side": "east",
+     "evidence": "Faces Bouldin Ave along eastern property line",
+     "street": "bouldin"
+    }
+   ],
+   "mls_img37": [
+    {
+     "side": "south",
+     "evidence": "house is north of patio, wall with glass sliders faces south toward yard; background fence borders Bouldin Ave to the east with street sign visible",
+     "street": "bouldin"
+    }
+   ],
+   "mls_img39": [
+    {
+     "side": "south",
+     "evidence": "faces south yard towards W Live Oak St, adjacent neighbor to the west",
+     "street": "none"
+    },
+    {
+     "side": "east",
+     "evidence": "faces east towards Bouldin Ave with carport in distance",
+     "street": "bouldin"
+    }
+   ],
+   "mls_img6": [
+    {
+     "side": "south",
+     "evidence": "front entrance, driveway and street in foreground along south boundary (W Live Oak St)",
+     "street": "live_oak"
+    }
+   ],
+   "site_img1": [
+    {
+     "side": "south",
+     "evidence": "faces W Live Oak St visible on corner street sign",
+     "street": "live_oak"
+    },
+    {
+     "side": "east",
+     "evidence": "faces Bouldin Ave along lot east edge, carport at rear right",
+     "street": "bouldin"
+    }
+   ],
+   "site_img3": [
+    {
+     "side": "east",
+     "evidence": "facing Bouldin Ave on the east side of the lot with the intersection of W Live Oak St to the south on the left",
+     "street": "bouldin"
+    }
+   ],
+   "site_img4": [
+    {
+     "side": "east",
+     "evidence": "carport on right side adjacent to northern neighbor's yard; street in foreground is Bouldin Ave along east lot boundary",
+     "street": "bouldin"
+    }
+   ],
+   "site_img6": [
+    {
+     "side": "south",
+     "evidence": "front entry and facade facing W Live Oak St along south edge of property",
+     "street": "live_oak"
+    },
+    {
+     "side": "east",
+     "evidence": "wall facing driveway and Bouldin Ave on east edge under carport",
+     "street": "bouldin"
+    }
+   ]
+  }
+ },
+ "meta": {
+  "photos": 42,
+  "exterior": 12,
+  "interior": 29,
+  "errors": [],
+  "cache_hits": 42,
+  "seconds": 0.0
+ }
+}

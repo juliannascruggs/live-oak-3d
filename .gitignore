@@ -1,0 +1,10 @@
+source/
+photos/
+training/houses/
+pipeline/cache/
+build/
+*.glb
+*.png
+*.jpg
+*.pdf
+node_modules/

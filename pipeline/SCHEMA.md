@@ -1,0 +1,32 @@
+# Shared schema (all units: feet; plan coordinates x east, y north; z up from first-floor finished floor)
+
+## house.json (from parse_plan.py)
+{
+  "source": "...dxf", "units_per_ft": 12,
+  "floors": [ { "level": 0, "z": 0, "ceiling": 10.0, "outline": [[x,y],...],
+     "walls":   [ {"id":"w12","a":[x,y],"b":[x,y],"t":0.42,"exterior":bool,"src":"dxf:5B9,5BA"} ],
+     "openings":[ {"id":"o3","wall":"w12","kind":"door|window|slider|opening","at":ft_from_a,"width":ft,
+                   "hinge":"a|b|null","swing":"in|out|left|right|null","sill":ft|null,"head":ft|null,"src":"..."} ],
+     "stairs":  [ {"id":"s1","poly":[[x,y]..],"run_dir":[dx,dy],"treads":n,"up_to":1,"src":"..."} ],
+     "fixtures":[ {"id":"f1","kind":"toilet|tub|shower|vanity|sink|range|fridge|washer|dryer|fireplace|closet|island|counter|desk|skylight|builtin","poly":[[x,y]..],"rot":deg,"src":"..."} ],
+     "rooms":   [ {"id":"r1","name":"bedroom|bath|powder|kitchen|living|closet|laundry|hall|stair|carport|other","poly":[[x,y]..],"src":"..."} ] } ],
+  "carport": {"poly":[[x,y]..],"z":-2.0,"posts":[[x,y]..],"walls":[...]} | null
+}
+Upper floor coordinates are already aligned onto the ground floor (same origin).
+
+## facades.json (from read_photos.py)
+{ "sides": { "north|south|east|west": { "floors": { "0": {"zones":[{"material":"stucco_white|cmu_gray|wood_black|wood_light|glass|metal_black","from":0..1,"to":0..1,"src":"photo:img6#left"}],
+                                               "openings_seen": n, "sconces": n },
+                                          "1": {...} },
+                            "ledges":[{"z":ft,"depth":ft,"from":0..1,"to":0..1,"src":"..."}],
+                            "projections":[{"kind":"fireplace|bay","from":0..1,"to":0..1,"depth":ft,"floor":0,"material":"..","src":".."}] } },
+  "interior": [ {"photo":"..","room":"kitchen","hints":["island parallel to back counter, ~4ft away", ...]} ],
+  "orientation": {"street_front":"north|...","notes":".."} }
+`from`/`to` are fractions along the side, left→right as seen from outside.
+
+## site.json (from read_site.py)
+{ "lot":[[x,y]..], "driveway":[[x,y]..], "walks":[[[x,y]..]], "neighbors":[{"poly":[[x,y]..],"height":ft,"src":".."}],
+  "trees":[{"at":[x,y],"r":ft,"h":ft,"lot":"own|neighbor","src":".."}], "poles":[[x,y]..], "wires":[[i,j]..], "fences":[{"line":[[x,y]..],"kind":"..","src":".."}],
+  "ground":"gravel_orange|grass|..." }
+
+## Rule: every object has "src". build.js refuses objects without src (R1).
