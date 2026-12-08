@@ -87,8 +87,40 @@ def walls_for(ls, maxd=9.01):
 def to_xy(r, s):
     return (r['u'][0]*s + r['n'][0]*r['o'], r['u'][1]*s + r['n'][1]*r['o'])
 
+def drop_markers(ls, tick=9, tol=1.0):
+    """Overhead beam/marker symbols: a long line whose BOTH ends sit at the midpoint of a short perpendicular
+    tick (wall end caps meet face lines at the cap's END, not its middle), plus its collinear inset twin.
+    They are not wall faces; drop them before pairing."""
+    blk = [l for l in ls if l['c'] == 0]
+    shorts = [l for l in blk if math.dist(l['a'], l['b']) <= tick]
+    def ticked(l, p):
+        ux, uy, _ = frame(l)
+        for t in shorts:
+            if t is l: continue
+            tx, ty, _ = frame(t)
+            if abs(ux * tx + uy * ty) > 0.05: continue
+            mid = ((t['a'][0] + t['b'][0]) / 2, (t['a'][1] + t['b'][1]) / 2)
+            if math.dist(mid, p) <= tol and min(math.dist(t['a'], p), math.dist(t['b'], p)) > 1.5: return t
+        return None
+    drop = set()
+    for l in blk:
+        L = math.dist(l['a'], l['b'])
+        if L < 24: continue
+        ta, tb = ticked(l, l['a']), ticked(l, l['b'])
+        if not (ta and tb): continue
+        drop |= {l['h'], ta['h'], tb['h']}
+        ux, uy, _ = frame(l); nx, ny = -uy, ux
+        s0, s1 = sorted((l['a'][0]*ux + l['a'][1]*uy, l['b'][0]*ux + l['b'][1]*uy)); o = l['a'][0]*nx + l['a'][1]*ny
+        for m in blk:
+            if m is l: continue
+            mx, my, Lm = frame(m)
+            if abs(mx * ux + my * uy) < 0.999 or abs(m['a'][0]*nx + m['a'][1]*ny - o) > 0.5: continue
+            q0, q1 = sorted((m['a'][0]*ux + m['a'][1]*uy, m['b'][0]*ux + m['b'][1]*uy))
+            if q0 >= s0 - 0.5 and q1 <= s1 + 0.5 and Lm >= 0.8 * L: drop.add(m['h'])
+    return [l for l in ls if l['h'] not in drop]
+
 def build_floor(f):
-    ls = [l for l in lines if floor_of(l['a'][0]) == f]
+    ls = drop_markers([l for l in lines if floor_of(l['a'][0]) == f])
     runs = walls_for(ls)
     # bridge gaps between collinear runs (<=72in) as openings -> single wall runs w/ gaps
     wide = [dict(r, _f=f) for r in walls_for(ls, 14.6) if r['t'] > 9.01 and r['hi'] - r['lo'] >= 36]
