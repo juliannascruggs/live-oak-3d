@@ -95,6 +95,7 @@ def segments(page, ppf):
     for d in page.get_drawings():
         w = d.get('width') or 0
         r0 = d['rect']
+        if d.get('dashes') and d['dashes'].strip() not in ('[] 0', ''): continue  # (a) dashed stroke
         if r0.width > 1500 or r0.height > 1100: continue
         hascurve = False
         for it in d['items']:
@@ -112,7 +113,24 @@ def segments(page, ppf):
             n = sum(1 for it in d['items'] if it[0] == 'c')
             if 1 <= n <= 4 and 1.5 * ppf <= max(r0.width, r0.height) <= 4.2 * ppf and min(r0.width, r0.height) > 0.8 * ppf:
                 ARCS.append(r0)
+    H, V = drop_hatch(H, ppf), drop_hatch(V, ppf)
     return H, V, FILLW, ARCS
+
+def drop_hatch(L, ppf):
+    """(a) hatch: >=5 short parallel strokes of near-equal length, tight spacing, aligned starts"""
+    bylen = collections.defaultdict(list)
+    for l in L:
+        if l[2] - l[1] < 2.5 * ppf: bylen[round((l[2] - l[1]) / (0.1 * ppf))].append(l)
+    drop = set()
+    for g in bylen.values():
+        g = sorted(g)
+        for i in range(len(g)):
+            run = [g[i]]
+            for j in range(i + 1, len(g)):
+                if g[j][0] - run[-1][0] > 0.2 * ppf: break
+                if g[j][0] > run[-1][0] and abs(g[j][1] - g[i][1]) < 0.15 * ppf: run.append(g[j])
+            if len(run) >= 5: drop |= set(map(id, run))
+    return [l for l in L if id(l) not in drop]
 
 def pair_walls(lines, ppf, orient):
     """lines (c, lo, hi, w); return merged wall rects [(c, lo, hi, t)] (c is centerline)"""

@@ -288,13 +288,45 @@ def close_gaps(walls, geoms, maxgap):
                 out.append(LineString([p, (p[0] + sgn * ux * (best[0] + 0.05), p[1] + sgn * uy * (best[0] + 0.05))]))
     return out
 
+def gap_doors(f, walls, openings, lo=1.8, hi=4.6):
+    """Doorway = true gap between two collinear wall runs: bridge them into one wall and cut a door opening."""
+    def ax(w):
+        dx, dy = w['b'][0]-w['a'][0], w['b'][1]-w['a'][1]; L = math.hypot(dx, dy); return dx/L, dy/L, L
+    n = 0
+    changed = True
+    while changed:
+        changed = False
+        for A in walls:
+            ux, uy, LA = ax(A)
+            for B in walls:
+                if A is B: continue
+                vx, vy, LB = ax(B)
+                if abs(ux*vy - uy*vx) > 0.02: continue
+                if abs((B['a'][0]-A['a'][0])*(-uy) + (B['a'][1]-A['a'][1])*ux) > 0.08: continue
+                if abs(A['t'] - B['t']) > 0.35: continue
+                if ux*vx + uy*vy < 0: B['a'], B['b'] = B['b'], B['a']
+                sB = (B['a'][0]-A['a'][0])*ux + (B['a'][1]-A['a'][1])*uy
+                gap = sB - LA
+                if not lo <= gap <= hi: continue
+                if any(o for o in openings if o['wall'] == A['id'] and o['at'] + o['width'] > LA - 0.1): continue
+                if any(o for o in openings if o['wall'] == B['id'] and o['at'] < 0.1): continue
+                n += 1
+                for o in openings:
+                    if o['wall'] == B['id']: o['wall'] = A['id']; o['at'] = round(o['at'] + sB, 4)
+                openings.append(dict(id=f'o{f}_g{n}', wall=A['id'], kind='door', at=round(LA, 4), width=round(gap, 4), hinge=None, swing=None, sill=None, head=None,
+                                     src='gap:' + A['id'] + '+' + B['id'], _gap=('ft', A['b'], B['a'])))
+                A['b'] = B['b']; A['src'] += ',' + B['src']
+                walls.remove(B); changed = True; break
+            if changed: break
+    return n
+
 def rooms_for(f, walls, openings, runs, outline):
     geoms = snap_extend(walls)
     geoms += close_gaps(walls, geoms[:len(walls)], GAP_FT)
     # close doorway/window gaps with spans
     for o in openings:
         r1, lo, hi = o['_gap']
-        geoms.append(LineString([tf(to_xy(r1, lo), f), tf(to_xy(r1, hi), f)]))
+        geoms.append(LineString([lo, hi]) if r1 == 'ft' else LineString([tf(to_xy(r1, lo), f), tf(to_xy(r1, hi), f)]))
     th = [w['t'] for w in walls] + [0.4] * (len(geoms) - len(walls))
     bands = [g.buffer(max(t, 0.25) / 2, cap_style=2) for g, t in zip(geoms, th)]
     net = unary_union(bands).buffer(0.12)          # weld corners / tiny gaps
@@ -361,6 +393,7 @@ for fl in floors:
     f = fl['level']
     fl['outline'] = derive_outline(fl['walls'], fl.pop('_wide'))
     mark_exterior(fl['walls'], fl['outline'])
+    print('gap doors', gap_doors(f, fl['walls'], fl['openings']))
     fl['rooms'] = rooms_for(f, fl['walls'], fl['openings'], fl['_runs'], fl['outline'])
     name_rooms(fl, fl['outline'])
     for o in fl['openings']: o.pop('_gap')
