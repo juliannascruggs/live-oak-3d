@@ -127,6 +127,43 @@ def is_poly_arc(d, ppf):
     pts = [its[0][1]] + [it[2] for it in its]; R = (r.width + r.height) / 2
     return any(all(abs(math.dist(p, c) - R) < 0.06 * R for p in pts) for c in ((r.x0, r.y0), (r.x1, r.y0), (r.x0, r.y1), (r.x1, r.y1)))
 
+def tread_runs(H, V, ppf):
+    """stair treads: >=6 parallel equal lines 2.5-5 ft long, aligned ends, spaced 9-12.5 in apart -> [(orient, [(c,lo,hi)..])]"""
+    runs = []
+    for o, L in (('h', H), ('v', V)):
+        g = collections.defaultdict(list)
+        for c, lo, hi, w in L:
+            if 2.5 * ppf <= hi - lo <= 5 * ppf: g[(round(lo / (0.3 * ppf)), round((hi - lo) / (0.3 * ppf)))].append((c, lo, hi))
+        for k, ls in g.items():
+            ls = sorted(set(ls)); ded = []
+            for l in ls:
+                if not ded or l[0] - ded[-1][0] > 0.3 * ppf: ded.append(l)
+            run = [ded[0]] if ded else []
+            for l in ded[1:] + [None]:
+                if l is not None and 0.75 * ppf <= l[0] - run[-1][0] <= 1.05 * ppf: run.append(l); continue
+                if len(run) >= 6: runs.append((o, run))
+                run = [l] if l is not None else []
+    return runs
+
+def tread_lines(H, V, ppf):
+    runs = tread_runs(H, V, ppf); S = {}
+    for o, run in runs:
+        for l in run: S[(o,) + l] = run
+    S['_runs'] = runs
+    return S
+
+def find_stairs(TREAD, ppf, P, pno, level, outline):
+    out = []; seen = []
+    for o, run in TREAD.get('_runs', []):
+        c0, c1 = run[0][0], run[-1][0]; lo = min(x[1] for x in run); hi = max(x[2] for x in run)
+        pts = [P(lo, c0), P(hi, c0), P(hi, c1), P(lo, c1)] if o == 'h' else [P(c0, lo), P(c0, hi), P(c1, hi), P(c1, lo)]
+        g = Polygon(pts)
+        if not g.centroid.within(outline) or any(g.intersection(x).area > 0.5 * g.area for x in seen): continue
+        seen.append(g)
+        out.append(dict(id=f"s{level}_{len(out)}", poly=[[round(x, 3), round(y, 3)] for x, y in pts],
+                        run_dir=[0, 1] if o == 'h' else [1, 0], treads=len(run), up_to=level + 1, src=f"pdf:p{pno + 1}:treads"))
+    return out
+
 def drop_hatch(L, ppf):
     """(a) hatch: >=5 short parallel strokes of near-equal length, tight spacing, aligned starts"""
     bylen = collections.defaultdict(list)
@@ -178,6 +215,8 @@ def wall_rect_poly(w, ppf, orient):
 def parse_sheet(page, pno, ppf, level, fx):
     t0 = time.time()
     H, V, FILLW, ARCS = segments(page, ppf)
+    TREAD = tread_lines(H, V, ppf)  # stair treads are spaced like wall faces; keep them out of wall pairing
+    H = [l for l in H if ('h',) + l[:3] not in TREAD]; V = [l for l in V if ('v',) + l[:3] not in TREAD]
     walls = []  # (orient, c, lo, hi, t, src)
     for o, L in (('h', H), ('v', V)):
         for c, lo, hi, t in pair_walls(L, ppf, o): walls.append([o, c, lo, hi, t, 'pairs'])
@@ -346,7 +385,7 @@ def parse_sheet(page, pno, ppf, level, fx):
                           key_area_sf=ds[0]['area'] if ds else None, poly=[[round(x, 3), round(y, 3)] for x, y in f.exterior.coords[:-1]],
                           src=("inferred:voronoi" if id(f0) in voro else f"pdf:p{pno + 1}:face") + (":label" if ls else "")))
     for i, r in enumerate(rooms): r['id'] = f"r{level}_{i}"
-    stairs = []
+    stairs = find_stairs(TREAD, ppf, P, pno, level, outline)
     return dict(level=level, z=0.0, ceiling=9.0, outline=[[round(x, 3), round(y, 3)] for x, y in outline.exterior.coords[:-1]], walls=W, openings=ops,
                 stairs=stairs, fixtures=[], rooms=rooms, labels=lab, dims_key=dims, _page=pno, _ppf=ppf, _secs=round(time.time() - t0, 1))
 
@@ -357,6 +396,7 @@ def shift_floor(fl, dx, dy):
     for r in fl['rooms']: r['poly'] = [S(p) for p in r['poly']]
     for l in fl['labels']: l['at'] = S(l['at'])
     for d in fl['dims_key']: d['at'] = S(d['at'])
+    for st in fl['stairs']: st['poly'] = [S(p) for p in st['poly']]
 
 def overlay(doc, fl, path, ppf, org):
     page = doc[fl['_page']]
