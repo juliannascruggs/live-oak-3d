@@ -3,7 +3,7 @@
 Run order (all in this dir):
 1. `python3 permits.py` -> candidates.csv. Socrata 3syk-w9eu, work_class=New, permit_class_mapped=Residential, permittype=BP, issue_date 2018-2024, zips 78704/78703/78702/78745. 6,467 rows. Only permit_class `R- 101 Single Family Houses` (2,639) and `R- 103 Two Family Bldgs` (223) are kept for the join (the rest are garages, ADUs, walls). That is 2,622 unique normalized addresses.
 2. `~/.hermes/tools/homesearch/.venv/bin/python listings.py` -> listings_raw.json (homeharvest: sold past 1095 days + for_sale per zip). 7,021 listings.
-3. `python3 match.py` -> matched.csv. Join key = normalized `full_street_line` vs `original_address1`: uppercase, strip punctuation and Unit/Apt, abbreviate street suffixes and directions. Where an address has several permits, the latest is kept. Photos come from `alt_photos` (split on `, http`); it is capped at 40 by realtor.com.
+3. `python3 match.py` -> matched.csv. Join key = normalized `full_street_line` vs `original_address1`: uppercase, strip punctuation and Unit/Apt, abbreviate street suffixes and directions. Where an address has several permits, the latest is kept. Photos come from the `photos` column of matched.csv, separated by `|` (strip the `?w=...` query); it is capped at 40 by realtor.com.
 4. Plans: PR folder -> `n8ck-xkda` by project_name, or BP `masterpermitnum` = PR `folderrsn`. Then run `abc_portal.py "<PR number>" <outdir>` (skill austin-build-connect-lookup), one at a time with a 30 s gap (`runabc.sh`). Photos: replace `-w480_h360_x2.webp` with `-w1280_h960_x2.jpg` in the URL to get full-size jpgs.
 
 ## Counts
