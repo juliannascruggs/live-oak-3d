@@ -109,12 +109,23 @@ def segments(page, ppf):
                         FILLW.append(r); continue
                 for a, b in ((r.tl, r.tr), (r.bl, r.br), (r.tl, r.bl), (r.tr, r.br)): add(a, b, w)
             elif k == 'c': hascurve = True
+        if not hascurve and is_poly_arc(d, ppf): ARCS.append(r0); continue  # door swing drawn as short-line chain
         if hascurve:
             n = sum(1 for it in d['items'] if it[0] == 'c')
             if 1 <= n <= 4 and 1.5 * ppf <= max(r0.width, r0.height) <= 4.2 * ppf and min(r0.width, r0.height) > 0.8 * ppf:
                 ARCS.append(r0)
     H, V = drop_hatch(H, ppf), drop_hatch(V, ppf)
     return H, V, FILLW, ARCS
+
+def is_poly_arc(d, ppf):
+    """door swing flattened to >=6 short lines: square bbox 1.5-4.2 ft, all points on a quarter circle about a bbox corner"""
+    its = d['items']; r = d['rect']
+    if len(its) < 6 or any(it[0] != 'l' for it in its): return False
+    if not (1.5 * ppf <= max(r.width, r.height) <= 4.2 * ppf) or min(r.width, r.height) < 0.8 * ppf: return False
+    if abs(r.width - r.height) > 0.15 * max(r.width, r.height): return False
+    if any(math.dist(it[1], it[2]) > 0.6 * ppf for it in its): return False
+    pts = [its[0][1]] + [it[2] for it in its]; R = (r.width + r.height) / 2
+    return any(all(abs(math.dist(p, c) - R) < 0.06 * R for p in pts) for c in ((r.x0, r.y0), (r.x1, r.y0), (r.x0, r.y1), (r.x1, r.y1)))
 
 def drop_hatch(L, ppf):
     """(a) hatch: >=5 short parallel strokes of near-equal length, tight spacing, aligned starts"""
