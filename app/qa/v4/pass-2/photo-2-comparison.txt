@@ -1,0 +1,7 @@
+| Feature | Visible geometric matches | Concrete mismatches |
+|---|---|---|
+| **Walkway and steps** | Both have a raised, dark walkway running along the front façade, with steps at the driveway end. | The model’s walkway appears taller and bulkier. Its steps project farther outward and are more pronounced than the relatively shallow, compact steps in the owner photo. |
+| **Window left of entry** | Both show a narrow, vertically oriented window to the left of the entrance. | The model window appears narrower and more deeply recessed, with less visible glazing than the actual window. |
+| **Upper roof overhang** | Both capture the flat roofline and white perimeter framing around the dark upper story. | The actual overhang has a thicker, deeper fascia and a more substantial wraparound return on the right. The model has thinner trim and a less pronounced roof projection. |
+| **Lower overhang / carport canopy** | Both have a horizontal canopy extending across the ground-floor façade and projecting rightward over the driveway. | The actual canopy reads as a continuous, substantial white band with a dark, largely flat soffit. The model has stepped fascia sections, thinner layered edges and exposed underside framing within the carport. |
+| **Two requested sconces** | Both modeled sconces are vertical, dark, wall-mounted fixtures positioned near the entrance. | The modeled fixtures appear smaller and are grouped more tightly around the entrance than the corresponding fixtures in the owner photo. Their spacing, mounting height and projection could be refined. |

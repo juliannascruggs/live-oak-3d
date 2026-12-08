@@ -23,3 +23,4 @@ Julianna's own words, kept and added to and never rewritten away. Newest clarifi
 - 2026-12-07 a.m.: Floor Plan Graphics as-built plan is the authority for what was built.
 - 2026-12-07 p.m.: she's not here to fix one model. Build the automatic ~20-minute tool; feedback must train the system.
 - 2026-12-07 evening: self-training at scale, 24/7, on all MLS and AB+C houses; Art Basel 3-photo benchmark; tools for any designer; a purpose-keeper process that re-anchors Ace BEFORE each task; a "Staying on task" topic to develop that.
+- 2026-12-07 ~19:40: "You didn't fix the model at all. WTF" — progress must show up in the actual 3D model she sees. The tool's job is to produce a better model; internal scores without a visibly better model at her link don't count. Every working session ends with the tool-generated model published if it beats the current one.

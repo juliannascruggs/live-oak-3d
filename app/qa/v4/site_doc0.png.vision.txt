@@ -1,0 +1,8 @@
+- **North arrow:** No north arrow or compass rose appears. The arrows shown on the stairs indicate travel between floors, not geographic orientation.
+- **Overall layout:** Two floor plans are shown, each with an elongated, irregular footprint composed primarily of rectangular sections.
+- **Exterior entry:** Exterior door openings are represented using conventional hinged-door swing symbols.
+- **Carport:** No carport, garage, driveway, or designated parking area is explicitly outlined or labeled. Its position cannot be reliably determined from this drawing.
+- **Sliding doors and windows:** Several elongated, parallel-line opening symbols appear along the exterior walls. These indicate glazing or possible sliding assemblies, although the drawing does not clearly distinguish every sliding door from a fixed window.
+- **Exterior geometry:** The footprint includes projecting rectangular sections, recessed wall segments, and predominantly 90-degree corners.
+
+**Limitations:** The drawing is an architectural floor plan rather than a complete site plan. Geographic orientation, exterior approach geometry, parking configuration, and exact window or sliding-door types would require additional documentation.

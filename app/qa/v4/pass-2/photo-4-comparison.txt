@@ -1,0 +1,11 @@
+### Owner Photo (Left) vs. Model (Right)
+
+| Feature | Visible Geometric Match | Concrete Mismatch |
+|---|---|---|
+| **Gray block** | Both show a gray masonry volume adjoining the recessed ground floor beneath the white upper story. | The model’s block face appears broader and more exposed, with a more pronounced masonry joint pattern and a projecting white cap. The photo reads as a narrower, more integrated vertical element. |
+| **Wood band** | Both establish a horizontal wood band beneath the cantilever and above the ground-floor glazing. | The photo shows dark, staggered wood planks with varied lengths and tones. The model uses a lighter, uniform, continuous band with a more pronounced projecting edge. |
+| **Projecting white fireplace** | Both include a projecting white rectangular mass interrupting the ground-floor façade. | The model’s fireplace appears wider, more segmented, and more prominently projected. The visible portion in the photo reads as a simpler white rectangular mass, although the umbrella and landscaping partially obscure it. |
+| **Cantilever** | The primary white upper-story box, recessed ground floor, and long horizontal overhang are broadly consistent. | The model introduces pronounced roof coping, stepped horizontal edges, and projecting trim beneath the upper story. The photo has cleaner, flatter, more monolithic edges. |
+| **Flush sliders** | Both locate large, dark-framed glazed openings beneath the cantilever. | The photo’s sliders read as nearly continuous glazing with relatively slender vertical frames. The model shows heavier framing, stronger apparent recesses, and less distinct sliding-panel divisions, weakening the flush appearance. |
+
+**Overall:** The model captures the principal architectural massing and relative placement of the five features. The most visible discrepancies are the heavier edge detailing, simplified wood band, fireplace articulation, and glazing integration. Exact dimensional differences cannot be confirmed because of the different viewing angles and partial obstructions in the owner photo.

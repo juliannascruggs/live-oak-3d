@@ -1,0 +1,36 @@
+## Checklist 11 — Exterior Materials and Finishes
+
+| Item | Status | Location and comparison |
+|---|---|---|
+| Gray block | **MISMATCH** | **LEFT:** Gray block is visible on the lower-level vertical wall immediately left of the sliding glass doors. **RIGHT:** Gray block extends across the lower front façade, including above and around the sliders, occupying an area that should have the dark wood finish. |
+| White stucco fireplace | **PASS** | **LEFT:** The white stucco fireplace mass is visible immediately right of the lower sliders, partially obscured by the umbrella and landscaping. **RIGHT:** A corresponding white vertical mass is present beneath the second-floor projection, immediately right of the sliders. The visible material and general placement match. |
+| Dark wood band | **MISMATCH** | **LEFT:** A distinct dark horizontal wood band with staggered plank detailing runs directly above the lower sliding glass doors. **RIGHT:** This area is predominantly gray block, with only a thin black horizontal strip beneath the upper floor. The strip does not reproduce the wood band's depth, material or detailing. |
+
+## Checklist 12 — Massing and Glazing
+
+| Item | Status | Location and comparison |
+|---|---|---|
+| Second-floor cantilever | **PASS** | **LEFT:** The white second-floor volume projects over the ground-floor glazed bay. **RIGHT:** The corresponding upper white volume also projects over the lower sliding-door area. The principal cantilever is present, although its underside detailing differs. |
+| Flush lower sliders | **MISMATCH** | **LEFT:** The dark-framed sliding doors sit close to the lower façade plane, directly beneath the dark wood band. **RIGHT:** The glazing appears recessed within a substantial gray block surround. The model does not reproduce the same flush glazing appearance. |
+
+## Owner Clarification — Fence Within the Bay
+
+**MISMATCH**
+
+- The owner explicitly identifies the features behind the bay as **rocks, not fencing**.
+- The horizontal slatted elements visible in the model around the lower bay must not be interpreted as justification for an additional internal fence.
+- The property's actual perimeter fence should remain where supported by the owner photo.
+- **Remove any fence geometry located within the bay itself and represent the owner-identified features as rocks.** The perimeter fence and internal bay must be treated as separate conditions.
+
+## Summary
+
+| Checklist item | Result |
+|---|---|
+| 11 — Gray block | **MISMATCH** |
+| 11 — White stucco fireplace | **PASS** |
+| 11 — Dark wood band | **MISMATCH** |
+| 12 — Second-floor cantilever | **PASS** |
+| 12 — Flush lower sliders | **MISMATCH** |
+| Owner requirement — No fence within bay | **MISMATCH** |
+
+**Priority corrections:** Restrict the gray block to its proper location, restore the dark wood band above the sliders, correct the lower glazing alignment, and eliminate any internal bay fencing in accordance with the owner's explicit instruction.

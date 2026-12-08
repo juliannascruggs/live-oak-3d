@@ -1,0 +1,7 @@
+| Feature | Geometric matches | Concrete mismatches |
+|---|---|---|
+| **Open drive-through** | Both show an open-sided carport with a broad, flat canopy extending from the main building and an unobstructed vehicle entrance. | The model has more pronounced, regularly spaced exposed roof joists. The actual canopy underside appears flatter and more continuous. |
+| **Gray return and small far support** | Both show a substantial gray outer return and a narrower, recessed support visible behind it. Their relative arrangement is broadly correct. | The model’s outer return has oversized panel divisions compared with the finer masonry coursing in the photo. The smaller support appears wider and more prominent in the model. |
+| **Rocks vs. fence** | Both include two narrow gravel insets in the driveway and a chain-link fence visible beyond the right side of the carport. | The photo shows a substantial horizontal timber privacy fence in the background, visible through the carport. The model instead shows a low row of rocks and an open background, omitting that vertical screening element. |
+
+**Overall:** The primary carport geometry is reasonably well matched. The main discrepancies are the canopy underside, support detailing, and background privacy screening—not the openness of the drive-through itself.

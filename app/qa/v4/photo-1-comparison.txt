@@ -1,0 +1,7 @@
+| # | Checklist item | Status | Where and why |
+|---|---|---|---|
+| 1 | Open carport | **PASS** | The street-facing entrance to the covered bay, immediately right of the house, is open in both views. Neither has a door or gate across the driveway entrance. |
+| 2 | No fence within the bay; rocks behind | **MISMATCH** | The live model shows a brown horizontal-slat barrier across the back of the covered bay, with a narrow strip of rocks below it. The owner identifies the feature behind the bay in the photo as rocks and wants no fence within the bay. The chain-link fence farther right is outside the bay and is not the issue. |
+| 3 | Gray short wall, front-to-back | **PASS** | The broad gray element at the outer right edge of the carport reads as a short side wall running into the depth of the bay, not across the driveway. This is a perspective comparison, not a compass bearing. |
+| 4 | Far corner post | **PASS** | A slimmer gray support is visible just left of and visually behind the broad gray wall in both views, at the far outer corner under the roof. |
+| 5 | Stray post removed | **PASS** | No additional freestanding post is visible in the drive-through opening between the house and the outer supports. The slim far-corner post is the retained support, not the stray post. |

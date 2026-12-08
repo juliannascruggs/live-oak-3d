@@ -1,0 +1,27 @@
+## Owner Photo (LEFT) vs Live Model (RIGHT)
+
+| Checklist | Feature | Status | Location and reason |
+|---|---|---|---|
+| **8** | Roof overhang | **MISMATCH** | In the owner photo, the roofline is clean, flat and continuous, with the white upper fascia framing the recessed black wood façade. The model has a more pronounced projecting roof cap and a noticeable height transition between the white stucco and black wood sections. |
+| **8** | Midstory overhang | **MISMATCH** | The owner photo shows a substantial, clean white horizontal band separating the upper and lower stories. The model includes the overhang but introduces an exposed tan/wood-colored soffit, additional trim and stepped edges that do not match the reference. |
+| **10** | Window left of white stucco | **MISMATCH** | On the ground floor, immediately left of the central white stucco pier, the owner photo shows a narrow glazed opening recessed beneath a black canopy. The model has a tall dark opening in approximately this area, but its placement, proportions and relationship to the stucco pier and canopy differ. The opening is not entirely missing, but it is not accurately reproduced. |
+| **10** | Window left of the last door | **NOT VISIBLE** | In the owner photo, the area immediately left of the rightmost visible ground-floor door is substantially obscured by the large spiky plant. The model shows a largely uninterrupted white wall in this area. The requested window cannot be reliably verified from this photograph alone. |
+| **10** | Black canopy | **MISMATCH** | The owner photo shows a thick, box-like black canopy above the narrow ground-floor opening, directly beneath the upper-story overhang. The model has a thin projecting black slab with different thickness, proportions and detailing. |
+| **11** | Upper-story white stucco versus black wood | **PASS** | The primary material arrangement is correct: a large white stucco section on the upper left and dark horizontal wood cladding on the upper right. However, the model's wood appears more uniformly black than the weathered wood in the owner photo. |
+| **11** | Ground-floor material distribution | **MISMATCH** | The owner photo shows a white stucco pier adjoining a muted blue-gray, horizontally panelled façade. The model renders most of this ground-floor elevation as continuous white stucco, losing the material distinction visible in the reference. |
+| **Owner clarification** | Rocks versus fence within the bay | **MISMATCH** | The model shows a thin, sagging fence-like line within the recessed left ground-floor bay. The owner explicitly identifies the feature behind the bay as **rocks, not a fence**, and rejects any fence within the bay. That modeled fence-like element should be removed. |
+
+### Fence clarification
+
+- **Exterior foreground privacy fence:** The dark horizontal-panel fence visible across the left foreground of the owner photo is a genuine fence.
+- **Fence within the recessed bay:** Must not be modeled.
+- **Feature behind the bay:** Must be interpreted as rocks, in accordance with the owner's explicit clarification.
+
+### Overall checklist result
+
+| Checklist | Overall status |
+|---|---|
+| **8 – Roof and midstory overhangs** | **MISMATCH** |
+| **10 – Windows and canopy** | **MISMATCH** |
+| **11 – White stucco versus black wood** | **MISMATCH** — upper-story material arrangement passes, but ground-floor material distribution does not. |
+| **Owner's no-fence-in-bay requirement** | **MISMATCH** |

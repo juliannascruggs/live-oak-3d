@@ -1,0 +1,8 @@
+| Feature | Visible geometric matches | Concrete mismatches |
+|---|---|---|
+| **Overhang above patio window and last door** | Both show a projecting upper-floor volume and horizontal shelter over the ground-floor openings. | The original overhang is thicker, more integrated and visually monolithic. The model introduces thinner, separate projecting canopy strips with different lengths and edge profiles. |
+| **Window left of stucco** | Both include a narrow, vertically oriented window beside the light-colored stucco section, with a dark projecting element above. | The model window appears taller and slimmer, while its canopy extends farther horizontally beyond the window edges. The original canopy is bulkier and more compact. |
+| **Window left of door** | Both show a tall, narrow glazed opening within the ground-floor siding section. | The model glazing appears wider relative to the door. The spacing between the window, door and stucco boundary also differs from the owner photo. |
+| **Stucco versus neutral siding** | Both reproduce the broad geometric division between a light stucco volume and a contrasting recessed siding section. | The original ground-floor siding is muted blue-gray with pronounced rectangular panel joints; the model uses nearly black/brown siding with fine horizontal lines. The original stucco also has visible panel seams, while the model is comparatively plain. |
+
+**Overall:** The model captures the main rectilinear massing, vertical openings and projecting upper-floor geometry. The principal mismatches are the overhang profiles, window proportions and spacing, and siding color and joint pattern.
