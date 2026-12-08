@@ -252,6 +252,18 @@ def parse_sheet(page, pno, ppf, level, fx):
         o, c, lo, hi, t, k = w
         a, b = (P(lo, c), P(hi, c)) if o == 'h' else (P(c, lo), P(c, hi))
         W.append(dict(id=f"w{level}_{i}", a=list(a), b=list(b), t=round(t / ppf, 3), exterior=False, src=f"pdf:p{pno + 1}:{k}"))
+    # door leaf: a short wall-like pair lying wholly inside a door swing's box is the door panel, not a wall
+    leafbox = []
+    for r in ARCS:
+        R_ = max(r.width, r.height) / ppf
+        a0, b0 = P(r.x0, r.y0); a1, b1 = P(r.x1, r.y1)
+        leafbox.append((box(min(a0, a1), min(b0, b1), max(a0, a1), max(b0, b1)).buffer(0.2), R_))
+    def is_leaf(w):
+        L_ = math.dist(w['a'], w['b'])
+        # leaf is hinged at a corner of the swing box and about one radius long
+        return any(bx.contains(Point(w['a'])) and bx.contains(Point(w['b'])) and 0.85 * R_ <= L_ <= 1.1 * R_ and w['t'] <= 0.4
+                   and min(Point(q).distance(Point(c)) for q in (w['a'], w['b']) for c in bx.envelope.exterior.coords) < 0.45 for bx, R_ in leafbox)
+    W = [w for w in W if not is_leaf(w)] or W
     shp = [LineString([w['a'], w['b']]).buffer(w['t'] / 2, cap_style=2) for w in W]
     # extend ends by t/2 for corners
     shp = [LineString([w['a'], w['b']]).buffer(w['t'] / 2, cap_style=3) for w in W]
