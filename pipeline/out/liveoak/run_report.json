@@ -4,22 +4,22 @@
     "parse_plan": {
       "log": "pipeline/out/liveoak/parse_plan.log",
       "exit_code": 0,
-      "seconds": 1.115
+      "seconds": 6.516
     },
     "read_photos": {
       "log": "pipeline/out/liveoak/read_photos.log",
       "exit_code": 0,
-      "seconds": 0.249
+      "seconds": 0.15
     },
     "read_site": {
       "log": "pipeline/out/liveoak/read_site.log",
       "exit_code": 0,
-      "seconds": 0.811
+      "seconds": 0.967
     },
     "validate": {
       "log": "pipeline/out/liveoak/validate.log",
       "exit_code": 1,
-      "seconds": 0.417
+      "seconds": 0.18
     },
     "copy_editor_data": {
       "seconds": 0.001
@@ -27,7 +27,7 @@
     "render": {
       "log": "pipeline/out/liveoak/render.log",
       "exit_code": 0,
-      "seconds": 10.972
+      "seconds": 10.205
     }
   },
   "renders": [
@@ -38,18 +38,18 @@
   ],
   "validator": {
     "total": {
-      "PASS": 14,
+      "PASS": 15,
       "FAIL": 12,
-      "SKIP": 8
+      "SKIP": 7
     },
     "checks": {
       "PASS": 6,
-      "FAIL": 3,
-      "SKIP": 2
+      "FAIL": 4,
+      "SKIP": 1
     },
     "acceptance_counts": {
-      "PASS": 8,
-      "FAIL": 9,
+      "PASS": 9,
+      "FAIL": 8,
       "SKIP": 6
     },
     "acceptance": [
@@ -111,7 +111,7 @@
       {
         "id": 12,
         "status": "FAIL",
-        "detail": "FAIL:overhang 723sf notch 606sf | PASS:1 fireplace projection(s)"
+        "detail": "FAIL:overhang 163sf notch 52sf | PASS:1 fireplace projection(s)"
       },
       {
         "id": 13,
@@ -126,12 +126,12 @@
       {
         "id": 15,
         "status": "FAIL",
-        "detail": "FAIL:no bedroom on floor 0 | FAIL:no bath on floor 0 | FAIL:0 shower in bath | FAIL:0 toilet in bath | FAIL:0 vanity in bath | FAIL:closet on floor 0"
+        "detail": "FAIL:no bedroom on floor 0 | FAIL:no bath on floor 0 | FAIL:0 shower in bath | FAIL:0 toilet in bath | FAIL:0 vanity in bath | PASS:closet on floor 0"
       },
       {
         "id": 16,
         "status": "FAIL",
-        "detail": "FAIL:no closet on floor 0 | FAIL:no powder on floor 0 | FAIL:0 toilet in powder | FAIL:0 sink in powder"
+        "detail": "FAIL:doorless: ['r0_3', 'r0_9'] | FAIL:doorless: ['r0_10'] | PASS:1 toilet in powder | FAIL:0 sink in powder"
       },
       {
         "id": 17,
@@ -145,8 +145,8 @@
       },
       {
         "id": 19,
-        "status": "FAIL",
-        "detail": "FAIL:no bedroom on floor 1 | FAIL:no bath on floor 1"
+        "status": "PASS",
+        "detail": "PASS:1 room(s) have doors | PASS:4 room(s) have doors"
       },
       {
         "id": 20,
@@ -166,10 +166,10 @@
       {
         "id": 23,
         "status": "FAIL",
-        "detail": "FAIL:0 tub in bath | FAIL:0 shower in bath | FAIL:0 toilet in bath | FAIL:0 vanity in bath"
+        "detail": "PASS:1 tub in bath | PASS:2 shower in bath | FAIL:0 toilet in bath | PASS:1 vanity in bath"
       }
     ]
   },
   "status": "validation_failed",
-  "total_seconds": 13.566
+  "total_seconds": 18.02
 }

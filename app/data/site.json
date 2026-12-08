@@ -230,6 +230,6 @@
       "wires": "Esri World Imagery z20 (site_aerial.png; crop (61320790, 110537337))"
     },
     "vision_cache_hit": true,
-    "seconds": 0.147
+    "seconds": 0.134
   }
 }

@@ -1,0 +1,7 @@
+gap doors 0
+gap doors 1
+  fixtures {'builtin': 1, 'vanity': 1, 'sink': 2, 'toilet': 1, 'tub': 1, 'counter': 1} ['19 lines 33x56in)', '10 lines 41x13in)', '106 lines 38x25in)', '76 lines 22x29in)', '191 lines 29x77in)', '78 lines 89x26in)', '134 lines 34x22in)']
+floor 0: walls=47 doors=3 windows=8 other_open=0 stairs=1 rooms=10 named=9
+  fixtures {'vanity': 1, 'shower': 1, 'builtin': 2, 'tub': 2, 'toilet': 3} ['12 lines 30x24in)', '142 lines 60x66in)', '8 lines 55x37in)', '113 lines 25x65in)', '17 lines 66x30in)', '98 lines 22x18in)', '73 lines 22x28in)', '66 lines 28x62in)', '76 lines 28x22in)']
+floor 1: walls=50 doors=9 windows=11 other_open=0 stairs=1 rooms=19 named=16
+runtime 3.56s

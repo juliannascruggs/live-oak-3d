@@ -1,13 +1,13 @@
 validate /Users/julianna/.hermes/projects/live-oak-3d/pipeline/out/liveoak: house=Y facades=Y site=Y
   # STATUS CHECK -- detail
   1 PASS  R1 every object has src -- all sourced
-  2 FAIL  R2 walls no overlap/duplicate -- 103 overlapping: ['L0:w0_4~w0_6', 'L0:w0_4~w0_72', 'L0:w0_6~w0_7', 'L0:w0_7~w0_72', 'L0:w0_15~w0_16', 'L0:w0_20~w0_21']
-  3 FAIL  R2 all rooms reachable from exterior door -- unreachable: ['L0:r0_1(other)', 'L0:r0_5(other)', 'L1:r1_2(other)', 'L1:r1_3(other)', 'L1:r1_4(other)', 'L1:r1_5(other)', 'L1:r1_9(other)', 'L1:r1_10(other)']
-  4 PASS  R2 bedroom/bath/powder/closet/laundry have door -- all have door
+  2 PASS  R2 walls no overlap/duplicate -- none
+  3 FAIL  R2 all rooms reachable from exterior door -- unreachable: ['L0:r0_2(other)', 'L0:r0_3(closet)', 'L0:r0_5(living)', 'L0:r0_6(closet)', 'L0:r0_7(closet)', 'L0:r0_8(hall)', 'L0:r0_9(closet)', 'L0:r0_10(powder)', 'L1:r1_3(hall)', 'L1:r1_13(closet)', 'L1:r1_19(closet)']
+  4 FAIL  R2 bedroom/bath/powder/closet/laundry have door -- no door: ['L0:r0_3(closet)', 'L0:r0_9(closet)', 'L0:r0_10(powder)', 'L1:r1_13(closet)', 'L1:r1_19(closet)']
   5 PASS  R2 stairs not inside bedroom/bath -- ok
-  6 SKIP  R3 bath/powder have toilet -- no fixtures in model
+  6 FAIL  R3 bath/powder have toilet -- no toilet: ['L1:r1_12', 'L1:r1_15', 'L1:r1_16', 'L1:r1_18']
   7 PASS  R4 materials in fixed palette, no blue -- used ['cmu_gray', 'glass', 'stucco_white', 'wood_black']
-  8 FAIL  R5 upper overhang is cantilever not recess -- overhang 723 sf; ground-floor notch under upper 606 sf
+  8 FAIL  R5 upper overhang is cantilever not recess -- overhang 163 sf; ground-floor notch under upper 52 sf
   9 PASS  R5 roof coverage has no holes -- union solid
  10 PASS  R6 site objects sourced (trees/fences/neighbors) -- ok
  11 SKIP  R7 build time <= 20 min -- timing measured by run script, not this file
@@ -22,16 +22,16 @@ validate /Users/julianna/.hermes/projects/live-oak-3d/pipeline/out/liveoak: hous
  20 PASS  ACC# 9 [photos] One or two wall sconces on first floor by entry -- sconces=1
  21 PASS  ACC#10 [photos] Photo 3: overhangs above siding, missing window, window left -- PASS:2 ledges | PASS:openings_seen=4
  22 FAIL  ACC#11 [photos] 2nd floor only white stucco + black wood on N/E/S; no blue a -- PASS:6 zones ok | PASS:absent | FAIL:cmu_gray on west floor 0 | PASS:1 fireplace projection(s)
- 23 FAIL  ACC#12 [build] 2nd floor overhangs 1st (not punched in); only fireplace mas -- FAIL:overhang 723sf notch 606sf | PASS:1 fireplace projection(s)
+ 23 FAIL  ACC#12 [build] 2nd floor overhangs 1st (not punched in); only fireplace mas -- FAIL:overhang 163sf notch 52sf | PASS:1 fireplace projection(s)
  24 SKIP  ACC#13 [build] Kitchen: no random walls in front of cabinets; island matche -- island/cabinet placement needs photo comparison (009,010,012,013)
  25 PASS  ACC#14 [plan] Stairs exist on both floors, never inside a bedroom -- PASS:1 stair(s) | PASS:1 stair(s) | PASS:ok
- 26 FAIL  ACC#15 [plan] Ground-floor bedroom door; bath door; bath has shower, toile -- FAIL:no bedroom on floor 0 | FAIL:no bath on floor 0 | FAIL:0 shower in bath | FAIL:0 toilet in bath | FAIL:0 vanity in bath | FAIL:closet on floor 0
- 27 FAIL  ACC#16 [plan] Coat closet with door under stairs; powder bath with toilet+ -- FAIL:no closet on floor 0 | FAIL:no powder on floor 0 | FAIL:0 toilet in powder | FAIL:0 sink in powder
+ 26 FAIL  ACC#15 [plan] Ground-floor bedroom door; bath door; bath has shower, toile -- FAIL:no bedroom on floor 0 | FAIL:no bath on floor 0 | FAIL:0 shower in bath | FAIL:0 toilet in bath | FAIL:0 vanity in bath | PASS:closet on floor 0
+ 27 FAIL  ACC#16 [plan] Coat closet with door under stairs; powder bath with toilet+ -- FAIL:doorless: ['r0_3', 'r0_9'] | FAIL:doorless: ['r0_10'] | PASS:1 toilet in powder | FAIL:0 sink in powder
  28 FAIL  ACC#17 [plan] Living: fireplace, desk, skylight (windows left of fireplace -- FAIL:0 fireplace | FAIL:0 desk | FAIL:0 skylight
  29 SKIP  ACC#18 [plan] Second living room and bedrooms match FPG exactly -- compare to FPG plan
- 30 FAIL  ACC#19 [plan] Doors into every 2nd-floor bedroom and bathroom -- FAIL:no bedroom on floor 1 | FAIL:no bath on floor 1
+ 30 PASS  ACC#19 [plan] Doors into every 2nd-floor bedroom and bathroom -- PASS:1 room(s) have doors | PASS:4 room(s) have doors
  31 PASS  ACC#20 [plan] No wall in middle of primary bedroom (2nd floor) -- none
  32 FAIL  ACC#21 [plan] Laundry closet on 2nd floor -- FAIL:laundry on floor 1 | FAIL:no laundry on floor 1
  33 FAIL  ACC#22 [plan] Primary bedroom: blocky built-in and desk -- FAIL:0 builtin in bedroom | FAIL:0 desk in bedroom
- 34 FAIL  ACC#23 [plan] Upstairs baths finished: tub, shower, toilet, vanity -- FAIL:0 tub in bath | FAIL:0 shower in bath | FAIL:0 toilet in bath | FAIL:0 vanity in bath
-TOTAL PASS=14 FAIL=12 SKIP=8
+ 34 FAIL  ACC#23 [plan] Upstairs baths finished: tub, shower, toilet, vanity -- PASS:1 tub in bath | PASS:2 shower in bath | FAIL:0 toilet in bath | PASS:1 vanity in bath
+TOTAL PASS=15 FAIL=12 SKIP=7
