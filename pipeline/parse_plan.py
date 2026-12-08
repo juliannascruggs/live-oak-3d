@@ -339,7 +339,7 @@ def name_rooms(fl, outline):
     for r in rooms:
         for k_ in ('_area', '_short', '_long'): r.pop(k_, None)
 
-def derive_outline(walls, close=1.2):
+def derive_outline(walls, close=0.5):
     """True exterior footprint: union of wall bands, morphologically closed, holes filled, rectilinear-simplified."""
     g = unary_union([LineString([w['a'], w['b']]).buffer(w['t'] / 2 + 0.02, cap_style=2) for w in walls])
     g = g.buffer(close, join_style=2).buffer(-close, join_style=2)

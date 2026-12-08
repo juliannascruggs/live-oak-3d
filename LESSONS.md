@@ -49,3 +49,6 @@ Check: the run is timed end to end, and anything over 20 minutes is a failure.
 - R11 Pale blue-gray read ≠ gray block: ambiguous material calls are resolved by comparing with the brightest/darkest known surfaces in the same photo, never by snapping to the nearest palette name.
 - R12 Tree-on-which-lot and power lines are checked geometrically against the parcel polygon and street edge, not read as text.
 - Schema gap: carport (open sides) needs its own field; added to the to-do.
+
+## R13. Ratchet (parser changes)
+Rule: run `pipeline/scoreboard.py` before and after every parse_plan_pdf.py change. Keep the change (git commit) only if mean label_recall does not drop and mean area_err does not rise; otherwise revert. Plans' room labels and dimension text are the answer key. Scores are appended to pipeline/scoreboard.jsonl.

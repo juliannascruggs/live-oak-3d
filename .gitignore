@@ -8,3 +8,4 @@ build/
 *.jpg
 *.pdf
 node_modules/
+site/
