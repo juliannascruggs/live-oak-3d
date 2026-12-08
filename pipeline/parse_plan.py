@@ -302,12 +302,14 @@ def gap_doors(f, walls, openings, lo=1.8, hi=4.6):
                 if A is B: continue
                 vx, vy, LB = ax(B)
                 if abs(ux*vy - uy*vx) > 0.02: continue
-                if abs((B['a'][0]-A['a'][0])*(-uy) + (B['a'][1]-A['a'][1])*ux) > 0.08: continue
+                if abs((B['a'][0]-A['a'][0])*(-uy) + (B['a'][1]-A['a'][1])*ux) > 0.35: continue
                 if abs(A['t'] - B['t']) > 0.35: continue
                 if ux*vx + uy*vy < 0: B['a'], B['b'] = B['b'], B['a']
                 sB = (B['a'][0]-A['a'][0])*ux + (B['a'][1]-A['a'][1])*uy
                 gap = sB - LA
                 if not lo <= gap <= hi: continue
+                span = LineString([(A['a'][0]+ux*LA, A['a'][1]+uy*LA), (A['a'][0]+ux*sB, A['a'][1]+uy*sB)])
+                if any(C is not A and C is not B and span.distance(LineString([C['a'], C['b']])) < 0.3 + C['t']/2 and abs(ax(C)[0]*ux + ax(C)[1]*uy) > 0.98 for C in walls): continue
                 if any(o for o in openings if o['wall'] == A['id'] and o['at'] + o['width'] > LA - 0.1): continue
                 if any(o for o in openings if o['wall'] == B['id'] and o['at'] < 0.1): continue
                 n += 1

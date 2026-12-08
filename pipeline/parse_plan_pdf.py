@@ -240,17 +240,6 @@ def parse_sheet(page, pno, ppf, level, fx):
         k = (l['text'], round(l['at'][0]), round(l['at'][1]))
         if k not in seen: seen.add(k); l2.append(l)
     lab = l2
-    rooms = []
-    for f in sorted(fl_, key=lambda g: -g.area):
-        if f.area < 12: continue
-        f = f.simplify(0.05)
-        ls = [l for l in lab if f.contains(Point(l['at']))]
-        ds = [d for d in dims if f.contains(Point(d['at']))]
-        pri = ['kitchen', 'bedroom', 'bath', 'powder', 'closet', 'laundry', 'living', 'hall', 'stair', 'carport', 'other']
-        nm = sorted((l['name'] for l in ls), key=pri.index)[0] if ls else 'other'
-        rooms.append(dict(name=nm, labels=[l['text'] for l in ls], dims=[d['text'] for d in ds], area_sf=round(f.area, 1),
-                          key_area_sf=ds[0]['area'] if ds else None, poly=[[round(x, 3), round(y, 3)] for x, y in f.exterior.coords[:-1]],
-                          src=f"pdf:p{pno + 1}:face" + (":label" if ls else "")))
     # openings
     ops = []
     def locate(px, py):
@@ -301,6 +290,50 @@ def parse_sheet(page, pno, ppf, level, fx):
                     ops.append(dict(wall=bw[1]['id'], kind='opening', at=round(bw[2], 2), width=round((b[2] - a[3]) / ppf, 2), hinge=None, swing=None, sill=None, head=None,
                                     src=f"pdf:p{pno + 1}:gap"))
     for i, o in enumerate(ops): o['id'] = f"o{level}_{i}"
+    # (d) rooms: polygonize wall faces; barriers = wall rects (ends squared) + door/opening spans; no blob closing
+    bars = []
+    wid = {w['id']: w for w in W}
+    for o in ops:
+        if o['kind'] == 'window': continue
+        w = wid[o['wall']]; ax, ay = w['a']; bx, by = w['b']; L = math.hypot(bx - ax, by - ay) or 1
+        ux, uy = (bx - ax) / L, (by - ay) / L
+        c0 = o['at'] if o['kind'] == 'opening' else o['at']
+        half = o['width'] / 2
+        for cc in ([c0] if o['kind'] == 'opening' else [c0, c0 - half, c0 + half]):
+            bars.append(LineString([(ax + ux * (cc - half), ay + uy * (cc - half)), (ax + ux * (cc + half), ay + uy * (cc + half))]).buffer(w['t'] / 2, cap_style=2))
+    barrier = unary_union(shp + bars).buffer(0.12)
+    faces = Polygon(main.exterior).difference(barrier)
+    fl_ = list(faces.geoms) if hasattr(faces, 'geoms') else [faces]
+    # (e) split polygons holding 2+ labels by Voronoi of label points, clipped to the polygon
+    from shapely.ops import voronoi_diagram
+    from shapely.geometry import MultiPoint
+    split, voro = [], set()
+    for f in fl_:
+        pts = {}
+        for l in lab:
+            if f.contains(Point(l['at'])): pts[tuple(l['at'])] = l
+        if len(pts) >= 2 and f.area > 12:
+            try:
+                vd = voronoi_diagram(MultiPoint(list(pts)), envelope=f.buffer(5))
+                for cell in vd.geoms:
+                    part = cell.intersection(f)
+                    for g in (part.geoms if hasattr(part, 'geoms') else [part]):
+                        if g.geom_type == 'Polygon' and g.area > 4: split.append(g); voro.add(id(g))
+                continue
+            except Exception: pass
+        split.append(f)
+    fl_ = split
+    rooms = []
+    for f in sorted(fl_, key=lambda g: -g.area):
+        if f.area < 12 and id(f) not in voro: continue
+        f0 = f; f = f.simplify(0.05)
+        ls = [l for l in lab if f.contains(Point(l['at']))]
+        ds = [d for d in dims if f.contains(Point(d['at']))]
+        pri = ['kitchen', 'bedroom', 'bath', 'powder', 'closet', 'laundry', 'living', 'hall', 'stair', 'carport', 'other']
+        nm = sorted((l['name'] for l in ls), key=pri.index)[0] if ls else 'other'
+        rooms.append(dict(name=nm, labels=[l['text'] for l in ls], dims=[d['text'] for d in ds], area_sf=round(f.area, 1),
+                          key_area_sf=ds[0]['area'] if ds else None, poly=[[round(x, 3), round(y, 3)] for x, y in f.exterior.coords[:-1]],
+                          src=("inferred:voronoi" if id(f0) in voro else f"pdf:p{pno + 1}:face") + (":label" if ls else "")))
     for i, r in enumerate(rooms): r['id'] = f"r{level}_{i}"
     stairs = []
     return dict(level=level, z=0.0, ceiling=9.0, outline=[[round(x, 3), round(y, 3)] for x, y in outline.exterior.coords[:-1]], walls=W, openings=ops,
