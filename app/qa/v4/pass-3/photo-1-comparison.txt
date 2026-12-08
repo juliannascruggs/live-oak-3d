@@ -1,0 +1,9 @@
+| # | Item | Verdict | Actual (left) vs. live model (right) |
+|---|---|---|---|
+| 1 | Open north edge | ✅ Appears matched | Both show an open carport edge without a continuous enclosing wall. Its north orientation and full depth cannot be verified from this view alone. |
+| 2 | No fence within bay; rocks behind | ✅ Appears matched | The model keeps the bay free of fencing and shows rocks behind it. Per the owner's clarification, the fence-like feature in the actual photo is rocks, not a fence. Exact rock placement and extent cannot be independently verified. |
+| 3 | Gray return | ✅ Generally matched | Both show a substantial gray return at the outer carport edge. Exact depth, dimensions and finish cannot be confirmed. |
+| 4 | Far corner post | ✅ Visually matched | A narrower gray support post is visible behind the larger return in both images. Its precise corner alignment and setback cannot be verified. |
+| 5 | Clear pedestrian route | ⚠️ Appears clear, partially verified | Both show apparently unobstructed access through the bay. The complete pedestrian route, its minimum clear width and any concealed obstructions cannot be assessed from this frontal view. |
+
+**Overall verdict:** The live model appears broadly consistent with all five requirements, incorporating the owner's clarification that the feature behind the carport is rocks rather than fencing. A side or rear view would be needed to confirm the full geometry and pedestrian clearance.

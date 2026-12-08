@@ -8,17 +8,19 @@ const fixed=(color,props={})=>new T.MeshStandardMaterial({color,roughness:.79,..
 const glass=fixed('#a9c1bb',{transparent:true,opacity:.43,depthWrite:false,roughness:.23,metalness:.12});
 const privacyGlass=fixed('#b7c8c5',{roughness:.62});
 const frame=fixed('#25292a'), stone=fixed('#a89c87'), asphalt=fixed('#676b6b'), walkway=fixed('#c5bba9'), water=fixed('#598a8a',{roughness:.19});
-const chalk=fixed('#f2f0ea'), blue=fixed('#759393'), cedar=fixed('#765340'), charcoal=fixed('#292b29');
-const darkGlass=fixed('#242c30',{roughness:.28,metalness:.16}), blueGlass=fixed('#476676',{roughness:.24,metalness:.18});
+const chalk=fixed('#f2f0ea'), grayBlock=fixed('#858582'), cedar=fixed('#765340'), charcoal=fixed('#292b29');
+const darkGlass=fixed('#242c30',{roughness:.28,metalness:.16}), sideGlass=fixed('#626969',{roughness:.24,metalness:.18});
 const timber=fixed('#332e2b'), black=fixed('#151818'), paleGravel=fixed('#b5a990');
 function wallPattern(kind){
  const c=document.createElement('canvas');c.width=256;c.height=128;const ctx=c.getContext('2d');
- ctx.fillStyle=kind==='block'?'#779394':'#39332f';ctx.fillRect(0,0,256,128);
+ ctx.fillStyle=kind==='block'?'#858582':kind==='panel'?'#696966':'#292929';ctx.fillRect(0,0,256,128);
  if(kind==='block'){
-  ctx.fillStyle='#506a6a';for(let y=0;y<128;y+=64){ctx.fillRect(0,y,256,3);for(let x=y?0:64;x<256;x+=128)ctx.fillRect(x,y,3,64);}
- }else{ctx.fillStyle='#1e1c1a';for(let y=0;y<128;y+=16){ctx.fillRect(0,y,256,2);ctx.fillStyle='#504641';ctx.fillRect(0,y+2,256,1);ctx.fillStyle='#1e1c1a';}}
- return fixed('#ffffff',{map:texture(c)});
+  ctx.fillStyle='#646460';for(let y=0;y<128;y+=64){ctx.fillRect(0,y,256,3);for(let x=y?0:64;x<256;x+=128)ctx.fillRect(x,y,3,64);}
+ }else if(kind==='panel'){ctx.fillStyle='#53534f';ctx.fillRect(0,0,256,2);ctx.fillRect(0,0,2,128);}
+ else{ctx.fillStyle='#1e1c1a';for(let y=0;y<128;y+=16){ctx.fillRect(0,y,256,2);ctx.fillStyle='#414141';ctx.fillRect(0,y+2,256,1);ctx.fillStyle='#1e1c1a';}}
+ const mat=fixed('#ffffff',{map:texture(c)});mat.name=kind==='block'?'gray block':kind==='panel'?'neutral exterior panel':'black wood';return mat;
 }
+chalk.name='white stucco';grayBlock.name='gray block';
 function gravel(){
  const c=document.createElement('canvas');c.width=c.height=256;
  const ctx=c.getContext('2d'),r=rng(92);
@@ -28,7 +30,7 @@ function gravel(){
  return fixed('#ffffff',{map:texture(c)});
 }
 const soil=gravel();
-const blockwork=wallPattern('block'), cladding=wallPattern('cladding');
+const blockwork=wallPattern('block'), cladding=wallPattern('cladding'), entryPanel=wallPattern('panel');
 const bark=fixed('#6a513a'), leaves=['#59734d','#688457','#74895b','#849965'].map(c=>fixed(c));
 const texCache=new Map(), meshes=new Map(), originalExterior=new WeakMap();
 export const finishDefaults=Object.fromEntries(Object.entries({floors:'white',counters:'marble',cabinets:'white',exterior:'plaster',interior:'plaster',deck:'oak'}).map(([group,key])=>[group,{key,w:palette[key][1],l:palette[key][2]}]));
@@ -61,7 +63,7 @@ export function applyFinish(group,spec,source){
  const t=texture(source||swatch(spec.key));const mat=fixed('#ffffff',{map:t,metalness:spec.key==='steel'?.57:0,roughness:spec.key==='marble'?.39:.78});
  for(const mesh of meshes.get(group)||[]){
   const original=group==='exterior'&&spec.key==='plaster'?originalExterior.get(mesh):null;
-  setUV(mesh,...(original===cladding||original===blockwork?[32,16]:[spec.w,spec.l]));mesh.material=original??mat;mesh.userData.finish=[spec.w,spec.l];
+  setUV(mesh,...(original===cladding||original===blockwork?[32,16]:original===entryPanel?[68,34]:[spec.w,spec.l]));mesh.material=original??mat;mesh.userData.finish=[spec.w,spec.l];
  }
  return mat;
 }
@@ -113,8 +115,8 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
    opening.userData={openingId:o.id,facade:o.facade};
    const mid=(s+e)/2,w=e-s,hh=head-sill;
    const frosted=o.kind==='frosted';
-   const depth=off-(treatment.glazedBank?.16:0);
-   const tint=frosted?privacyGlass:treatment.sideGlass?blueGlass:darkGlass;
+   const depth=treatment.flushGlazing?-.09:off;
+   const tint=frosted?privacyGlass:(treatment.sideGlass||o.id==='V4-patio-window'||o.id==='V4-entry-window')?sideGlass:darkGlass;
    const visibleGlass=box(opening,'Glazing',w,hh,.075,mid,(head+sill)/2,depth,tint);visibleGlass.castShadow=false;
    // Retain an interior view through the glazing while the exterior reads as reflective dark glass.
    const materialSides=[glass,glass,glass,glass,tint,frosted?privacyGlass:glass];visibleGlass.material=materialSides;
@@ -307,9 +309,21 @@ function buildCarport(root){
  box(car,'Carport header beam',w,1.02,.36,x,crest-1.05,maxZ-.31,timber);
  const pierHeight=bottom-GRADE;
  box(car,'Outer rectangular pier',3.25,pierHeight,1.22,maxX-2.1,GRADE+pierHeight/2,maxZ-.85,blockwork);
- box(car,'Inner narrow support',.52,pierHeight,.63,minX+1.15,GRADE+pierHeight/2,maxZ-1.4,blue);
- box(car,'Carport dark side wall',.39,pierHeight,d-2.18,maxX-.44,GRADE+pierHeight/2,z-.43,charcoal);
- screen(car,[minX+.18,minZ+.37],[maxX-3.55,minZ+.37],7.0,cedar);
+ // +X points N30°E: tilt the short wall 30° toward -Z to run north–south.
+ box(car,'Gray carport wall',3.25,pierHeight,.65,maxX-2.1,GRADE+pierHeight/2,minZ+3.1,grayBlock).rotation.y=Math.PI/6;
+ box(car,'Northwest corner support',.48,pierHeight,.48,maxX-.4,GRADE+pierHeight/2,minZ+.35,grayBlock);
+ const rocks=group(car,'Rock garden behind carport');const random=rng(827);
+ for(let i=0;i<180;i++){const r=.14+random()*.26,m=new T.Mesh(new T.IcosahedronGeometry(r,0),i%2?stone:grayBlock);m.position.set(minX+random()*w,GRADE+r*.45,minZ-.3-random()*3);m.scale.y=.65;rocks.add(m);}
+ // West lot-line fence continues only to the house-side edge of the carport garden.
+ screen(root,[25,-25],[minX-1,-25],5.8,cedar);
+ const path=group(root,'Entry approach');
+ const landingTop=-.15;
+ for(let i=0;i<3;i++){
+  const top=GRADE+(i+1)*(landingTop-GRADE)/4;
+  box(path,'Stepped concrete walk',1.05,top-GRADE,3.6,minX-(i+.5)*1.05,(top+GRADE)/2,1.8,charcoal);
+ }
+ const landingStart=14.5,landingEnd=minX-3.15;
+ box(path,'Entry walkway landing',landingEnd-landingStart,landingTop-GRADE,3.6,(landingEnd+landingStart)/2,(landingTop+GRADE)/2,1.8,charcoal);
  // House return is the FPG x=830 wall; the low utilities face into the bay.
  for(const [zz,h] of [[-12,1.34],[-11.35,1.08],[-10.65,1.46]]){
   const m=new T.Mesh(new T.CylinderGeometry(.15,.15,.17,14),charcoal);m.rotation.z=Math.PI/2;m.position.set(minX+.12,GRADE+h,zz);m.name='Utility fitting on house return';car.add(m);
@@ -317,9 +331,20 @@ function buildCarport(root){
  const {streetZ,apronZ}=layout.driveway;
  poly(car,'Driveway paving',[[minX,maxZ-.02],[maxX,maxZ-.02],[maxX,apronZ+.04],[minX+.3,apronZ+.04],[minX+.06,apronZ-2],[minX-.43,apronZ-3.3],[minX-.58,apronZ-4.65]],GRADE+.035,.14,charcoal).userData.driveSurface='driveway';
  poly(car,'Concrete curb apron',[[minX,apronZ],[maxX,apronZ],[maxX+.65,streetZ+.07],[minX-.65,streetZ+.07]],zz=>GRADE+.04-(zz-apronZ)*.045,.14,walkway).userData.driveSurface='driveway';
- for(const dx of [-5.8,5.8])box(car,'Gravel driveway channel',1.28,.018,apronZ-maxZ+.09,x+dx,GRADE+.051,(apronZ+maxZ)/2,paleGravel).userData.driveSurface='driveway';
+ for(const dx of [-5.8,5.8]){
+  box(car,'Gravel driveway channel',1.28,.018,apronZ-maxZ+.09,x+dx,GRADE+.051,(apronZ+maxZ)/2,grayBlock).userData.driveSurface='driveway';
+  for(let j=0;j<65;j++){
+   const pebble=new T.Mesh(new T.IcosahedronGeometry(.075+random()*.08,0),j%3?grayBlock:stone);
+   pebble.position.set(x+dx+(random()-.5)*1.0,GRADE+.065,maxZ+.2+random()*(apronZ-maxZ-.4));pebble.scale.y=.55;car.add(pebble);
+  }
+ }
  return car;
 }
+// Site photos 2–3 supplement the measured opening schedule on the Bouldin wall.
+export const entryWindows=[
+ {id:'V4-entry-window',facade:'Bouldin',kind:'window',startIn:195,widthIn:27,sillIn:7,headIn:105},
+ {id:'V4-patio-window',facade:'Bouldin',kind:'window',startIn:16,widthIn:34,sillIn:7,headIn:100},
+];
 export function createHouse(root){
  const site=buildSite(root);
  const levels=plan.floors.map((f,i)=>{
@@ -329,22 +354,31 @@ export function createHouse(root){
   // The ordered perimeter keeps each thick masonry run inward of the measured face.
   f.outline.forEach((a,j)=>{
    const b=f.outline[(j+1)%f.outline.length];
-   const dark=i&&[0,1,2,3,4,5,6,7,8].includes(j), masonry=!i&&[0,1,2,3,4,5,8,9,10,11].includes(j);
+   const dark=i&&[2,6,8].includes(j), masonry=!i&&[8,9,10,11].includes(j);
    const treatment=i?{
     reveal:dark?.36:0,split:j===9?'vertical':'horizontal',heights:[2,8].includes(j)?{window:[11,107]}:undefined
-   }:j===11?{reveal:.93,blind:'F1-W11-0',glazedBank:true,heights:{slider:[0,87]}}
+   }:j===11?{flushGlazing:true,glazedBank:true,heights:{slider:[0,87]}}
     :j===4?{heights:{entry:[0,105],stacked:[7,100]}}:j===6?{sideGlass:true,reveal:.38}:{};
-   const facade=wall(g,`Facade ${j+1}`,a,b,y,i?CEILING2-FF2:10,.57,'exterior',f.openings[j]||[],true,dark?cladding:masonry?blockwork:chalk,treatment);
+   const facade=wall(g,`Facade ${j+1}`,a,b,y,i?CEILING2-FF2:10,.57,'exterior',[...(f.openings[j]||[]),...(!i&&j===4?entryWindows:[])],true,dark?cladding:masonry?blockwork:chalk,treatment);
    const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+   if(!i&&j===2){
+    box(facade,'Gray masonry behind fireplace',len,9.85,.04,len/2,4.925,.02,blockwork);
+    box(facade,'Projecting white stucco fireplace',4.1,9.8,.70,2.05,4.9,.36,chalk);
+   }
    if(!i&&j===4){
+    box(facade,'Patio window canopy',4.7,.69,2.4,2.75,9.30,1.0,black);
+    // Neutral panel finish on the entry run, without recoloring the stucco pier.
+    for(const m of facade.children){if(m.userData.surface==='exterior'&&m.position.x>13){m.material=entryPanel;originalExterior.set(m,entryPanel);setUV(m,68,34);}}
+    box(facade,'Entry canopy',26,.40,2.8,34,10.14,1.0,chalk);
     box(facade,'Dark base trim',len,.35,.16,len/2,-.19,.025,black);
-    for(const x of [18.75,24.7,44.3]){
-     box(facade,'Black wall sconce',.38,.82,.26,x,6.47,.17,black);
+    for(const x of [14.0,26.2]){
+     box(facade,'Black wall sconce',.42,.88,.30,x,6.47,.17,black);
      box(facade,'Sconce diffuser',.25,.12,.24,x,6.11,.18,fixed('#d5c4a2'));
     }
    }
    if(!i&&j===11){
-    box(facade,'Dark recess below projecting upper box',len,1.76,.13,len/2,10.17,-.97,black);
+    setUV(box(facade,'Wood siding band below upper stucco',12,3.28,.05,9.75,8.89,.026,cladding),32,16);
+
     box(facade,'Black slider threshold',12,.20,.94,9.75,-.016,-.44,black);
    }
   });
@@ -380,7 +414,8 @@ export function createHouse(root){
  const fascia=group(levels[1],'White perimeter fascia');
  outline.forEach((a,i)=>{
   const b=outline[(i+1)%outline.length];
-  runBox(fascia,'Overhang edge',a,b,11.1,.89,.58,chalk);
+  runBox(fascia,'Overhang edge',a,b,11.1,.89,2.2,chalk);
+  runBox(roof,'Upper projecting soffit',a,b,21.28,.34,2.15,chalk).userData.roofSurface=true;
   box(fascia,'Fascia corner',.60,.89,.60,a[0],11.1,a[1],chalk);
  });
  // Finish the projecting end as a continuous white box, with a charcoal soffit.

@@ -1,0 +1,11 @@
+### 11. Wood Band / Gray Block / White Stucco Fireplace — ⚠️ Partial Match
+- **Wood band:** The actual house has a dark, staggered wood finish beneath the upper cantilever. The model appears predominantly flat black, with a lighter wood strip along the side. Material and pattern need refinement.
+- **Gray block:** Present in both, generally consistent in location and color. Exact block dimensions and joint patterns cannot be confirmed.
+- **White stucco fireplace:** The model incorporates a white stucco volume in the expected area. The actual fireplace is partially obscured by landscaping and the umbrella, preventing confirmation of its full geometry and finish.
+
+### 12. Upper Cantilever and Flush Slider Frames — ⚠️ Partial Match
+- **Upper cantilever:** Generally matches the actual building’s massing and overhang. However, the model has more pronounced projecting horizontal trim than the actual house’s cleaner, planar edges.
+- **Flush slider frames:** The dark-framed glazing is represented, but exact frame alignment, recess depth and flush installation cannot be verified from this viewing angle.
+
+### Owner Clarification — Behind Carport
+The feature resembling a fence behind the carport is **rocks, not a fence**, per the owner. It should be represented as rock landscaping rather than fencing. Its exact arrangement and dimensions are not clearly visible.

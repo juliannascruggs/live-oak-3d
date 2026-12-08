@@ -1,0 +1,8 @@
+| # | Item | Verdict | Actual vs. Live Model |
+|---|---|---|---|
+| 6 | Graded approach | ⚠️ **Partial match** | Actual shows a gently graded driveway approach from the street. The model appears flatter and less defined. Exact slope and elevation cannot be verified from this view. |
+| 7 | Window left of entry | ✅ **Appears matched** | A narrow vertical window is present to the left of the entry in both images. The tree partially obscures the actual entry area, limiting precise comparison. |
+| 8 | Two overhangs | ✅ **Generally matched** | Both the front façade overhang and the extended carport overhang are represented. Exact projection depths, thicknesses and underside details cannot be fully verified. |
+| 9 | Two wall sconces | ✅ **Present** | Two wall sconces are visible in the model. The actual photo shows four apparent wall sconces across the ground-floor façade. The requested pair is represented, but exact placement and fixture design are not fully matched or verifiable. |
+
+**Owner clarification:** The feature behind the carport identified by the owner as rocks should be treated as landscaping, not fencing. Its exact configuration is not clearly discernible from this view.

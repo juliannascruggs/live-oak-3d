@@ -33,6 +33,10 @@ Check: the upper outline minus the lower outline equals the overhang area, and w
 Errors: wrong driveway, carport wall turned the wrong way, missing corner post and walkway, walk grading, tree on the wrong lot, missing neighbor house, missing power lines.
 Rule: take the lot, driveway, walkways, neighbor footprints and trees from the aerial plus the county parcel. Poles and wires come from the photos and the aerial. Trees go on whichever lot the aerial shows them on.
 
+- An open carport edge must be free of wall and fence geometry through the bay; test the structure separately from perimeter fences visible beyond it. Check short return bearings in georeferenced plan coordinates.
+- Verify grade and circulation together: the paved route must reach both the parking slab and the entry threshold without a post blocking it.
+- Treat exterior wall planes as separate from trim: test the sliding frame against the adjacent masonry plane and the upper cantilever against the measured lower outline.
+
 ## R7. Speed: the target is about 20 minutes for a 4,000 sq ft house.
 Error: version 1 took about 2 hours of hand-built, AI-written code for one house.
 Rule: one general pipeline: plan → house.json → a generic 3D builder. The AI is used only for the photo read (R4) and for symbols it can't classify. No custom code per house.

@@ -1,0 +1,5 @@
+- **8 — Two ledges: Partial match.** Both horizontal ledges read in the model, but they project more prominently than in the photo. This view doesn’t establish their exact depth or how they return at the ends.
+- **10 — Windows and canopies: Partial match.** The model shows the patio window and the narrow window left of the door. The patio window is partly screened in the photo, so its full height can’t be verified. The small dark canopy is visible in both; the model’s long light canopy isn’t clearly visible as a separate projection in the photo.
+- **11 — Exterior finishes: Broad match.** The model captures the white stucco, neutral panel grid, and dark inset siding. The photo’s panels read cooler, and the inset siding shows more texture. Exact colors and finishes can’t be confirmed from this view.
+
+**Behind the carport:** Per the owner, the fence-like feature is rocks, not a fence.

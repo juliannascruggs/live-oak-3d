@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {createHouse,plan} from '../model.js';
+import {createHouse,entryWindows,plan} from '../model.js';
 
 export function check(){
  const scene=new T.Group(), {roof,car,site,levels}=createHouse(scene);
@@ -17,12 +17,18 @@ export function check(){
  const openingCounts={};let built=0;
  for(const level of levels)level.traverse(o=>{if(o.userData.openingId){openingCounts[o.userData.facade]=(openingCounts[o.userData.facade]||0)+1;built++;}});
  const expected={};for(const f of plan.floors)for(const list of Object.values(f.openings))for(const o of list)if(o.facade)expected[o.facade]=(expected[o.facade]||0)+1;
+ for(const o of entryWindows)expected[o.facade]=(expected[o.facade]||0)+1;
  const driveSurfaces=[];for(const group of [site,car])group.traverse(o=>{if(o.userData.driveSurface)driveSurfaces.push(o);});
  let drivewayHits=0;
  const zs=Array.from({length:61},(_,i)=>-.25+i*.3);
  for(const z of zs){const m=cast(71,z,driveSurfaces);if(['driveway','street','carport'].includes(m?.userData.driveSurface))drivewayHits++;}
  const first=cast(71,zs[0],driveSurfaces)?.userData.driveSurface,last=cast(71,zs.at(-1),driveSurfaces)?.userData.driveSurface;
- const featureNames=['Black entry step','Exposed carport joist','Carport dark side wall','Chain-link mesh','Masonry mailbox wall','Courtyard string lights','Neighbor tree'];
+ const featureNames=['Black entry step','Exposed carport joist','Gray carport wall','Northwest corner support','Stepped concrete walk','Projecting white stucco fireplace','Upper projecting soffit','Chain-link mesh','Masonry mailbox wall','Courtyard string lights','Neighbor tree'];
  const missing=featureNames.filter(name=>!scene.getObjectByName(name));
- return {photoFeatures:{pass:!missing.length,missing},roof:{pass:floors.every(r=>r.hits===r.samples),floors},openings:{pass:built>0&&Object.keys({...openingCounts,...expected}).every(k=>openingCounts[k]===expected[k]),built,openingCounts,expected},driveway:{pass:drivewayHits===zs.length&&first==='carport'&&last==='street',hits:drivewayHits,samples:zs.length,first,last}};
+ const carMeshes=[];car.traverse(o=>{if(o.isMesh)carMeshes.push(o);});
+ const northOpen=!carMeshes.some(o=>o.name==='Privacy fence panel'||o.name==='Horizontal slat'||(o.geometry.type==='BoxGeometry'&&o.geometry.parameters.height>3&&o.geometry.parameters.depth>8));
+ const upperMaterials=new Set();levels[1].traverse(o=>{if(o.userData.surface==='exterior')upperMaterials.add(o.material);});
+ const materialNames=[...upperMaterials].map(m=>m.name).sort();
+ const blueOpaque=[];scene.traverse(o=>{if(o.userData.surface!=='exterior')return;const {r,g,b}=o.material.color;if(b>r*1.12&&b>g*1.08)blueOpaque.push(o.name);});
+ return {northOpen:{pass:northOpen},upperMaterials:{pass:materialNames.join('|')==='black wood|white stucco',materialNames},noBlueExterior:{pass:!blueOpaque.length,blueOpaque},photoFeatures:{pass:!missing.length,missing},roof:{pass:floors.every(r=>r.hits===r.samples),floors},openings:{pass:built>0&&Object.keys({...openingCounts,...expected}).every(k=>openingCounts[k]===expected[k]),built,openingCounts,expected},driveway:{pass:drivewayHits===zs.length&&first==='carport'&&last==='street',hits:drivewayHits,samples:zs.length,first,last}};
 }
