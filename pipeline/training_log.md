@@ -1,0 +1,2 @@
+# Training log
+- 2026-12-07 19:35 — Day 1 (built by hand-launched workers): 3 training houses. City-plan reader room-label accuracy 58% → 77% (kept: drop dashed/hatch lines, wall-face rooms, split open-plan by labels; reverted: wall-thickness cap, thin-line filter). Live Oak: 15 checks pass (9 of her 23 fixes); outline and door gaps fixed. Biggest gap: rooms not connected through doors on any house. Full Live Oak run 18 s.
