@@ -60,3 +60,4 @@ Rule: run `pipeline/scoreboard.py` before and after every parse_plan_pdf.py chan
 - R14 A single line run that bounds a cabinet/counter outline (fixture box on one side, open floor on the other) is a cabinet face, not a partition; never extrude it to ceiling height. (From owner #13: "random walls in front of the cabinets".)
 - R15 Door jambs drawn as paired short lines (FPG colour 255) across a wall band are doors even when no swing arc exists; every enclosed room must get one (owner #15/#16).
 - R16 Stair flights are bounded by the stair walls on BOTH floors; anything under a flight on the far side is a closet, never part of a bedroom (owner #14).
+- R17 Never present a model as fixed when the vision/plan comparison scores ≤6/10; list what is still wrong first. A guessed layout below that bar is not shown to the owner. Prefer measured capture (LiDAR scan) over plan/photo inference when it's available.
