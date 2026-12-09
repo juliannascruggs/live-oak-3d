@@ -239,6 +239,7 @@ def classify_fixture(w, h, n, ncirc):
         if 16 <= a <= 24 and 18 <= b <= 30: return 'toilet'
         if a >= 34 and b <= 72 and n >= 100: return 'shower'   # 60x36 and larger curved shower pans
         if a <= 30 and 30 < b <= 45: return 'sink'
+        if a <= 32 and 45 < b < 58: return 'vanity'      # counter with curved basin
         if a <= 32 and 80 <= b <= 110: return 'counter'
     if n >= 8 and 30 <= a <= 48 and 30 <= b <= 48: return 'shower'
     if 8 <= n < 30 and 24 <= a <= 40 and 52 <= b <= 76: return 'builtin'
