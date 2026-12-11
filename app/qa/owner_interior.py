@@ -1,0 +1,101 @@
+"""Owner-specific probes on cold editor geometry, in registered scene feet.
+
+Room anchors are a QA interpretation of the FPG cells, not mesh group names.
+Bounds for photo-only furniture are approximate and do not certify photo fidelity.
+"""
+from shapely.geometry import Point, LineString, Polygon, box
+from shapely.ops import unary_union
+from plan_overlay import footprint, TOL
+
+
+def check(source, rows, overlay):
+    results = {}
+
+    def record(key, **checks):
+        results[key] = {'pass': all(checks.values()), 'checks': checks}
+
+    def parts(f, region, y):
+        return unary_union([footprint(r) for r in rows[f] if r['kind']=='wall'
+                            and min(v[1] for v in r['pts']) < y < max(v[1] for v in r['pts'])]).intersection(region)
+
+    def fit(f, name, region):
+        return any(r['name'] == name and region.covers(footprint(r).centroid)
+                   and footprint(r).area > .04 for r in rows[f] if r['kind']=='fixture')
+
+    def doors(f, *keys):
+        return all(overlay['planDoors'][('ground','upper')[f]]['details'].get(k,{}).get('pass',False) for k in keys)
+
+    def wall(f, handles, y):
+        actual = parts(f, box(-10,-25,61,5), y).buffer(TOL)
+        # Window/door gaps are checked separately against their raw jambs.
+        openings = unary_union(list(source.doors(f).values())).buffer(1e-5)
+        return all(LineString(source.line(h,f)).difference(openings).difference(actual).length<=TOL for h in handles)
+
+    ground_bath=box(54.17,-12.25,59.17,-.58)
+    powder=box(29.58,-14.9,32.75,-6.17)
+    coat=box(33.33,-8.58,35.5,-5.67)
+    primary=box(-2.33,-14.92,8.67,3.33)
+    west_bath=box(18.17,-14.92,25.33,-3.58)
+    east_bath=box(54.25,-14.92,59.25,-3.58)
+    laundry=box(22.08,-3,25.75,.75)
+    bounds=box(-5,-24,61,5)
+    y_up=min(y for r in rows[1] if r['kind']=='wall' for _,y,_ in r['pts'])+4
+    # Owner #13 and FPG cabinet frontage 481. Island long axis runs
+    # parallel to the kitchen back run (photos 009–013).
+    record('kitchenFit', noPartition=parts(0,box(25.9,-18.9,27.2,-10),5).area<.01,
+           island=any(r['name']=='Island counter' and box(13.5,-16.5,25,-11.5).covers(p)
+                      and p.bounds[2]-p.bounds[0]>2*(p.bounds[3]-p.bounds[1]) and p.area>20
+                      for r in rows[0] if r['kind']=='fixture' for p in [footprint(r)]),
+           cabinetRun=fit(0,'Back base cabinets',box(13,-22.5,26.6,-19)))
+    stair=[r for r in rows[0] if r['kind']=='tread']
+    start=footprint(stair[0]).centroid if stair else Point()
+    finish=footprint(stair[-1]).centroid if stair else Point()
+    record('stairCirculation', startsRightOfEntry=bool(stair and start.x>source.doors(0)['28A:28C'].centroid.x and start.y<-2),
+           turnsLeft=bool(stair and finish.x<start.x-2),
+           outsideBedrooms=bool(stair and all(footprint(r).intersection(box(43.17,-14.92,53.58,-.58)).area<.001 for r in stair)),
+           sidePartition=wall(0,('4','5'),4), enclosurePartition=wall(0,('97','98','569','56A'),4))
+    record('groundBedroomSuite', doors=doors(0,'280:282'), bedroomToBath=doors(0,'11-bedroom-bath'),
+           **{k:fit(0,n,ground_bath) for k,n in [('shower','Shower pan'),('toilet','Toilet bowl'),('vanity','Vanity'),('closet','Bath closet shelving')]})
+    record('powderAndCoat', doors=doors(0,'2A2:2A4','2AC:2AE'), shelf=fit(0,'Closet shelf',coat),
+           toilet=fit(0,'Toilet bowl',powder), basin=fit(0,'Basin',powder),
+           shortReturn=wall(0,('4C','4D','A3','A4','D0','CF'),4))
+    living=box(-.6,-23,11.6,2)
+    glazing=[footprint(r) for r in rows[0] if r['kind']=='glazing']
+    record('livingFit', fireplace=fit(0,'Low firebox',living), desk=fit(0,'Built-in desk top',living),
+           skylight=any(r['name']=='Skylight glazing' and min(q[1] for q in r['pts'])>8
+                        and any(d['name']=='Built-in desk top' and footprint(r).intersection(footprint(d)).area>2 for d in rows[0]) for r in rows[0]),
+           fireplaceLeftWindow=any(p.distance(LineString(source.line('446',0)))<.26 for p in glazing),
+           distinctLeftOfSliderWindow=any(-.5<p.centroid.x<.6 and -13.0<p.centroid.y<-12.6 for p in glazing))
+    record('upperRoomLayout', partitions=wall(1,('650','651','712','713','658','659','655','656','6AB','6AA'),y_up),
+           openPrimary=parts(1,primary.buffer(-.25),y_up).area<.01,
+           openDen=parts(1,box(26,-14.6,35.2,-7.6),y_up).area<.01)
+    record('upperRoomDoors', bedroomEntries=doors(1,'79E:7A0','A32:A34','primary-bedroom-entry'),
+           bathEntries=doors(1,'9B8:9BA','A46:A48'))
+    record('primaryPartitionsClear', middle=parts(1,primary.buffer(-.25),y_up).area<.01,
+           hall=parts(1,box(-2,-2.85,8.45,1.25),y_up).area<.01)
+    record('laundryFit', door=doors(1,'9C7:9C9'), washer=fit(1,'Washer',laundry), dryer=fit(1,'Dryer',laundry))
+    record('primaryFurniture', builtin=fit(1,'Blocky built-in',primary), desk=fit(1,'Desk top',primary))
+    record('upperBathFit', **{f'{side}{kind}':fit(1,name,region) for side,region,names in [
+        ('west',west_bath,('Freestanding tub','Shower pan','Toilet bowl','Vanity')),
+        ('east',east_bath,('Tub','Shower glass over tub','Toilet bowl','Vanity'))]
+        for kind,name in zip(('Tub','Shower','Toilet','Vanity'),names)})
+    # Flood the actual wall cut with leaves treated as operable. Shrink
+    # usable floor by a 6-inch body radius; narrow accidental cracks do not
+    # count as room connections. This is layout connectivity, not a UI walk test.
+    extra = []
+    for f, start, rooms, cut in [
+        (0,(33,-2),{'bedroom':(47,-5),'ensuite':(56,-8),'powder':(31,-11),'coat':(34.6,-7)},4),
+        (1,(37.5,-6),{'primary':(4,-8),'west bath':(12,-12),'den':(29,-11),
+                      'east bedroom':(47,-8),'east bath':(56,-8),'laundry':(24,-1.5)},y_up),
+    ]:
+        slab=next(r for r in rows[f] if r['kind']=='slab')
+        top=max(p[1] for p in slab['pts'])
+        triangles=[slab['pts'][i:i+3] for i in range(0,len(slab['pts']),3)]
+        floor_shape=unary_union([Polygon([(x,z) for x,_,z in tri]) for tri in triangles
+                                if len(tri)==3 and all(abs(y-top)<1e-5 for _,y,_ in tri)])
+        empty=floor_shape.buffer(-.5).difference(parts(f,bounds,cut).buffer(.5))
+        components=list(empty.geoms) if empty.geom_type=='MultiPolygon' else [empty]
+        accessible=next((s for s in components if s.covers(Point(start))),None)
+        extra += [name for name,xy in rooms.items() if accessible is None or not accessible.covers(Point(xy))]
+    results['roomReachability']={'pass':not extra,'unreachable':extra}
+    return results

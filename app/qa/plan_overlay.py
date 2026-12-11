@@ -103,7 +103,7 @@ CAPTURE = """({bounds, width, height}) => {
      if(!kind)return;
      const attr=o.geometry.attributes.position, v=o.position.clone(), pts=[];
      for(let i=0;i<attr.count;i++) pts.push(v.fromBufferAttribute(attr,i).applyMatrix4(o.matrixWorld).toArray());
-     meshes.push({kind, name:o.name, source:d.src, level:level.position.y, pts});
+     meshes.push({kind, name:o.name, source:d.src, facade:o.parent.userData.facade, level:level.position.y, pts});
    });
    return meshes;
  });

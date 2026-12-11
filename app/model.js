@@ -410,7 +410,9 @@ export function createHouse(root){
  outline.forEach((a,i)=>{
   const b=outline[(i+1)%outline.length];
   if([2,6,8].includes(i))runBox(fascia,'Overhang edge',a,b,11.1,.89,.15,chalk);
-  if([2,6,8].includes(i))runBox(roof,'Upper projecting soffit',a,b,21.28,.34,.57,chalk).userData.roofSurface=true;
+  // Permit east elevation shows a distinct top projection. On the west
+  // returns the upper line is the wall/parapet boundary, not a second lip.
+  if(i===2)runBox(roof,'Upper projecting soffit',a,b,21.28,.34,.57,chalk).userData.roofSurface=true;
  });
  box(levels[0],'Slim canopy over courtyard-side glazing',25,.26,2.48,45.1,8.83,-16.37,charcoal);
  const fireplace=group(levels[0],'Living room fireplace / TV');

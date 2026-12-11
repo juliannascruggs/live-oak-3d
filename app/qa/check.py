@@ -53,6 +53,10 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         owner_exterior = overlay_page.evaluate("import('./qa/owner_exterior.js').then(m => m.check(qaScene.children.find(o=>o.userData.sourceUnits==='feet')))")
         report, source, rows = run_overlay(overlay_page, save=not os.environ.get('QA_NO_WRITE'), with_rows=True)
         overlay = overlay_checks(report)
+        from elevation_checks import check as check_elevation
+        elevation = check_elevation(rows)
+        for key, result in elevation.items():
+            print(f'{key}: {result}', flush=True)
         from owner_interior import check as check_owner_interior
         owner_interior = check_owner_interior(source, rows, overlay)
         for key, result in {**owner_exterior, **owner_interior}.items():
@@ -188,4 +192,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
     # meshes. Missing or manual-only evidence is not a publication pass.
     if '--release' in sys.argv:
         from release_checks import check_owner_corrections
-        check_owner_corrections({**envelope, **interior, **overlay, **owner_exterior, **owner_interior})
+        blockers = []
+        try:
+            check_owner_corrections({**envelope, **interior, **overlay, **owner_exterior, **owner_interior})
+        except SystemExit as exc:
+            blockers.append(str(exc))
+        if failed := [key for key, result in elevation.items() if result.get('pass') is not True]:
+            blockers.append(f'FAIL R23 permit elevation checks: {failed}')
+        if blockers:
+            raise SystemExit('\n'.join(blockers))

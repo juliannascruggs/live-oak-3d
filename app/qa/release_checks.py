@@ -55,10 +55,12 @@ def check_owner_corrections(results):
                for key in PLAN_PREREQUISITES.get(number, ())):
             failed_plan.append(number)
         predicates = EDITOR_CHECKS.get(number)
-        if not predicates:
+        if not predicates or any(key not in results for key in predicates):
             missing.append(number)
-        elif not all(results.get(key, {}).get('pass') is True for key in predicates):
+        if predicates and any(results[key].get('pass') is not True for key in predicates if key in results):
             failed.append(number)
+        status = 'UNCOVERED' if number in missing else 'FAIL' if number in failed or number in failed_plan else 'PASS'
+        print(f'Owner #{number}: {status} — {", ".join(predicates or ())}')
     if missing or failed or failed_plan:
         raise SystemExit(f'FAIL R21 owner acceptance: failed {failed}; failed plan prerequisites {failed_plan}; not fully covered by editor checks {missing}')
     print('PASS R21: every owner correction passed on the editor')
