@@ -34,7 +34,18 @@ export function check(){
  levels[0].traverse(o=>{if(o.userData.stairTread)treads.push(o);if(o.userData.stairLanding)landing=o;});
  const expectedTreads=[...['lower','upper'].flatMap(k=>plan.stair[k].slice(0,-1).map((r,i)=>`fpg:${r.source}/${plan.stair[k][i+1].source}`))];
  const ordered=treads.every((o,i)=>!i||o.position.y>treads[i-1].position.y);
+ // Sample at the middle of each tread, above the nosing, not at its
+ // sides: the two source sheets disagree slightly about flight width.
+ const stairBlockers=[];
+ for(const [i,step] of [...treads,landing].filter(Boolean).entries()){
+  const b=new T.Box3().setFromObject(step), p=b.getCenter(new T.Vector3());
+  const space=new T.Box3(new T.Vector3(p.x-.65,b.max.y+.02,p.z-.1),new T.Vector3(p.x+.65,b.max.y+6.5,p.z+.1));
+  levels[0].traverse(o=>{
+   if(o.userData.wallSolid&&space.intersectsBox(new T.Box3().setFromObject(o)))stairBlockers.push([i,o.name]);
+  });
+ }
  return {
+  stairClearance:{pass:!!landing&&!stairBlockers.length,stairBlockers},
   R19:{pass:leaves>0&&!collisions.length&&!sourceErrors.length,leaves,collisions,sourceErrors},
   R20:{pass:!!slab&&open/total>=.95&&ordered&&!!landing&&JSON.stringify(treads.map(o=>o.userData.src))===JSON.stringify(expectedTreads),coverage:open/total,treads:treads.length,ordered}
  };

@@ -50,7 +50,13 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         overlay_page = browser.new_page()
         overlay_page.goto(url+'?qa')
         overlay_page.locator('[data-ready="true"]').wait_for()
-        overlay = overlay_checks(run_overlay(overlay_page, save=not os.environ.get('QA_NO_WRITE')))
+        owner_exterior = overlay_page.evaluate("import('./qa/owner_exterior.js').then(m => m.check(qaScene.children.find(o=>o.userData.sourceUnits==='feet')))")
+        report, source, rows = run_overlay(overlay_page, save=not os.environ.get('QA_NO_WRITE'), with_rows=True)
+        overlay = overlay_checks(report)
+        from owner_interior import check as check_owner_interior
+        owner_interior = check_owner_interior(source, rows, overlay)
+        for key, result in {**owner_exterior, **owner_interior}.items():
+            print(f'{key}: {result}', flush=True)
         overlay_page.close()
         for key, result in overlay.items():
             print(f'{key}: {result}', flush=True)
@@ -182,4 +188,4 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
     # meshes. Missing or manual-only evidence is not a publication pass.
     if '--release' in sys.argv:
         from release_checks import check_owner_corrections
-        check_owner_corrections({**envelope, **interior, **overlay})
+        check_owner_corrections({**envelope, **interior, **overlay, **owner_exterior, **owner_interior})

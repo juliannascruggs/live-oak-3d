@@ -198,11 +198,17 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
   try{return levels.map(level=>{
    nodes.forEach(n=>n.visible=n===level||n===levels[0]);
    const groundChildren=levels[0].children,shown=groundChildren.map(n=>n.visible);
+   const steps=stair.children,stepVisibility=steps.map(n=>n.visible);
    try{
     if(level!==levels[0])groundChildren.forEach(n=>n.visible=n===stair);
+    else {
+     // Ground DXF shows only the first six cells, ending at the UP arrow.
+     // This is a plan-view cut, not a change to the built stair.
+     steps.forEach((n,i)=>n.visible=i<plan.stair.ground.length-1);
+    }
     renderer.render(scene,top);
     return renderer.domElement.toDataURL();
-   }finally{groundChildren.forEach((n,i)=>n.visible=shown[i]);}
+   }finally{groundChildren.forEach((n,i)=>n.visible=shown[i]);steps.forEach((n,i)=>n.visible=stepVisibility[i]);}
   });}finally{nodes.forEach((n,i)=>n.visible=was[i]);stair.visible=wasStair;renderer.setRenderTarget(target);renderer.setPixelRatio(ratio);renderer.setSize(oldSize.x,oldSize.y,false);}
  };
  window.qaFloor=f=>{floor=f;visibility();};

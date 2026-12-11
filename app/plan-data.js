@@ -227,7 +227,8 @@ export default {
             ]
           ],
           "thickness": 0.41666666666666663,
-          "openings": []
+          "openings": [],
+          "heightFraction": 0.4444444444444444
         },
         {
           "handle": "AE",

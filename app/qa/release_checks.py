@@ -8,6 +8,28 @@ MATRIX = Path(__file__).resolve().parents[2] / 'tests/liveoak_acceptance.json'
 # presence of an object with the right name. Keep the registry explicit.
 EDITOR_CHECKS = {
     1: ('northOpen',),
+    2: ('carportFence',),
+    3: ('carportBearing',),
+    4: ('carportCornerPost',),
+    5: ('entryNoPost',),
+    6: ('gradedRoute',),
+    7: ('windowLeftOfEntry',),
+    8: ('twoFrontLedges',),
+    9: ('entrySconces',),
+    10: ('photo3WindowsCanopies',),
+    11: ('upperMaterials', 'noBlueExterior', 'facadeFinishZones'),
+    12: ('cantileverAndFlush',),
+    13: ('kitchenFit',),
+    14: ('stairCirculation', 'stairClearance'),
+    15: ('groundBedroomSuite',),
+    16: ('powderAndCoat', 'roomReachability'),
+    17: ('livingFit',),
+    18: ('upperRoomLayout',),
+    19: ('upperRoomDoors',),
+    20: ('primaryPartitionsClear',),
+    21: ('laundryFit',),
+    22: ('primaryFurniture', 'primaryFurniturePhoto'),
+    23: ('upperBathFit', 'upperBathPlacement'),
 }
 
 

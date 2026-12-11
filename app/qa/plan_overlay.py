@@ -99,7 +99,7 @@ CAPTURE = """({bounds, width, height}) => {
    level.traverseVisible(o=>{
      if(!o.isMesh)return;
      const d=o.userData;
-     const kind=d.wallSolid?'wall':d.doorLeaf?'door':o.name==='Glazing' && o.parent.userData.openingId?'glazing':d.stairTread?'tread':d.stairLanding?'landing':o.name==='Floor slab'?'slab':null;
+     const kind=d.wallSolid?'wall':d.doorLeaf?'door':o.name==='Glazing' && o.parent.userData.openingId?'glazing':d.stairTread?'tread':d.stairLanding?'landing':o.name==='Floor slab'?'slab':d.src?'fixture':null;
      if(!kind)return;
      const attr=o.geometry.attributes.position, v=o.position.clone(), pts=[];
      for(let i=0;i<attr.count;i++) pts.push(v.fromBufferAttribute(attr,i).applyMatrix4(o.matrixWorld).toArray());
@@ -180,7 +180,7 @@ def measure(source, rows):
     return reports, layers
 
 
-def run(page, save=False):
+def run(page, save=False, with_rows=False):
     import base64
     from io import BytesIO
     source = Source()
@@ -198,7 +198,8 @@ def run(page, save=False):
                 draw.line([((x-bounds[0])*width/(bounds[2]-bounds[0]),
                             (z-bounds[1])*height/(bounds[3]-bounds[1])) for x,z in line.coords],fill='#ee2828',width=2)
             image.save(OUT/f'overlay{i}.png')
-    return {'sourceShiftIn':source.shift, 'floors':reports}
+    report = {'sourceShiftIn':source.shift, 'floors':reports}
+    return (report, source, result['rows']) if with_rows else report
 
 
 def overlay_checks(report):

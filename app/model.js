@@ -385,7 +385,7 @@ export function createHouse(root){
     box(facade,'Black slider threshold',12,.20,.94,9.75,-.016,-.44,black);
    }
   });
-  f.interior.forEach(({handle,ends,thickness,openings})=>wall(g,`Partition ${handle}`,...ends,y,i?CEILING2-FF2:10,thickness,'interior',openings));
+  f.interior.forEach(({handle,ends,thickness,openings,heightFraction})=>wall(g,`Partition ${handle}`,...ends,y,heightFraction!=null?heightFraction*FF2:i?CEILING2-FF2:10,thickness,'interior',openings));
   return g;
  });
  buildInterior(levels,{box,group},{FF2});
