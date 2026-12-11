@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 import ezdxf
-from fpg_geometry import registration, jamb_openings, tread_lines
+from fpg_geometry import registration, jamb_openings, tread_lines, exterior_spans
 
 app = Path(__file__).resolve().parent
 m = ezdxf.readfile(next((app.parent / 'source').glob('*.dxf'))).modelspace()
@@ -55,18 +55,15 @@ def face_outline(spec):
         p[a],p[b] = v,w
         out.append(p)
     return out
-# Each handle spans an opening in FPG; full-length perimeter lines are reference traces,
-# not opaque fills. A pair of handles () can be replaced by explicit photo-inferred jambs.
-# Heights are inches above local finished floor, estimated from p12/p13 and photos.
-# wall, facade, symbol line OR photo offset pair, type, sill, head, photo note
+# Styling/vertical hints only, keyed by the measured symbol. The detector
+# below owns all horizontal dimensions and discovers unlisted symbols too.
+# wall, facade, symbol line, type, sill, head, photo note
 schedule = [
  [(4,'Bouldin','28C','entry',0,96,'001_img4 / 002_img6'),
   (4,'Bouldin','26F','stacked',18,100,'001_img4 / 002_img6'),
   (5,'Carport end','253','frosted',15,93,'002_img6'),
   (6,'Interior lot side','274','slider',0,96,'020_img22 / 022_img23, primary'),
   (6,'Interior lot side','296','slider',0,96,'listing courtyard/hall glazing; operation inferred'),
-  (7,'Courtyard return',(12,30),'window',12,96,'016_img16, inferred jambs'),
-  (7,'Courtyard return',(67,85),'window',12,96,'016_img16, inferred jambs'),
   (8,'Courtyard long wall','402','backsplash',38,53,'011_img15'),
   (11,'Live Oak end','446','window',12,96,'004_img1 / 038_img39'),
   (11,'Live Oak end','473','slider',0,96,'004_img1 / 038_img39'),
@@ -82,25 +79,24 @@ schedule = [
   (8,'Interior lot side','78D','window',22,101,'p12/p13 elevation proportions'),
   (9,'Live Oak end','788','window',42,111,'2013 permit p12 south: glass y481/377, FFL y545')]]
 
-def openings(floor, outline):
+def openings(floor, outline, depths):
+    hints = {(wall,mark):(facade,kind,sill,head,note)
+             for wall,facade,mark,kind,sill,head,note in schedule[floor]}
+    lines = [(e.dxf.handle,e.dxf.color,*(pt(*p,floor) for p in raw(e.dxf.handle)))
+             for e in m.query('LINE')]
     result = {}
-    for wall, facade, source, kind, sill, head, photo in schedule[floor]:
-        a,b = outline[wall], outline[(wall+1)%len(outline)]
-        length = sum((v-u)**2 for u,v in zip(a,b))**.5
-        if isinstance(source,str):
-            def along(p):
-                return round(sum((v-u)*(w-u) for u,v,w in zip(a,b,p))/length*12,4)
-            start,end = sorted(map(along,line(source,floor)))
-        else:
-            start,end = source
-        assert -.001 <= start < end <= length*12+.001, (floor,wall,source,start,end,length)
-        row = dict(id=f'F{floor+1}-W{wall:02d}-{start:g}', facade=facade, startIn=start,
-                   widthIn=round(end-start,4), sillIn=sill, headIn=head, kind=kind,
-                   source=f'FPG LINE {source}' if isinstance(source,str) else 'Photo only; inferred jambs', vertical=photo)
-        result.setdefault(wall,[]).append(row)
-    for rows in result.values():
-        rows.sort(key=lambda r:r['startIn'])
-        assert all(a['startIn']+a['widthIn']<=b['startIn'] for a,b in zip(rows,rows[1:]))
+    for wall,a in enumerate(outline):
+        spans = exterior_spans(a, outline[(wall+1)%len(outline)], depths[wall], lines)
+        for span in spans:
+            mark, inside = span['mark'], span['inside']
+            start = span['startIn']
+            kind = 'door' if span['color']==255 else 'window'
+            facade,kind,sill,head,note = hints.get((wall,mark),
+                (f'Facade {wall+1}',kind,0 if kind=='door' else 24,84,'Unverified default heights'))
+            row = dict(id=f'F{floor+1}-W{wall:02d}-{start:g}', facade=facade, startIn=start,
+                       widthIn=span['widthIn'], sillIn=sill, headIn=head, kind=kind,
+                       source=f'FPG LINE {mark}', planMarks=[mark,inside], vertical=note)
+            result.setdefault(wall,[]).append(row)
     return result
 # Trace the measured wall faces, not the continuous dimension/furniture lines.
 wall_pairs = [
@@ -163,7 +159,7 @@ for i,spec in enumerate(facade_faces):
         w['ends'] = [pt(*v,i) for v in w['ends']]
         w['thickness'] *= scale
         w['openings'] = [o for o in doors if o['wall']==w['handle']]
-    data['floors'].append(dict(outline=outline,facadeDepths=facade_depths,interior=walls,doors=doors,openings=openings(i,outline)))
+    data['floors'].append(dict(outline=outline,facadeDepths=facade_depths,interior=walls,doors=doors,openings=openings(i,outline,facade_depths)))
 
 # Tread cells are outlined twice where two adjacent cells share an edge.
 # The ground drawing shows the exposed bottom of the same full right-hand

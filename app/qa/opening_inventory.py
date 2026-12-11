@@ -42,7 +42,9 @@ def compare(expected, actual):
             a,b = [(o['x']+sign*o['width']/2)/length for sign in (-1,1)]
             matches = [f for f in wanted if max(a,f['span'][0]) < min(b,f['span'][1])]
             if o['fact']:
-                matches = [f for f in matches if f['id']==o['fact']]
+                # R40: the separate DXF audit checks the position. Photo
+                # fractions help identify a sash; they are not its tolerance.
+                matches = [f for f in wanted if f['id']==o['fact']]
             if len(matches)==1 and matches[0]['kind']==o['kind']:
                 seen.append(matches[0]['id'])
                 continue
@@ -52,7 +54,9 @@ def compare(expected, actual):
                 unverified.append(o['id'])
         if seen != [o['id'] for o in wanted]:
             issues.append(f'count/order: photo {len(wanted)} {[o["id"] for o in wanted]}; matched model {len(seen)} {seen}')
-        report[key] = {'status':'FAIL' if issues else 'PASS' if wall['complete'] else 'PARTIAL',
+        status = ('FAIL' if issues else 'PLAN_ONLY' if not wall['photos']
+                  else 'PASS' if wall['complete'] else 'PARTIAL')
+        report[key] = {'status':status,
                        'label':wall['label'],'photo': [o['kind'] for o in wanted],
                        'matched':len(seen), 'model':[o['kind'] for o in found],
                        'issues':issues, 'unverified':unverified,

@@ -54,6 +54,13 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         overlay_page.locator('[data-ready="true"]').wait_for()
         from opening_inventory import check as check_photo_openings
         openings = check_photo_openings(overlay_page)
+        from opening_widths import check as check_widths
+        from plan_overlay import Source, CAPTURE
+        plan_text = (QA.parent/'plan-data.js').read_text().split('export default ',1)[1]
+        width_rows = overlay_page.evaluate(CAPTURE, {'bounds':[-10,-32,79,13], 'width':640, 'height':400})['rows']
+        widths = check_widths(Source(), width_rows, json.loads(plan_text.strip().rstrip(';')), openings)
+        print(f'R40 opening widths: {json.dumps(widths)}', flush=True)
+        assert widths['pass_'], widths
         for key, result in openings.items():
             print(f'R38 {key}: {result}', flush=True)
         assert not any(r['status']=='FAIL' for r in openings.values()), openings
@@ -231,7 +238,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
             blockers.append('FAIL roof edge: unsupported projection on the upper white stucco')
         if failed := [key for key, result in elevation.items() if result.get('pass') is not True]:
             blockers.append(f'FAIL R23 permit elevation checks: {failed}')
-        if partial := [key for key, row in openings.items() if row['status'] != 'PASS']:
+        if partial := [key for key, row in openings.items() if row['status'] not in ('PASS', 'PLAN_ONLY')]:
             blockers.append(f'FAIL R38 incomplete exterior coverage: {partial}')
         if blockers:
             raise SystemExit('\n'.join(blockers))

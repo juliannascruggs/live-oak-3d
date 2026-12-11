@@ -405,6 +405,10 @@ export default {
             "headIn": 96,
             "kind": "entry",
             "source": "FPG LINE 28C",
+            "planMarks": [
+              "28C",
+              "28A"
+            ],
             "vertical": "001_img4 / 002_img6"
           },
           {
@@ -416,6 +420,10 @@ export default {
             "headIn": 100,
             "kind": "stacked",
             "source": "FPG LINE 26F",
+            "planMarks": [
+              "26F",
+              "26D"
+            ],
             "vertical": "001_img4 / 002_img6"
           }
         ],
@@ -429,6 +437,10 @@ export default {
             "headIn": 93,
             "kind": "frosted",
             "source": "FPG LINE 253",
+            "planMarks": [
+              "253",
+              "251"
+            ],
             "vertical": "002_img6"
           }
         ],
@@ -442,6 +454,10 @@ export default {
             "headIn": 96,
             "kind": "slider",
             "source": "FPG LINE 274",
+            "planMarks": [
+              "274",
+              "272"
+            ],
             "vertical": "020_img22 / 022_img23, primary"
           },
           {
@@ -453,31 +469,11 @@ export default {
             "headIn": 96,
             "kind": "slider",
             "source": "FPG LINE 296",
+            "planMarks": [
+              "296",
+              "294"
+            ],
             "vertical": "listing courtyard/hall glazing; operation inferred"
-          }
-        ],
-        "7": [
-          {
-            "id": "F1-W07-12",
-            "facade": "Courtyard return",
-            "startIn": 12,
-            "widthIn": 18,
-            "sillIn": 12,
-            "headIn": 96,
-            "kind": "window",
-            "source": "Photo only; inferred jambs",
-            "vertical": "016_img16, inferred jambs"
-          },
-          {
-            "id": "F1-W07-67",
-            "facade": "Courtyard return",
-            "startIn": 67,
-            "widthIn": 18,
-            "sillIn": 12,
-            "headIn": 96,
-            "kind": "window",
-            "source": "Photo only; inferred jambs",
-            "vertical": "016_img16, inferred jambs"
           }
         ],
         "8": [
@@ -490,6 +486,10 @@ export default {
             "headIn": 53,
             "kind": "backsplash",
             "source": "FPG LINE 402",
+            "planMarks": [
+              "402",
+              "400"
+            ],
             "vertical": "011_img15"
           }
         ],
@@ -503,6 +503,10 @@ export default {
             "headIn": 96,
             "kind": "window",
             "source": "FPG LINE 446",
+            "planMarks": [
+              "446",
+              "444"
+            ],
             "vertical": "004_img1 / 038_img39"
           },
           {
@@ -514,6 +518,10 @@ export default {
             "headIn": 96,
             "kind": "slider",
             "source": "FPG LINE 473",
+            "planMarks": [
+              "473",
+              "471"
+            ],
             "vertical": "004_img1 / 038_img39"
           },
           {
@@ -525,6 +533,10 @@ export default {
             "headIn": 96,
             "kind": "slider",
             "source": "FPG LINE 467",
+            "planMarks": [
+              "467",
+              "465"
+            ],
             "vertical": "004_img1 / 038_img39"
           }
         ]
@@ -1049,6 +1061,10 @@ export default {
             "headIn": 102,
             "kind": "window",
             "source": "FPG LINE 7AA",
+            "planMarks": [
+              "7AA",
+              "7A8"
+            ],
             "vertical": "001_img4 / 002_img6"
           },
           {
@@ -1060,6 +1076,10 @@ export default {
             "headIn": 102,
             "kind": "window",
             "source": "FPG LINE A25",
+            "planMarks": [
+              "A25",
+              "A23"
+            ],
             "vertical": "001_img4 / 002_img6"
           },
           {
@@ -1071,6 +1091,10 @@ export default {
             "headIn": 102,
             "kind": "window",
             "source": "FPG LINE 9D9",
+            "planMarks": [
+              "9D9",
+              "9D7"
+            ],
             "vertical": "001_img4 / 002_img6"
           }
         ],
@@ -1084,6 +1108,10 @@ export default {
             "headIn": 93,
             "kind": "window",
             "source": "FPG LINE A74",
+            "planMarks": [
+              "A74",
+              "A72"
+            ],
             "vertical": "2013 permit p13 north: glass y492/403, FFL y545"
           }
         ],
@@ -1097,6 +1125,10 @@ export default {
             "headIn": 101,
             "kind": "window",
             "source": "FPG LINE A43",
+            "planMarks": [
+              "A43",
+              "A41"
+            ],
             "vertical": "p12/p13 elevation proportions"
           },
           {
@@ -1108,6 +1140,10 @@ export default {
             "headIn": 101,
             "kind": "frosted",
             "source": "FPG LINE A3E",
+            "planMarks": [
+              "A3E",
+              "A3C"
+            ],
             "vertical": "034_img35, room correspondence inferred"
           }
         ],
@@ -1121,6 +1157,10 @@ export default {
             "headIn": 102,
             "kind": "ribbon",
             "source": "FPG LINE A17",
+            "planMarks": [
+              "A17",
+              "A15"
+            ],
             "vertical": "024_img26 / 025_img27"
           }
         ],
@@ -1134,6 +1174,10 @@ export default {
             "headIn": 101,
             "kind": "window",
             "source": "FPG LINE 9E2",
+            "planMarks": [
+              "9E2",
+              "9E0"
+            ],
             "vertical": "p12/p13 elevation proportions"
           },
           {
@@ -1145,6 +1189,10 @@ export default {
             "headIn": 101,
             "kind": "window",
             "source": "FPG LINE 78D",
+            "planMarks": [
+              "78D",
+              "78B"
+            ],
             "vertical": "p12/p13 elevation proportions"
           }
         ],
@@ -1158,6 +1206,10 @@ export default {
             "headIn": 111,
             "kind": "window",
             "source": "FPG LINE 788",
+            "planMarks": [
+              "788",
+              "786"
+            ],
             "vertical": "2013 permit p12 south: glass y481/377, FFL y545"
           }
         ]

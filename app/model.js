@@ -133,13 +133,14 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
   // a blind, opaque continuation of the adjacent gray return, not a sash.
   if(treatment.blind && treatment.blind===o.id){
    solid(cursor,s,0,h);solid(s,e,0,h);cursor=e;
-   const bay=group(g,`Blind bay · ${o.id}`);bay.userData={openingId:o.id,facade:o.facade,blind:true};
+   const bay=group(g,`Blind bay · ${o.id}`);bay.userData={openingId:o.id,facade:o.facade,blind:true,deniedBy:treatment.deniedBy};
    continue;
   }
   solid(cursor,s,0,h);solid(s,e,0,sill);solid(s,e,head,h);cursor=e;
   if(outside){
    const opening=group(g,`${o.kind} · ${o.id}`);
-   opening.userData={openingId:o.id,facade:o.facade,openingKind:openingKind(o.kind),factId:o.factId,src:o.photos?.join('/')??o.source};
+   opening.userData={openingId:o.id,facade:o.facade,openingKind:openingKind(o.kind),factId:o.factId,
+                     planIds:o.planIds??[o.id],src:o.photos?.join('/')??o.source};
    const mid=(s+e)/2,w=e-s,hh=head-sill;
    const frosted=o.kind==='frosted';
    const depth=treatment.flushGlazing||o.kind==='entry'?-.09:off;
@@ -413,7 +414,7 @@ const openingStyles={
 export function facadeOpenings(floor,j){
  const f=plan.floors[floor], a=f.outline[j], b=f.outline[(j+1)%f.outline.length];
  return resolveOpenings(f.openings[j]??[],openingFacts[`${floor+1}:${j+1}`],
-   Math.hypot(b[0]-a[0],b[1]-a[1]),floor?CEILING2-FF2:10,openingStyles);
+   Math.hypot(b[0]-a[0],b[1]-a[1]),openingStyles);
 }
 export function createHouse(root){
  const site=buildSite(root);
@@ -433,7 +434,7 @@ export function createHouse(root){
     split:j===9?'vertical':dark&&j!==6?'stacked':j===6?'vertical':'horizontal',slimFrame:true,flushGlazing:j===2,
     // Keep Live Oak jambs at FPG 788; use the squatter photo read within the permit tolerance.
     heights:j===9?{window:[43,108.5]}:[2,8].includes(j)?{window:[22,94]}:undefined
-   }:j===11?{flushGlazing:true,glazedBank:true,heights:{slider:[0,87]}}
+   }:j===11?{flushGlazing:true,glazedBank:true,blind:'F1-W11-0',deniedBy:['P37','P41'],heights:{slider:[0,87]}}
     :j===4?{heights:{entry:[0,96]},finishBreaks:[5.0,9.85],finishAt:x=>x<9.85?chalk:entryPanel}:{};
    if(!f.facadeDepths[j])return;
    // Photo 4: dark cladding wraps the broad shoulder; keep the narrow gray return.
@@ -452,8 +453,9 @@ export function createHouse(root){
      box(facade,'Sconce diffuser',.25,.12,.24,x,6.11,.18,fixed('#d5c4a2')).userData.src='P42';
     }
    }
-   if(!i&&j===11){
-    const [slider]=openings, mid=(slider.startIn+slider.widthIn/2)/12, width=slider.widthIn/12;
+   const slider=!i&&j===11&&openings.find(o=>o.kind==='slider');
+   if(slider){
+    const mid=(slider.startIn+slider.widthIn/2)/12, width=slider.widthIn/12;
     const band=box(facade,'Wood siding band below upper stucco',width+.5,2.74,.045,mid,8.63,.023,sliderHead);
     band.userData.claddingModuleIn=[32,8];band.userData.src='site_img1.jpg / MLS 038_img39';setUV(band,32,8,true);
 

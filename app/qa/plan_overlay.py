@@ -100,14 +100,18 @@ CAPTURE = """({bounds, width, height}) => {
  const rows=levels.map(level=>{
    const meshes=[];
    level.traverseVisible(o=>{
-     if(!o.isMesh)return;
      const d=o.userData;
-     const kind=d.wallSolid?'wall':d.doorLeaf?'door':o.name==='Glazing' && o.parent.userData.openingId?'glazing':d.stairTread?'tread':d.stairLanding?'landing':o.name==='Floor slab'?'slab':d.src?'fixture':null;
+     if(d.blind && /^Facade [0-9]+$/.test(o.parent.name))
+       meshes.push({kind:'blind',openingId:d.openingId,facadeWall:o.parent.name,deniedBy:d.deniedBy});
+     if(!o.isMesh)return;
+     const kind=d.wallSolid?'wall':d.doorLeaf?'door':o.name==='Glazing' && /^Facade [0-9]+$/.test(o.parent.parent?.name || '')?'glazing':d.stairTread?'tread':d.stairLanding?'landing':o.name==='Floor slab'?'slab':d.src?'fixture':null;
      if(!kind)return;
      const attr=o.geometry.attributes.position, v=o.position.clone(), pts=[];
      for(let i=0;i<attr.count;i++) pts.push(v.fromBufferAttribute(attr,i).applyMatrix4(o.matrixWorld).toArray());
      meshes.push({kind, name:o.name, source:d.src, facade:o.parent.userData.facade,
-                  openingId:o.parent.userData.openingId, wallName:o.parent.name, level:level.position.y, pts});
+                  openingId:o.parent.userData.openingId, planIds:o.parent.userData.planIds,
+                  wallName:o.parent.name, facadeWall:kind==='glazing'?o.parent.parent.name:null,
+                  level:level.position.y, pts});
    });
    return meshes;
  });

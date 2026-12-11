@@ -68,6 +68,63 @@ def jamb_openings(walls, jambs):
     return matches
 
 
+def exterior_spans(a, b, depth, lines, tolerance=.02):
+    """Extract full-wall symbols or paired wall gaps, in facade-local inches.
+
+    Input coordinates are feet; interior is to the right of directed a→b.
+    Colored furniture lines merely near a wall are not an opening symbol.
+    """
+    length = hypot(b[0]-a[0], b[1]-a[1])
+    if not length or not depth:
+        return []
+    ux, uz = ((y-x)/length for x,y in zip(a,b))
+    length, depth = length*12, depth*12
+    def point(p):
+        x,z = p[0]-a[0],p[1]-a[1]
+        return round(12*(x*ux+z*uz), 4), round(12*(x*uz-z*ux), 4)
+    faces = [{}, {}]
+    jambs = {}
+    for handle, color, p, q in lines:
+        (s,n),(t,m) = point(p),point(q)
+        lo,hi = sorted((s,t))
+        if abs(s-t)<=tolerance and abs(min(n,m))<=tolerance and abs(max(n,m)-depth)<=tolerance:
+            jambs.setdefault(s,[]).append((color,handle))
+        if abs(m-n)>tolerance or hi-lo<=tolerance:
+            continue
+        for i, offset in enumerate((0,depth)):
+            if abs((n+m)/2-offset)<=tolerance:
+                faces[i].setdefault(color,[]).append((lo,hi,handle))
+    def near(x,y): return abs(x-y)<=tolerance
+    def jamb(s, colors):
+        return next((h for u,marks in jambs.items() if near(s,u) for color,h in marks if color in colors),None)
+    def valid(lo,hi): return 0<=lo<hi<=length+tolerance
+    def make(lo,hi,outer,inner,color):
+        return dict(startIn=lo,widthIn=round(hi-lo,4),mark=outer,inside=inner,color=color)
+    spans = {}
+    for color in (4,13,255):
+        for lo,hi,outer in faces[0].get(color,[]):
+            if not valid(lo,hi) or not all(jamb(s,{color,0}) for s in (lo,hi)):
+                continue
+            inner = next((h for u,v,h in faces[1].get(color,[]) if near(lo,u) and near(hi,v)),None)
+            if inner:
+                spans[lo,hi] = make(lo,hi,outer,inner,color)
+    def gaps(lines):
+        merged = []
+        for lo,hi,_ in sorted(lines):
+            if merged and lo<=merged[-1][1]+tolerance:
+                merged[-1][1] = max(hi,merged[-1][1])
+            else:
+                merged.append([lo,hi])
+        return [(b,c) for (_,b),(c,_) in zip(merged,merged[1:])]
+    inside_gaps = gaps(faces[1].get(0,[]))
+    for lo,hi in gaps(faces[0].get(0,[])):
+        if (lo,hi) not in spans and valid(lo,hi) and any(near(lo,u) and near(hi,v) for u,v in inside_gaps):
+            first,last = jamb(lo,{0}),jamb(hi,{0})
+            if first and last:
+                spans[lo,hi] = make(lo,hi,first,last,0)
+    return [spans[key] for key in sorted(spans)]
+
+
 def tread_lines(lines, axis):
     """Deduplicate shared cell edges; keep cross-lines, sorted by station."""
     p = 1-axis
