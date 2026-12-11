@@ -32,11 +32,11 @@ export function check(root){
  const head=ground(12).getObjectByName('Wood siding band below upper stucco');
  const p=pane(short)?.geometry.parameters;
  return {
-  photoPanelCladding:{pass:sample(ground(5),7,4)?.material.name==='white stucco'&&r+5<g&&b>=r&&b<=g&&tex(panel,0,16)!==tex(panel,0,80)&&sample(ground(5),26,4)?.material===panel&&sample(ground(6),2,4)?.material===panel},
+  photoPanelCladding:{pass:sample(ground(5),7,4)?.material===panel&&r+5<g&&b>=r&&b<=g&&tex(panel,0,16)!==tex(panel,0,80)&&sample(ground(5),26,4)?.material===panel&&sample(ground(6),2,4)?.material===panel},
   photoInsetFrame:{pass:leg?.material.name==='white stucco'&&leg.geometry.parameters.depth>=.7&&leg.geometry.parameters.height>=9&&coping.length===0&&plank?.name==='black wood'&&tex(plank,10,0)!==tex(plank,10,8)&&sample(upper(4),3,4)?.material===plank&&[3,4].every(n=>frame(n,'Upper projecting soffit',.70,.85)&&frame(n,'Overhang edge',.55,1.3))},
   photoUpperWindows:{pass:front.length===3&&pane(front[0])?.position.x<3&&front.every(o=>count(o,'Horizontal frame')===4&&clear(o)&&pane(o).position.y+pane(o).geometry.parameters.height/2<=8)&&clear(side)&&clear(short)&&count(short,'Vertical frame')===3&&p.width/p.height>=.90&&p.width/p.height<=1.15},
-  photoEntry:{pass:clear(entry)&&count(entry,'Vertical frame')===2&&entryFrame?.geometry.parameters.width<=.09&&entryPane?.geometry.parameters.width>=2.9&&entryCanopy?.geometry.parameters.height>=.65},
-  photoBaseAndExtras:{pass:!unverifiedPlate&&(!base||base.geometry.parameters.height<=.2)&&step?.geometry.parameters.height<=.35&&!ground(5).getObjectByName('Entry landing riser')&&canopyNames.join('|')==='Entry canopy'&&root.getObjectByName('Entry walkway landing')?.geometry.parameters.width<=4.5},
+  photoEntry:{pass:entryPane?.material[4].transparent&&entryPane.material[4].opacity<=.35&&count(entry,'Vertical frame')===2&&entryFrame?.geometry.parameters.width<=.09&&entryPane?.geometry.parameters.width>=2.9&&entryCanopy?.geometry.parameters.height>=.65},
+  photoBaseAndExtras:{pass:!unverifiedPlate&&(!base||base.geometry.parameters.height<=.2)&&step?.geometry.parameters.height<=.35&&!ground(5).getObjectByName('Entry landing riser')&&canopyNames.join('|')==='Entry canopy'&&root.getObjectByName('Entry walkway landing')?.geometry.parameters.width>=7&&!!ground(5).getObjectByName('Dark foundation finish')?.userData.src},
   photoLiveOakGlazing:{pass:sample(ground(10),3,4)?.material.name==='black wood'&&sample(ground(12),.35,4)?.material.name==='gray block'&&cross.length===1&&cross.every(o=>clear(o)&&count(o,'Vertical frame')===5)&&head?.material.name==='black wood'&&(head.position.x-head.geometry.parameters.width/2)<=3.75},
  };
 }

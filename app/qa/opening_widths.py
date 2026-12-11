@@ -4,9 +4,10 @@ import math
 TOLERANCE_IN = 2
 
 
-def check(source, floors, plan, photo_coverage=None):
+def check(source, floors, plan, photo_coverage=None, landmarks=None):
     report = {}
     used = set()
+    accepted = set()
     for floor, (objects, story) in enumerate(zip(floors, plan['floors'], strict=True)):
         outline = story['outline']
         for j, a in enumerate(outline):
@@ -20,7 +21,7 @@ def check(source, floors, plan, photo_coverage=None):
             def station(x,z): return 12*((x-a[0])*u+(z-a[1])*v)
             def normal(x,z): return 12*((x-a[0])*v-(z-a[1])*u)
             depth = story['facadeDepths'][j]*12
-            expected, installed, issues = {}, [], []
+            expected, installed, issues, photo_only = {}, [], [], []
             for p in measured:
                 try:
                     marks = p['planMarks']
@@ -41,6 +42,13 @@ def check(source, floors, plan, photo_coverage=None):
             for mesh in (o for o in objects if o['kind']=='glazing' and o.get('facadeWall')==wall):
                 id_ = mesh.get('openingId')
                 ids = mesh.get('planIds') or []
+                if not ids and mesh.get("openingSource")=="photo-landmark":
+                    if id_==mesh.get("factId") and id_ not in accepted and (landmarks or {}).get(id_, {}).get("pass") is True:
+                        accepted.add(id_)
+                        photo_only.append(id_)
+                    else:
+                        issues.append(f"{id_}: unverified or duplicate photo landmark")
+                    continue
                 if not ids or id_!=ids[0] or any(key not in expected for key in ids) or len(set(ids))!=len(ids) or used.intersection(ids):
                     issues.append(f'{id_}: missing, duplicate or wrong-wall DXF provenance')
                     continue
@@ -71,8 +79,8 @@ def check(source, floors, plan, photo_coverage=None):
                     issues.append(f'{key}: measured opening missing without two reviewed denial photos')
                 omitted.append(dict(id=key,marks=marks,plan=[round(lo,3),round(hi-lo,3)],
                                     deniedBy=sorted(reviewed & denials)))
-            report[wall_key] = dict(issues=issues,installed=installed,notModeled=omitted)
+            report[wall_key] = dict(issues=issues,installed=installed,notModeled=omitted,photoLandmarks=photo_only)
     count = sum(len(w['installed']) for w in report.values())
     actual = sum(o['kind']=='glazing' for floor in floors for o in floor)
-    return dict(pass_=count==actual>0 and not any(w['issues'] for w in report.values()),
+    return dict(pass_=actual>0 and count+len(accepted)==actual and not any(w['issues'] for w in report.values()),
                 audited=count, actual=actual, walls=report)

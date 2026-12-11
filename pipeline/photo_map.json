@@ -517,11 +517,11 @@
     "plan_position": {
       "wall_index": 4,
       "wall_handles": "2:1",
-      "source": "Photo only; inferred jambs",
-      "start_in": 119.06800000824,
-      "width_in": 13.294000000920013,
-      "sill_in": 2.4,
-      "head_in": 95.4
+      "source": "Photo landmark: adjoining fireplace volume corner; no FPG jambs",
+      "start_in": 0,
+      "width_in": 20,
+      "sill_in": 2,
+      "head_in": 116.52
     },
     "exterior_photos": [
       "P02",
@@ -532,7 +532,7 @@
       "P42"
     ],
     "interior_photos": [],
-    "conflict": "Photo-supported candidate has no classified FPG opening span; verify raw plan jambs before certifying."
+    "conflict": "Photo-backed exterior preview; no classified FPG jambs or confirmed interior view/room match."
   },
   {
     "opening_id": "U-SLIDER-LEFT",

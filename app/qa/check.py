@@ -58,7 +58,9 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         from plan_overlay import Source, CAPTURE
         plan_text = (QA.parent/'plan-data.js').read_text().split('export default ',1)[1]
         width_rows = overlay_page.evaluate(CAPTURE, {'bounds':[-10,-32,79,13], 'width':640, 'height':400})['rows']
-        widths = check_widths(Source(), width_rows, json.loads(plan_text.strip().rstrip(';')), openings)
+        photo_details = overlay_page.evaluate("import('./qa/photo_details.js').then(m => m.check(qaScene.children.find(o=>o.userData.sourceUnits==='feet')))")
+        widths = check_widths(Source(), width_rows, json.loads(plan_text.strip().rstrip(';')), openings,
+                              {'PHOTO-1-5-1':photo_details['cornerSlit']})
         print(f'R40 opening widths: {json.dumps(widths)}', flush=True)
         assert widths['pass_'], widths
         for key, result in openings.items():
@@ -69,7 +71,6 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         for key, result in photo_facades.items():
             print(f'{key}: {result}', flush=True)
         assert all(r['pass'] for r in photo_facades.values()), photo_facades
-        photo_details = overlay_page.evaluate("import('./qa/photo_details.js').then(m => m.check(qaScene.children.find(o=>o.userData.sourceUnits==='feet')))")
         for key, result in photo_details.items():
             print(f'{key}: {result}', flush=True)
         assert all(r['pass'] for r in photo_details.values()), photo_details

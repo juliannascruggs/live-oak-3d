@@ -25,5 +25,18 @@ class ExteriorAuditTest(unittest.TestCase):
         self.assertFalse(self.measure(lo=2.25, hi=5.25)['pass_'])
         self.assertFalse(self.measure(hi=5.25)['pass_'])
 
+    def test_photo_landmark_is_separate_from_dxf_and_needs_passing_scene_evidence(self):
+        measured = dict(kind='glazing', facadeWall='Facade 1', openingId='W', planIds=['W'],
+                        pts=[(2, 1, -.25), (5, 1, -.25)])
+        slit = dict(kind='glazing', facadeWall='Facade 1', openingId='P', factId='P',
+                    openingSource='photo-landmark', planIds=[], pts=[(0, 1, -.25), (1, 1, -.25)])
+        accepted = {'P': {'pass': True}}
+        good = check(Source(), [[measured, slit]], self.plan, {}, accepted)
+        self.assertTrue(good['pass_'])
+        self.assertEqual(good['audited'], 1)
+        self.assertEqual(good['walls']['1:1']['photoLandmarks'], ['P'])
+        self.assertFalse(check(Source(), [[measured, slit]], self.plan, {})['pass_'])
+        self.assertFalse(check(Source(), [[measured, slit, slit]], self.plan, {}, accepted)['pass_'])
+
     def test_unmapped_geometry_fails(self):
         self.assertFalse(self.measure(plan_ids=())['pass_'])
