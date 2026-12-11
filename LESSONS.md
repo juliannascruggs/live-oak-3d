@@ -61,3 +61,7 @@ Rule: run `pipeline/scoreboard.py` before and after every parse_plan_pdf.py chan
 - R15 Door jambs drawn as paired short lines (FPG colour 255) across a wall band are doors even when no swing arc exists; every enclosed room must get one (owner #15/#16).
 - R16 Stair flights are bounded by the stair walls on BOTH floors; anything under a flight on the far side is a closet, never part of a bedroom (owner #14).
 - R17 Never present a model as fixed when the vision/plan comparison scores ≤6/10; list what is still wrong first. A guessed layout below that bar is not shown to the owner. Prefer measured capture (LiDAR scan) over plan/photo inference when it's available.
+- R18 Upper/lower plan registration must be solved by maximising shared wall-line overlap across floors (stair walls + plumbing walls + exterior bearing lines), never a hand-picked offset. Live Oak: current offset aligns 13 wall segments, shift (-3.58 ft, +0.25 ft) aligns 52 — stair and upper doors were built on a misregistered floor. Check: validate.py must report cross-floor overlap and fail if a better offset exists.
+- R19 Doors render CLOSED in their plan opening unless the plan draws a swing. Check: no door leaf may intersect any wall solid.
+- R20 Stair footprint, run direction, landing and tread count come only from the plan's stair lines on BOTH floors; the upper-floor stair hole must sit over the ground-floor run after registration. Check: hole ∩ run ≥ 95%.
+- R21 Every owner correction must be a pass/fail test that is green before publishing; never report "fixed" from screenshots.
