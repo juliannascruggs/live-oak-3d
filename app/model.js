@@ -330,7 +330,7 @@ function buildNeighbors(site){
  for(const roll of [-.34,.34]){const x=117+8*Math.sign(roll);box(across,'Pitched gray neighbor roof',18,.31,27.2,x,GRADE+12.3,-10,fixed('#696c68')).rotation.z=-roll;}
  for(const z of [-16,-6,0])box(across,'Neighbor return window',.09,3.5,3.4,101.45,GRADE+5.8,z,darkGlass);
  box(across,'Neighbor lawn',65,.12,38,125,GRADE-.12,-6,fixed('#76814d'));
- chainLink(site,[84,1.9],[107,1.9],4.7);chainLink(site,[86,-16],[106,-16],5.05);
+ // No chain-link: no photo shows one (owner, Dec 11). Site objects need photo evidence (R36).
 }
 function buildUtilities(site){
  const utilities=group(site,'Overhead utilities'),poles=layout.poles;

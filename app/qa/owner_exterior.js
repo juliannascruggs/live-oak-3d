@@ -73,7 +73,9 @@ export function check(root){
   carportCornerPost:{pass:postInCorner},
   entryNoPost:{pass:!pathBlockers.length,pathBlockers},
   gradedRoute:{pass:routeClear,heights:route.map(b=>b.max.y)},
-  windowLeftOfEntry:{pass:!!sideWindow},
+  // Photos (site_img4/6, MLS 001/002): solid wall + sconce immediately left of the door; the owner's
+  // 'window left of the front door' is the tall window at the LEFT END of the blue cladding (R35).
+  windowLeftOfEntry:{pass:!!sideWindow&&!!eb&&eb.min.x-bounds(sideWindow).max.x>6},
   twoFrontLedges:{pass:top.length>0&&lower.length>0&&Math.min(...top.map(b=>b.min.y))-Math.max(...lower.map(b=>b.max.y))>5},
   entrySconces:{pass:sconces.length>=1&&sconces.length<=2&&named('Black wall sconce').length===4,count:sconces.length,frontageCount:named('Black wall sconce').length},
   photo3WindowsCanopies:{pass:!!(sideWindow&&patio&&fasciaAt('Patio window canopy',patio)&&fasciaAt('Entry canopy',eb))},
