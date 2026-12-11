@@ -79,6 +79,15 @@ schedule = [
   (8,'Interior lot side','78D','window',22,101,'p12/p13 elevation proportions'),
   (9,'Live Oak end','788','window',42,111,'2013 permit p12 south: glass y481/377, FFL y545')]]
 
+# floor, wall, startIn, widthIn, kind, sill, head, evidence
+permit_openings = [
+ (0,4,0,24,'window',2,116,'2013 permit p10: narrow window in the street wall directly adjoining the fireplace bump-out on the door side '
+  '(17\'-5 1/2" from its door-side edge to the entry assembly); width 24 in = 2/3 of the measured 36 in door per photos P02/P04/P16/site_img6; '
+  'head at soffit per same photos'),
+ (0,0,3,32,'window',12,96,'2013 permit p10: window in the 3\'-6" Bouldin run between the Live Oak corner and the fireplace; '
+  'photos site_img3, MLS 016_img16 (exterior) and 008_img17/019_img20/hidden-017_img18 (interior: narrow glass at the fireplace-side corner)'),
+]
+
 def openings(floor, outline, depths):
     hints = {(wall,mark):(facade,kind,sill,head,note)
              for wall,facade,mark,kind,sill,head,note in schedule[floor]}
@@ -97,6 +106,15 @@ def openings(floor, outline, depths):
                        widthIn=span['widthIn'], sillIn=sill, headIn=head, kind=kind,
                        source=f'FPG LINE {mark}', planMarks=[mark,inside], vertical=note)
             result.setdefault(wall,[]).append(row)
+    # Openings drawn on the original permit floor plan but absent from the FPG
+    # line work (R44). Each row cites the sheet and is cross-checked by photos.
+    for f,wall,start,width,kind,sill,head,note in permit_openings:
+        if f!=floor: continue
+        rows=result.setdefault(wall,[])
+        assert not any(r['startIn']<start+width and start<r['startIn']+r['widthIn'] for r in rows)
+        rows.append(dict(id=f'F{floor+1}-W{wall:02d}-{start:g}',facade=f'Facade {wall+1}',startIn=start,widthIn=width,
+                         sillIn=sill,headIn=head,kind=kind,source='Permit plan',planMarks=[],vertical=note))
+        rows.sort(key=lambda r:r['startIn'])
     return result
 # Trace the measured wall faces, not the continuous dimension/furniture lines.
 wall_pairs = [

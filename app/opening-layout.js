@@ -44,7 +44,7 @@ export function resolveOpenings(measured, wall, length, styles={}) {
  if (Math.abs(wall.length-length)>1e-5) throw Error('Opening evidence uses a different wall registration');
  const inches=length*12, used=new Set(), result=[];
  const mid=s=>(s[0]+s[1])/2;
- const plan=measured.filter(p=>p.source?.startsWith('FPG LINE '));
+ const plan=measured.filter(p=>p.source?.startsWith('FPG LINE ')||p.source==='Permit plan');
  const candidates=[];
  const ordered=[...plan].sort((a,b)=>a.startIn-b.startIn);
  const groups=ordered.reduce((runs,p)=>{

@@ -397,6 +397,18 @@ export default {
       "openings": {
         "4": [
           {
+            "id": "F1-W04-0",
+            "facade": "Facade 5",
+            "startIn": 0,
+            "widthIn": 24,
+            "sillIn": 2,
+            "headIn": 116,
+            "kind": "window",
+            "source": "Permit plan",
+            "planMarks": [],
+            "vertical": "2013 permit p10: narrow window in the street wall directly adjoining the fireplace bump-out on the door side (17'-5 1/2\" from its door-side edge to the entry assembly); width 24 in = 2/3 of the measured 36 in door per photos P02/P04/P16/site_img6; head at soffit per same photos"
+          },
+          {
             "id": "F1-W04-241",
             "facade": "Bouldin",
             "startIn": 241.0,
@@ -538,6 +550,20 @@ export default {
               "465"
             ],
             "vertical": "004_img1 / 038_img39"
+          }
+        ],
+        "0": [
+          {
+            "id": "F1-W00-3",
+            "facade": "Facade 1",
+            "startIn": 3,
+            "widthIn": 32,
+            "sillIn": 12,
+            "headIn": 96,
+            "kind": "window",
+            "source": "Permit plan",
+            "planMarks": [],
+            "vertical": "2013 permit p10: window in the 3'-6\" Bouldin run between the Live Oak corner and the fireplace; photos site_img3, MLS 016_img16 (exterior) and 008_img17/019_img20/hidden-017_img18 (interior: narrow glass at the fireplace-side corner)"
           }
         ]
       }
