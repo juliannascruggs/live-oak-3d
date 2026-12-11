@@ -73,9 +73,12 @@ class Source:
     def doors(self, floor):
         result = {p: MultiPoint([v for h in p.split(':') for v in self.line(h,floor)]).convex_hull
                   for p in DOORS[floor].split()}
-        # The two end caps have no paired marks in this drawing. Keep the
-        # unmarked gap out of the door count until its operation is classified.
         return result
+
+    def permit_ensuite_opening(self):
+        # Separate permit evidence; do not count this as a raw DXF door.
+        x,z,X,Z = MultiPoint([p for h in ('11','12') for p in self.line(h,0)]).bounds
+        return box(x, Z-(Z-z)*180/348, X, Z-(Z-z)*132/348)
 
     def stairs(self, floor):
         result = []
@@ -103,7 +106,8 @@ CAPTURE = """({bounds, width, height}) => {
      if(!kind)return;
      const attr=o.geometry.attributes.position, v=o.position.clone(), pts=[];
      for(let i=0;i<attr.count;i++) pts.push(v.fromBufferAttribute(attr,i).applyMatrix4(o.matrixWorld).toArray());
-     meshes.push({kind, name:o.name, source:d.src, facade:o.parent.userData.facade, level:level.position.y, pts});
+     meshes.push({kind, name:o.name, source:d.src, facade:o.parent.userData.facade,
+                  openingId:o.parent.userData.openingId, wallName:o.parent.name, level:level.position.y, pts});
    });
    return meshes;
  });
@@ -126,7 +130,8 @@ def measure(source, rows):
         doors = source.doors(floor)
         glazing = [MultiPoint([v for h in p.split(':') for v in source.line(h,floor)]).convex_hull
                    for p in GLAZING[floor].split()]
-        masks = unary_union([*doors.values(), *glazing]).buffer(1e-5)
+        permit_gaps = [source.permit_ensuite_opening()] if floor == 0 else []
+        masks = unary_union([*doors.values(), *glazing, *permit_gaps]).buffer(1e-5)
         raw = [LineString(source.line(h,floor)) for p in WALLS[floor].split() for h in p.split(':')]
         expected = unary_union(raw).difference(masks)
         base = min(y for row in objects if row['kind']=='wall' for _,y,_ in row['pts'])

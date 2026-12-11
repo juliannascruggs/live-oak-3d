@@ -3,7 +3,7 @@
 Room anchors are a QA interpretation of the FPG cells, not mesh group names.
 Bounds for photo-only furniture are approximate and do not certify photo fidelity.
 """
-from shapely.geometry import Point, LineString, Polygon, box
+from shapely.geometry import MultiPoint, Point, LineString, Polygon, box
 from shapely.ops import unary_union
 from plan_overlay import footprint, TOL
 
@@ -32,12 +32,22 @@ def check(source, rows, overlay):
         return all(LineString(source.line(h,f)).difference(openings).difference(actual).length<=TOL for h in handles)
 
     ground_bath=box(54.17,-12.25,59.17,-.58)
+    # FPG 116/117 cross the shower pan beyond the bath's glass divider.
+    # Check the actual fixture against that symbol, not the dry-room cell.
+    def symbol_bounds(f, *handles):
+        return box(*MultiPoint([p for h in handles for p in source.line(h,f)]).bounds)
+
+    def matches_symbol(f, name, *handles):
+        target = symbol_bounds(f, *handles)
+        return any(r['name'] == name and footprint(r).hausdorff_distance(target) <= TOL
+                   for r in rows[f] if r['kind'] == 'fixture')
     powder=box(29.58,-14.9,32.75,-6.17)
     coat=box(33.33,-8.58,35.5,-5.67)
     primary=box(-2.33,-14.92,8.67,3.33)
-    west_bath=box(18.17,-14.92,25.33,-3.58)
+    west_bath=box(9.08,-14.92,17.75,-3.58)
     east_bath=box(54.25,-14.92,59.25,-3.58)
-    laundry=box(22.08,-3,25.75,.75)
+    # The appliance square is on the bath side of the hall wall, not in the hall.
+    laundry=symbol_bounds(1,'9D1','9D3')
     bounds=box(-5,-24,61,5)
     y_up=min(y for r in rows[1] if r['kind']=='wall' for _,y,_ in r['pts'])+4
     # Owner #13 and FPG cabinet frontage 481. Island long axis runs
@@ -54,8 +64,15 @@ def check(source, rows, overlay):
            turnsLeft=bool(stair and finish.x<start.x-2),
            outsideBedrooms=bool(stair and all(footprint(r).intersection(box(43.17,-14.92,53.58,-.58)).area<.001 for r in stair)),
            sidePartition=wall(0,('4','5'),4), enclosurePartition=wall(0,('97','98','569','56A'),4))
-    record('groundBedroomSuite', doors=doors(0,'280:282'), bedroomToBath=doors(0,'11-bedroom-bath'),
-           **{k:fit(0,n,ground_bath) for k,n in [('shower','Shower pan'),('toilet','Toilet bowl'),('vanity','Vanity'),('closet','Bath closet shelving')]})
+    ensuite=source.permit_ensuite_opening()
+    x,z,X,Z=ensuite.bounds
+    centerline=LineString([((x+X)/2,z),((x+X)/2,Z)])
+    ensuite_cut=parts(0,ensuite.buffer(-.03),4).area<1e-5
+    ensuite_leaf=any(r['kind']=='door' and r.get('source','').startswith('permit:p10') and
+                     footprint(r).hausdorff_distance(centerline)<=TOL for r in rows[0])
+    record('groundBedroomSuite', doors=doors(0,'280:282'), bedroomToBath=ensuite_cut and ensuite_leaf,
+           shower=matches_symbol(0,'Shower pan','116','117'),
+           **{k:fit(0,n,ground_bath) for k,n in [('toilet','Toilet bowl'),('vanity','Vanity'),('closet','Bath closet shelving')]})
     record('powderAndCoat', doors=doors(0,'2A2:2A4','2AC:2AE'), shelf=fit(0,'Closet shelf',coat),
            toilet=fit(0,'Toilet bowl',powder), basin=fit(0,'Basin',powder),
            shortReturn=wall(0,('4C','4D','A3','A4','D0','CF'),4))
@@ -73,8 +90,24 @@ def check(source, rows, overlay):
            bathEntries=doors(1,'9B8:9BA','A46:A48'))
     record('primaryPartitionsClear', middle=parts(1,primary.buffer(-.25),y_up).area<.01,
            hall=parts(1,box(-2,-2.85,8.45,1.25),y_up).area<.01)
-    record('laundryFit', door=doors(1,'9C7:9C9'), washer=fit(1,'Washer',laundry), dryer=fit(1,'Dryer',laundry))
+    def laundry_appliance(name):
+        return next((r for r in rows[1] if r['name']==name and
+                     footprint(r).hausdorff_distance(laundry)<=TOL), None)
+
+    washer, dryer = (laundry_appliance(name) for name in ('Washer', 'Dryer'))
+    record('laundryFit', door=doors(1,'9C7:9C9'), washer=washer is not None, dryer=dryer is not None,
+           stack=bool(washer and dryer and abs(max(y for _,y,_ in washer['pts']) -
+                                                min(y for _,y,_ in dryer['pts'])) < .05))
     record('primaryFurniture', builtin=fit(1,'Blocky built-in',primary), desk=fit(1,'Desk top',primary))
+    record('upperBathPlacement',
+           westTub=matches_symbol(1,'Freestanding tub','945','966','992','94D'),
+           westShower=matches_symbol(1,'Shower pan','8B9','8BA','8CA'),
+           westToilet=matches_symbol(1,'Toilet bowl','800','819','81A','824'),
+           westVanity=matches_symbol(1,'Vanity','7E8','7E9'),
+           eastTub=matches_symbol(1,'Tub','A6E','A70'),
+           eastShower=any(r['name']=='Shower glass over tub' and footprint(r).hausdorff_distance(LineString(source.line('A70',1)))<=TOL for r in rows[1]),
+           eastToilet=matches_symbol(1,'Toilet bowl','B21','B24','B23'),
+           eastVanity=matches_symbol(1,'Vanity','A77','A78'))
     record('upperBathFit', **{f'{side}{kind}':fit(1,name,region) for side,region,names in [
         ('west',west_bath,('Freestanding tub','Shower pan','Toilet bowl','Vanity')),
         ('east',east_bath,('Tub','Shower glass over tub','Toilet bowl','Vanity'))]
@@ -86,7 +119,7 @@ def check(source, rows, overlay):
     for f, start, rooms, cut in [
         (0,(33,-2),{'bedroom':(47,-5),'ensuite':(56,-8),'powder':(31,-11),'coat':(34.6,-7)},4),
         (1,(37.5,-6),{'primary':(4,-8),'west bath':(12,-12),'den':(29,-11),
-                      'east bedroom':(47,-8),'east bath':(56,-8),'laundry':(24,-1.5)},y_up),
+                      'east bedroom':(47,-8),'east bath':(56,-8),'laundry':(24,-4.6)},y_up),
     ]:
         slab=next(r for r in rows[f] if r['kind']=='slab')
         top=max(p[1] for p in slab['pts'])

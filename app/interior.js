@@ -30,11 +30,17 @@ export function buildInterior(levels,{box,group},{FF2}){
    const hinge=group(gWall,'Door hinge');hinge.position.x=startIn/12;hinge.rotation.y=angle;
    const w=widthIn/12,h=headIn/12;
    const leaf=box(hinge,`Door leaf · ${source.join('/')}`,w-.08,h-.06,.125,w/2,h/2,0,MAT.door);
-   leaf.userData={src:`fpg:${source.join('/')}`,doorLeaf:true};out.push(leaf);
+   leaf.userData={src:door.sourceLabel ?? `fpg:${source.join('/')}`,doorLeaf:true};out.push(leaf);
    box(hinge,'Door handle',.1,.1,.3,w-.25,3.1,0,MAT.steel).userData.src=leaf.userData.src;
   }
  });
 
+ // Project an annotated FPG symbol into a fixture without using room-local offsets.
+ const fixture=(g,key,name,h,bottom,mat,finish)=>{
+  const {bounds:[x,z,X,Z],source}=plan.fixtures[key];
+  return put(g,name,X-x,h,Z-z,(x+X)/2,bottom+h/2,-(z+Z)/2,mat,`fpg:${source.join('/')}`,finish);
+ };
+ const bounds=key=>plan.fixtures[key].bounds;
  // ---- Ground floor -------------------------------------------------------
  // Kitchen: FPG back run (fridge "R", range), island with sink; photo 011 confirms island parallel to the back run.
  const K=group(G0,'Kitchen');
@@ -73,7 +79,7 @@ export function buildInterior(levels,{box,group},{FF2}){
  put(C,'Closet rod',.08,.08,3.4,34.3,5.3,7.1,MAT.steel,'owner:BRIEF-v4#16');
  // Ground bedroom bath (FPG: shower, toilet, vanity) + closet in the bath (owner #15).
  const B=group(G0,'Ground bedroom bath');
- put(B,'Shower pan',4.9,.25,2.4,56.7,.13,13.6,MAT.porcelain,'fpg:shower (56.7,13.8)');
+ fixture(B,'groundShower','Shower pan',.25,0,MAT.porcelain);
  put(B,'Shower glass',4.9,7,.06,56.7,3.5,12.45,MAT.glass,'fpg:jamb line d12.25-12.67');
  put(B,'Toilet bowl',2.0,1.3,1.4,58.2,.65,11.1,MAT.porcelain,'fpg:toilet (57.9,11.1)');
  put(B,'Toilet tank',.7,1.2,1.6,58.95,1.8,11.1,MAT.porcelain,'fpg:toilet');
@@ -101,25 +107,28 @@ export function buildInterior(levels,{box,group},{FF2}){
  const y=FF2;
  const [dx,dz]=plan.registration.applied.shiftIn.map(v=>v*plan.feetPerUnit);
  const upperFixtures=group(G1,'Upper fixtures');upperFixtures.position.set(dx,0,dz);
- const WB=group(upperFixtures,'West bath (primary)');
- put(WB,'Freestanding tub',2.4,1.9,5.2,14.2,y+.95,12.3,MAT.porcelain,'fpg:tub (14.2,12.3)');
- put(WB,'Shower pan',4.3,.25,2.8,19.2,y+.13,13.7,MAT.porcelain,'fpg:shower (19.2,13.7)');
- put(WB,'Shower glass',.06,7,2.8,17.05,y+3.5,13.7,MAT.glass,'fpg:shower');
- put(WB,'Toilet bowl',1.4,1.3,2.0,14.2,y+.65,7.9,MAT.porcelain,'fpg:toilet (14.2,7.7)');
- put(WB,'Toilet tank',1.6,1.2,.7,14.2,y+1.8,6.9,MAT.porcelain,'fpg:toilet');
- put(WB,'Vanity',2.1,2.8,5.2,20.2,y+1.4,6.3,MAT.cabinet,'fpg:vanity (20.3,6.3)','cabinets');
- put(WB,'Basin',1.2,.35,1.5,20.1,y+2.95,6.4,MAT.porcelain,'fpg:basin');
- const EB=group(upperFixtures,'East bath');
- put(EB,'Tub',4.5,1.8,2.1,60.3,y+.9,13.9,MAT.porcelain,'fpg:tub (60.3,13.8)');
- put(EB,'Shower glass over tub',2.2,6,.06,59.2,y+4.8,12.8,MAT.glass,'owner:BRIEF-v4#23 (tub + shower)');
- put(EB,'Toilet bowl',2.0,1.3,1.4,61.4,y+.65,11.4,MAT.porcelain,'fpg:toilet (61.5,11.4)');
- put(EB,'Toilet tank',.7,1.2,1.6,62.4,y+1.8,11.4,MAT.porcelain,'fpg:toilet');
- put(EB,'Vanity',1.8,2.8,5.1,61.6,y+1.4,7.6,MAT.cabinet,'fpg:vanity (61.6,7.6)','cabinets');
- put(EB,'Basin',1.1,.35,1.5,61.5,y+2.95,8.9,MAT.porcelain,'fpg:basin');
- const L=group(upperFixtures,'Laundry closet');
- put(L,'Dryer',2.2,3.2,2.3,23.0,y+1.6,4.9,MAT.porcelain,'owner:BRIEF-v4#21 (position beside FPG door, inferred)');
- put(L,'Washer',2.2,3.2,2.3,25.3,y+1.6,4.9,MAT.porcelain,'fpg:appliance square (27.6,4.8) + owner:BRIEF-v4#21');
- put(L,'Laundry shelf',4.8,.1,1.2,24.2,y+5.4,4.4,MAT.cabinet,'owner:BRIEF-v4#21');
+ const WB=group(G1,'West bath (primary)');
+ fixture(WB,'primaryTub','Freestanding tub',1.9,y,MAT.porcelain);
+ fixture(WB,'primaryShower','Shower pan',.25,y,MAT.porcelain);
+ const [sx,sz,,sZ]=bounds('primaryShower');
+ put(WB,'Shower glass',.06,7,sZ-sz,sx,y+3.5,-(sz+sZ)/2,MAT.glass,'fpg:8B9');
+ fixture(WB,'primaryToilet','Toilet bowl',1.3,y,MAT.porcelain);
+ const [tx,tz,tX]=bounds('primaryToilet');
+ put(WB,'Toilet tank',tX-tx,1.2,.7,(tx+tX)/2,y+1.8,-tz-.35,MAT.porcelain,'fpg:81A/81B');
+ fixture(WB,'primaryVanity','Vanity',2.8,y,MAT.cabinet,'cabinets');
+ put(WB,'Basin',1.08,.35,1.5,16.46,y+2.95,6.26,MAT.porcelain,'fpg:86B/86C/86D');
+ const EB=group(G1,'East bath');
+ fixture(EB,'eastTub','Tub',1.8,y,MAT.porcelain);
+ const [ex,,eX,eZ]=bounds('eastTub');
+ put(EB,'Shower glass over tub',eX-ex,6,.06,(ex+eX)/2,y+4.8,-eZ,MAT.glass,'fpg:A70 + owner:BRIEF-v4#23');
+ fixture(EB,'eastToilet','Toilet bowl',1.3,y,MAT.porcelain);
+ const [,etz,etX,etZ]=bounds('eastToilet');
+ put(EB,'Toilet tank',.7,1.2,etZ-etz,etX-.35,y+1.8,-(etz+etZ)/2,MAT.porcelain,'fpg:B21/B22');
+ fixture(EB,'eastVanity','Vanity',2.8,y,MAT.cabinet,'cabinets');
+ put(EB,'Basin',1.1,.35,1.5,58,y+2.95,8.7,MAT.porcelain,'fpg:AA9/AAD');
+ const L=group(G1,'Laundry closet');
+ fixture(L,'laundry','Washer',3.2,y,MAT.porcelain);
+ fixture(L,'laundry','Dryer',3.2,y+3.2,MAT.porcelain);
  const PB=group(upperFixtures,'Primary bedroom');
  put(PB,'Blocky built-in',3.4,6.5,3.1,13.2,y+3.25,-1.7,MAT.oak,'fpg:X-marked box (13.2,-1.7) + owner:BRIEF-v4#22','cabinets');
  put(PB,'Desk top',4.5,.18,2.0,2.4,y+2.45,9.2,MAT.oak,'owner:BRIEF-v4#22 (position inferred)','counters');

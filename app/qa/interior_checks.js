@@ -13,7 +13,7 @@ export function check(){
    if(o.userData.doorLeaf) doors.push(o);
   });
   leaves+=doors.length;
-  const expected=plan.floors[i].doors.map(o=>'fpg:'+o.source.join('/')).sort();
+  const expected=plan.floors[i].doors.map(o=>o.sourceLabel ?? 'fpg:'+o.source.join('/')).sort();
   if(JSON.stringify(expected)!==JSON.stringify(doors.map(o=>o.userData.src).sort())) sourceErrors.push(i);
   for(const door of doors){
    const box=new T.Box3().setFromObject(door).expandByScalar(-.0001);

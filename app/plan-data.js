@@ -109,7 +109,21 @@ export default {
             ]
           ],
           "thickness": 0.5833333333333333,
-          "openings": []
+          "openings": [
+            {
+              "wall": "11",
+              "source": [
+                "11",
+                "12"
+              ],
+              "sourceLabel": "permit:p10 pocket opening on fpg:11/12",
+              "startIn": 65.24137931034483,
+              "widthIn": 23.72413793103449,
+              "sillIn": 0,
+              "headIn": 84,
+              "angle": 0
+            }
+          ]
         },
         {
           "handle": "4C",
@@ -362,6 +376,19 @@ export default {
           ],
           "startIn": 1.0,
           "widthIn": 58.0,
+          "sillIn": 0,
+          "headIn": 84,
+          "angle": 0
+        },
+        {
+          "wall": "11",
+          "source": [
+            "11",
+            "12"
+          ],
+          "sourceLabel": "permit:p10 pocket opening on fpg:11/12",
+          "startIn": 65.24137931034483,
+          "widthIn": 23.72413793103449,
           "sillIn": 0,
           "headIn": 84,
           "angle": 0
@@ -1053,11 +1080,11 @@ export default {
             "facade": "Carport end",
             "startIn": 93.0,
             "widthIn": 11.0,
-            "sillIn": 23,
-            "headIn": 101,
+            "sillIn": 35,
+            "headIn": 93,
             "kind": "window",
             "source": "FPG LINE A74",
-            "vertical": "002_img6"
+            "vertical": "2013 permit p13 north: glass y492/403, FFL y545"
           }
         ],
         "4": [
@@ -1127,11 +1154,11 @@ export default {
             "facade": "Live Oak end",
             "startIn": 47.0,
             "widthIn": 70.0,
-            "sillIn": 32,
-            "headIn": 102,
+            "sillIn": 42,
+            "headIn": 111,
             "kind": "window",
             "source": "FPG LINE 788",
-            "vertical": "004_img1"
+            "vertical": "2013 permit p12 south: glass y481/377, FFL y545"
           }
         ]
       }
@@ -2512,6 +2539,122 @@ export default {
       "B6F",
       "A14"
     ]
+  },
+  "fixtures": {
+    "groundShower": {
+      "bounds": [
+        54.16666667,
+        -14.91666667,
+        59.16666667,
+        -12.66666667
+      ],
+      "source": [
+        "116",
+        "117"
+      ]
+    },
+    "primaryTub": {
+      "bounds": [
+        9.41666667,
+        -14.75,
+        11.75,
+        -9.54166667
+      ],
+      "source": [
+        "945",
+        "966",
+        "992",
+        "94D"
+      ]
+    },
+    "primaryShower": {
+      "bounds": [
+        13.5,
+        -14.91666667,
+        17.75,
+        -12.08333333
+      ],
+      "source": [
+        "8B9",
+        "8BA",
+        "8CA"
+      ]
+    },
+    "primaryToilet": {
+      "bounds": [
+        9.66667175,
+        -8.75,
+        11.50000508,
+        -6.41666667
+      ],
+      "source": [
+        "800",
+        "819",
+        "81A",
+        "824"
+      ]
+    },
+    "primaryVanity": {
+      "bounds": [
+        15.66666667,
+        -8.83333333,
+        17.75,
+        -3.58333333
+      ],
+      "source": [
+        "7E8",
+        "7E9"
+      ]
+    },
+    "eastTub": {
+      "bounds": [
+        54.25,
+        -14.91666667,
+        59.25,
+        -12.41666667
+      ],
+      "source": [
+        "A6E",
+        "A70"
+      ]
+    },
+    "eastToilet": {
+      "bounds": [
+        57.41424558,
+        -12.08332825,
+        59.16666667,
+        -10.41667175
+      ],
+      "source": [
+        "B21",
+        "B24",
+        "B23"
+      ]
+    },
+    "eastVanity": {
+      "bounds": [
+        57.16666667,
+        -10.0,
+        59.25,
+        -5.0
+      ],
+      "source": [
+        "A77",
+        "A78"
+      ]
+    },
+    "laundry": {
+      "bounds": [
+        23.08333333,
+        -5.66666667,
+        25.08333333,
+        -3.66666667
+      ],
+      "source": [
+        "9D1",
+        "9D3"
+      ]
+    }
   },
   "frontSpan": [
     [
