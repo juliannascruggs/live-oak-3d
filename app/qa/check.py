@@ -52,6 +52,11 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         overlay_page = browser.new_page()
         overlay_page.goto(url+'?qa')
         overlay_page.locator('[data-ready="true"]').wait_for()
+        from opening_inventory import check as check_photo_openings
+        openings = check_photo_openings(overlay_page)
+        for key, result in openings.items():
+            print(f'R38 {key}: {result}', flush=True)
+        assert not any(r['status']=='FAIL' for r in openings.values()), openings
         owner_exterior = overlay_page.evaluate("import('./qa/owner_exterior.js').then(m => m.check(qaScene.children.find(o=>o.userData.sourceUnits==='feet')))")
         photo_facades = overlay_page.evaluate("import('./qa/photo_facades.js').then(m => m.check(qaScene.children.find(o=>o.userData.sourceUnits==='feet')))")
         for key, result in photo_facades.items():
@@ -72,7 +77,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         ground = overlay_page.evaluate("import('./qa/ground_contact.js').then(m => m.check(qaScene.children.find(o=>o.userData.sourceUnits==='feet')))")
         print('Ground contact:', {k:v for k,v in ground.items() if k!='facades'}, flush=True)
         assert ground['pass'], ground
-        report, source, rows = run_overlay(overlay_page, save=not os.environ.get('QA_NO_WRITE'), with_rows=True)
+        report, source, rows = run_overlay(overlay_page, save=not os.environ.get('QA_NO_WRITE'), with_rows=True,
+                                           photo_openings=openings)
         overlay = overlay_checks(report)
         from elevation_checks import check as check_elevation
         elevation = check_elevation(rows)
@@ -225,5 +231,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
             blockers.append('FAIL roof edge: unsupported projection on the upper white stucco')
         if failed := [key for key, result in elevation.items() if result.get('pass') is not True]:
             blockers.append(f'FAIL R23 permit elevation checks: {failed}')
+        if partial := [key for key, row in openings.items() if row['status'] != 'PASS']:
+            blockers.append(f'FAIL R38 incomplete exterior coverage: {partial}')
         if blockers:
             raise SystemExit('\n'.join(blockers))

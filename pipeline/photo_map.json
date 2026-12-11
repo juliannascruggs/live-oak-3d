@@ -213,7 +213,7 @@
     "interior_photos": [
       "P30"
     ],
-    "conflict": null
+    "conflict": "Historic FPG span; R38 P37/P41 show one continuous courtyard assembly, not three openings."
   },
   {
     "opening_id": "F1-W11-45",
@@ -243,7 +243,7 @@
       "P30",
       "P35"
     ],
-    "conflict": null
+    "conflict": "Historic FPG span; R38 P37/P41 show one continuous courtyard assembly, not three openings."
   },
   {
     "opening_id": "F1-W11-117",
@@ -273,7 +273,7 @@
       "P30",
       "P35"
     ],
-    "conflict": null
+    "conflict": "Historic FPG span; R38 P37/P41 show one continuous courtyard assembly, not three openings."
   },
   {
     "opening_id": "F2-W02-9",
@@ -329,7 +329,7 @@
       "P42"
     ],
     "interior_photos": [],
-    "conflict": null
+    "conflict": "FPG station disagrees with R38 photo landmark estimate; editor uses merged photo placement."
   },
   {
     "opening_id": "F2-W02-330",
@@ -509,49 +509,27 @@
     "conflict": null
   },
   {
-    "opening_id": "V4-entry-window",
+    "opening_id": "PHOTO-1-5-1",
     "kind": "window",
     "facade": "Bouldin",
     "floor": 1,
-    "room": "Living / entry frontage (candidate)",
-    "plan_position": {
-      "wall_index": 4,
-      "wall_handles": "2:1",
-      "source": "P02/P42: narrow panel at right of white pier; no classified FPG jambs",
-      "start_in": 119,
-      "width_in": 27,
-      "sill_in": 7,
-      "head_in": 105
-    },
-    "exterior_photos": [
-      "P02",
-      "P03",
-      "P04",
-      "P11",
-      "P16",
-      "P42"
-    ],
-    "interior_photos": [],
-    "conflict": "Photo-supported candidate has no classified FPG opening span; verify raw plan jambs before certifying."
-  },
-  {
-    "opening_id": "V4-patio-window",
-    "kind": "window",
-    "facade": "Bouldin",
-    "floor": 1,
-    "room": "Living / dining (candidate)",
+    "room": "Entry hall (candidate)",
     "plan_position": {
       "wall_index": 4,
       "wall_handles": "2:1",
       "source": "Photo only; inferred jambs",
-      "start_in": 16,
-      "width_in": 34,
-      "sill_in": 0,
-      "head_in": 100
+      "start_in": 119.06800000824,
+      "width_in": 13.294000000920013,
+      "sill_in": 2.4,
+      "head_in": 95.4
     },
     "exterior_photos": [
       "P02",
-      "P16"
+      "P04",
+      "P16",
+      "P29",
+      "P41",
+      "P42"
     ],
     "interior_photos": [],
     "conflict": "Photo-supported candidate has no classified FPG opening span; verify raw plan jambs before certifying."

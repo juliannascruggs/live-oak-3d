@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {createHouse,entryWindows,plan} from '../model.js';
+import {createHouse,plan} from '../model.js';
 
 export function check(){
  const scene=new T.Group(), {roof,car,site,levels}=createHouse(scene);
@@ -14,10 +14,6 @@ export function check(){
   }
   return {hits,samples};
  });
- const openingCounts={};let built=0;
- for(const level of levels)level.traverse(o=>{if(o.userData.openingId){openingCounts[o.userData.facade]=(openingCounts[o.userData.facade]||0)+1;built++;}});
- const expected={};for(const f of plan.floors)for(const list of Object.values(f.openings))for(const o of list)if(o.facade)expected[o.facade]=(expected[o.facade]||0)+1;
- for(const o of entryWindows)expected[o.facade]=(expected[o.facade]||0)+1;
  const driveSurfaces=[];for(const group of [site,car])group.traverse(o=>{if(o.userData.driveSurface)driveSurfaces.push(o);});
  let drivewayHits=0;
  const zs=Array.from({length:61},(_,i)=>-.25+i*.3);
@@ -30,5 +26,5 @@ export function check(){
  const upperMaterials=new Set();levels[1].traverse(o=>{if(o.userData.surface==='exterior')upperMaterials.add(o.material);});
  const materialNames=[...upperMaterials].map(m=>m.name).sort();
  const blueOpaque=[];scene.traverse(o=>{if(o.userData.surface!=='exterior')return;const {r,g,b}=o.material.color;if(b>r*1.12&&b>g*1.08)blueOpaque.push(o.name);});
- return {northOpen:{pass:northOpen},upperMaterials:{pass:materialNames.join('|')==='black wood|white stucco',materialNames},noBlueExterior:{pass:!blueOpaque.length,blueOpaque},photoFeatures:{pass:!missing.length,missing},roof:{pass:floors.every(r=>r.hits===r.samples),floors},openings:{pass:built>0&&Object.keys({...openingCounts,...expected}).every(k=>openingCounts[k]===expected[k]),built,openingCounts,expected},driveway:{pass:drivewayHits===zs.length&&first==='carport'&&last==='street',hits:drivewayHits,samples:zs.length,first,last}};
+ return {northOpen:{pass:northOpen},upperMaterials:{pass:materialNames.join('|')==='black wood|white stucco',materialNames},noBlueExterior:{pass:!blueOpaque.length,blueOpaque},photoFeatures:{pass:!missing.length,missing},roof:{pass:floors.every(r=>r.hits===r.samples),floors},driveway:{pass:drivewayHits===zs.length&&first==='carport'&&last==='street',hits:drivewayHits,samples:zs.length,first,last}};
 }

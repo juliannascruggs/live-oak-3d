@@ -2,7 +2,6 @@
 import ast
 import json
 from pathlib import Path
-import re
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,8 +30,7 @@ LINKS = [
  ('Media lounge / west bath (unresolved)','',''),
  ('Primary-side room (unresolved)','41',''),
  ('Primary bedroom (candidate)','1 12 29 41','14'),
- ('Entry hall (candidate)','2 3 4 11 16 42',''),
- ('Living / dining (candidate)','2 16',''),
+ ('Entry hall (candidate)','2 4 16 29 41 42',''),
 ]
 
 
@@ -50,14 +48,22 @@ def build():
     handles=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign)
                  and any(isinstance(k,ast.Name) and k.id=='facade_faces' for k in n.targets))
     doors=[(f+1,int(w),o) for f,floor in enumerate(floors) for w,openings in floor['openings'].items() for o in openings]
-    model=(ROOT/'app/model.js').read_text(); extras=model.split('export const entryWindows=[',1)[1].split('];',1)[0]
-    doors.extend((1,4,json.loads(re.sub(r'\b(\w+):',r'"\1":',entry.replace("'",'"')))) for entry in re.findall(r'\{[^{}]*\}',extras))
+    evidence=json.loads((ROOT/'pipeline/opening_inventory.json').read_text())['walls']['1:5']
+    fact=next(o for o in evidence['openings'] if o['identity']=='street-left')
+    a,b=fact['span']; width=evidence['length']*12
+    sill,head=(v*120 for v in fact['height'])
+    doors.append((1,4,dict(id=fact['id'],kind='window',facade='Bouldin',startIn=a*width,
+                           widthIn=(b-a)*width,sillIn=sill,headIn=head)))
     assert len(doors)==len(LINKS)
     rows=[]
     for (floor,wall,o),(room,ext,interior) in zip(doors,LINKS):
         source=o.get('source','Photo only; inferred jambs'); conflict=None
         if not source.startswith('FPG LINE'):
             conflict='Photo-supported candidate has no classified FPG opening span; verify raw plan jambs before certifying.'
+        if o['id'] in {'F1-W11-0','F1-W11-45','F1-W11-117'}:
+            conflict='Historic FPG span; R38 P37/P41 show one continuous courtyard assembly, not three openings.'
+        if o['id']=='F2-W02-216':
+            conflict='FPG station disagrees with R38 photo landmark estimate; editor uses merged photo placement.'
         rows.append(dict(opening_id=o['id'],kind=o['kind'],facade=o['facade'],floor=floor,room=room,
             plan_position=dict(wall_index=wall,wall_handles=handles[floor-1].split()[wall],source=source,
                                start_in=o['startIn'],width_in=o['widthIn'],sill_in=o['sillIn'],head_in=o['headIn']),

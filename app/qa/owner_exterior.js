@@ -56,12 +56,11 @@ export function check(root){
     projectingWhiteEdges.push({facade:facade.name,member:m.name,projectionIn:Math.round(span.max.z*120)/10});
   }
  }
- const patio=windows.find(b=>b.max.x>=14&&b.max.x<17&&b.min.x>12&&b.max.y>5);
  const fasciaAt=(n,b)=>b&&named(n).map(bounds).some(f=>f.max.y>b.max.y&&f.min.x<b.max.x&&f.max.x>b.min.x&&f.max.z>b.max.z+1);
  const mass=one('Projecting white stucco fireplace'), masonry=one('Gray masonry behind fireplace'), wood=one('Wood siding band below upper stucco');
  const localZ=(m,facade)=>{const v=m.position.clone(), attr=m.geometry.attributes.position;let depth=-Infinity;for(let i=0;i<attr.count;i++)depth=Math.max(depth,facade.worldToLocal(v.fromBufferAttribute(attr,i).applyMatrix4(m.matrixWorld)).z);return depth;};
  const slider=glazing.filter(m=>m.parent.name.startsWith('slider ·')&&m.parent.userData.facade==='Live Oak end');
- const slidersFlush=slider.length===2&&slider.every(m=>{const g=m.parent.parent;const frames=m.parent.children.filter(f=>/frame/i.test(f.name));return g.children.some(f=>f.userData.wallSolid&&f.material.name==='gray block')&&frames.length>=4&&frames.every(f=>Math.abs(localZ(f,g))<=.02);});
+ const slidersFlush=slider.length===1&&slider.every(m=>{const g=m.parent.parent;const frames=m.parent.children.filter(f=>/frame/i.test(f.name));return g.children.some(f=>f.userData.wallSolid&&f.material.name==='gray block')&&frames.length>=4&&frames.every(f=>Math.abs(localZ(f,g))<=.02);});
  const projection=!!(mass&&masonry&&mass.material.name==='white stucco'&&masonry.material.name==='gray block'&&mass.parent===masonry.parent&&localZ(mass,mass.parent)-localZ(masonry,mass.parent)>.25&&mass.geometry.parameters.width<masonry.geometry.parameters.width);
  const floorBounds=n=>bounds(root.getObjectByName(n).getObjectByName('Floor slab'));
  const g=floorBounds('Ground floor'), u=floorBounds('Upper floor');
@@ -78,7 +77,7 @@ export function check(root){
   windowLeftOfEntry:{pass:!!sideWindow&&!!eb&&eb.min.x-sideWindow.max.x>6},
   twoFrontLedges:{pass:top.length>0&&lower.length>0&&Math.min(...top.map(b=>b.min.y))-Math.max(...lower.map(b=>b.max.y))>5},
   entrySconces:{pass:sconces.length>=1&&sconces.length<=2&&named('Black wall sconce').length===4,count:sconces.length,frontageCount:named('Black wall sconce').length},
-  photo3WindowsCanopies:{pass:!!(sideWindow&&patio&&fasciaAt('Patio window canopy',patio)&&fasciaAt('Entry canopy',eb))},
+  photo3WindowsCanopies:{pass:!!(sideWindow&&slidersFlush&&fasciaAt('Entry canopy',eb))},
   facadeFinishZones:{pass:projection&&wood?.material.name==='black wood'&&bounds(wood).max.y<u.max.y&&meshes.some(m=>m.userData.wallSolid&&m.material.name==='white stucco'&&m.parent.name==='Facade 5'&&m.parent.parent.name==='Ground floor')},
   cantileverAndFlush:{pass:overhang>=1&&slidersFlush&&projection,overhang,slidersFlush,projection}
  };

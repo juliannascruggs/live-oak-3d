@@ -1,11 +1,88 @@
-{"note":"Owner facts applied by hand because the parser could not yet derive them. Each is a training target: the tool should learn to produce these without the override.",
- "items":[
- {"item":13,"what":"partitions 40C/41B/47F/480/481/485 are cabinet faces, not walls","src":"owner:BRIEF-v4#13","rule":"R14"},
- {"item":14,"what":"U stair: lower flight up from front, landing at back, upper flight turns left; closet under upper flight on bedroom side","src":"owner:BRIEF-v4#14"},
- {"item":15,"what":"bedroom door at partition 4 d0.83-3.33 (FPG jambs); closet in bedroom bath","src":"owner:BRIEF-v4#15"},
- {"item":16,"what":"coat closet front wall with door at FPG jambs x33.75-35.25","src":"owner:BRIEF-v4#16"},
- {"item":17,"what":"fireplace wall with low firebox + TV; desk + skylight (photos 006/018)","src":"owner:BRIEF-v4#17"},
- {"item":20,"what":"partitions 70B/700 removed (primary bedroom middle wall, hallway blocker)","src":"owner:BRIEF-v4#20"},
- {"item":21,"what":"washer + dryer pair in laundry closet","src":"owner:BRIEF-v4#21"},
- {"item":22,"what":"blocky built-in at FPG X-box; desk position inferred","src":"owner:BRIEF-v4#22"},
- {"item":23,"what":"shower glass over east tub","src":"owner:BRIEF-v4#23"}]}
+{
+  "note": "Owner facts applied by hand because the parser could not yet derive them. Each is a training target: the tool should learn to produce these without the override.",
+  "items": [
+    {
+      "item": 13,
+      "what": "partitions 40C/41B/47F/480/481/485 are cabinet faces, not walls",
+      "src": "owner:BRIEF-v4#13",
+      "rule": "R14"
+    },
+    {
+      "item": 14,
+      "what": "U stair: lower flight up from front, landing at back, upper flight turns left; closet under upper flight on bedroom side",
+      "src": "owner:BRIEF-v4#14"
+    },
+    {
+      "item": 15,
+      "what": "bedroom door at partition 4 d0.83-3.33 (FPG jambs); closet in bedroom bath",
+      "src": "owner:BRIEF-v4#15"
+    },
+    {
+      "item": 16,
+      "what": "coat closet front wall with door at FPG jambs x33.75-35.25",
+      "src": "owner:BRIEF-v4#16"
+    },
+    {
+      "item": 17,
+      "what": "fireplace wall with low firebox + TV; desk + skylight (photos 006/018)",
+      "src": "owner:BRIEF-v4#17"
+    },
+    {
+      "item": 20,
+      "what": "partitions 70B/700 removed (primary bedroom middle wall, hallway blocker)",
+      "src": "owner:BRIEF-v4#20"
+    },
+    {
+      "item": 21,
+      "what": "washer + dryer pair in laundry closet",
+      "src": "owner:BRIEF-v4#21"
+    },
+    {
+      "item": 22,
+      "what": "blocky built-in at FPG X-box; desk position inferred",
+      "src": "owner:BRIEF-v4#22"
+    },
+    {
+      "item": 23,
+      "what": "shower glass over east tub",
+      "src": "owner:BRIEF-v4#23"
+    }
+  ],
+  "photoOpeningReconciliation": [
+    {
+      "wall": "1:5",
+      "change": "Removed the freestanding opening and dark hood in the pale bay. The real narrow street window starts at the blue-green cladding break; recessed glazing is on the separate Live Oak end wall.",
+      "photos": [
+        "P02",
+        "P04",
+        "P16",
+        "P29",
+        "P41",
+        "P42"
+      ]
+    },
+    {
+      "wall": "1:12",
+      "change": "One continuous courtyard slider assembly under the dark wood head, not two structural sliders plus a standalone window. FPG 446/467/473 retained as source history.",
+      "photos": [
+        "P01",
+        "P12",
+        "P37",
+        "P41"
+      ]
+    },
+    {
+      "wall": "2:3",
+      "change": "Middle sash is located from the merged charcoal-wall landmarks where its photo span disagrees with the measured jambs.",
+      "photos": [
+        "P01",
+        "P03",
+        "P04",
+        "P11",
+        "P12",
+        "P29",
+        "P41"
+      ]
+    }
+  ]
+}

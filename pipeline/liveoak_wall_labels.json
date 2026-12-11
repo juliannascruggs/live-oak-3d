@@ -1,0 +1,26 @@
+{
+  "orientation": "Scene +Z is outward toward Bouldin; scene +X is toward carport. Looking at Bouldin from street, image-left is toward Live Oak (lower X). Live Oak end looks out toward -X, carport end +X. Inside-lot walls look generally toward -Z. Ground Live Oak end wall 1:12 is recessed beneath white upper wall 2:10 and dark wood head; do not confuse this courtyard glazing with the pale Bouldin frontage or a neighboring house.",
+  "walls": {
+    "1:1":"small pale Bouldin-facing segment at Live Oak corner",
+    "1:2":"small return of fireplace jog at Live Oak side",
+    "1:3":"Bouldin-facing projecting fireplace wall",
+    "1:4":"small return of fireplace jog toward carport",
+    "1:5":"long Bouldin ground facade with pale section, blue-green cladding break, front door and sconces",
+    "1:6":"ground perpendicular blue-green return beneath carport canopy",
+    "1:7":"inside lot side, carport half of ground floor",
+    "1:8":"inner courtyard transverse return",
+    "1:9":"courtyard long wall opposite Bouldin",
+    "1:10":"short offset return toward Live Oak end",
+    "1:12":"recessed Live Oak end ground courtyard wall under dark wood head, near fence",
+    "2:1":"wide projecting blank pale street wall near Live Oak end",
+    "2:2":"short upper white return to inset charcoal frontage",
+    "2:3":"long recessed upper charcoal Bouldin facade inside white frame",
+    "2:4":"upper charcoal carport-end return to Bouldin facade",
+    "2:5":"upper inside lot side near carport end",
+    "2:6":"short return into inside lot side notch",
+    "2:7":"back of upper inside lot side notch",
+    "2:8":"short return out of inside lot side notch",
+    "2:9":"long upper inside lot wall toward Live Oak end",
+    "2:10":"broad white upper Live Oak end above courtyard dark wood head"
+  }
+}

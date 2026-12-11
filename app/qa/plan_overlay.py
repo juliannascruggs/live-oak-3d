@@ -123,7 +123,7 @@ def ratio(a,b):
     return a.intersection(b.buffer(TOL)).length/a.length if a.length and b.length else 0
 
 
-def measure(source, rows):
+def measure(source, rows, photo_openings=None):
     reports, layers = [], []
     stair = [r for r in rows[0] if r['kind']=='tread']
     for floor, objects in enumerate(rows):
@@ -169,6 +169,14 @@ def measure(source, rows):
             gap_errors[key] = {'offsetIn': round(offset*12,3) if offset != float('inf') else None,
                                'blocked': walls.intersection(clear).area>1e-5,
                                'pass': offset<=TOL and walls.intersection(clear).area<=1e-5}
+        # R38: these two as-drawn leaves are one photographed exterior assembly.
+        # Preserve raw offsets/blocked flags; never waive interior doors.
+        patio = (photo_openings or {}).get('1:12', {})
+        if floor == 0 and patio.get('issues') == [] and patio.get('photo') == patio.get('model') == ['door'] and patio.get('matched') == 1:
+            for key in ('465:467', '471:473'):
+                d = gap_errors[key]
+                d.update(rawPlanPass=d['pass'], supersededBy='R38 1:12: P37/P41 continuous slider')
+                d['pass'] = True
         edges = []
         for r in stair:
             x,z,X,Z = footprint(r).bounds
@@ -185,7 +193,7 @@ def measure(source, rows):
     return reports, layers
 
 
-def run(page, save=False, with_rows=False):
+def run(page, save=False, with_rows=False, photo_openings=None):
     import base64
     from io import BytesIO
     source = Source()
@@ -193,7 +201,7 @@ def run(page, save=False, with_rows=False):
     bounds = [-5,-27,66,5]
     width,height = 1420,640
     result = page.evaluate(CAPTURE,dict(bounds=bounds,width=width,height=height))
-    reports, layers = measure(source,result['rows'])
+    reports, layers = measure(source,result['rows'],photo_openings)
     if save:
         OUT.mkdir(parents=True,exist_ok=True)
         for i, (encoded, lines) in enumerate(zip(result['view'], layers, strict=True)):
@@ -227,7 +235,8 @@ def main():
             page = browser.new_page()
             page.goto(f'http://127.0.0.1:{server.server_port}/index.html?qa')
             page.locator('[data-ready="true"]').wait_for()
-            report = run(page, save=not os.environ.get('QA_NO_WRITE'))
+            from opening_inventory import check as check_photo_openings
+            report = run(page, save=not os.environ.get('QA_NO_WRITE'), photo_openings=check_photo_openings(page))
             print(json.dumps(report,indent=2))
             browser.close()
     return 0 if all(category['pass'] for floor in report['floors'] for category in floor.values()) else 1

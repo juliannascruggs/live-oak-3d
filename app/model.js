@@ -1,5 +1,7 @@
 import * as T from 'three';
 import plan from './plan-data.js';
+import openingFacts from './opening-data.js';
+import {resolveOpenings, openingKind} from './opening-layout.js';
 import {buildInterior} from './interior.js';
 import {siteLayout as layout} from './site-data.js';
 
@@ -137,14 +139,14 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
   solid(cursor,s,0,h);solid(s,e,0,sill);solid(s,e,head,h);cursor=e;
   if(outside){
    const opening=group(g,`${o.kind} · ${o.id}`);
-   opening.userData={openingId:o.id,facade:o.facade};
+   opening.userData={openingId:o.id,facade:o.facade,openingKind:openingKind(o.kind),factId:o.factId,src:o.photos?.join('/')??o.source};
    const mid=(s+e)/2,w=e-s,hh=head-sill;
    const frosted=o.kind==='frosted';
    const depth=treatment.flushGlazing||o.kind==='entry'?-.09:off;
    const tint=frosted?privacyGlass:o.kind==='entry'?entryGlass:exteriorGlass;
    const visibleGlass=box(opening,'Glazing',w,hh,.075,mid,(head+sill)/2,depth,tint);visibleGlass.castShadow=false;
    visibleGlass.material=[glass,glass,glass,glass,o.kind==='stacked'?smokedSash:tint,frosted?privacyGlass:o.kind==='entry'?entryGlass:glass];
-   const panels=o.kind==='slider'?(treatment.glazedBank?2:w>=7?4:2):treatment.split==='vertical'?2:1;
+   const panels=o.kind==='slider'?(o.continuous?4:treatment.glazedBank?2:w>=7?4:2):treatment.split==='vertical'?2:1;
    const bar=(treatment.slimFrame||o.kind==='entry') ? .075 : .12;
    for(let i=0;i<=panels;i++)box(opening,'Vertical frame',bar,hh,.18,s+bar/2+(w-bar)*i/panels,(head+sill)/2,depth,frame);
    // P04/P11: this measured ground sash has one offset meeting rail.
@@ -372,7 +374,7 @@ function buildCarport(root){
  // West lot-line fence continues only to the house-side edge of the carport garden.
  screen(root,[25,-25],[minX-1,-25],5.8,cedar);
  const path=group(root,'Entry approach');
- const ground=plan.floors[0], entry=ground.openings[4].find(o=>o.kind==='entry');
+ const ground=plan.floors[0], entry=facadeOpenings(0,4).find(o=>o.kind==='entry');
  const doorX=ground.outline[4][0]+(entry.startIn+entry.widthIn/2)/12;
  const landingStart=doorX-1.9, landingEnd=doorX+2.1, landingTop=-.15;
  const source='P02/P03/P16: gravel at the frontage and localized dark entry stoop';
@@ -402,11 +404,17 @@ function buildCarport(root){
  }
  return car;
 }
-// Site photos 2–3 supplement the measured opening schedule on the Bouldin wall.
-export const entryWindows=[
- {id:'V4-entry-window',facade:'Bouldin',kind:'window',startIn:119,widthIn:27,sillIn:7,headIn:105},
- {id:'V4-patio-window',facade:'Bouldin',kind:'window',startIn:16,widthIn:34,sillIn:0,headIn:100},
-];
+// Presentation only. Extents and existence come from the reconciled wall inventory.
+const openingStyles={
+ 'street-left':{facade:'Bouldin'},
+ 'upper-middle':{facade:'Bouldin'},
+ 'patio-door':{facade:'Live Oak end',kind:'slider',continuous:true},
+};
+export function facadeOpenings(floor,j){
+ const f=plan.floors[floor], a=f.outline[j], b=f.outline[(j+1)%f.outline.length];
+ return resolveOpenings(f.openings[j]??[],openingFacts[`${floor+1}:${j+1}`],
+   Math.hypot(b[0]-a[0],b[1]-a[1]),floor?CEILING2-FF2:10,openingStyles);
+}
 export function createHouse(root){
  const site=buildSite(root);
  const levels=plan.floors.map((f,i)=>{
@@ -430,15 +438,14 @@ export function createHouse(root){
    if(!f.facadeDepths[j])return;
    // Photo 4: dark cladding wraps the broad shoulder; keep the narrow gray return.
    const finish=dark?cladding:!i&&j===9?sliderHead:masonry?blockwork:!i&&[4,5].includes(j)?entryPanel:chalk;
-   const facade=wall(g,`Facade ${j+1}`,a,b,y,i?CEILING2-FF2:10,f.facadeDepths[j],'exterior',[...(f.openings[j]||[]),...(!i&&j===4?entryWindows:[])],true,finish,treatment);
+   const openings=facadeOpenings(i,j);
+   const facade=wall(g,`Facade ${j+1}`,a,b,y,i?CEILING2-FF2:10,f.facadeDepths[j],'exterior',openings,true,finish,treatment);
    const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
    if(!i&&j===2){
     box(facade,'Gray masonry behind fireplace',len,9.85,.04,len/2,4.925,.02,blockwork);
     box(facade,'Projecting white stucco fireplace',4.1,9.8,.70,2.05,4.9,.36,chalk);
    }
    if(!i&&j===4){
-    const patio=entryWindows.find(w=>w.id==='V4-patio-window');
-    box(facade,'Patio window canopy',3.7,1.15,2.4,(patio.startIn+patio.widthIn/2)/12,9.35,.98,black);
     box(facade,'Entry canopy',28,.74,2.8,33.9,10.08,1.0,chalk);
     for(const x of [14.0,26.2,36.35,44.7]){
      box(facade,'Black wall sconce',.42,.88,.30,x,6.47,.17,black).userData.src='P42: four fixtures indexed by the entry and tall ground sash';
@@ -446,10 +453,11 @@ export function createHouse(root){
     }
    }
    if(!i&&j===11){
-    const band=box(facade,'Wood siding band below upper stucco',12.5,2.74,.045,9.75,8.63,.023,sliderHead);
+    const [slider]=openings, mid=(slider.startIn+slider.widthIn/2)/12, width=slider.widthIn/12;
+    const band=box(facade,'Wood siding band below upper stucco',width+.5,2.74,.045,mid,8.63,.023,sliderHead);
     band.userData.claddingModuleIn=[32,8];band.userData.src='site_img1.jpg / MLS 038_img39';setUV(band,32,8,true);
 
-    box(facade,'Black slider threshold',12,.20,.94,9.75,-.016,-.44,black);
+    box(facade,'Black slider threshold',width,.20,.94,mid,-.016,-.44,black);
    }
   });
   f.interior.forEach(({handle,ends,thickness,openings,heightFraction})=>wall(g,`Partition ${handle}`,...ends,y,heightFraction!=null?heightFraction*FF2:i?CEILING2-FF2:10,thickness,'interior',openings));

@@ -70,8 +70,7 @@
     "mapped_features": [
       "F1-W04-241",
       "F2-W02-9",
-      "V4-entry-window",
-      "V4-patio-window",
+      "PHOTO-1-5-1",
       "FEAT-FIREPLACE",
       "FEAT-STAIR-WINDOW",
       "FEAT-CANTILEVER"
@@ -111,7 +110,6 @@
       "F2-W02-9",
       "F2-W02-216",
       "F2-W02-330",
-      "V4-entry-window",
       "FEAT-STAIR-WINDOW",
       "FEAT-CANTILEVER",
       "FEAT-CARPORT"
@@ -154,7 +152,7 @@
       "F2-W02-216",
       "F2-W02-330",
       "F2-W03-93",
-      "V4-entry-window",
+      "PHOTO-1-5-1",
       "FEAT-STAIR-WINDOW",
       "FEAT-CANTILEVER",
       "FEAT-CARPORT"
@@ -354,7 +352,6 @@
       "F2-W02-9",
       "F2-W02-216",
       "F2-W02-330",
-      "V4-entry-window",
       "FEAT-STAIR-WINDOW",
       "FEAT-CANTILEVER",
       "FEAT-CARPORT"
@@ -495,8 +492,7 @@
     "mapped_features": [
       "F1-W04-241",
       "F2-W02-9",
-      "V4-entry-window",
-      "V4-patio-window",
+      "PHOTO-1-5-1",
       "FEAT-FIREPLACE",
       "FEAT-STAIR-WINDOW",
       "FEAT-CANTILEVER"
@@ -841,6 +837,7 @@
       "F2-W02-9",
       "F2-W02-216",
       "F2-W09-47",
+      "PHOTO-1-5-1",
       "FEAT-STAIR-WINDOW",
       "FEAT-CANTILEVER"
     ]
@@ -1168,6 +1165,7 @@
       "F1-W11-117",
       "F2-W08-328",
       "F2-W09-47",
+      "PHOTO-1-5-1",
       "U-SLIDER-LEFT",
       "FEAT-CANTILEVER"
     ]
@@ -1202,7 +1200,7 @@
       "F2-W02-216",
       "F2-W02-330",
       "F2-W03-93",
-      "V4-entry-window",
+      "PHOTO-1-5-1",
       "FEAT-STAIR-WINDOW",
       "FEAT-CANTILEVER",
       "FEAT-CARPORT"

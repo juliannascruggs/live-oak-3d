@@ -1,0 +1,636 @@
+{
+  "version": 1,
+  "photos": {
+    "P01": "c9fe6f867ec61f481c260695ae674595223d38b8dd5081935c450496a9ad3848",
+    "P02": "2d2942966c3cf4850b0e3168e4a27ab9ecf44c7af300d479e7285d8147268ea5",
+    "P03": "13084b5b1af20662db4d5c92e56537fd64ab25d5943f33d41db0fed436660d88",
+    "P04": "324e88fbe611cef4b44eb90926249ef9cef5fe0f5d865f2f446ca4484b6a6b09",
+    "P06": "e62080911651491d0d489ce359d62ee27246b5f2655771d47645e272f2d6e440",
+    "P11": "28c03e5fc224ff55a606e92fb2f36db90edfd14016224f161fb2afa64fb63daa",
+    "P12": "80308597c2031d925872187d112d3103125e60c6ff727759a75f8ad57bcf91dc",
+    "P16": "f5e9a4ee6e9b0931c6c6bade1c2a83bb0bcca776afeb822ed287986a5fa3386e",
+    "P29": "1b033927cfac4a88e00bcbd0a8b081678025790b1056ed175bcaaf3c7446b67f",
+    "P32": "c71b759fdf00fb53a6431b5599e81242a11a3f917f0e0c64bee5a56bb547bf37",
+    "P37": "5110b88989a20ccc50bfa9b6fd7dca030ffcddf99c420f051bc426f636bc6b13",
+    "P41": "35431b5920689d8e8e8d9e426bb224eb799c5f1335b15eabd6f9c16d5404c26e",
+    "P42": "99dbcfbeeb45ca3ebd060d018c18c842e7a04d4b4b4546f111a9ce429fc80715"
+  },
+  "walls": {
+    "1:1": {
+      "label": "small pale Bouldin-facing segment at Live Oak corner",
+      "length": 3.41666667,
+      "openings": [],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [],
+      "clear": [],
+      "complete": false
+    },
+    "1:2": {
+      "label": "small return of fireplace jog at Live Oak side",
+      "length": 2.08333334,
+      "openings": [],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [],
+      "clear": [],
+      "complete": false
+    },
+    "1:3": {
+      "label": "Bouldin-facing projecting fireplace wall",
+      "length": 8.16666666,
+      "openings": [],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [
+        "P02",
+        "P04"
+      ],
+      "clear": [],
+      "complete": false
+    },
+    "1:4": {
+      "label": "small return of fireplace jog toward carport",
+      "length": 1.91666667,
+      "openings": [],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [
+        "P04"
+      ],
+      "clear": [],
+      "complete": false
+    },
+    "1:5": {
+      "label": "long Bouldin ground facade with pale section, blue-green cladding break, front door and sconces",
+      "length": 48.16666667,
+      "openings": [
+        {
+          "id": "PHOTO-1-5-1",
+          "identity": "street-left",
+          "span": [
+            0.206,
+            0.229
+          ],
+          "photos": [
+            "P02",
+            "P04",
+            "P16",
+            "P29",
+            "P41",
+            "P42"
+          ],
+          "against": [
+            "P03",
+            "P11"
+          ],
+          "landmarks": {
+            "P02": "Separate tall, narrow opening on the blue-green street wall. Its left jamb is nearly flush with the cladding break, within about 0.003 of the full wall length to the right. It is not the recessed glass under the dark wood head.",
+            "P04": "Tall, narrow glazing on the blue-green street wall, immediately right of the cladding break at 0.205. Its left jamb is within about 0.005 of the full wall length from the break. This is separate from the recessed courtyard glazing.",
+            "P16": "Tall, narrow glazing immediately to the right of the pale-to-blue-green cladding break. Its left jamb is nearly flush with the break, and it is separate from the recessed courtyard glazing.",
+            "P29": "Separate tall, narrow glazed opening immediately to the right of the pale-to-blue-green cladding break, about 0.002 of the full wall width past the break. The fence hides the sill. This is not the recessed courtyard glass.",
+            "P41": "Narrow glazing immediately to the right of the blue-green cladding break, about 0.01 of the full wall length from the break to the near jamb. It is on the street wall, separate from the recessed courtyard glass around the corner. The fence hides its lower extent.",
+            "P42": "Tall, narrow glazing immediately on the blue-green side of the pale-wall break, within about 0.04 of the full wall length from the break. It is on the street facade, separate from the recessed courtyard glazing."
+          },
+          "kind": "window",
+          "height": [
+            0.02,
+            0.795
+          ]
+        },
+        {
+          "id": "PHOTO-1-5-2",
+          "identity": "street-entry",
+          "span": [
+            0.42,
+            0.47
+          ],
+          "photos": [
+            "P01",
+            "P02",
+            "P03",
+            "P04",
+            "P11",
+            "P16",
+            "P41",
+            "P42"
+          ],
+          "against": [],
+          "landmarks": {
+            "P01": "Front entry in the blue-green section beneath the upper overhang, immediately left of the visible sconce and partly screened by plants.",
+            "P02": "Glazed front door above the dark entry step, to the right of the visible wall sconces; centered near 0.45 on the full ground street wall.",
+            "P03": "Glazed front door between two dark sconces, above the long low entry step.",
+            "P04": "Blue-framed glazed front door partly obscured by the tree trunk, between the narrow left opening and the stacked sash.",
+            "P11": "Narrow glazed entry door between two sconces, above the low entry step.",
+            "P16": "Dark-framed glazed door to the right of the large spiky planting, above a low entry step.",
+            "P41": "Dark vertical doorway in the blue-green run between the cladding break and the carport. The fence hides the threshold.",
+            "P42": "Dark entry just right of the tree trunk, left of the tall window; the trunk conceals the left jamb and branches cross the head."
+          },
+          "kind": "door",
+          "height": [
+            0,
+            0.82
+          ]
+        },
+        {
+          "id": "PHOTO-1-5-3",
+          "identity": "street-right",
+          "span": [
+            0.8,
+            0.86
+          ],
+          "photos": [
+            "P03",
+            "P04",
+            "P11",
+            "P12",
+            "P29",
+            "P42"
+          ],
+          "against": [],
+          "landmarks": {
+            "P03": "Tall stacked glazing right of the door and just left of the tree trunk, near the carport end; branches cross the upper glazing.",
+            "P04": "Tall stacked sash on the blue-green street face, just left of the corner where the wall turns into the carport.",
+            "P11": "Tall opening just left of the tree trunk, between the entry and the carport corner; branches and trunk obscure part of the right edge.",
+            "P12": "Stacked sash immediately left of the carport; foliage and the roadside signpost obscure parts of the opening.",
+            "P29": "Tall stacked sash in the blue-green wall just left of the carport.",
+            "P42": "Stacked sash in the blue-green street wall, left of the corner that turns into the carport."
+          },
+          "kind": "window",
+          "height": [
+            0.06,
+            0.82
+          ]
+        }
+      ],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P11",
+        "P12",
+        "P16",
+        "P29",
+        "P41",
+        "P42"
+      ],
+      "clear": [
+        [
+          0.02,
+          0.39
+        ],
+        [
+          0.48,
+          0.69
+        ],
+        [
+          0.75,
+          0.8
+        ],
+        [
+          0.91,
+          0.99
+        ]
+      ],
+      "complete": false
+    },
+    "1:6": {
+      "label": "ground perpendicular blue-green return beneath carport canopy",
+      "length": 15.5,
+      "openings": [
+        {
+          "id": "PHOTO-1-6-1",
+          "identity": "carport-ground",
+          "span": [
+            0.42000000000000004,
+            0.5
+          ],
+          "photos": [
+            "P04",
+            "P42"
+          ],
+          "against": [],
+          "landmarks": {
+            "P04": "Slim vertical window on the blue-green return beneath the carport canopy.",
+            "P42": "Slit window on the short blue-green return beneath the carport roof."
+          },
+          "kind": "window",
+          "height": [
+            0.31,
+            0.76
+          ]
+        }
+      ],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [
+        "P04",
+        "P42"
+      ],
+      "clear": [],
+      "complete": false
+    },
+    "1:7": {
+      "label": "inside lot side, carport half of ground floor",
+      "length": 29.41666667,
+      "openings": [],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [],
+      "clear": [],
+      "complete": false
+    },
+    "1:8": {
+      "label": "inner courtyard transverse return",
+      "length": 7.4166666700000015,
+      "openings": [],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [],
+      "clear": [],
+      "complete": false
+    },
+    "1:9": {
+      "label": "courtyard long wall opposite Bouldin",
+      "length": 30.916666659999997,
+      "openings": [],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [],
+      "clear": [],
+      "complete": false
+    },
+    "1:10": {
+      "label": "short offset return toward Live Oak end",
+      "length": 6.583333340000003,
+      "openings": [],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [],
+      "clear": [],
+      "complete": false
+    },
+    "1:12": {
+      "label": "recessed Live Oak end ground courtyard wall under dark wood head, near fence",
+      "length": 16.166666659999997,
+      "openings": [
+        {
+          "id": "PHOTO-1-12-1",
+          "identity": "patio-door",
+          "span": [
+            0.05,
+            0.87
+          ],
+          "photos": [
+            "P37",
+            "P41"
+          ],
+          "against": [],
+          "landmarks": {
+            "P01": "Continuous recessed glazing under the dark wood head at the Live Oak end. The left jamb is beside the gray masonry; the umbrella obscures the right jamb toward Bouldin, and the fence hides the sill. No masonry separates the visible glazed panels, so no separate window is distinguishable.",
+            "P02": "Recessed Live Oak courtyard glazing under the dark wood head, around the corner from the pale street-wall strip. The fence obscures the lower assembly, and both outer jambs cannot be confirmed. No separate window or masonry divider is distinguishable; the visible side glazing appears to be part of the same assembly.",
+            "P12": "Continuous recessed glazing beneath the dark wood head, starting beside the gray masonry. The umbrella obscures the Bouldin-side jamb. No masonry separates the visible panels, and no separate adjacent window is distinguishable.",
+            "P16": "Recessed glazing under the dark wood head at the Live Oak end, left of the pale street-wall strip. The courtyard screen obscures the lower assembly; no separate adjacent window is distinguishable.",
+            "P29": "Recessed glazing under the dark wood head around the Live Oak corner. Vegetation and the fence obscure the jambs and sill. No separate adjacent window or masonry divider is distinguishable; the visible glass is treated as one assembly.",
+            "P37": "Recessed courtyard glazing beneath the dark wood head. The left jamb is out of frame, and the right jamb is visible toward Bouldin. The visible panels form one assembly with no intervening masonry; no separate adjacent window is distinguishable.",
+            "P41": "Continuous recessed glazing under the dark wood head, from the gray masonry on the left to the white return on the Bouldin side. The narrow green-tinted right panel is part of the same assembly; no separate window divided by masonry is visible."
+          },
+          "kind": "door",
+          "height": [
+            0.0,
+            0.85
+          ]
+        }
+      ],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [
+        "P01",
+        "P02",
+        "P12",
+        "P16",
+        "P29",
+        "P37",
+        "P41"
+      ],
+      "clear": [],
+      "complete": false
+    },
+    "2:1": {
+      "label": "wide projecting blank pale street wall near Live Oak end",
+      "length": 20.83333333,
+      "openings": [],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [
+        "P01",
+        "P02",
+        "P04",
+        "P12",
+        "P16",
+        "P29",
+        "P41",
+        "P42"
+      ],
+      "clear": [
+        [
+          0,
+          1.0
+        ]
+      ],
+      "complete": true
+    },
+    "2:2": {
+      "label": "short upper white return to inset charcoal frontage",
+      "length": 2.5833333300000003,
+      "openings": [],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [
+        "P03",
+        "P04"
+      ],
+      "clear": [],
+      "complete": false
+    },
+    "2:3": {
+      "label": "long recessed upper charcoal Bouldin facade inside white frame",
+      "length": 41.583333339999996,
+      "openings": [
+        {
+          "id": "PHOTO-2-3-1",
+          "identity": "upper-left",
+          "span": [
+            0.0,
+            0.060000000000000005
+          ],
+          "photos": [
+            "P02",
+            "P03",
+            "P04",
+            "P11",
+            "P16",
+            "P29",
+            "P42"
+          ],
+          "against": [],
+          "landmarks": {
+            "P02": "Narrow three-pane stack against the left reveal, with its sill at the bottom trim of the charcoal recess.",
+            "P03": "Narrow stacked glazing immediately beside the left white return.",
+            "P04": "Narrow glazing at the left edge of the charcoal inset, beside the projecting white face and partly screened by branches.",
+            "P11": "Tall narrow window immediately inside the left edge of the charcoal inset.",
+            "P16": "Tall, narrow glazing tight to the left edge of the recess; the horizontal divisions are within one opening.",
+            "P29": "A narrow strip of glazing is visible at the left edge of the charcoal wall, immediately beside the projecting white face. The full opening is not visible.",
+            "P42": "Narrow vertical glazing beside the left edge of the charcoal wall, partly crossed by branches."
+          },
+          "kind": "window",
+          "height": [
+            0.03,
+            0.87
+          ]
+        },
+        {
+          "id": "PHOTO-2-3-2",
+          "identity": "upper-middle",
+          "span": [
+            0.34,
+            0.43
+          ],
+          "photos": [
+            "P01",
+            "P03",
+            "P04",
+            "P11",
+            "P12",
+            "P29",
+            "P41"
+          ],
+          "against": [],
+          "landmarks": {
+            "P01": "Left of the two visible stacked sashes, set well in from the white-to-charcoal boundary rather than immediately beside it.",
+            "P03": "Narrow stacked glazing left of center, beyond the broad dark cladding bay.",
+            "P04": "Glazing visible through branches near the center of the charcoal street face, left of the clearer right-hand opening.",
+            "P11": "Tall narrow window near the middle of the inset, left of the main tree canopy.",
+            "P12": "Left of the two visible tall sashes, set well in from the charcoal wall\u2019s junction with the projecting white face.",
+            "P29": "The left of the two fully visible tall windows in the charcoal wall, partly crossed by the street-sign pole.",
+            "P41": "The farther-left of the two visible stacked windows, set in from the charcoal wall's junction with the projecting white face."
+          },
+          "kind": "window",
+          "height": [
+            0.03,
+            0.87
+          ]
+        },
+        {
+          "id": "PHOTO-2-3-3",
+          "identity": "upper-right",
+          "span": [
+            0.61,
+            0.705
+          ],
+          "photos": [
+            "P01",
+            "P03",
+            "P04",
+            "P11",
+            "P12",
+            "P29",
+            "P41",
+            "P42"
+          ],
+          "against": [],
+          "landmarks": {
+            "P01": "Carport-side stacked sash, immediately left of the slender pole with the gold-colored cap.",
+            "P03": "Narrow stacked glazing right of center, crossed by several foreground branches.",
+            "P04": "Rightmost glazed opening on the charcoal street face, with solid charcoal cladding between it and the carport corner.",
+            "P11": "Tall glazed opening to the right of the middle window, seen through overlapping branches.",
+            "P12": "Right of the two visible tall sashes, toward the carport and immediately left of the roadside signpost.",
+            "P29": "The right of the two fully visible tall windows in the charcoal wall, toward the carport.",
+            "P41": "The farther-right visible stacked window in the charcoal recess, toward the carport.",
+            "P42": "Tall glazing on the street-facing charcoal wall, right of the tree and left of the solid charcoal section leading to the carport corner."
+          },
+          "kind": "window",
+          "height": [
+            0.02,
+            0.87
+          ]
+        }
+      ],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P11",
+        "P12",
+        "P16",
+        "P29",
+        "P41",
+        "P42"
+      ],
+      "clear": [
+        [
+          0.055,
+          0.4
+        ],
+        [
+          0.45,
+          0.6
+        ],
+        [
+          0.76,
+          0.99
+        ]
+      ],
+      "complete": false
+    },
+    "2:4": {
+      "label": "upper charcoal carport-end return to Bouldin facade",
+      "length": 16.5,
+      "openings": [
+        {
+          "id": "PHOTO-2-4-1",
+          "identity": "carport-upper",
+          "span": [
+            0.525,
+            0.61
+          ],
+          "photos": [
+            "P04",
+            "P42"
+          ],
+          "against": [],
+          "landmarks": {
+            "P04": "Slim vertical window on the charcoal return above the carport canopy, inside the white surround.",
+            "P42": "Slit window on the short charcoal return above the carport roof, beyond the street-facing corner."
+          },
+          "kind": "window",
+          "height": [
+            0.16999999999999998,
+            0.81
+          ]
+        }
+      ],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [
+        "P04",
+        "P42"
+      ],
+      "clear": [
+        [
+          0.07,
+          0.49
+        ],
+        [
+          0.7,
+          0.96
+        ]
+      ],
+      "complete": false
+    },
+    "2:5": {
+      "label": "upper inside lot side near carport end",
+      "length": 16.416666669999998,
+      "openings": [],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [],
+      "clear": [],
+      "complete": false
+    },
+    "2:6": {
+      "label": "short return into inside lot side notch",
+      "length": 1.9999999999999982,
+      "openings": [],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [],
+      "clear": [],
+      "complete": false
+    },
+    "2:7": {
+      "label": "back of upper inside lot side notch",
+      "length": 7.666666669999998,
+      "openings": [],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [],
+      "clear": [],
+      "complete": false
+    },
+    "2:8": {
+      "label": "short return out of inside lot side notch",
+      "length": 1.9999999999999982,
+      "openings": [],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [],
+      "clear": [],
+      "complete": false
+    },
+    "2:9": {
+      "label": "long upper inside lot wall toward Live Oak end",
+      "length": 38.33333333,
+      "openings": [],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [],
+      "clear": [],
+      "complete": false
+    },
+    "2:10": {
+      "label": "broad white upper Live Oak end above courtyard dark wood head",
+      "length": 19.083333330000002,
+      "openings": [
+        {
+          "id": "PHOTO-2-10-1",
+          "identity": "end-upper",
+          "span": [
+            0.185,
+            0.47
+          ],
+          "photos": [
+            "P01",
+            "P12",
+            "P29",
+            "P41"
+          ],
+          "against": [],
+          "landmarks": {
+            "P01": "Single two-pane window in the left half of the upper white Live Oak end, above the recessed courtyard glazing.",
+            "P12": "Single two-pane window in the upper white Live Oak end wall, above the recessed courtyard glazing.",
+            "P29": "Single window on the upper white Live Oak end wall, above and left of the street signs.",
+            "P41": "Single two-pane window on the broad white Live Oak end wall, left of center and above the courtyard glazing."
+          },
+          "kind": "window",
+          "height": [
+            0.38,
+            0.765
+          ]
+        }
+      ],
+      "unresolved": [],
+      "rejected": [],
+      "photos": [
+        "P01",
+        "P12",
+        "P29",
+        "P37",
+        "P41"
+      ],
+      "clear": [
+        [
+          0,
+          0.98
+        ]
+      ],
+      "complete": false
+    }
+  }
+}
