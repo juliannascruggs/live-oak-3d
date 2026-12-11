@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import ezdxf
+from fpg_geometry import registration, jamb_openings, tread_lines
 
 app = Path(__file__).resolve().parent
 m = ezdxf.readfile(next((app.parent / 'source').glob('*.dxf'))).modelspace()
@@ -9,9 +10,22 @@ checks = [('5B9',717), ('5CB',273), ('5EF',186), ('BDA',749), ('BE3',229), ('C7C
 scale = 717 / m.doc.entitydb['5B9'].dxf.start.distance(m.doc.entitydb['5B9'].dxf.end) / 12
 y0 = m.doc.entitydb['2'].dxf.start.y
 
+# The old sheet placement is only the origin of the bounded search.
+base = (779, 176.62265935644336)
+shift = (0, 0)
+
+def local(x,y,floor):
+    if floor: x,y = x-base[0],y-base[1]
+    return (x-113,y0-y)
+
 def pt(x,y,floor):
-    if floor: x,y = x-779,y-176.62265935644336
-    return [round((x-113)*scale,8),round((y0-y)*scale,8)]
+    x,z = local(x,y,floor)
+    if floor: x,z = x+shift[0],z+shift[1]
+    return [round(x*scale,8),round(z*scale,8)]
+
+def raw(handle):
+    entity = m.doc.entitydb[handle].dxf
+    return [(p.x,p.y) for p in (entity.start,entity.end)]
 
 def line(handle,floor):
     l=m.doc.entitydb[handle].dxf
@@ -20,10 +34,6 @@ def line(handle,floor):
 # Exterior traced along outer faces, including the stepped entry and rear bay.
 ground = [(113,y0+2),(154,y0+2),(154,y0-23),(252,y0-23),(252,y0),(830,y0),(830,y0+186),(477,y0+186),(477,y0+275),(106,y0+275),(106,y0+196),(113,y0+196)]
 upper = [(902,-302),(1152,-302),(1152,-271),(1651,-271),(1651,-73),(1454,-73),(1454,-49),(1362,-49),(1362,-73),(902,-73)]
-# Wall source handles / thickness (inches) / optional openings [fraction, width in].
-parts = [
- [('4',5,[[.77,34]]),('11',7,[[.33,32],[.70,30]]),('4C',5,[[.58,32]]),('50',5,[[.23,32]]),('97',5,[]),('A3',5,[[.56,28]]),('BA',7,[[.38,33]]),('D0',5,[]),('40C',5,[]),('41B',5,[]),('47F',5,[]),('480',5,[]),('481',5,[[.68,32]]),('485',5,[]),('569',5,[])],
- [('650',5,[[.33,31]]),('655',5,[[.74,32]]),('658',5,[[.34,32]]),('677',7,[[.72,34],[.23,30]]),('679',5,[[.48,30]]),('6AB',5,[]),('6BB',5,[[.31,30]]),('69E',5,[]),('9E5',5,[]),('700',5,[[.48,32]]),('70B',5,[[.23,31]]),('712',5,[[.8,30]]),('74C',5,[[.51,30]]),('77A',5,[[.6,30]]),('764',6,[[.59,32]]),('7D7',5,[[.63,28]]),('7E4',7,[[.58,30]])]]
 # Each handle spans an opening in FPG; full-length perimeter lines are reference traces,
 # not opaque fills. A pair of handles () can be replaced by explicit photo-inferred jambs.
 # Heights are inches above local finished floor, estimated from p12/p13 and photos.
@@ -71,13 +81,81 @@ def openings(floor, outline):
         rows.sort(key=lambda r:r['startIn'])
         assert all(a['startIn']+a['widthIn']<=b['startIn'] for a,b in zip(rows,rows[1:]))
     return result
-data = {'feetPerUnit':scale,'floors':[], 'checks':[]}
+# Trace the measured wall faces, not the continuous dimension/furniture lines.
+wall_pairs = [
+    [('4','5'),('11','12'),('4C','4D'),('50','51'),('97','98'),('A3','A4'),
+     ('BA','BB'),('D0','CF'),('569','56A'),('AE','AF'),('112','113')],
+    [('650','651'),('655','656'),('658','659'),('677','678'),('679','67A'),
+     ('6AB','6AA'),('69E','69F'),('9E5','9E6'),('712','713'),('74C','74D'),
+     ('77A','779'),('764','765'),('7D7','7D8'),('7E4','7E5'),('6DD','6DE')],
+]
+perimeter = [('1 2 15 16 17 18 34 35 3F 40 4A 4B 7B 7C'),
+             ('653 654 663 664 686 687 693 694 691 692 6AE 6AF 6FC 6FD 707 708 759 75A')]
+faces = [list(dict.fromkeys(perimeter[i].split()+[h for pair in wall_pairs[i] for h in pair])) for i in (0,1)]
+registration_lines = [[([local(*a,i),local(*b,i)]) for a,b in map(raw,handles)] for i,handles in enumerate(faces)]
+# Use continuous overlaps at least 5 ft long; shorter incidental contacts
+# dominate the score otherwise. Allow a 2-inch face discrepancy between stories.
+reg = registration(registration_lines, tolerance=2, min_overlap=60)
+shift = reg['applied']['shiftIn']
+data = {'feetPerUnit':scale,'floors':[], 'checks':[],
+        'registration':{**reg,'wallHandles':faces,'wallLines':registration_lines}}
 for handle,inch in checks:
     e=m.doc.entitydb[handle].dxf
     data['checks'].append([handle,inch,round(e.start.distance(e.end)*scale*12,8)])
 for i,p in enumerate([ground,upper]):
     outline = [pt(*v,i) for v in p]
-    data['floors'].append({'outline':outline,'interior':[{'handle':h,'ends':line(h,i),'thickness':t/12,'openings':o} for h,t,o in parts[i]],'openings':openings(i,outline)})
+    walls = []
+    for h,k in wall_pairs[i]:
+        a,b = raw(h)
+        c,d = raw(k)
+        axis = int(abs(a[0]-b[0])>.01)
+        thick = abs(a[axis]-c[axis])
+        assert .5 <= thick <= 14, (h,k,thick)
+        center = (a[axis]+c[axis])/2
+        ends = [list(a),list(b)]
+        for v in ends: v[axis] = center
+        walls.append(dict(handle=h,ends=ends,thickness=thick))
+    # Source-classified interior door openings (exclude perimeter glazing and
+    # cabinet fronts). Match them to measured face pairs, not guessed fractions.
+    door_marks = ('280 282 2A2 2A4 2AC 2AE 25F 261',
+                  '79E 7A0 7B6 7B8 835 837 8AA 8AC 9B8 9BA 9C7 9C9 A28 A2A A32 A34 A46 A48')
+    marks = door_marks[i].split()
+    assert all(m.doc.entitydb[h].dxf.color==255 for h in marks)
+    doors = jamb_openings(walls, [(h,*raw(h)) for h in marks])
+    assert sorted(h for row in doors for h in row['source'])==sorted(marks), doors
+    for w in walls:
+        w['ends'] = [pt(*v,i) for v in w['ends']]
+        w['thickness'] *= scale
+        w['openings'] = [o for o in doors if o['wall']==w['handle']]
+    data['floors'].append(dict(outline=outline,interior=walls,doors=doors,openings=openings(i,outline)))
+
+# Tread cells are outlined twice where two adjacent cells share an edge.
+# The ground drawing shows the exposed bottom of the same full right-hand
+# flight drawn upstairs. Up/Dn arrows identify which end enters each floor.
+def stair_rows(first,last,floor):
+    lines = [(f'{n:X}',*raw(f'{n:X}')) for n in range(int(first,16),int(last,16)+1)]
+    rows,(lo,hi) = tread_lines(lines,1)
+    return [dict(ends=[pt(lo,y,floor),pt(hi,y,floor)],source=h) for y,h in rows]
+
+low = stair_rows('B45','B6C',1)
+up = stair_rows('9FA','A11',1)[::-1]
+ground_rows = stair_rows('53B','552',0)
+assert m.doc.entitydb['556'].dxf.text.strip().lower() == 'up'
+assert m.doc.entitydb['B70'].dxf.text.strip().lower() == 'dn'
+x0 = up[0]['ends'][0][0]
+x1 = low[-1]['ends'][1][0]
+z0 = min(low[-1]['ends'][0][1],up[0]['ends'][0][1])
+z1 = line('693',1)[0][1]
+# Upper opening is bounded by the two flight ends and inside faces. The
+# central partition is itself solid, so leave it out of the opening.
+xn = line('69F',1)[0][0]
+zu = up[-1]['ends'][0][1]
+zl = line('9E5',1)[0][1]
+outline_z = line('693',1)[0][1]
+data['stair'] = dict(lower=low,upper=up, ground=ground_rows,
+    landing=[x0,min(z0,z1),x1,max(z0,z1)], landingSource=['693','B48','A10'],
+    hole=[[x0,outline_z],[x1,outline_z],[x1,zl],[xn,zl],[xn,zu],[x0,zu]],
+    directionSources=['556','555','B70','B6F','A14'])
 data['frontSpan'] = [pt(113,y0,0),pt(830,y0,0)]
 (app/'plan-data.js').write_text('/* Generated by derive_plan.py. Model coordinates in feet. */\nexport default '+json.dumps(data,indent=2)+';\n')
 print('Scale checks (handle, annotation inches, geometry inches):', data['checks'])

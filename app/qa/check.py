@@ -5,10 +5,14 @@ import math
 import os
 import re
 import struct
+import sys
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from plan_checks import check_plan
+
+check_plan()
 
 QA = Path(__file__).resolve().parent
 
@@ -19,7 +23,7 @@ class Handler(SimpleHTTPRequestHandler):
 with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=QA.parent)) as server:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = p.chromium.launch(executable_path=os.getenv('QA_CHROMIUM'), args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
         page = browser.new_page(viewport={'width': 1440, 'height': 960}, accept_downloads=True)
         errors = []
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
@@ -39,7 +43,11 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         def state():
             return page.evaluate('window.designView()')
         envelope = page.evaluate("import('./qa/envelope.js').then(m => m.check())")
-        selected = os.environ.get('QA_ENVELOPE')
+        interior = page.evaluate("import('./qa/interior_checks.js').then(m => m.check())")
+        for rule, result in interior.items():
+            print(f'{rule}: {result}', flush=True)
+        assert all(r['pass'] for r in interior.values()), interior
+        selected = None if '--release' in sys.argv else os.environ.get('QA_ENVELOPE')
         for key, result in envelope.items():
             print(f'{key}: {result}', flush=True)
             if not selected or key == selected:
@@ -158,3 +166,9 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
             print('PASS captures — 3 listing-photo viewpoints', flush=True)
         assert not errors, errors
         browser.close()
+
+    # R21 applies to the rendered editor, not the legacy pipeline's substitute
+    # meshes. Missing or manual-only evidence is not a publication pass.
+    if '--release' in sys.argv:
+        from release_checks import check_owner_corrections
+        check_owner_corrections({**envelope, **interior})

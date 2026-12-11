@@ -1,6 +1,6 @@
 import * as T from 'three';
 import plan from './plan-data.js';
-import {buildInterior,stairHole} from './interior.js';
+import {buildInterior} from './interior.js';
 import {siteLayout as layout} from './site-data.js';
 
 export const FF2=11+10/12, CEILING2=FF2+9+4/12, ROOF=22.15, GRADE=-2;
@@ -93,6 +93,7 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
  const solid=(s,e,lo,hi)=>{
   if(e-s<.001||hi-lo<.001)return;
   const m=box(g,name,e-s,hi-lo,thick,(s+e)/2,(lo+hi)/2,off,base,category);
+  m.userData.wallSolid=true;
   if(category==='exterior'){originalExterior.set(m,base);if(base===cladding||base===blockwork)setUV(m,32,16);}
   if(outside){const skin=box(g,'Inside finish',e-s,hi-lo,.014,(s+e)/2,(lo+hi)/2,off-thick/2-.006,stone,'interior');skin.castShadow=false;}
   if(lo<5&&hi>1)collider.push({mesh:m});
@@ -105,7 +106,7 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
   if(e<=s)continue;
   // FPG 446 fixes the span of this bay; the courtyard photos show it as
   // a blind, opaque continuation of the adjacent gray return, not a sash.
-  if(treatment.blind===o.id){
+  if(treatment.blind && treatment.blind===o.id){
    solid(cursor,s,0,h);solid(s,e,0,h);cursor=e;
    const bay=group(g,`Blind bay · ${o.id}`);bay.userData={openingId:o.id,facade:o.facade,blind:true};
    continue;
@@ -350,7 +351,7 @@ export function createHouse(root){
  const site=buildSite(root);
  const levels=plan.floors.map((f,i)=>{
   const y=i?FF2:0,g=group(root,i?'Upper floor':'Ground floor');
-  const hole=i?stairHole:null;
+  const hole=i?plan.stair.hole:null;
   poly(g,'Floor slab',f.outline,y,i?FF2-10:.65,stone,'floors',hole);
   // The ordered perimeter keeps each thick masonry run inward of the measured face.
   f.outline.forEach((a,j)=>{
@@ -407,13 +408,9 @@ export function createHouse(root){
  const fascia=group(levels[1],'White perimeter fascia');
  outline.forEach((a,i)=>{
   const b=outline[(i+1)%outline.length];
-  runBox(fascia,'Overhang edge',a,b,11.1,.89,2.2,chalk);
-  runBox(roof,'Upper projecting soffit',a,b,21.28,.34,2.15,chalk).userData.roofSurface=true;
-  box(fascia,'Fascia corner',.60,.89,.60,a[0],11.1,a[1],chalk);
+  if([2,6,8].includes(i))runBox(fascia,'Overhang edge',a,b,11.1,.89,.15,chalk);
+  if([2,6,8].includes(i))runBox(roof,'Upper projecting soffit',a,b,21.28,.34,.57,chalk).userData.roofSurface=true;
  });
- // Finish the projecting end as a continuous white box, with a charcoal soffit.
- box(fascia,'White cantilever end fascia',1.27,1.08,19.72,.19,11.2,-5.96,chalk);
- box(fascia,'Dark cantilever soffit',1.7,.16,19.32,.05,10.61,-5.96,black);
  box(levels[0],'Slim canopy over courtyard-side glazing',25,.26,2.48,45.1,8.83,-16.37,charcoal);
  const fireplace=group(levels[0],'Living room fireplace / TV');
  box(fireplace,'Charcoal feature wall',.11,9.94,2.92,30.05,4.97,-17.41,charcoal);
