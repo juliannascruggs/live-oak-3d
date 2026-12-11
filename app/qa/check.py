@@ -57,6 +57,10 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         for key, result in photo_facades.items():
             print(f'{key}: {result}', flush=True)
         assert all(r['pass'] for r in photo_facades.values()), photo_facades
+        photo_details = overlay_page.evaluate("import('./qa/photo_details.js').then(m => m.check(qaScene.children.find(o=>o.userData.sourceUnits==='feet')))")
+        for key, result in photo_details.items():
+            print(f'{key}: {result}', flush=True)
+        assert all(r['pass'] for r in photo_details.values()), photo_details
         if '--release' in sys.argv:
             from photo_views import VIEWS, capture
             overlay_page.set_viewport_size({'width': 1440, 'height': 960})

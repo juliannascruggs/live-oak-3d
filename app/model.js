@@ -11,13 +11,14 @@ const privacyGlass=fixed('#b7c8c5',{roughness:.62});
 const frame=fixed('#25292a'), stone=fixed('#a89c87'), asphalt=fixed('#676b6b'), walkway=fixed('#c5bba9'), water=fixed('#598a8a',{roughness:.19});
 const chalk=fixed('#eee9dc'), grayBlock=fixed('#858582'), cedar=fixed('#765340'), charcoal=fixed('#292b29');
 const darkGlass=fixed('#242c30',{roughness:.28,metalness:.16}); // neighboring house only
+const entryGlass=fixed('#63938d',{transparent:true,opacity:.79,depthWrite:false,roughness:.16,metalness:.62,emissive:'#466360',emissiveIntensity:.12});
 const exteriorGlass=fixed('#b9d2c8',{transparent:true,opacity:.66,depthWrite:false,roughness:.19,metalness:.20,emissive:'#8aa89d',emissiveIntensity:.15});
 const timber=fixed('#332e2b'), black=fixed('#151818'), paleGravel=fixed('#b5a990');
 function wallPattern(kind){
  const c=document.createElement('canvas');c.width=256;c.height=128;const ctx=c.getContext('2d');
- ctx.fillStyle={block:'#858582',panel:'#859b95',cladding:'#453a34',head:'#413934'}[kind];ctx.fillRect(0,0,256,128);
+ ctx.fillStyle={block:'#858582',panel:'#859b95',cladding:'#302f2b',head:'#32312e'}[kind];ctx.fillRect(0,0,256,128);
  if(kind==='block'||kind==='panel'||kind==='head'){
-  const colors={block:['#858582'],panel:['#859b95','#8ca09a','#81978f'],head:['#4d4039','#55504a','#3d3632']}[kind];
+  const colors={block:['#858582'],panel:['#859b95','#8ca09a','#81978f'],head:['#34332f','#41413d','#2b2b29']}[kind];
   const seam={block:'#646460',panel:'#647b73',head:'#282523'}[kind];
   for(let row=0;row<2;row++){
    for(let col=-1;col<2;col++){
@@ -28,8 +29,8 @@ function wallPattern(kind){
    ctx.fillStyle=seam;ctx.fillRect(0,row*64,256,2);
   }
  }else{
-  const boards=['#40352e','#493d36','#443a34','#4c4038'];
-  boards.forEach((color,i)=>{const y=i*32;ctx.fillStyle=color;ctx.fillRect(0,y,256,32);ctx.fillStyle='#28231f';ctx.fillRect(0,y,256,3);ctx.fillStyle='#564840';ctx.fillRect(0,y+3,256,2);});
+  const boards=['#302e2a','#36342f','#302f2b','#383631'];
+  boards.forEach((color,i)=>{const y=i*32;ctx.fillStyle=color;ctx.fillRect(0,y,256,32);ctx.fillStyle='#242321';ctx.fillRect(0,y,256,3);ctx.fillStyle='#403e38';ctx.fillRect(0,y+3,256,2);});
  }
  const mat=fixed('#ffffff',{map:texture(c)});mat.name={block:'gray block',panel:'muted blue-green exterior panel',cladding:'black wood',head:'black wood'}[kind];
  return mat;
@@ -45,7 +46,7 @@ function gravel(){
 }
 const soil=gravel();
 const blockwork=wallPattern('block'), cladding=wallPattern('cladding'), entryPanel=wallPattern('panel'), sliderHead=wallPattern('head');
-const exteriorUV=new Map([[cladding,[32,24]],[blockwork,[32,16]],[entryPanel,[60,28]],[sliderHead,[42,22]]]);
+const exteriorUV=new Map([[cladding,[32,24]],[blockwork,[32,16]],[entryPanel,[84,36]],[sliderHead,[32,8]]]);
 const bark=fixed('#6a513a'), leaves=['#59734d','#688457','#74895b','#849965'].map(c=>fixed(c));
 const texCache=new Map(), meshes=new Map(), originalExterior=new WeakMap();
 export const finishDefaults=Object.fromEntries(Object.entries({floors:'white',counters:'marble',cabinets:'white',exterior:'plaster',interior:'plaster',deck:'oak'}).map(([group,key])=>[group,{key,w:palette[key][1],l:palette[key][2]}]));
@@ -133,8 +134,8 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
    opening.userData={openingId:o.id,facade:o.facade};
    const mid=(s+e)/2,w=e-s,hh=head-sill;
    const frosted=o.kind==='frosted';
-   const depth=treatment.flushGlazing?-.09:off;
-   const tint=frosted?privacyGlass:exteriorGlass;
+   const depth=treatment.flushGlazing||o.kind==='entry'?-.09:off;
+   const tint=frosted?privacyGlass:o.kind==='entry'?entryGlass:exteriorGlass;
    const visibleGlass=box(opening,'Glazing',w,hh,.075,mid,(head+sill)/2,depth,tint);visibleGlass.castShadow=false;
    visibleGlass.material=[glass,glass,glass,glass,tint,frosted?privacyGlass:glass];
    const panels=o.kind==='slider'?(treatment.glazedBank?2:w>=7?4:2):treatment.split==='vertical'?2:1;
@@ -142,7 +143,7 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
    for(let i=0;i<=panels;i++)box(opening,'Vertical frame',bar,hh,.18,s+bar/2+(w-bar)*i/panels,(head+sill)/2,depth,frame);
    const lights=o.kind==='stacked'||treatment.split==='stacked'?[0,1/3,2/3,1]:treatment.split==='horizontal'?[0,.48,1]:[0,1];
    for(const q of lights)box(opening,'Horizontal frame',w,bar,.18,mid,sill+bar/2+(hh-bar)*q,depth,frame);
-   if(o.kind==='entry')box(g,'Black entry step',w+.55,.28,1.25,mid,-.14,.55,black);
+   if(o.kind==='entry')box(g,'Black entry step',w+.55,.18,1.05,mid,-.09,.50,black);
    if(o.kind==='entry'||o.kind==='slider')box(opening,'Door pull',.07,.48,.09,s+w*.88,sill+3.15,depth+.12,frame);
   }
  }
@@ -252,18 +253,27 @@ function buildSite(root){
  for(const zz of [-16.5,-10.75,-5])box(patio,'Slab control joint',17.55,.006,.026,-11,GRADE+.179,zz,paleGravel);
  for(let x=-22;x<0;x+=3.45)box(patio,'Individual stepping stone',2.52,.15,2.26,x,GRADE+.075,-22,walkway);
  for(let x=4;x<29;x+=2.65)box(patio,'Side path paver',2.43,.13,2.43,x,GRADE+.08,-23.9,walkway);
- const graySlats=fixed('#5e605e'), grayPanels=fixed('#747570');
+ const graySlats=fixed('#5e605e');
+ const fenceBay=(a,b,h,base=0)=>{
+  const src='site_img1.jpg; site_img3.jpg; MLS 037_img38';
+  for(let y=base+.18;y<h-.06;y+=.31)runBox(patio,'Front fence board',a,b,GRADE+y,.30,.13,graySlats).userData.src=src;
+  for(const y of [base+.06,h-.08])runBox(patio,'Black horizontal fence frame',a,b,GRADE+y,.13,.15,black).userData.src=src;
+  fencePosts(patio,a,b,h);
+  if(base)runBox(patio,'Front fence masonry plinth',a,b,GRADE+base/2,base,.72,chalk).userData.src=src;
+ };
  for(const [a,b,h] of [[[-25,-25],[-25,-10],5.55],[[-25,-10],[-25,-2.3],5.55],[[-25,3.7],[-16.5,6.2],5.35],[[-16.5,6.2],[-3,6.2],5.35]]){
-  screen(patio,a,b,h,graySlats);fencePosts(patio,a,b,h);
-  for(const y of [.4,h-.18])runBox(patio,'Black horizontal fence frame',a,b,GRADE+y,.13,.15,black);
+  fenceBay(a,b,h,a[0]===-25&&a[1]>=3?.55:0);
  }
- const masonry=box(patio,'Masonry mailbox wall',.74,5.35,6,-25,GRADE+2.675,.7,chalk);
- box(patio,'Masonry coping',.95,.19,6.25,-25,GRADE+5.34,.7,chalk);
+ box(patio,'Masonry mailbox wall',.74,5.35,6,-25,GRADE+2.675,.7,chalk).userData.src='site_img1.jpg; MLS hidden-005_img2';
+ // Wrap the full-height corner with a short matching masonry return.
+ runBox(patio,'Masonry mailbox return',[-25,3.7],[-23.5,4.14],GRADE+2.675,5.35,.74,chalk).userData.src='site_img1.jpg; site_img3.jpg';
+ box(patio,'Masonry coping',.95,.19,7.25,-25,GRADE+5.34,.7,chalk);
  box(patio,'Inset mailbox',.1,.54,1.42,-25.41,GRADE+3.76,.28,black);
  const address=group(patio,'Street number plaque');address.position.set(-25.44,GRADE+3.58,1.87);address.rotation.y=-Math.PI/2;
  labelPlaque(address,'900',1.6,1.1,.018);
  screen(patio,[-25,-25],[25,-25],5.8,cedar);fencePosts(patio,[-25,-25],[25,-25],5.8);
- for(let x=-15;x<10;x+=3.2)screen(patio,[x,6.29],[Math.min(10,x+3.14),6.29],5.2,grayPanels,true);
+ const front=[-3,1.4,5.8,10.2];
+ for(let i=1;i<front.length;i++)fenceBay([front[i-1],6.2],[front[i],6.2],5.35);
  const lights=group(patio,'Courtyard string lights'),bulb=fixed('#e1ca99',{emissive:'#ac831f',emissiveIntensity:.27});
  for(let i=0;i<4;i++){
   const a=-15+i*6,b=a+6;
@@ -317,12 +327,21 @@ function buildCarport(root){
  const car=group(root,'Open carport'), {minX,maxX,minZ,maxZ}=layout.carport;
  const x=(minX+maxX)/2,z=(minZ+maxZ)/2,w=maxX-minX,d=maxZ-minZ;
  box(car,'Carport slab',w,.28,d,x,GRADE-.12,z,charcoal).userData.driveSurface='carport';
- const crest=11.55,bottom=10.05;
+ const crest=11.55,bottom=10.05,soffitThickness=.36;
  box(car,'Separate carport canopy',w+.32,.43,d+.34,x,crest-.215,z,timber).userData.roofSurface=true;
  for(const zz of [minZ-.14,maxZ+.14])box(car,'Carport fascia',w+.45,crest-bottom,.22,x,(crest+bottom)/2,zz,chalk);
  box(car,'Carport fascia',.24,crest-bottom,d+.31,maxX+.16,(crest+bottom)/2,z,chalk);
- for(let xx=minX+.22;xx<maxX;xx+=1.41)box(car,'Exposed carport joist',.19,.65,d-.11,xx,crest-.74,z,timber);
- box(car,'Carport header beam',w,1.02,.36,x,crest-1.05,maxZ-.31,timber);
+ // Smooth ceiling closes the structural cavity; the visible fixtures sit in its lower plane.
+ const soffit=box(car,'Carport soffit',w,soffitThickness,d,x,bottom+soffitThickness/2,z,charcoal);
+ soffit.userData.src='site_img4.jpg; site_img6.jpg';
+ for(const dx of [-5.6,5.6]){
+  const lamp=new T.Mesh(new T.CylinderGeometry(.28,.28,.045,32),fixed('#dedad0',{emissive:'#e9d9b1',emissiveIntensity:.6}));
+  lamp.name='Recessed carport light';lamp.position.set(x+dx,bottom-.012,z);lamp.userData.src=soffit.userData.src;car.add(lamp);
+ }
+ // Behind the slab, not across either open carport edge.
+ const rear=group(root,'Photo-supported rear carport screen');
+ for(let y=.25;y<5.8;y+=.39)runBox(rear,'Rear screen slat',[minX+.3,minZ-3.65],[maxX-2,minZ-3.65],GRADE+y,.355,.13,cedar).userData.src=soffit.userData.src;
+ for(const xx of [minX+.3,x,maxX-2])box(rear,'Rear screen post',.18,5.8,.18,xx,GRADE+2.9,minZ-3.65,frame).userData.src=soffit.userData.src;
  const pierHeight=bottom-GRADE;
  box(car,'Outer rectangular pier',3.25,pierHeight,1.22,maxX-2.1,GRADE+pierHeight/2,maxZ-.85,blockwork);
  // +X points N30°E: tilt the short wall 30° toward -Z to run north–south.
@@ -378,8 +397,9 @@ export function createHouse(root){
    const b=f.outline[(j+1)%f.outline.length];
    const dark=i&&[2,3,6,8].includes(j), masonry=!i&&[8,9,10,11].includes(j);
    const treatment=i?{
-    split:j===9?'vertical':dark&&j!==6?'stacked':j===6?'vertical':'horizontal',slimFrame:true,
-    heights:[2,8].includes(j)?{window:[22,94]}:undefined
+    split:j===9?'vertical':dark&&j!==6?'stacked':j===6?'vertical':'horizontal',slimFrame:true,flushGlazing:j===2,
+    // Keep Live Oak jambs at FPG 788; use the squatter photo read within the permit tolerance.
+    heights:j===9?{window:[43,108.5]}:[2,8].includes(j)?{window:[22,94]}:undefined
    }:j===11?{flushGlazing:true,glazedBank:true,heights:{slider:[0,87]}}
     :j===4?{heights:{entry:[0,96]},finishAt:x=>x<1.25?chalk:entryPanel}:{};
    if(!f.facadeDepths[j])return;
@@ -402,7 +422,8 @@ export function createHouse(root){
     }
    }
    if(!i&&j===11){
-    setUV(box(facade,'Wood siding band below upper stucco',12.5,2.74,.045,9.75,8.63,.023,sliderHead),42,22,true);
+    const band=box(facade,'Wood siding band below upper stucco',12.5,2.74,.045,9.75,8.63,.023,sliderHead);
+    band.userData.claddingModuleIn=[32,8];band.userData.src='site_img1.jpg / MLS 038_img39';setUV(band,32,8,true);
 
     box(facade,'Black slider threshold',12,.20,.94,9.75,-.016,-.44,black);
    }
@@ -421,6 +442,8 @@ export function createHouse(root){
   if(contains(lower,x,z)&&!contains(outline,x,z))
    poly(roof,'Lower setback roof',[[a,c],[b,c],[b,d],[a,d]],zz=>11.52+zz*.008,1.5,chalk).userData.roofSurface=true;
  }
+ // Keep the cream silhouette level, independent of the concealed drain plane.
+ const parapetTop=23;
  // Miter the *inside* edge of the parapet; the outside edge is exactly
  // the DXF face, including corners. The measured outline is orthogonal.
  const inward=outline.map(([x,z],i)=>{
@@ -430,7 +453,7 @@ export function createHouse(root){
  const inner=outline.map((p,i)=>p.map((v,j)=>v+.77*(inward[i][j]+inward[(i+outline.length-1)%outline.length][j])));
  outline.forEach((a,i)=>{
   const j=(i+1)%outline.length;
-  const edge=poly(roof,'Flush stucco parapet',[a,outline[j],inner[j],inner[i]],23,1.94,chalk);
+  const edge=poly(roof,'Flush stucco parapet',[a,outline[j],inner[j],inner[i]],parapetTop,parapetTop-CEILING2,chalk);
   Object.assign(edge.userData,{roofSurface:true,upperEdge:true,facadeIndex:i+1});
  });
  Object.assign(box(roof,'Masonry rooftop projection',3.1,2.55,2.6,44.3,23.28,-15.1,stone).userData,{roofSurface:true,src:'2013 permit elevations; BRIEF.md'});
@@ -440,10 +463,10 @@ export function createHouse(root){
  for(const i of [2,3]){
   const facade=levels[1].getObjectByName(`Facade ${i+1}`);
   const span=Math.hypot(...outline[i].map((v,j)=>v-outline[i+1][j]));
-  for(const [name,height,depth,y] of [['Upper projecting soffit',1.94,.86,23-1.94/2],['Overhang edge',1.64,.75,FF2-.82]]){
+  for(const [name,height,depth,y] of [['Upper projecting soffit',1.94,.86,parapetTop-1.94/2],['Overhang edge',1.64,.75,FF2-.82]]){
    // Close the outside corner without adding a band to the white walls.
-   const extra=i===2?depth-.02:0;
-   const band=box(facade,name,span+extra,height,depth, (span+extra)/2,y-FF2,depth/2-.02,chalk);
+   const extra=i===2?depth:0;
+   const band=box(facade,name,span+extra,height,depth,(span+extra)/2,y-FF2,depth/2,chalk);
    band.userData.src=surroundSource;
    if(name==='Upper projecting soffit')band.userData.roofSurface=true;
   }
@@ -453,15 +476,6 @@ export function createHouse(root){
    box(facade,'Inset frame return',.82,CEILING2-FF2,.86,span-.41,(CEILING2-FF2)/2,.41,chalk).userData.src=surroundSource;
   }
  }
- // Thin dark metal top edge, on the inside of the traced parapet.
- const coping=fixed('#383834');
- outline.forEach((a,i)=>{
-  const j=(i+1)%outline.length;
-  const inset=k=>outline[k].map((v,axis)=>T.MathUtils.lerp(v,inner[k][axis],.02));
-  const edge=poly(roof,'Thin dark coping',[inset(i),inset(j),inner[j],inner[i]],23.045,.047,coping);
-  Object.assign(edge.userData,{roofSurface:true,upperEdge:true,facadeIndex:i+1});
- });
- box(levels[0],'Slim canopy over courtyard-side glazing',25,.26,2.48,45.1,8.83,-16.37,charcoal);
  const car=buildCarport(root);
  return {site,levels,roof,car};
 }
