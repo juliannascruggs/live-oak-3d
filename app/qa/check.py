@@ -197,6 +197,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
             check_owner_corrections({**envelope, **interior, **overlay, **owner_exterior, **owner_interior})
         except SystemExit as exc:
             blockers.append(str(exc))
+        if owner_exterior.get('flushUpperStucco', {}).get('pass') is not True:
+            blockers.append('FAIL roof edge: unsupported projection on the upper white stucco')
         if failed := [key for key, result in elevation.items() if result.get('pass') is not True]:
             blockers.append(f'FAIL R23 permit elevation checks: {failed}')
         if blockers:

@@ -399,26 +399,29 @@ export function createHouse(root){
   if(contains(lower,x,z)&&!contains(outline,x,z))
    poly(roof,'Lower setback roof',[[a,c],[b,c],[b,d],[a,d]],zz=>11.52+zz*.008,1.5,chalk).userData.roofSurface=true;
  }
+ // Miter the *inside* edge of the parapet; the outside edge is exactly
+ // the DXF face, including corners. The measured outline is orthogonal.
+ const inward=outline.map(([x,z],i)=>{
+  const [X,Z]=outline[(i+1)%outline.length],len=Math.hypot(X-x,Z-z);
+  return [(Z-z)/len,(x-X)/len];
+ });
+ const inner=outline.map((p,i)=>p.map((v,j)=>v+.77*(inward[i][j]+inward[(i+outline.length-1)%outline.length][j])));
  outline.forEach((a,i)=>{
-  const b=outline[(i+1)%outline.length];
-  runBox(roof,'Continuous white roof fascia',a,b,22.03,1.94,.77,chalk).userData.roofSurface=true;
-  box(roof,'Miter cap',.79,1.94,.79,a[0],22.03,a[1],chalk).userData.roofSurface=true;
+  const j=(i+1)%outline.length;
+  const edge=poly(roof,'Flush stucco parapet',[a,outline[j],inner[j],inner[i]],23,1.94,chalk);
+  Object.assign(edge.userData,{roofSurface:true,upperEdge:true,facadeIndex:i+1});
  });
  box(roof,'Masonry rooftop projection',3.1,2.55,2.6,44.3,23.28,-15.1,stone).userData.roofSurface=true;
  // Upper perimeter fascia closes the first-to-second floor transition and shades the sliders.
  const fascia=group(levels[1],'White perimeter fascia');
  outline.forEach((a,i)=>{
   const b=outline[(i+1)%outline.length];
-  if([2,6,8].includes(i))runBox(fascia,'Overhang edge',a,b,11.1,.89,.15,chalk);
+  if(i===2)runBox(fascia,'Overhang edge',a,b,11.1,.89,.15,chalk).userData.src='owner:BRIEF-v4#8; site photos 2–3';
   // Permit east elevation shows a distinct top projection. On the west
   // returns the upper line is the wall/parapet boundary, not a second lip.
   if(i===2)runBox(roof,'Upper projecting soffit',a,b,21.28,.34,.57,chalk).userData.roofSurface=true;
  });
  box(levels[0],'Slim canopy over courtyard-side glazing',25,.26,2.48,45.1,8.83,-16.37,charcoal);
- const fireplace=group(levels[0],'Living room fireplace / TV');
- box(fireplace,'Charcoal feature wall',.11,9.94,2.92,30.05,4.97,-17.41,charcoal);
- box(fireplace,'Television',.16,2.01,2.66,29.96,5.5,-17.41,frame);
- box(fireplace,'Firebox',.2,1.06,2.2,29.94,1.26,-17.41,frame);
  const car=buildCarport(root);
  return {site,levels,roof,car};
 }

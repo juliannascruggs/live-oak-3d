@@ -40,6 +40,22 @@ export function check(root){
  const dark=meshes.filter(m=>m.userData.wallSolid&&m.material.name==='black wood'&&m.parent.name==='Facade 3'&&m.parent.parent===upper).map(bounds);
  const frontBands=n=>named(n).map(bounds).filter(b=>dark.some(d=>Math.min(d.max.x,b.max.x)-Math.max(d.min.x,b.min.x)>2&&b.max.z>d.max.z+.03));
  const top=frontBands('Upper projecting soffit'), lower=frontBands('Overhang edge');
+ // Project band vertices onto each measured façade's outward normal.
+ // Compare along the run (not just at a corner shared with another face).
+ const projectingWhiteEdges=[];
+ for(const facade of upper.children.filter(g=>g.children.some(m=>m.userData.wallSolid&&m.material.name==='white stucco'))){
+  const solids=facade.children.filter(m=>m.userData.wallSolid);
+  const length=Math.max(...solids.map(m=>m.position.x+m.geometry.parameters.width/2));
+  for(const m of meshes.filter(m=>m.userData.upperEdge||/Continuous white roof fascia|Miter cap|Overhang edge/.test(m.name))){
+   const a=m.geometry.attributes.position, v=new T.Vector3(), span=new T.Box3();
+   for(let i=0;i<a.count;i++)span.expandByPoint(facade.worldToLocal(v.fromBufferAttribute(a,i).applyMatrix4(m.matrixWorld)));
+   // Perpendicular returns can legitimately cross the infinite plane; test
+   // members on this plane and legacy caps with only a short normal span.
+   if((m.userData.facadeIndex===Number(facade.name.split(' ').at(-1))||span.max.z-span.min.z<1)&&
+      span.min.z<=1/12 && span.max.z>1/12+1e-5 && Math.min(length,span.max.x)-Math.max(0,span.min.x)>1/12)
+    projectingWhiteEdges.push({facade:facade.name,member:m.name,projectionIn:Math.round(span.max.z*120)/10});
+  }
+ }
  const patio=windows.find(b=>b.max.x>=14&&b.max.x<17&&b.min.x>12&&b.max.y>5);
  const fasciaAt=(n,b)=>b&&named(n).map(bounds).some(f=>f.max.y>b.max.y&&f.min.x<b.max.x&&f.max.x>b.min.x&&f.max.z>b.max.z+1);
  const mass=one('Projecting white stucco fireplace'), masonry=one('Gray masonry behind fireplace'), wood=one('Wood siding band below upper stucco');
@@ -51,6 +67,7 @@ export function check(root){
  const g=floorBounds('Ground floor'), u=floorBounds('Upper floor');
  const overhang=u.max.z-g.max.z;
  return {
+  flushUpperStucco:{pass:!projectingWhiteEdges.length,projectingWhiteEdges},
   carportFence:{pass:!fenceInBay.length&&!!rocks.length&&continuation,fenceInBay,rocks:rocks.length,continuation},
   carportBearing:{pass:bearing!=null&&bearing<5&&wall.material.name==='gray block'&&wall.geometry.parameters.width>3*wall.geometry.parameters.depth,bearing},
   carportCornerPost:{pass:postInCorner},

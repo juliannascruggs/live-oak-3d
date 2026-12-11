@@ -129,10 +129,11 @@ export function buildInterior(levels,{box,group},{FF2}){
  const L=group(G1,'Laundry closet');
  fixture(L,'laundry','Washer',3.2,y,MAT.porcelain);
  fixture(L,'laundry','Dryer',3.2,y+3.2,MAT.porcelain);
- const PB=group(upperFixtures,'Primary bedroom');
- put(PB,'Blocky built-in',3.4,6.5,3.1,13.2,y+3.25,-1.7,MAT.oak,'fpg:X-marked box (13.2,-1.7) + owner:BRIEF-v4#22','cabinets');
- put(PB,'Desk top',4.5,.18,2.0,2.4,y+2.45,9.2,MAT.oak,'owner:BRIEF-v4#22 (position inferred)','counters');
- put(PB,'Desk base',4.3,2.3,1.8,2.4,y+1.15,9.2,MAT.dark,'owner:BRIEF-v4#22');
+ const PB=group(G1,'Primary bedroom · registered built-in');
+ fixture(PB,'primaryBuiltin','Blocky built-in',6.5,y,MAT.oak,'cabinets');
+ const desk=group(upperFixtures,'Primary bedroom · desk');
+ put(desk,'Desk top',4.5,.32,2.0,2.4,y+2.45,9.2,MAT.porcelain,'photo:030_img31 (light top over dark base); owner:BRIEF-v4#22 (position inferred)','counters');
+ put(desk,'Desk base',4.3,2.3,1.8,2.4,y+1.15,9.2,MAT.dark,'owner:BRIEF-v4#22');
  const LV=group(upperFixtures,'Upstairs living');
  put(LV,'Built-in cabinet run',2.1,3.0,7.6,38.1,y+1.5,11.3,MAT.cabinet,'fpg:central built-in run (38.1,11.3)','cabinets');
  return out;

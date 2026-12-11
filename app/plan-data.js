@@ -2606,6 +2606,18 @@ export default {
         "7E9"
       ]
     },
+    "primaryBuiltin": {
+      "bounds": [
+        7.83333333,
+        0.25,
+        11.25,
+        3.33333333
+      ],
+      "source": [
+        "B85",
+        "B86"
+      ]
+    },
     "eastTub": {
       "bounds": [
         54.25,

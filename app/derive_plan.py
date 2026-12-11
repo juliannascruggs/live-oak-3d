@@ -220,6 +220,7 @@ fixture_symbols = {
     'primaryShower': (1, '8B9 8BA 8CA'),
     'primaryToilet': (1, '800 819 81A 824'),
     'primaryVanity': (1, '7E8 7E9'),
+    'primaryBuiltin': (1, 'B85 B86'),
     'eastTub': (1, 'A6E A70'),
     'eastToilet': (1, 'B21 B24 B23'),
     'eastVanity': (1, 'A77 A78'),
