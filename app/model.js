@@ -352,7 +352,11 @@ export function createHouse(root){
  const levels=plan.floors.map((f,i)=>{
   const y=i?FF2:0,g=group(root,i?'Upper floor':'Ground floor');
   const hole=i?plan.stair.hole:null;
-  poly(g,'Floor slab',f.outline,y,i?FF2-10:.65,stone,'floors',hole);
+  // Structure and finish are separate: the slab edge is part of the facade (stucco above,
+  // concrete at grade); only a thin top skin takes the floor finish, so a floor
+  // texture can never wrap the outside of the house as a band (R24).
+  poly(g,'Floor structure',f.outline,y-.06,i?FF2-10-.06:.59,i?chalk:grayBlock,null,hole);
+  poly(g,'Floor slab',f.outline,y,.06,stone,'floors',hole);
   // The ordered perimeter keeps each thick masonry run inward of the measured face.
   f.outline.forEach((a,j)=>{
    const b=f.outline[(j+1)%f.outline.length];
