@@ -13,7 +13,9 @@ const privacyGlass=fixed('#b7c8c5',{roughness:.62});
 const frame=fixed('#25292a'), stone=fixed('#a89c87'), asphalt=fixed('#676b6b'), walkway=fixed('#c5bba9'), water=fixed('#598a8a',{roughness:.19});
 const chalk=fixed('#eee9dc'), grayBlock=fixed('#858582'), cedar=fixed('#765340'), charcoal=fixed('#292b29');
 const darkGlass=fixed('#242c30',{roughness:.28,metalness:.16}); // neighboring house only
-const entryGlass=fixed('#63938d',{transparent:true,opacity:.79,depthWrite:false,roughness:.16,metalness:.62,emissive:'#466360',emissiveIntensity:.12});
+// Neutral smoked glass: keep the pane transmissive and let the reflected sky supply the contrast.
+const entryGlass=fixed('#929b9d',{transparent:true,opacity:.60,depthWrite:false,roughness:.14,metalness:.12});
+const smokedSash=fixed('#606b70',{transparent:true,opacity:.60,depthWrite:false,roughness:.18,metalness:.09});
 const exteriorGlass=fixed('#b9d2c8',{transparent:true,opacity:.66,depthWrite:false,roughness:.19,metalness:.20,emissive:'#8aa89d',emissiveIntensity:.15});
 const timber=fixed('#332e2b'), black=fixed('#151818'), paleGravel=fixed('#b5a990');
 function wallPattern(kind){
@@ -139,11 +141,12 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
    const depth=treatment.flushGlazing||o.kind==='entry'?-.09:off;
    const tint=frosted?privacyGlass:o.kind==='entry'?entryGlass:exteriorGlass;
    const visibleGlass=box(opening,'Glazing',w,hh,.075,mid,(head+sill)/2,depth,tint);visibleGlass.castShadow=false;
-   visibleGlass.material=[glass,glass,glass,glass,tint,frosted?privacyGlass:glass];
+   visibleGlass.material=[glass,glass,glass,glass,o.kind==='stacked'?smokedSash:tint,frosted?privacyGlass:o.kind==='entry'?entryGlass:glass];
    const panels=o.kind==='slider'?(treatment.glazedBank?2:w>=7?4:2):treatment.split==='vertical'?2:1;
    const bar=(treatment.slimFrame||o.kind==='entry') ? .075 : .12;
    for(let i=0;i<=panels;i++)box(opening,'Vertical frame',bar,hh,.18,s+bar/2+(w-bar)*i/panels,(head+sill)/2,depth,frame);
-   const lights=o.kind==='stacked'||treatment.split==='stacked'?[0,1/3,2/3,1]:treatment.split==='horizontal'?[0,.48,1]:[0,1];
+   // P04/P11: this measured ground sash has one offset meeting rail.
+   const lights=o.kind==='stacked'?[0,.62,1]:treatment.split==='stacked'?[0,1/3,2/3,1]:treatment.split==='horizontal'?[0,.48,1]:[0,1];
    for(const q of lights)box(opening,'Horizontal frame',w,bar,.18,mid,sill+bar/2+(hh-bar)*q,depth,frame);
    if(o.kind==='entry')box(g,'Black entry step',w+.55,.18,1.05,mid,-.09,.50,black);
    if(o.kind==='entry'||o.kind==='slider')box(opening,'Door pull',.07,.48,.09,s+w*.88,sill+3.15,depth+.12,frame);
