@@ -65,3 +65,4 @@ Rule: run `pipeline/scoreboard.py` before and after every parse_plan_pdf.py chan
 - R19 Doors render CLOSED in their plan opening unless the plan draws a swing. Check: no door leaf may intersect any wall solid.
 - R20 Stair footprint, run direction, landing and tread count come only from the plan's stair lines on BOTH floors; the upper-floor stair hole must sit over the ground-floor run after registration. Check: hole ∩ run ≥ 95%.
 - R21 Every owner correction must be a pass/fail test that is green before publishing; never report "fixed" from screenshots.
+- R22 Checks that compare the model to itself are not evidence. Every geometry check must measure the rendered model against the SOURCE plan lines overlaid at the same scale (wall/stair/door agreement numbers). Dec 10: R18-R20 passed while a strict plan comparison scored 4-5/10.
