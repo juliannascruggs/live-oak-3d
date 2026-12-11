@@ -9,6 +9,8 @@ import sys
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from io import BytesIO
+from PIL import Image
 from playwright.sync_api import sync_playwright
 from plan_checks import check_plan
 
@@ -51,6 +53,18 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         overlay_page.goto(url+'?qa')
         overlay_page.locator('[data-ready="true"]').wait_for()
         owner_exterior = overlay_page.evaluate("import('./qa/owner_exterior.js').then(m => m.check(qaScene.children.find(o=>o.userData.sourceUnits==='feet')))")
+        photo_facades = overlay_page.evaluate("import('./qa/photo_facades.js').then(m => m.check(qaScene.children.find(o=>o.userData.sourceUnits==='feet')))")
+        for key, result in photo_facades.items():
+            print(f'{key}: {result}', flush=True)
+        assert all(r['pass'] for r in photo_facades.values()), photo_facades
+        if '--release' in sys.argv:
+            from photo_views import VIEWS, capture
+            overlay_page.set_viewport_size({'width': 1440, 'height': 960})
+            for n, (_, eye, target, fov) in enumerate(VIEWS, 1):
+                image = Image.open(BytesIO(capture(overlay_page, eye, target, fov))).convert('L')
+                lo, hi = image.getextrema()
+                assert min(image.size) >= 600 and hi-lo > 40, f'Blank or undersized owner-photo view {n}'
+            print('PASS rendered owner-photo viewpoints — 4/4', flush=True)
         report, source, rows = run_overlay(overlay_page, save=not os.environ.get('QA_NO_WRITE'), with_rows=True)
         overlay = overlay_checks(report)
         from elevation_checks import check as check_elevation
