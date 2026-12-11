@@ -31,9 +31,30 @@ def line(handle,floor):
     l=m.doc.entitydb[handle].dxf
     return [pt(v.x,v.y,floor) for v in (l.start,l.end)]
 
-# Exterior traced along outer faces, including the stepped entry and rear bay.
-ground = [(113,y0+2),(154,y0+2),(154,y0-23),(252,y0-23),(252,y0),(830,y0),(830,y0+186),(477,y0+186),(477,y0+275),(106,y0+275),(106,y0+196),(113,y0+196)]
-upper = [(902,-302),(1152,-302),(1152,-271),(1651,-271),(1651,-73),(1454,-73),(1454,-49),(1362,-49),(1362,-73),(902,-73)]
+# Ordered exterior faces establish both polygon corners and shell depth.
+# Some source faces stop at a junction; intersect the adjoining face axes.
+facade_faces = [
+    '5D:5C 68:69 7B:7C 73:74 2:1 18:17 16:15 4B:4A 35:34 104:103 443:443 40:3F',
+    '708:707 742:741 664:663 75A:759 687:686 692:691 694:693 6AF:6AE 654:653 6FD:6FC',
+]
+# Resolve the courtyard corner by the connected return lines, not guessed points.
+def axis_of(h):
+    a,b = raw(h)
+    axis = int(abs(a[0]-b[0]) > .01)
+    assert abs(a[axis]-b[axis]) < .01, h
+    return axis,a[axis]
+
+
+def face_outline(spec):
+    out = []
+    for previous, current in zip(spec[-1:]+spec[:-1], spec):
+        a,v = axis_of(previous)
+        b,w = axis_of(current)
+        assert a != b, (previous,current)
+        p = [0,0]
+        p[a],p[b] = v,w
+        out.append(p)
+    return out
 # Each handle spans an opening in FPG; full-length perimeter lines are reference traces,
 # not opaque fills. A pair of handles () can be replaced by explicit photo-inferred jambs.
 # Heights are inches above local finished floor, estimated from p12/p13 and photos.
@@ -102,10 +123,16 @@ data = {'feetPerUnit':scale,'floors':[], 'checks':[],
 for handle,inch in checks:
     e=m.doc.entitydb[handle].dxf
     data['checks'].append([handle,inch,round(e.start.distance(e.end)*scale*12,8)])
-for i,p in enumerate([ground,upper]):
-    outline = [pt(*v,i) for v in p]
+for i,spec in enumerate(facade_faces):
+    pairs = [pair.split(':') for pair in spec.split()]
+    outer = [h for h,k in pairs]
+    outline = [pt(*v,i) for v in face_outline(outer)]
+    # The short single-line corner jog has no independent wall thickness;
+    # its adjacent wall bands meet at their common inside face.
+    facade_depths = [abs(axis_of(h)[1]-axis_of(k)[1])*scale for h,k in pairs]
     walls = []
-    for h,k in wall_pairs[i]:
+    # Entry bump-out: the two measured returns leave an open 42-in passage.
+    for h,k in wall_pairs[i] + ([] if i else [('75','76'),('78','79')]):
         a,b = raw(h)
         c,d = raw(k)
         axis = int(abs(a[0]-b[0])>.01)
@@ -127,7 +154,7 @@ for i,p in enumerate([ground,upper]):
         w['ends'] = [pt(*v,i) for v in w['ends']]
         w['thickness'] *= scale
         w['openings'] = [o for o in doors if o['wall']==w['handle']]
-    data['floors'].append(dict(outline=outline,interior=walls,doors=doors,openings=openings(i,outline)))
+    data['floors'].append(dict(outline=outline,facadeDepths=facade_depths,interior=walls,doors=doors,openings=openings(i,outline)))
 
 # Tread cells are outlined twice where two adjacent cells share an edge.
 # The ground drawing shows the exposed bottom of the same full right-hand
@@ -140,6 +167,15 @@ def stair_rows(first,last,floor):
 low = stair_rows('B45','B6C',1)
 up = stair_rows('9FA','A11',1)[::-1]
 ground_rows = stair_rows('53B','552',0)
+# Both sheets draw the same first six cells at slightly different pitch.
+# Reconcile shared nosings after registration (equal-weight minimax fit);
+# use the upper sheet only for the portion not visible downstairs.
+# Pair by consecutive station from the Up origin, never by nearest line.
+assert len(ground_rows) < len(low)
+for row, ground_row in zip(low, ground_rows):
+    assert max(abs(a-b) for p,q in zip(row['ends'],ground_row['ends']) for a,b in zip(p,q)) < .5
+    row['ends'] = [[(a+b)/2 for a,b in zip(p,q)] for p,q in zip(row['ends'],ground_row['ends'])]
+    row['source'] += '/'+ground_row['source']
 assert m.doc.entitydb['556'].dxf.text.strip().lower() == 'up'
 assert m.doc.entitydb['B70'].dxf.text.strip().lower() == 'dn'
 x0 = up[0]['ends'][0][0]

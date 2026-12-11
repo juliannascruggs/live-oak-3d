@@ -44,6 +44,17 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
             return page.evaluate('window.designView()')
         envelope = page.evaluate("import('./qa/envelope.js').then(m => m.check())")
         interior = page.evaluate("import('./qa/interior_checks.js').then(m => m.check())")
+        # Compare the cold default editor, including its world transforms, to
+        # raw DXF. The local-only flag exposes instrumentation, not a new model.
+        from plan_overlay import run as run_overlay, overlay_checks
+        overlay_page = browser.new_page()
+        overlay_page.goto(url+'?qa')
+        overlay_page.locator('[data-ready="true"]').wait_for()
+        overlay = overlay_checks(run_overlay(overlay_page, save=not os.environ.get('QA_NO_WRITE')))
+        overlay_page.close()
+        for key, result in overlay.items():
+            print(f'{key}: {result}', flush=True)
+        assert all(r['pass'] for r in overlay.values()), overlay
         for rule, result in interior.items():
             print(f'{rule}: {result}', flush=True)
         assert all(r['pass'] for r in interior.values()), interior
@@ -171,4 +182,4 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
     # meshes. Missing or manual-only evidence is not a publication pass.
     if '--release' in sys.argv:
         from release_checks import check_owner_corrections
-        check_owner_corrections({**envelope, **interior})
+        check_owner_corrections({**envelope, **interior, **overlay})

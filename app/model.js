@@ -89,7 +89,7 @@ const collider=[];
 function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone,treatment={}){
  const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz), angle=-Math.atan2(dz,dx);
  const g=group(p,name);g.position.set(a[0],y,a[1]);g.rotation.y=angle;
- const face=treatment.reveal??0, off=outside?-thick/2-face:0;
+ const off=outside?-thick/2:0;
  const solid=(s,e,lo,hi)=>{
   if(e-s<.001||hi-lo<.001)return;
   const m=box(g,name,e-s,hi-lo,thick,(s+e)/2,(lo+hi)/2,off,base,category);
@@ -358,10 +358,11 @@ export function createHouse(root){
    const b=f.outline[(j+1)%f.outline.length];
    const dark=i&&[2,6,8].includes(j), masonry=!i&&[8,9,10,11].includes(j);
    const treatment=i?{
-    reveal:dark?.36:0,split:j===9?'vertical':'horizontal',heights:[2,8].includes(j)?{window:[11,107]}:undefined
+    split:j===9?'vertical':'horizontal',heights:[2,8].includes(j)?{window:[11,107]}:undefined
    }:j===11?{flushGlazing:true,glazedBank:true,heights:{slider:[0,87]}}
-    :j===4?{heights:{entry:[0,105],stacked:[7,100]}}:j===6?{sideGlass:true,reveal:.38}:{};
-   const facade=wall(g,`Facade ${j+1}`,a,b,y,i?CEILING2-FF2:10,.57,'exterior',[...(f.openings[j]||[]),...(!i&&j===4?entryWindows:[])],true,dark?cladding:masonry?blockwork:chalk,treatment);
+    :j===4?{heights:{entry:[0,105],stacked:[7,100]}}:j===6?{sideGlass:true}:{};
+   if(!f.facadeDepths[j])return;
+   const facade=wall(g,`Facade ${j+1}`,a,b,y,i?CEILING2-FF2:10,f.facadeDepths[j],'exterior',[...(f.openings[j]||[]),...(!i&&j===4?entryWindows:[])],true,dark?cladding:masonry?blockwork:chalk,treatment);
    const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
    if(!i&&j===2){
     box(facade,'Gray masonry behind fireplace',len,9.85,.04,len/2,4.925,.02,blockwork);

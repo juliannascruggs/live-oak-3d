@@ -187,6 +187,24 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
   orbit.enabled=false;mode='photo';renderer.render(scene,camera);
  };
  window.qaScene=scene;
+ window.qaOrthographic=([x,z,X,Z],w,h)=>{
+  const cx=(x+X)/2,cz=(z+Z)/2;
+  const top=new T.OrthographicCamera(-(X-x)/2,(X-x)/2,(Z-z)/2,-(Z-z)/2,.1,200);
+  top.position.set(cx,60,cz);top.up.set(0,0,-1);top.lookAt(cx,0,cz);
+  const oldSize=renderer.getSize(new T.Vector2()),ratio=renderer.getPixelRatio();
+  const nodes=[...root.children],was=nodes.map(n=>n.visible),stair=levels[0].getObjectByName('Two-flight stair');
+  const target=renderer.getRenderTarget(),wasStair=stair.visible;
+  renderer.setPixelRatio(1);renderer.setSize(w,h,false);
+  try{return levels.map(level=>{
+   nodes.forEach(n=>n.visible=n===level||n===levels[0]);
+   const groundChildren=levels[0].children,shown=groundChildren.map(n=>n.visible);
+   try{
+    if(level!==levels[0])groundChildren.forEach(n=>n.visible=n===stair);
+    renderer.render(scene,top);
+    return renderer.domElement.toDataURL();
+   }finally{groundChildren.forEach((n,i)=>n.visible=shown[i]);}
+  });}finally{nodes.forEach((n,i)=>n.visible=was[i]);stair.visible=wasStair;renderer.setRenderTarget(target);renderer.setPixelRatio(ratio);renderer.setSize(oldSize.x,oldSize.y,false);}
+ };
  window.qaFloor=f=>{floor=f;visibility();};
  window.qaTop=(f,cx,cz,h)=>{floor=f;visibility();roof.visible=false;levels[0].visible=f!=='upper';camera.fov=40;camera.updateProjectionMatrix();camera.position.set(cx,h,cz+.01);camera.up.set(0,0,-1);camera.lookAt(cx,0,cz);orbit.enabled=false;mode='photo';renderer.render(scene,camera);};
 }
