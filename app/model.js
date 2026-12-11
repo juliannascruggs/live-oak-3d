@@ -403,8 +403,7 @@ function buildCarport(root){
 }
 // Presentation only. Extents and existence come from the reconciled wall inventory.
 const openingStyles={
- 'street-left':{facade:'Bouldin',landmark:{anchor:'adjacent-volume-corner',endpoint:'start',
-   edge:'start',referenceId:'F1-W04-241',widthRatio:20/36,sillIn:2,headIn:(10.08-.74/2)*12,photos:['P02','P04','P42']}},
+ // No 'street-left' window: the FPG floor plan shows no opening on the street wall between the fireplace and the entry (R42).
  'street-right':{rails:'three-stack'},
  'upper-middle':{facade:'Bouldin'},
  'patio-door':{facade:'Live Oak end',kind:'slider',continuous:true},
@@ -432,7 +431,7 @@ export function createHouse(root){
     split:j===9?'vertical':dark&&j!==6?'stacked':j===6?'vertical':'horizontal',slimFrame:true,flushGlazing:j===2,
     // Keep Live Oak jambs at FPG 788; use the squatter photo read within the permit tolerance.
     heights:j===9?{window:[43,108.5]}:[2,8].includes(j)?{window:[22,94]}:undefined
-   }:j===11?{flushGlazing:true,glazedBank:true,blind:'F1-W11-0',deniedBy:['P37','P41'],heights:{slider:[0,87]}}
+   }:j===11?{flushGlazing:true,glazedBank:true,heights:{slider:[0,87]}}
     :j===4?{heights:{entry:[0,96]}}:{};
    if(!f.facadeDepths[j])return;
    // Photo 4: dark cladding wraps the broad shoulder; keep the narrow gray return.
