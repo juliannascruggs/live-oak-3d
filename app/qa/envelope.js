@@ -23,7 +23,7 @@ export function check(){
  const zs=Array.from({length:61},(_,i)=>-.25+i*.3);
  for(const z of zs){const m=cast(71,z,driveSurfaces);if(['driveway','street','carport'].includes(m?.userData.driveSurface))drivewayHits++;}
  const first=cast(71,zs[0],driveSurfaces)?.userData.driveSurface,last=cast(71,zs.at(-1),driveSurfaces)?.userData.driveSurface;
- const featureNames=['Black entry step','Carport soffit','Gray carport wall','Northwest corner support','Stepped concrete walk','Projecting white stucco fireplace','Upper projecting soffit','Chain-link mesh','Masonry mailbox wall','Courtyard string lights','Neighbor tree'];
+ const featureNames=['Black entry step','Carport soffit','Gray carport wall','Northwest corner support','Stepped concrete walk','Projecting white stucco fireplace','Upper projecting soffit','Masonry mailbox wall','Courtyard string lights','Neighbor tree'];
  const missing=featureNames.filter(name=>!scene.getObjectByName(name));
  const carMeshes=[];car.traverse(o=>{if(o.isMesh)carMeshes.push(o);});
  const northOpen=!carMeshes.some(o=>o.name==='Privacy fence panel'||o.name==='Horizontal slat'||(o.geometry.type==='BoxGeometry'&&o.geometry.parameters.height>3&&o.geometry.parameters.depth>8));

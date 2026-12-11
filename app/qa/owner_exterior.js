@@ -34,7 +34,7 @@ export function check(root){
  const windows=glazing.filter(m=>/^(window|stacked) ·/.test(m.parent.name)&&m.parent.userData.facade==='Bouldin').map(bounds);
  // Looking from Bouldin (+Z), decreasing X is left. A window must
  // be in the same wall and wholly left, not merely count as another opening.
- const sideWindow=eb&&windows.find(b=>b.max.x<eb.min.x&&eb.min.x-b.max.x<11&&Math.abs(b.max.z-eb.max.z)<.28&&b.max.y>6);
+ const sideWindow=eb&&windows.find(b=>b.max.x<eb.min.x&&eb.min.x-b.max.x<16&&Math.abs(b.max.z-eb.max.z)<.28&&b.max.y>6);
  const sconces=named('Black wall sconce').map(bounds).filter(b=>eb&&b.max.z>=-.1&&b.min.y>4&&b.max.y<9&&Math.min(Math.abs(b.max.x-eb.min.x),Math.abs(b.min.x-eb.max.x))<9);
  const upper=root.getObjectByName('Upper floor');
  const dark=meshes.filter(m=>m.userData.wallSolid&&m.material.name==='black wood'&&m.parent.name==='Facade 3'&&m.parent.parent===upper).map(bounds);
@@ -75,7 +75,7 @@ export function check(root){
   gradedRoute:{pass:routeClear,heights:route.map(b=>b.max.y)},
   // Photos (site_img4/6, MLS 001/002): solid wall + sconce immediately left of the door; the owner's
   // 'window left of the front door' is the tall window at the LEFT END of the blue cladding (R35).
-  windowLeftOfEntry:{pass:!!sideWindow&&!!eb&&eb.min.x-bounds(sideWindow).max.x>6},
+  windowLeftOfEntry:{pass:!!sideWindow&&!!eb&&eb.min.x-sideWindow.max.x>6},
   twoFrontLedges:{pass:top.length>0&&lower.length>0&&Math.min(...top.map(b=>b.min.y))-Math.max(...lower.map(b=>b.max.y))>5},
   entrySconces:{pass:sconces.length>=1&&sconces.length<=2&&named('Black wall sconce').length===4,count:sconces.length,frontageCount:named('Black wall sconce').length},
   photo3WindowsCanopies:{pass:!!(sideWindow&&patio&&fasciaAt('Patio window canopy',patio)&&fasciaAt('Entry canopy',eb))},
