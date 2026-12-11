@@ -1,0 +1,75 @@
+{
+  "P01": {
+    "sha256": "c9fe6f867ec61f481c260695ae674595223d38b8dd5081935c450496a9ad3848",
+    "edited_export": true,
+    "threshold_px": 12,
+    "controls": [
+      {"id":"upper end parapet, courtyard corner","world":[-2.75,23,-15.33333333],"pixel":[467,198]},
+      {"id":"upper end parapet, Bouldin corner","world":[-2.75,23,3.75],"pixel":[801,148]},
+      {"id":"far Bouldin parapet (trim vs wall uncertain)","world":[59.66666667,23,1.16666667],"pixel":[1337,313]},
+      {"id":"Bouldin shoulder, top of inset wall","world":[18.08333333,21.16666667,1.16666667],"pixel":[1042,273]},
+      {"id":"Bouldin middle sash, near head","world":[36.08333333,19.66666667,1.16666667],"pixel":[1141,336]},
+      {"id":"Bouldin middle sash, far head","world":[38.91666667,19.66666667,1.16666667],"pixel":[1162,341]},
+      {"id":"Bouldin middle sash, near sill","world":[36.08333333,13.66666667,1.16666667],"pixel":[1141,454]},
+      {"id":"Bouldin middle sash, far sill","world":[38.91666667,13.66666667,1.16666667],"pixel":[1162,458]},
+      {"id":"Bouldin last sash, near sill","world":[45.58333333,13.66666667,1.16666667],"pixel":[1205,463]},
+      {"id":"Bouldin last sash, far sill","world":[48.41666667,13.66666667,1.16666667],"pixel":[1221,467]},
+      {"id":"upper end, overhang corner under white wall","world":[-2.75,11.83333333,-15.33333333],"pixel":[467,485]},
+      {"id":"upper end sash, courtyard head","world":[-2.75,20.875,-11.41666667],"pixel":[531,260],"holdout":true},
+      {"id":"upper end sash, Bouldin head","world":[-2.75,20.875,-5.58333333],"pixel":[629,247],"holdout":true},
+      {"id":"upper end sash, courtyard sill","world":[-2.75,15.41666667,-11.41666667],"pixel":[531,363],"holdout":true},
+      {"id":"upper end sash, Bouldin sill","world":[-2.75,15.41666667,-5.58333333],"pixel":[629,355],"holdout":true}
+    ],
+    "observations": {
+      "F1-W11-0": {"candidate_jambs":[[516,583],[568,583]],"confirmed":false,"note":"Candidate outer glazing edges in the original; frame vs adjoining glazing not independently established. The upper end sash is held out of the fit; its residual is a check, not a calibration target."}
+    }
+  },
+  "P03": {
+    "sha256":"13084b5b1af20662db4d5c92e56537fd64ab25d5943f33d41db0fed436660d88",
+    "threshold_px":12,
+    "controls":[
+      {"id":"Bouldin first upper sash left sill","world":[18.8333,13.6667,1.1667],"pixel":[12,402]},
+      {"id":"Bouldin first upper sash right sill","world":[21.6667,13.6667,1.1667],"pixel":[73,406]},
+      {"id":"Bouldin first upper sash left head","world":[18.8333,19.6667,1.1667],"pixel":[15,251]},
+      {"id":"Bouldin first upper sash right head","world":[21.6667,19.6667,1.1667],"pixel":[75,251]},
+      {"id":"Bouldin middle upper sash left sill","world":[36.0833,13.6667,1.1667],"pixel":[373,408]},
+      {"id":"Bouldin middle upper sash right sill","world":[38.9167,13.6667,1.1667],"pixel":[433,407]},
+      {"id":"Entry left sill","world":[31.6667,0,0],"pixel":[283,670]},
+      {"id":"Entry right sill","world":[34.6667,0,0],"pixel":[350,670]},
+      {"id":"Entry left head","world":[31.6667,8,0],"pixel":[285,498]},
+      {"id":"Entry right head","world":[34.6667,8,0],"pixel":[351,498]},
+      {"id":"Ground corner at carport","world":[59.75,0,0],"pixel":[873,668]},
+      {"id":"Upper end near carport (trim correspondence uncertain)","world":[59.6667,23,2.0267],"pixel":[925,160],"holdout":true}
+    ],
+    "observations":{}
+  },
+  "P11": {"sha256":"28c03e5fc224ff55a606e92fb2f36db90edfd14016224f161fb2afa64fb63daa","resized_from":"P03"},
+  "P04": {
+    "sha256":"324e88fbe611cef4b44eb90926249ef9cef5fe0f5d865f2f446ca4484b6a6b09",
+    "edited_export":true,
+    "threshold_px":20,
+    "controls":[
+      {"id":"near upper parapet (trim correspondence uncertain)","world":[59.6667,23,2.0267],"pixel":[1061,82],"holdout":true},
+      {"id":"far upper parapet","world":[59.6667,23,-15.3333],"pixel":[1278,185]},
+      {"id":"near ground FFL corner","world":[59.75,0,0],"pixel":[1048,691]},
+      {"id":"near ground top corner","world":[59.75,10,0],"pixel":[1045,447]},
+      {"id":"far ground FFL corner","world":[59.75,0,-15.5],"pixel":[1222,684]},
+      {"id":"near lower surround corner","world":[59.6667,13.4733,1.9167],"pixel":[1043,380]},
+      {"id":"near upper surround corner","world":[59.6667,21.06,2.0267],"pixel":[1041,173]},
+      {"id":"far lower surround corner","world":[60.5267,13.4733,-15.3333],"pixel":[1215,362]},
+      {"id":"far upper surround corner","world":[60.5267,21.06,-15.3333],"pixel":[1214,242]},
+      {"id":"Bouldin last upper sash left sill","world":[45.5833,13.6667,1.1667],"pixel":[776,418]},
+      {"id":"Bouldin last upper sash right sill","world":[48.4167,13.6667,1.1667],"pixel":[825,407]},
+      {"id":"Bouldin last upper sash right head","world":[48.4167,19.6667,1.1667],"pixel":[824,304]},
+      {"id":"Bouldin ground sash left sill","world":[50.25,1.5,0],"pixel":[862,621]},
+      {"id":"Bouldin ground sash right sill","world":[53.0833,1.5,0],"pixel":[913,620]},
+      {"id":"Bouldin ground sash left head","world":[50.25,8.3333,0],"pixel":[861,507]},
+      {"id":"Bouldin ground sash right head","world":[53.0833,8.3333,0],"pixel":[912,503]}
+    ],
+    "observations":{}
+  },
+  "P42": {"sha256":"99dbcfbeeb45ca3ebd060d018c18c842e7a04d4b4b4546f111a9ce429fc80715","resized_from":"P04"},
+  "P12": {"sha256":"80308597c2031d925872187d112d3103125e60c6ff727759a75f8ad57bcf91dc","resized_from":"P01"},
+  "P06": {"sha256":"e62080911651491d0d489ce359d62ee27246b5f2655771d47645e272f2d6e440","not_applicable":"Outward patio view; no house facade or jamb is in view."},
+  "P32": {"sha256":"c71b759fdf00fb53a6431b5599e81242a11a3f917f0e0c64bee5a56bb547bf37","not_applicable":"Courtyard fence and seating view; no house facade or jamb is in view."}
+}

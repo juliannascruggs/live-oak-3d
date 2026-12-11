@@ -43,7 +43,6 @@ export function resolveOpenings(measured, wall, length, styles={}) {
  if (!wall) throw Error('Missing opening inventory for an exterior wall');
  if (Math.abs(wall.length-length)>1e-5) throw Error('Opening evidence uses a different wall registration');
  const inches=length*12, used=new Set(), result=[];
- const span=p=>[p.startIn/inches,(p.startIn+p.widthIn)/inches];
  const mid=s=>(s[0]+s[1])/2;
  const plan=measured.filter(p=>p.source?.startsWith('FPG LINE '));
  const candidates=[];
@@ -80,9 +79,7 @@ export function resolveOpenings(measured, wall, length, styles={}) {
                factId:fact.id,photos:fact.photos,rails:style.rails,continuous:!!style.continuous});
  }
  for (const p of plan) {
-  const s=span(p);
-  if (!used.has(p.id) && !wall.complete && !wall.clear.some(([a,b])=>a<=s[0]&&s[1]<=b))
-    result.push(p); // Occlusion is not evidence to delete an as-built opening.
+  if (!used.has(p.id)) result.push(p); // Photos can style a surveyed cut, never erase it.
  }
  // A reviewed photo-only aperture may use an architectural station and
  // a ratio to a measured reference. Never promote it to a measured cut.

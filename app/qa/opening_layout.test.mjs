@@ -34,7 +34,7 @@ test('a remote photo fact cannot steal the surveyed sash from an overlapping fac
 test('a continuous assembly uses touching plan spans, not the photographed span',()=>{
  const result=resolveOpenings([cut('A',200,34),cut('B',234,34),cut('C',280,30)],
    wall({...fact('P',[.38,.65]),identity:'bank'}),40,{bank:{continuous:true}});
- assert.deepEqual(result.map(p=>[p.startIn,p.widthIn]),[[200,68]]);
+ assert.deepEqual(result.map(p=>[p.startIn,p.widthIn]),[[200,68],[280,30]]); // the non-touching measured cut also survives
 });
 test('two confirming photos may identify a nearby cut but never set its dimensions',()=>{
  const result=resolveOpenings([cut('A',200,34)],wall(fact('P',[.32,.39])),40,10);
@@ -58,6 +58,10 @@ test('an opening can abut the start of a wall at the adjacent volume corner',()=
  const e={anchor:'adjacent-volume-corner',endpoint:'start',edge:'start',widthRatio:20/36,referenceId:'D',photos:['a','b']};
  const o=resolveOpenings([d],wall(p,{...fact('Q',[.49,.6]),kind:'door'}),40,{slit:{landmark:e}})[0];
  assert.deepEqual([o.id,o.startIn,o.widthIn],['P',0,20]);
+});
+test('a photo marked clear cannot erase an as-built cut',()=>{
+ const measured=[cut('A',200,34)];
+ assert.deepEqual(resolveOpenings(measured,{...wall(),clear:[[0,1]]},40),measured);
 });
 test('an occluded measured opening survives',()=>{
  const measured=[cut('A',200,34)];

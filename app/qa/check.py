@@ -52,6 +52,14 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         overlay_page = browser.new_page()
         overlay_page.goto(url+'?qa')
         overlay_page.locator('[data-ready="true"]').wait_for()
+        projection_blocker = None
+        if '--release' in sys.argv:
+            import subprocess
+            projection = subprocess.run(['uv', 'run', '-q', '--script', str(QA/'projection_check.py')],
+                                        capture_output=True, text=True, timeout=180)
+            if projection.returncode:
+                projection_blocker = 'FAIL R43 exterior registration/openings; see build/proj/report.json'
+                print(projection_blocker, flush=True)
         from opening_inventory import check as check_photo_openings
         openings = check_photo_openings(overlay_page)
         from opening_widths import check as check_widths
@@ -231,6 +239,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
     if '--release' in sys.argv:
         from release_checks import check_owner_corrections
         blockers = [f'FAIL mapped apertures against FPG: {opening_plan}'] if not opening_plan['pass'] else []
+        if projection_blocker:
+            blockers.append(projection_blocker)
         try:
             check_owner_corrections({**envelope, **interior, **overlay, **owner_exterior, **owner_interior})
         except SystemExit as exc:
