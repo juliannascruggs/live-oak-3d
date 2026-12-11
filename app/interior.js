@@ -63,13 +63,19 @@ export function buildInterior(levels,{box,group},{FF2}){
  put(D,'Skylight glazing',4.2,.06,2.1,4.6,9.48,20.8,MAT.sky,'photo:006 + owner:BRIEF-v4#17');
  // Fireplace: FPG front projection x3.4-11.6 + photo 016 (low rectangular firebox in a dark wall, TV above).
  const F=group(G0,'Fireplace wall');
- put(F,'Dark fireplace wall',8.0,9.8,.25,7.5,4.9,.85,MAT.dark,'fpg:fireplace insert (7.5,1.4) + photo:016');
- put(F,'Low firebox',4.2,1.1,.1,7.5,1.6,1.02,MAT.fire,'photo:016 + owner:BRIEF-v4#17');
- // The pale surround is visible in MLS 008/016/019; preserve the FPG firebox station.
- for(const dx of [-2.22,2.22])put(F,'Firebox surround jamb',.24,1.58,.12,7.5+dx,1.6,1.13,MAT.plaster,'photo:008/016/019');
- for(const dy of [-.67,.67])put(F,'Firebox surround rail',4.20,.24,.12,7.5,1.6+dy,1.13,MAT.plaster,'photo:008/016/019');
- put(F,'Hearth ledge',8.0,.5,1.0,7.5,.25,1.45,MAT.plaster,'photo:016');
- put(F,'TV above fireplace',4.6,2.6,.12,7.5,5.0,1.04,MAT.screen,'owner:BRIEF-v4#17');
+ // Interior finishes project from the room-side face of the traced exterior wall.
+ const {outline,facadeDepths}=plan.floors[0];
+ const [a,b]=outline.slice(2,4), center=(a[0]+b[0])/2;
+ // Anchor the flat backing to the adjoining room-side return, not the
+ // exterior face of the deeper jog. Mount details forward of that backing.
+ const datum=facadeDepths[4]-outline[4][1];
+ const face=datum+.25, evidence='FPG 7B/7C + P05/P20/P27/P30/P35';
+ put(F,'Dark fireplace wall',b[0]-a[0],9.8,.25,center,4.9,datum+.125,MAT.dark,evidence);
+ put(F,'Low firebox',4.2,1.1,.10,center,1.6,face+.055,MAT.fire,evidence);
+ for(const dx of [-2.22,2.22])put(F,'Firebox surround jamb',.24,1.58,.12,center+dx,1.6,face+.07,MAT.plaster,evidence);
+ for(const dy of [-.67,.67])put(F,'Firebox surround rail',4.20,.24,.12,center,1.6+dy,face+.07,MAT.plaster,evidence);
+ put(F,'Hearth ledge',b[0]-a[0],.18,.78,center,.09,face+.3,MAT.dark,evidence);
+ put(F,'TV above fireplace',4.6,2.6,.12,center,5.0,face+.07,MAT.screen,evidence);
  // Powder bath (FPG toilet + vanity between partitions 4C and BA).
  const P=group(G0,'Powder bath');
  put(P,'Toilet bowl',1.4,1.3,2.0,31.2,.65,7.6,MAT.porcelain,'fpg:toilet (31.2,7.4)');

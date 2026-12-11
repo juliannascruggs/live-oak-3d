@@ -3,6 +3,8 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {plan,FF2 as FF2m,GRADE,ROOF as ROOFm,palette,finishDefaults,swatch,productImage,applyFinish,group,createHouse,walkObstacles,renderObject,release,surfaces,worldY,tag} from './model.js';
 
+import {frameLandmarks} from './opening-layout.js';
+
 const $=id=>document.getElementById(id), status=text=>$('status').textContent=text;
 const snap=x=>Math.round(x*12)/12;
 const fit=n=>Math.round(n*12);
@@ -182,7 +184,8 @@ let then=performance.now();function frame(now){const dt=Math.min(.05,(now-then)/
 window.designView=()=>({camera:camera.position.toArray(),eyeHeight:mode==='walk'?camera.position.y-(walkLevel?FF2:0):null,finishes:structuredClone(design.finishes),objects:structuredClone(design.objects),floorTexture:surfaces('floors')[0]?.userData.finish,deckHeight:deck()?.lift,railHeight:deck()?Math.round(nodes.get(deck().id).children.filter(c=>c.name==='42 in top rail').reduce((m,c)=>Math.max(m,c.position.y+c.geometry.parameters.height/2),0)*12):null,deckCornersY:deck()?(()=>{const d=deck(),n=nodes.get(d.id);n.updateMatrixWorld(true);return [-1,1].flatMap(x=>[-1,1].map(z=>n.localToWorld(new T.Vector3(x*d.w/24,0,z*d.d/24)).y));})():[]});
 // Local QA camera only; normal editor controls and saved designs do not change.
 if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].includes(location.hostname)){
- window.qaExteriorView=(eye,target,fov)=>{
+ window.qaExteriorView=(eye,target,fov,landmarks=[])=>{
+  ({target,fov}=frameLandmarks(eye,target,fov,camera.aspect,landmarks));
   camera.fov=fov;camera.updateProjectionMatrix();camera.position.set(...eye);camera.lookAt(...target);
   orbit.enabled=false;mode='photo';renderer.render(scene,camera);
  };

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import plan from './plan-data.js';
 import openingFacts from './opening-data.js';
-import {resolveOpenings, openingKind} from './opening-layout.js';
+import {resolveOpenings, openingKind, glazingSpec, entryRun, railStations} from './opening-layout.js';
 import {buildInterior} from './interior.js';
 import {siteLayout as layout} from './site-data.js';
 
@@ -16,7 +16,8 @@ const frame=fixed('#25292a'), stone=fixed('#a89c87'), asphalt=fixed('#676b6b'), 
 const chalk=fixed('#eee9dc'), grayBlock=fixed('#858582'), cedar=fixed('#765340'), charcoal=fixed('#292b29');
 const darkGlass=fixed('#242c30',{roughness:.28,metalness:.16}); // neighboring house only
 // Neutral smoked glass: keep the pane transmissive and let the reflected sky supply the contrast.
-const entryGlass=fixed('#929b9d',{transparent:true,opacity:.60,depthWrite:false,roughness:.14,metalness:.12});
+const entryGlass=new T.MeshStandardMaterial(glazingSpec('clear-leaf'));
+entryGlass.name='Clear entry leaf';
 const smokedSash=fixed('#606b70',{transparent:true,opacity:.60,depthWrite:false,roughness:.18,metalness:.09});
 const exteriorGlass=fixed('#b9d2c8',{transparent:true,opacity:.66,depthWrite:false,roughness:.19,metalness:.20,emissive:'#8aa89d',emissiveIntensity:.15});
 const timber=fixed('#332e2b'), black=fixed('#151818'), paleGravel=fixed('#b5a990');
@@ -140,7 +141,7 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
   if(outside){
    const opening=group(g,`${o.kind} · ${o.id}`);
    opening.userData={openingId:o.id,facade:o.facade,openingKind:openingKind(o.kind),factId:o.factId,
-                     planIds:o.planIds??[o.id],src:o.photos?.join('/')??o.source};
+                     planIds:o.planIds??[o.id],openingSource:o.source,src:o.photos?.join('/')??o.source};
    const mid=(s+e)/2,w=e-s,hh=head-sill;
    const frosted=o.kind==='frosted';
    const depth=treatment.flushGlazing||o.kind==='entry'?-.09:off;
@@ -150,8 +151,7 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
    const panels=o.kind==='slider'?(o.continuous?4:treatment.glazedBank?2:w>=7?4:2):treatment.split==='vertical'?2:1;
    const bar=(treatment.slimFrame||o.kind==='entry') ? .075 : .12;
    for(let i=0;i<=panels;i++)box(opening,'Vertical frame',bar,hh,.18,s+bar/2+(w-bar)*i/panels,(head+sill)/2,depth,frame);
-   // P04/P11: this measured ground sash has one offset meeting rail.
-   const lights=o.kind==='stacked'?[0,.62,1]:treatment.split==='stacked'?[0,1/3,2/3,1]:treatment.split==='horizontal'?[0,.48,1]:[0,1];
+   const lights=railStations(o.rails??(o.kind==='stacked'?'offset':treatment.split==='stacked'?'three-stack':treatment.split));
    for(const q of lights)box(opening,'Horizontal frame',w,bar,.18,mid,sill+bar/2+(hh-bar)*q,depth,frame);
    if(o.kind==='entry')box(g,'Black entry step',w+.55,.18,1.05,mid,-.09,.50,black);
    if(o.kind==='entry'||o.kind==='slider')box(opening,'Door pull',.07,.48,.09,s+w*.88,sill+3.15,depth+.12,frame);
@@ -377,18 +377,14 @@ function buildCarport(root){
  const path=group(root,'Entry approach');
  const ground=plan.floors[0], entry=facadeOpenings(0,4).find(o=>o.kind==='entry');
  const doorX=ground.outline[4][0]+(entry.startIn+entry.widthIn/2)/12;
- const landingStart=doorX-1.9, landingEnd=doorX+2.1, landingTop=-.15;
- const source='P02/P03/P16: gravel at the frontage and localized dark entry stoop';
- // Keep the long walk at gravel level, with only the door-end stairs and landing raised.
- const segments=[[minX-1.05,minX],[landingEnd+2.1,minX-1.05],[landingEnd+1.05,landingEnd+2.1],[landingEnd,landingEnd+1.05]];
- for(const [i,[a,b]] of segments.entries()){
-  const top=i===1?(_z,x)=>terrainY(x)+.04:landingTop-(4-i)*.43;
-  // The first paving segment meets the carport slab; the long run follows the permit slope.
-  const height=i===0?(_z,x)=>T.MathUtils.lerp(terrainY(a)+.04,GRADE,(x-a)/(b-a)):top;
-  poly(path,'Stepped concrete walk',[[a,.18],[b,.18],[b,3.42],[a,3.42]],height,.24,walkway).userData.src=source;
- }
- const plinth=terrainY(doorX)-.10;
- box(path,'Entry walkway landing',landingEnd-landingStart,landingTop-plinth,3.6,(landingEnd+landingStart)/2,(landingTop+plinth)/2,1.8,charcoal).userData.src=source;
+ const source='P02/P03/P04/P11/P16/P42: low dark landing and approach; permit grade controls';
+ const grade=x=>terrainY(x)+.04, runEnd=minX-1.05;
+ const {landing,steps,stepEnd}=entryRun({door:doorX,runEnd,threshold:entry.sillIn/12,grade});
+ const paving=(a,b,top,finish)=>poly(path,'Stepped concrete walk',[[a,.18],[b,.18],[b,3.42],[a,3.42]],top,.24,finish).userData.src=source;
+ for(const {start,end,top} of steps)paving(start,end,start===stepEnd?(_z,x)=>grade(x):top,start===stepEnd?walkway:charcoal);
+ paving(runEnd,minX,(_z,x)=>T.MathUtils.lerp(grade(runEnd),GRADE,(x-runEnd)/(minX-runEnd)),walkway);
+ const plinth=Math.min(terrainY(landing.start),terrainY(landing.end))-.06;
+ box(path,'Entry walkway landing',landing.end-landing.start,landing.top-plinth,3.6,(landing.start+landing.end)/2,(landing.top+plinth)/2,1.8,charcoal).userData.src=source;
  // House return is the FPG x=830 wall; the low utilities face into the bay.
  for(const [zz,h] of [[-12,1.34],[-11.35,1.08],[-10.65,1.46]]){
   const m=new T.Mesh(new T.CylinderGeometry(.15,.15,.17,14),charcoal);m.rotation.z=Math.PI/2;m.position.set(minX+.12,GRADE+h,zz);m.name='Utility fitting on house return';car.add(m);
@@ -407,7 +403,9 @@ function buildCarport(root){
 }
 // Presentation only. Extents and existence come from the reconciled wall inventory.
 const openingStyles={
- 'street-left':{facade:'Bouldin'},
+ 'street-left':{facade:'Bouldin',landmark:{anchor:'adjacent-volume-corner',endpoint:'start',
+   edge:'start',referenceId:'F1-W04-241',widthRatio:20/36,sillIn:2,headIn:(10.08-.74/2)*12,photos:['P02','P04','P42']}},
+ 'street-right':{rails:'three-stack'},
  'upper-middle':{facade:'Bouldin'},
  'patio-door':{facade:'Live Oak end',kind:'slider',continuous:true},
 };
@@ -435,13 +433,18 @@ export function createHouse(root){
     // Keep Live Oak jambs at FPG 788; use the squatter photo read within the permit tolerance.
     heights:j===9?{window:[43,108.5]}:[2,8].includes(j)?{window:[22,94]}:undefined
    }:j===11?{flushGlazing:true,glazedBank:true,blind:'F1-W11-0',deniedBy:['P37','P41'],heights:{slider:[0,87]}}
-    :j===4?{heights:{entry:[0,96]},finishBreaks:[5.0,9.85],finishAt:x=>x<9.85?chalk:entryPanel}:{};
+    :j===4?{heights:{entry:[0,96]}}:{};
    if(!f.facadeDepths[j])return;
    // Photo 4: dark cladding wraps the broad shoulder; keep the narrow gray return.
    const finish=dark?cladding:!i&&j===9?sliderHead:masonry?blockwork:!i&&[4,5].includes(j)?entryPanel:chalk;
    const openings=facadeOpenings(i,j);
    const facade=wall(g,`Facade ${j+1}`,a,b,y,i?CEILING2-FF2:10,f.facadeDepths[j],'exterior',openings,true,finish,treatment);
    const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+   if(!i&&j===4){
+    // Finish the exposed slab face without moving either the slab or grade datum.
+    box(facade,'Dark foundation finish',len,1.94,.024,len/2,-1.03,.001,charcoal)
+      .userData.src='P03/P04/P11/P16/P42: dark exposed base below the panel zone';
+   }
    if(!i&&j===2){
     box(facade,'Gray masonry behind fireplace',len,9.85,.04,len/2,4.925,.02,blockwork);
     box(facade,'Projecting white stucco fireplace',4.1,9.8,.70,2.05,4.9,.36,chalk);

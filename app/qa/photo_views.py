@@ -8,9 +8,14 @@ VIEWS = [
 ]
 
 
+# Street/carport view: from the far-left measured sash to the carport edge.
+STREET_LANDMARKS = [[18.83333333, 15, 1.16666667], [82.25, 8, 2.5]]
+
+
 def capture(page, eye, target, fov):
-    page.evaluate('([eye,target,fov]) => { '
+    landmarks = STREET_LANDMARKS if eye == VIEWS[0][1] and target == VIEWS[0][2] else []
+    page.evaluate('([eye,target,fov,landmarks]) => { '
                   'document.querySelector("#viewport").style.cssText="position:fixed;inset:0;width:100vw;height:100vh;z-index:10000";'
-                  'qaExteriorView(eye,target,fov); }', [eye, target, fov])
+                  'qaExteriorView(eye,target,fov,landmarks); }', [eye, target, fov, landmarks])
     page.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
     return page.locator('#viewport canvas').screenshot()

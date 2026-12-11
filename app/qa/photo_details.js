@@ -21,7 +21,18 @@ export function check(root){
  const endBand=named('Wood siding band below upper stucco')[0];
  const hood=named('Slim canopy over courtyard-side glazing')[0];
  const boards=named('Front fence board'), plinth=named('Front fence masonry plinth');
+ const slit=entryFace.children.find(o=>o.userData.factId==='PHOTO-1-5-1');
+ const slitPane=slit?.getObjectByName('Glazing');
+ const u1=upper.children.find(o=>o.userData.openingId==='F2-W02-9')?.getObjectByName('Glazing');
+ const slider=face('Ground',12).children.find(o=>o.userData.openingKind==='door')?.getObjectByName('Glazing');
+ const canopy=entryFace.getObjectByName('Entry canopy');
+ const leftJambIn=slitPane&&(slitPane.position.x-slitPane.geometry.parameters.width/2)*12;
  return {
+  cornerSlit:{pass:!!(slitPane&&u1&&slider&&canopy&&slit.userData.openingSource==='photo-landmark'&&
+   Math.abs(leftJambIn)<=3&&Math.abs(slitPane.geometry.parameters.width*12-20)<=.01&&bounds(slitPane).max.x<bounds(u1).min.x&&
+   slit.children.filter(o=>o.name==='Horizontal frame').length===2&&
+   Math.abs(bounds(slitPane).max.y-bounds(canopy).min.y)<=.03&&
+   bounds(slider).max.x-bounds(slider).min.x<.2&&bounds(slider).max.z<-.1),leftJambIn},
   smoothCarport:{pass:!!soffit&&bounds(soffit).max.x-bounds(soffit).min.x>21&&bounds(soffit).max.z-bounds(soffit).min.z>17&&!named('Exposed carport joist').length&&cans.length===2&&cans.every(m=>m.material.emissiveIntensity>0&&Math.abs(bounds(m).min.y-bounds(soffit).min.y)<.10)},
   realRearScreen:{pass:rear.length>=12&&rear.every(m=>bounds(m).max.z < -15.55&&m.userData.src)&&rear.some(m=>bounds(m).max.x-bounds(m).min.x>13&&bounds(m).max.x<81)},
   visibleDoorAndLowStep:{pass:!!glass&&glass.material[4].transparent&&glass.material[4].opacity>.55&&glass.material[4].color.r<.38&&glass.parent.children.filter(m=>m.name==='Vertical frame').length===2&&entryFace.children.filter(o=>o.name.startsWith('entry ·')).length===1&&!!step&&step.geometry.parameters.depth<1.25&&step.geometry.parameters.height<=.22&&bounds(step).min.z<=.05&&Math.abs(bounds(step).max.y-bounds(landing).max.y)<=.20},

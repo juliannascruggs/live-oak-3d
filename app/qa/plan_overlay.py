@@ -110,6 +110,7 @@ CAPTURE = """({bounds, width, height}) => {
      for(let i=0;i<attr.count;i++) pts.push(v.fromBufferAttribute(attr,i).applyMatrix4(o.matrixWorld).toArray());
      meshes.push({kind, name:o.name, source:d.src, facade:o.parent.userData.facade,
                   openingId:o.parent.userData.openingId, planIds:o.parent.userData.planIds,
+                  openingSource:o.parent.userData.openingSource, factId:o.parent.userData.factId,
                   wallName:o.parent.name, facadeWall:kind==='glazing'?o.parent.parent.name:null,
                   level:level.position.y, pts});
    });

@@ -1,4 +1,42 @@
 // Measured plan + merged photo facts → one cut per structural opening.
+export function glazingSpec(profile) {
+ const clear=profile==='clear-leaf';
+ return {color:clear?'#b5c2bf':'#929b9d',transparent:true,opacity:clear?.28:.60,
+         depthWrite:false,roughness:clear?.18:.14,metalness:.12};
+}
+
+// Reframe an approximate view to include identified architectural landmarks.
+// Keep the camera origin and pitch; do not move scene geometry to fix a crop.
+export function frameLandmarks(eye,target,fov,aspect,points) {
+ const [x,,z]=eye, dx=target[0]-x,dz=target[2]-z, distance=Math.hypot(dx,dz);
+ if (!distance || !points.length || !(aspect>0)) return {target,fov};
+ const bearing=Math.atan2(dx,dz);
+ const angles=points.map(p=>{
+  const t=Math.atan2(p[0]-x,p[2]-z)-bearing;
+  return Math.atan2(Math.sin(t),Math.cos(t));
+ });
+ if(angles.some(a=>Math.abs(a)>=Math.PI/2)) return {target,fov};
+ const lo=Math.min(...angles),hi=Math.max(...angles), heading=bearing+(lo+hi)/2;
+ const required=2*Math.atan(Math.tan((hi-lo)/2+.06)/aspect)*180/Math.PI;
+ return {target:[x+distance*Math.sin(heading),target[1],z+distance*Math.cos(heading)],fov:Math.max(fov,required)};
+}
+
+export function entryRun({door,runEnd,threshold,grade,width=8,tread=1.05,maxRise=.5}) {
+ const top=threshold-.15, end=door+width/2;
+ const landing={start:door-width/2,end,top};
+ const rise=top-grade(end);
+ const count=Math.max(0,Math.ceil(rise/maxRise)-1);
+ const stepEnd=Math.min(runEnd,end+count*tread), toe=grade(stepEnd);
+ const steps=Array.from({length:count},(_,i)=>({start:end+(stepEnd-end)*i/count,
+  end:end+(stepEnd-end)*(i+1)/count,top:top-(i+1)*(top-toe)/(count+1)}));
+ if(stepEnd<runEnd)steps.push({start:stepEnd,end:runEnd,top:toe});
+ return {landing,steps,stepEnd};
+}
+
+export function railStations(profile) {
+ return profile==='three-stack'?[0,1/3,2/3,1]:profile==='offset'?[0,.62,1]:profile==='horizontal'?[0,.48,1]:[0,1];
+}
+
 export const openingKind = kind => ['entry','slider','door'].includes(kind) ? 'door' : 'window';
 
 export function resolveOpenings(measured, wall, length, styles={}) {
@@ -39,12 +77,30 @@ export function resolveOpenings(measured, wall, length, styles={}) {
   matched.push({index,start:same.startIn});
   result.push({...same,facade:style.facade??same.facade??wall.label,kind:style.kind??same.kind,
                widthIn:last.startIn+last.widthIn-same.startIn, planIds:group.map(p=>p.id),
-               factId:fact.id,photos:fact.photos,continuous:!!style.continuous});
+               factId:fact.id,photos:fact.photos,rails:style.rails,continuous:!!style.continuous});
  }
  for (const p of plan) {
   const s=span(p);
   if (!used.has(p.id) && !wall.complete && !wall.clear.some(([a,b])=>a<=s[0]&&s[1]<=b))
     result.push(p); // Occlusion is not evidence to delete an as-built opening.
+ }
+ // A reviewed photo-only aperture may use an architectural station and
+ // a ratio to a measured reference. Never promote it to a measured cut.
+ for (const [index,fact] of wall.openings.entries()) {
+  const e=styles[fact.identity]?.landmark;
+  if (!e || matched.some(m=>m.index===index)) continue;
+  const photos=[...new Set(e.photos)].filter(p=>fact.photos.includes(p));
+  const ref=plan.find(p=>p.id===e.referenceId);
+  const station=e.anchor==="adjacent-volume-corner" ? ({start:0,end:inches}[e.endpoint]) : e.stationIn;
+  if (photos.length<2 || !ref || !Number.isFinite(station) ||
+      !(e.widthRatio>0 && e.widthRatio<=1) || !['start','end'].includes(e.edge)) continue;
+  const widthIn=Math.min(48,Math.max(12,2*Math.round(ref.widthIn*e.widthRatio/2)));
+  const startIn=station-(e.edge==='end'?widthIn:0), end=startIn+widthIn;
+  if(startIn<0 || end>inches || plan.concat(result).some(p=>p.startIn<end&&p.startIn+p.widthIn>startIn)) continue;
+  if(matched.some(m=>(m.index<index)!==(m.start<startIn))) continue;
+  matched.push({index,start:startIn});
+  result.push({id:fact.id,factId:fact.id,kind:fact.kind,facade:ref.facade,startIn,widthIn,
+               sillIn:e.sillIn??0,headIn:e.headIn??ref.headIn,photos,planIds:[],source:'photo-landmark',landmark:e});
  }
  return result.sort((a,b)=>a.startIn-b.startIn);
 }
