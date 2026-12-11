@@ -1,0 +1,1211 @@
+[
+  {
+    "type": "exterior",
+    "view": "Live Oak end and long Bouldin Street facade",
+    "camera": "Across the Bouldin\u2013Live Oak intersection, looking diagonally toward the Live Oak end and down the Bouldin facade toward the carport. The street-sign pole and crosswalk markings are at the right.",
+    "visible": [
+      "White upper-story volume with a rectangular window on the Live Oak end and narrow vertical windows set in recessed dark siding along Bouldin",
+      "Dark-framed ground-floor glazing beneath the upper-story overhang",
+      "Dark horizontal-panel courtyard fence, low white wall with a black mailbox, and a pale patio umbrella",
+      "Tan gravel landscaping with spiky plants, a fire hydrant, curb, and roadway",
+      "Part of the carport roof and a gray support at the far right",
+      "Two-story neighboring building at the left"
+    ],
+    "id": "P01",
+    "file": "photos/site/site_img1.jpg",
+    "sha256": "c9fe6f867ec61f481c260695ae674595223d38b8dd5081935c450496a9ad3848",
+    "pose": {
+      "eye": [
+        -60,
+        4.2,
+        38
+      ],
+      "target": [
+        10,
+        7.5,
+        -6
+      ],
+      "fov": 37,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F2-W02-9",
+      "F2-W02-216",
+      "F2-W09-47",
+      "FEAT-FIREPLACE",
+      "FEAT-STAIR-WINDOW",
+      "FEAT-CANTILEVER",
+      "FEAT-CARPORT"
+    ]
+  },
+  {
+    "type": "exterior",
+    "view": "Bouldin Street facade near the Live Oak end and courtyard",
+    "camera": "Across Bouldin Street, facing the facade nearly straight on, with the fenced courtyard to the left and the entrance near the right edge.",
+    "visible": [
+      "Projecting white upper story with a mostly blank wall and a dark recessed section containing a narrow vertical window",
+      "Pale blue lower wall panels, black wall sconces, and a narrow glazed entrance door",
+      "Dark-framed ground-floor glazing beneath the white projection",
+      "Dark horizontal courtyard fence, low white wall, and pale umbrella behind the fence",
+      "Tan gravel yard with spiky plants and an edged planting bed",
+      "Curb, asphalt roadway, overhead wires, and a yellow-sleeved guy wire"
+    ],
+    "id": "P02",
+    "file": "photos/site/site_img3.jpg",
+    "sha256": "2d2942966c3cf4850b0e3168e4a27ab9ecf44c7af300d479e7285d8147268ea5",
+    "pose": {
+      "eye": [
+        24,
+        4.4,
+        58
+      ],
+      "target": [
+        26,
+        8.4,
+        0
+      ],
+      "fov": 35,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W04-241",
+      "F2-W02-9",
+      "V4-entry-window",
+      "V4-patio-window",
+      "FEAT-FIREPLACE",
+      "FEAT-STAIR-WINDOW",
+      "FEAT-CANTILEVER"
+    ]
+  },
+  {
+    "type": "exterior",
+    "view": "Bouldin Street entrance facade and alley-end carport",
+    "camera": "Across Bouldin Street opposite the driveway, looking nearly straight at the entrance and carport. A deciduous tree stands in front of the facade, and the carport is on the right.",
+    "visible": [
+      "Pale blue rectangular wall panels above dark base trim, a narrow glazed entrance door, a tall ground-floor window, and black wall sconces",
+      "Recessed dark upper siding with narrow vertical windows beneath a white roof edge",
+      "Flat carport canopy with gray supports and a dark horizontal slat screen at the back",
+      "Dark driveway with lighter aggregate strips and a concrete apron at the street",
+      "Tan gravel yard, curb, roadway, and overhead utility lines"
+    ],
+    "id": "P03",
+    "file": "photos/site/site_img4.jpg",
+    "sha256": "13084b5b1af20662db4d5c92e56537fd64ab25d5943f33d41db0fed436660d88",
+    "pose": {
+      "eye": [
+        58,
+        4.3,
+        70
+      ],
+      "target": [
+        57,
+        6.5,
+        -1
+      ],
+      "fov": 34,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W04-241",
+      "F1-W04-464",
+      "F2-W02-9",
+      "F2-W02-216",
+      "F2-W02-330",
+      "V4-entry-window",
+      "FEAT-STAIR-WINDOW",
+      "FEAT-CANTILEVER",
+      "FEAT-CARPORT"
+    ]
+  },
+  {
+    "type": "exterior",
+    "view": "Bouldin Street facade and carport-end corner",
+    "camera": "From across Bouldin Street near the carport end, looking diagonally back along the long facade toward Live Oak. The driveway is in the right foreground, and the courtyard umbrella is visible at the far left.",
+    "visible": [
+      "White upper-story frame around recessed dark horizontal siding that wraps the corner, with narrow vertical windows",
+      "Pale blue lower wall panels, black base trim, glazed entrance, tall street-facing window, and black wall sconces",
+      "Narrow vertical opening on the carport-side wall",
+      "Flat carport canopy extending over the driveway, with a dark slatted screen behind it",
+      "Dark driveway with light aggregate strips and a concrete apron",
+      "Tan gravel landscaping, a mostly bare deciduous tree, curb, roadway, and overhead wires"
+    ],
+    "id": "P04",
+    "file": "photos/site/site_img6.jpg",
+    "sha256": "324e88fbe611cef4b44eb90926249ef9cef5fe0f5d865f2f446ca4484b6a6b09",
+    "pose": {
+      "eye": [
+        87,
+        4.1,
+        47
+      ],
+      "target": [
+        45,
+        8.4,
+        -0.5
+      ],
+      "fov": 40,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W04-241",
+      "F1-W04-464",
+      "F1-W05-73",
+      "F2-W02-9",
+      "F2-W02-216",
+      "F2-W02-330",
+      "F2-W03-93",
+      "V4-entry-window",
+      "FEAT-STAIR-WINDOW",
+      "FEAT-CANTILEVER",
+      "FEAT-CARPORT"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Living room seating area beside the courtyard glazing",
+    "camera": "Inside the living room on the coffee-table side of the seating group, looking toward the dark fireplace wall on the left and the tall glazing on the right.",
+    "visible": [
+      "Rectangular fireplace opening with a broad light-colored surround and a large black screen mounted above",
+      "Two light upholstered armchairs with exposed frames, one draped with a soft throw",
+      "Low wood coffee table with stacked books and a potted plant",
+      "Patterned area rug",
+      "Tall black-framed glazed panels and sheer white curtains, with a courtyard fence and trees visible through the glass"
+    ],
+    "id": "P05",
+    "file": "photos/mls/12_ZvfP1MdIUawEDK64vguw_in75_9ZMR_008_img17.jpg",
+    "sha256": "703c9f9c9efcfd9de447566014f2122a4f2381ded5ef18bf85c2a57db6df4e9f",
+    "pose": {
+      "eye": [
+        11,
+        4.8,
+        -10
+      ],
+      "target": [
+        1,
+        4,
+        -2
+      ],
+      "fov": 77,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W11-45",
+      "F1-W11-117",
+      "FEAT-FIREPLACE"
+    ]
+  },
+  {
+    "type": "exterior",
+    "view": "Private courtyard patio and perimeter fence",
+    "camera": "From the house side of the courtyard, looking outward across the patio toward the perimeter fence. The back of the outdoor sofa is in the right foreground, and the umbrella and dining set are to the left.",
+    "visible": [
+      "Large rectangular patio pavers with dark joints, adjoining dark gravel with inset stepping stones, and tan gravel near the fence",
+      "Woven outdoor sofa with pale cushions and a dark side table",
+      "Wooden outdoor dining table and chairs under a pale umbrella",
+      "Dark horizontal-panel fencing over low white wall sections, with a taller white pier",
+      "Spiky plants and trees, plus utility poles and overhead wires beyond the fence"
+    ],
+    "id": "P06",
+    "file": "photos/mls/13Wxa8v-9c-ZpkgSKwf1iZPVgC7tCVYI7_035_img36.jpg",
+    "sha256": "e62080911651491d0d489ce359d62ee27246b5f2655771d47645e272f2d6e440",
+    "pose": {
+      "eye": [
+        -3,
+        4.5,
+        -15
+      ],
+      "target": [
+        -19,
+        3,
+        -11
+      ],
+      "fov": 69,
+      "quality": "approximate"
+    },
+    "mapped_features": []
+  },
+  {
+    "type": "interior",
+    "view": "Bathroom with a walk-in shower",
+    "camera": "From the open floor beside the near end of the vanity, looking toward the shower at back left, with the toilet between the shower and vanity.",
+    "visible": "Tan-brown floor, clear glass shower enclosure with a horizontal metal handle, large light wall tiles, dark pebble-like shower floor, ceiling-mounted square rain showerhead, white toilet, and a wall-mounted towel rack with folded white towels. The dark vanity has paneled doors, an open cubby with a white bin, a white counter, a rectangular vessel sink, and a black faucet. A clipped-corner mirror and slim light fixture are above the sink.",
+    "id": "P07",
+    "file": "photos/mls/14hFfK7X-a4IOwIOZrB247Q4xH1F4zOkx_023_img25.jpg",
+    "sha256": "24fcdb393b037aa99b327feb2d7b80b1e0eb5e71f71bf1d3f545fdbf2386e3f4",
+    "pose": {
+      "eye": [
+        54,
+        5,
+        -8
+      ],
+      "target": [
+        58,
+        4,
+        -12
+      ],
+      "fov": 76,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W05-73"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Bathroom wet area with a freestanding tub",
+    "camera": "From the near edge of the tiled wet area, looking toward the tub and the narrow vertical window behind it; the shower fittings are on the right wall.",
+    "visible": "White oval freestanding tub, large-format light tiles with diagonal veining, narrow translucent window, round overhead showerhead, wall-mounted controls and handheld spray, small light-colored mosaic floor tile, and a narrow linear drain near the foreground.",
+    "id": "P08",
+    "file": "photos/mls/16Di-G-9txn4Kok62BogT474mGPIw5PiA_034_img35.jpg",
+    "sha256": "a1d0ebebe735b9c814d74f15f78d3059a790dd2bd3a37494f3d00465c7f2a90f",
+    "pose": {
+      "eye": [
+        15,
+        17,
+        -8
+      ],
+      "target": [
+        17,
+        15,
+        -4
+      ],
+      "fov": 73,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F2-W04-183"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Bathroom with a tub-shower and vanity",
+    "camera": "From beside the near end of the vanity, looking diagonally toward the tub-shower at left, with the countertop and window in the right foreground.",
+    "visible": "White alcove tub, large light-colored wall tiles, square showerhead, straight curtain rod with a partly drawn white curtain, partial white toilet, and a dark paneled vanity with a light stone-patterned countertop. A rectangular white vessel sink, curved metal faucet, soap dispenser, large mirror, and part of a dark-framed window are visible. The mirror reflects three stacked recessed shower niches.",
+    "id": "P09",
+    "file": "photos/mls/16wI9GmFjrgt2ZniU18VIKbguPGu84XAh_029_img30.jpg",
+    "sha256": "d18df3474a01f80ce1d7b54487a9d8a4eeb2365b237f8dd257ee7d109f7201d2",
+    "pose": {
+      "eye": [
+        55,
+        17,
+        -7
+      ],
+      "target": [
+        58,
+        15,
+        -11
+      ],
+      "fov": 74,
+      "quality": "approximate"
+    },
+    "mapped_features": []
+  },
+  {
+    "type": "interior",
+    "view": "Open kitchen and adjacent dining area",
+    "camera": "From the dining side, looking across the island toward the corner where the cooktop wall meets the tall cabinet wall. Part of the dining table and green chairs is in the right foreground.",
+    "visible": "Island with a light veined waterfall countertop, dark seating face, four brass-tone stools, and a tall curved faucet. The perimeter has white paneled cabinetry, a light diamond-patterned backsplash, a dark cooktop, a stainless-steel hood, a wall-mounted pot filler, a narrow horizontal window, and dark floating shelves. A microwave and espresso machine sit on the counters. A brown floor, dark dining tabletop, green upholstered chairs, and potted plant are also visible.",
+    "id": "P10",
+    "file": "photos/mls/18eMh1qREwle2RL29Nm1dEmIihOomc7ig_010_img12.jpg",
+    "sha256": "074cfe491fa2e4590a699cf07d35c11a17258e346046a08a07b5a81338091c38",
+    "pose": {
+      "eye": [
+        18,
+        5,
+        -7
+      ],
+      "target": [
+        20,
+        4,
+        -21
+      ],
+      "fov": 75,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W08-18"
+    ]
+  },
+  {
+    "type": "exterior",
+    "view": "Bouldin Street facade and alley-end carport",
+    "camera": "From across Bouldin Street, nearly square to the long entrance facade and framed toward the carport end. A tree stands in front of the house, and the driveway enters at right.",
+    "visible": "Flat roofline, broad dark upper-story recess with tall narrow glazed openings, pale blue-green lower facade with a rectangular panel pattern, narrow glazed entrance door, another vertical glazed opening partly obscured by the tree, and small dark wall lights. A dark base strip runs along the lower wall. The flat-roofed carport has a broad gray outer support, dark paving, and a horizontal wood screen behind it. The foreground includes a light gravel yard, curved edging, a concrete driveway apron, asphalt, and overhead utility lines.",
+    "id": "P11",
+    "file": "photos/mls/19aUmUnQo1y1u8puKWSunDe2KmQ6gfKpD_001_img4.jpg",
+    "sha256": "28c03e5fc224ff55a606e92fb2f36db90edfd14016224f161fb2afa64fb63daa",
+    "pose": {
+      "eye": [
+        58,
+        4.3,
+        70
+      ],
+      "target": [
+        57,
+        6.5,
+        -1
+      ],
+      "fov": 34,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W04-241",
+      "F1-W04-464",
+      "F2-W02-9",
+      "F2-W02-216",
+      "F2-W02-330",
+      "V4-entry-window",
+      "FEAT-STAIR-WINDOW",
+      "FEAT-CANTILEVER",
+      "FEAT-CARPORT"
+    ]
+  },
+  {
+    "type": "exterior",
+    "view": "Live Oak Street end and Bouldin Street facade, with the courtyard enclosure",
+    "camera": "From across the Bouldin\u2013Live Oak intersection, looking diagonally toward the Live Oak end and along the Bouldin facade toward the carport at far right. Street signs mark the corner.",
+    "visible": "Projecting light-colored upper volume with a window on the Live Oak end, a long dark upper recess with tall glazed openings along Bouldin, and dark-framed ground-floor glazing beneath the overhang. Dark horizontal fence panels and a low light-colored wall enclose the courtyard, where a white patio umbrella is visible. A neighboring building is at left and the carport opening is at far right. Light gravel, spiky landscaping plants, sidewalk, curb, a fire hydrant, the back of a stop sign, and partial crosswalk markings are visible.",
+    "id": "P12",
+    "file": "photos/mls/1AALTPTJ6ED960jrpWfnUB_wcIUvyL98g_004_img1.jpg",
+    "sha256": "80308597c2031d925872187d112d3103125e60c6ff727759a75f8ad57bcf91dc",
+    "pose": {
+      "eye": [
+        -60,
+        4.2,
+        38
+      ],
+      "target": [
+        10,
+        7.5,
+        -6
+      ],
+      "fov": 37,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F2-W02-9",
+      "F2-W02-216",
+      "F2-W09-47",
+      "FEAT-STAIR-WINDOW",
+      "FEAT-CANTILEVER",
+      "FEAT-CARPORT"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Open-plan dining and living area",
+    "camera": "At the near end of the dining area beside the wall with the abstract painting, looking past the dining table toward the living seats and the broad black-framed glazing.",
+    "visible": "Brown floor, glossy rectangular dining table, dark green upholstered chairs, potted plants, a dark accent wall, white curtains, a white ceiling fan, pale lounge seating on an area rug, and large black-framed glazed panels.",
+    "id": "P13",
+    "file": "photos/mls/1AMd5Ut1ZDZsyJ91WGOIekgF6ka2OCg26_007_img8.jpg",
+    "sha256": "b96ee3d5f909e9d662c5df84fc54111ed8d9248145dc671f183776217e4e3e28",
+    "pose": {
+      "eye": [
+        6,
+        4.8,
+        -4
+      ],
+      "target": [
+        2,
+        4,
+        -20
+      ],
+      "fov": 74,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W11-45",
+      "F1-W11-117"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Bedroom sitting nook",
+    "camera": "At the doorway, looking past the light wood cabinet on the right toward the armchair and mirror.",
+    "visible": "Pale green walls, tall oval mirror, dark green armchair with a patterned cushion, light wood cabinet, leafy plant, narrow black-framed window, round white rug over brown flooring, and the edge of an open door with a silver lever.",
+    "id": "P14",
+    "file": "photos/mls/1JAg1ia7OMotzsQfW1fbClAhD8Njmw9Y8_020_img22.jpg",
+    "sha256": "a0bce3f45b0cc3485ee28b7e74e31db3d06f674592a7ca4a5f60a87c6adad4c4",
+    "pose": {
+      "eye": [
+        4,
+        17,
+        -10
+      ],
+      "target": [
+        1,
+        16,
+        -10
+      ],
+      "fov": 73,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F2-W09-47"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Bedroom with sitting nook and view into an adjoining bathroom",
+    "camera": "From the corner beside the foot of the bed, looking diagonally across the room toward the bathroom doorway and sitting nook on the right, with the large glazed opening on the left.",
+    "visible": "Bed with white bedding, globe floor lamp, large black-framed glazed opening with a horizontal privacy fence visible beyond it, leaning wood ladder, abstract wall art, and brown flooring. The bathroom doorway reveals a dark vanity with a light countertop, a mirror, and an open shelf with folded towels. The sitting nook has an oval wall mirror, a dark green armchair, a round white rug, and a light wood cabinet topped with a plant.",
+    "id": "P15",
+    "file": "photos/mls/1K78qISAzNzOITcqPULq1fclKu7HUSawR_022_img23.jpg",
+    "sha256": "5190755b645942c5a4d28825739734abc3e006ae28b896bab270d5fb56057f6a",
+    "pose": {
+      "eye": [
+        5,
+        17,
+        -4
+      ],
+      "target": [
+        11,
+        16,
+        -9
+      ],
+      "fov": 75,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W06-81"
+    ]
+  },
+  {
+    "type": "exterior",
+    "view": "Bouldin Street facade and courtyard fence",
+    "camera": "Across Bouldin Street, looking nearly straight at the long facade, with the fenced courtyard on the left and the two-story portion of the house on the right.",
+    "visible": "Asphalt roadway, concrete curb, tan gravel yard, low dark horizontal-panel fence, patio umbrella behind the fence, and spiky plants including one in a low rectangular planter. The house has a flat roofline, a projecting white upper story with a broad recessed dark opening, and a pale blue-gray ground-floor wall with dark-framed openings and wall lights. Overhead utility lines and a yellow guy wire cross the view.",
+    "id": "P16",
+    "file": "photos/mls/1NvC-nm0G-eTzg51ze9fenP-qqL1Y6qie_003_img3.jpg",
+    "sha256": "f5e9a4ee6e9b0931c6c6bade1c2a83bb0bcca776afeb822ed287986a5fa3386e",
+    "pose": {
+      "eye": [
+        24,
+        4.4,
+        58
+      ],
+      "target": [
+        26,
+        8.4,
+        0
+      ],
+      "fov": 35,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W04-241",
+      "F2-W02-9",
+      "V4-entry-window",
+      "V4-patio-window",
+      "FEAT-FIREPLACE",
+      "FEAT-STAIR-WINDOW",
+      "FEAT-CANTILEVER"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Open-plan kitchen, dining, and living area",
+    "camera": "From the open side of the dining area, looking diagonally across the table toward the kitchen on the right and the living area and black-framed glazing on the left.",
+    "visible": "Brown floor, glossy dining table, dark green upholstered chairs, light dining rug, and a long dark kitchen island with a light countertop, backless stools, and a tall curved faucet. The kitchen has white cabinetry, a stainless double-door refrigerator, a microwave in a cabinet niche, a patterned backsplash, a stainless range hood, and a wall-mounted pot filler. The living area shows pale seating, a rug, plants, white curtains, a ceiling fan, and broad black-framed glazing.",
+    "id": "P17",
+    "file": "photos/mls/1Oe-cRf0GQQtIwoCVpuMUmCpEbWQosqq5_012_img10.jpg",
+    "sha256": "45a8d2247f852822c37e787236a78c480a729acb8f2a50ba7161780c049ceb73",
+    "pose": {
+      "eye": [
+        18,
+        5,
+        -7
+      ],
+      "target": [
+        20,
+        4,
+        -21
+      ],
+      "fov": 75,
+      "quality": "approximate"
+    },
+    "mapped_features": []
+  },
+  {
+    "type": "interior",
+    "view": "Bedroom centered on the bed wall",
+    "camera": "Near the foot of the bed and slightly toward its left side, looking toward the headboard and the right-hand corner, with a tall black-framed window at the left edge.",
+    "visible": "Dark bed frame and headboard, white quilted bedding, botanical accent pillows, dark bedside tables, slim bedside lamps, potted greenery, and two framed abstract prints. A tall black-framed window is partly visible on the left, and a narrower window to the right of the headboard has a white shade with the upper pane exposed.",
+    "id": "P18",
+    "file": "photos/mls/1Okiz8CZcv-LRFPS9WX-6czmPFJJfT3kk_027_img28.jpg",
+    "sha256": "09758b5f17fbdf999d0b92cdcfedd51bf0b8b60239ded7a8f47b0820e643641c",
+    "pose": {
+      "eye": [
+        50,
+        17,
+        -8
+      ],
+      "target": [
+        57,
+        15,
+        -12
+      ],
+      "fov": 75,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F2-W04-73"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Bedroom",
+    "camera": "Near the foot of the bed, looking diagonally toward the headboard and the corner with the narrow window.",
+    "visible": "Dark platform bed and headboard, white bedding, patterned accent pillows, dark plank flooring, a tall narrow window with a white shade, framed art on both walls, a bedside surface with a small lamp and greenery, a white ceiling fan, recessed ceiling lights, and the edge of a wood cabinet in the right foreground.",
+    "id": "P19",
+    "file": "photos/mls/1P4Vr_l87fikCrVFdfi0tP84dU-MyNbq7_028_img29.jpg",
+    "sha256": "407693617fd8a8df766fb25431b7a9153ce5c5353b21c002004cfd4584e5666c",
+    "pose": {
+      "eye": [
+        51,
+        17,
+        -9
+      ],
+      "target": [
+        57,
+        15,
+        -12
+      ],
+      "fov": 72,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F2-W04-73"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Living room facing the private courtyard",
+    "camera": "Behind the sofa on the interior side of the seating area, looking toward the dark fireplace wall on the left and the courtyard glazing on the right.",
+    "visible": "Dark accent wall with a wall-mounted TV above a rectangular fireplace opening, two light upholstered chairs, a dark sofa with bright pillows, a low wood coffee table, a gray area rug, wood flooring, a white ceiling fan, potted plants, and large black-framed sliding glass doors and adjacent glazing with white curtains. Patio paving, an umbrella, and a privacy wall are visible through the glass.",
+    "id": "P20",
+    "file": "photos/mls/1PccWmV5l3ND4AQ8hTMnCzaoe4X80MV_J_016_img16.jpg",
+    "sha256": "25d0d351e63c0c0c32dd266e5614095701c5388df54bbe58dccd4b31f3cf66b0",
+    "pose": {
+      "eye": [
+        11,
+        4.8,
+        -10
+      ],
+      "target": [
+        1,
+        4,
+        -2
+      ],
+      "fov": 77,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W07-12",
+      "F1-W07-67",
+      "F1-W11-45",
+      "F1-W11-117",
+      "U-SLIDER-LEFT",
+      "FEAT-FIREPLACE"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Kitchen from the dining area",
+    "camera": "On the dining side of the island, looking almost straight across it toward the range hood and tiled cooktop wall.",
+    "visible": "Dining tabletop with glass candle holders and a potted plant, green upholstered dining chairs, a dark island with a light countertop and tall sink faucet, backless stools, a stainless refrigerator, a microwave in a cabinet niche, white upper and lower cabinets, a stainless chimney hood above a dark cooktop, patterned tile backsplash, dark open shelves, and a narrow horizontal window.",
+    "id": "P21",
+    "file": "photos/mls/1Pg5oU710_4I5bjPxIwK8Bh89N9j_aU15_011_img15.jpg",
+    "sha256": "e29e6f6ba02630b0e59786fb1e2b392fab07c7b6eaa16c8d3a3e537d224bd2ec",
+    "pose": {
+      "eye": [
+        18,
+        5,
+        -7
+      ],
+      "target": [
+        20,
+        4,
+        -21
+      ],
+      "fov": 75,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W08-18"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Office nook and adjacent sitting area",
+    "camera": "At the open end of the desk nook, looking along the desktop toward the back wall and past the partition on the right into the adjoining space.",
+    "visible": "Light built-in desktop with a printer, books and pen holders, a black mesh office chair, and framed artwork. Beyond the partition are dark plank flooring, a rug with a bright orange section, part of a wood-framed upholstered chair, two small framed pictures, and a tall arched floor mirror.",
+    "id": "P22",
+    "file": "photos/mls/1Qk1K3fL2mtF0lnMT93LNzPsjvZPowIuU_030_img31.jpg",
+    "sha256": "916eab5945889a5eececa7ec27f98339b4a5a0abbc3b774ead500b0e681e36ff",
+    "pose": {
+      "eye": [
+        8,
+        17,
+        -9
+      ],
+      "target": [
+        1,
+        15,
+        -9
+      ],
+      "fov": 74,
+      "quality": "approximate"
+    },
+    "mapped_features": []
+  },
+  {
+    "type": "interior",
+    "view": "Open dining area and kitchen",
+    "camera": "At the end of the dining table beside the living area, looking obliquely along the island toward the refrigerator and cooktop wall; the tall plant and glazing are to the left.",
+    "visible": "Dining table with green upholstered chairs, candles and small plants, a dark paneled island with a light countertop, a tall curved sink faucet, round backless stools with brass-colored legs, white cabinetry, a stainless refrigerator, a microwave niche, a stainless range hood, a dark cooktop, patterned tile backsplash, a wall-mounted pot filler, and the edge of an open shelf. A tall potted plant, large glazing, and part of the living-room sofa are visible at left.",
+    "id": "P23",
+    "file": "photos/mls/1R6733qEtA8p5nZvHa9D0W8mn3VcMIOPl_013_img11.jpg",
+    "sha256": "b2e5320b45d0eb5becbb217b16c6f23a849ebb7ac41be246a0c743e3a14fa593",
+    "pose": {
+      "eye": [
+        18,
+        5,
+        -7
+      ],
+      "target": [
+        20,
+        4,
+        -21
+      ],
+      "fov": 75,
+      "quality": "approximate"
+    },
+    "mapped_features": []
+  },
+  {
+    "type": "interior",
+    "view": "Bedroom with windows on adjacent walls",
+    "camera": "Near the foot of the bed on the side of the wider window, looking diagonally toward the wood headboard and the narrower window above its right end.",
+    "visible": "Low wood headboard with a matching bedside surface on the right, white bedding and pillows, a floral accent pillow, a textured pink throw, a rounded cream upholstered bench, bedside lamps, dark plank flooring, white baseboards, and two black-framed windows on adjoining walls. Trees are visible through the wider window.",
+    "id": "P24",
+    "file": "photos/mls/1RHXFrntzhf3Tjo4OXewwVgyweOTLQwgH_032_img33.jpg",
+    "sha256": "a3ae38012f36fbe23fc70fba953d6ac893299661a10491b36d5bc96aefe35403",
+    "pose": {
+      "eye": [
+        50,
+        5,
+        -5
+      ],
+      "target": [
+        56,
+        4,
+        -3
+      ],
+      "fov": 74,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W04-464"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Bedroom",
+    "camera": "From near the foot of the bed, offset toward the bedside table on the left, looking toward the headboard wall and the passage at its left edge.",
+    "visible": "Pale blue-green accent wall, dark upholstered headboard, white bedding with layered accent pillows, abstract artwork, wood nightstand with a woven-front drawer, small table lamp, potted plant, and a three-globe floor lamp. Brown finished flooring continues into the passage on the left.",
+    "id": "P25",
+    "file": "photos/mls/1RpJZyBY5TGZkMd-X9QlMkOry3DXcbqkn_021_img24.jpg",
+    "sha256": "92c48d619607828ff513ecb521a8e1b25c1665e75843b9c608fbde4b1bf9b218",
+    "pose": {
+      "eye": [
+        51,
+        5,
+        -8
+      ],
+      "target": [
+        56,
+        4,
+        -3
+      ],
+      "fov": 74,
+      "quality": "approximate"
+    },
+    "mapped_features": []
+  },
+  {
+    "type": "interior",
+    "view": "Kitchen",
+    "camera": "From the seating side of the island, near its waterfall end, looking across it toward the range hood and the corner where the tiled walls meet.",
+    "visible": "Dark island base with a white veined countertop and waterfall end, four black-and-brass stools, and a tall spring-coil faucet. White perimeter cabinets and drawers, diamond-pattern backsplash, stainless-steel range hood over a cooktop, wall-mounted pot filler, narrow horizontal window, two dark open shelves, microwave at left, and a countertop appliance at right.",
+    "id": "P26",
+    "file": "photos/mls/1Rsft7jYqlu--lw3FlCnKFK3SZFSatbt6_009_img13.jpg",
+    "sha256": "f0604132a0384604b1bfc0046940a2847e842359d02fbb7cef07331d8db7c607",
+    "pose": {
+      "eye": [
+        18,
+        5,
+        -7
+      ],
+      "target": [
+        20,
+        4,
+        -21
+      ],
+      "fov": 75,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W08-18"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Living room facing the private courtyard",
+    "camera": "From the interior end of the seating area, looking past the coffee table toward the courtyard glazing, with the fireplace wall on the left and the sofa on the right.",
+    "visible": "Black-framed sliding glass doors with white curtains, outdoor seating and paving beyond the glass, a partially visible wall-mounted TV and fireplace, pale lounge chairs, a black tufted sofa with bright pink-red cushions, a low wood coffee table, a gray patterned rug, and a tall leafy plant.",
+    "id": "P27",
+    "file": "photos/mls/1S8Zlbw6kFsSVi8YJvzFK_rhFT_iQQvqb_hidden-017_img18.jpg",
+    "sha256": "6e128a4cc312691840b736f45d465a01671744dbe02c5dc869aac0f28fb98d6b",
+    "pose": {
+      "eye": [
+        11,
+        4.8,
+        -10
+      ],
+      "target": [
+        1,
+        4,
+        -2
+      ],
+      "fov": 77,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W11-45",
+      "F1-W11-117",
+      "FEAT-FIREPLACE"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Living room showing the sofa wall and courtyard glazing",
+    "camera": "From beside the lounge chairs on the fireplace side of the seating area, looking diagonally toward the sofa and recessed counter, with the courtyard glazing on the left.",
+    "visible": "Black-framed sliding glass doors, white curtains, and partial views of courtyard seating; a tall leafy plant, black tufted sofa with pink-red cushions, wood coffee table, pale lounge chair with a throw, and gray patterned rug over brown finished flooring. A recessed wall area holds a long light-colored counter, framed art, and a dark sculptural object; tall white paneled cabinetry is visible at right.",
+    "id": "P28",
+    "file": "photos/mls/1UAOJj5EeAlUGGIL43T7UC6dCW-ofF_8v_006_img9.jpg",
+    "sha256": "7728ff3b59a9201346a23d9715506810d4d9dd7775670760fab4f02ff98ad305",
+    "pose": {
+      "eye": [
+        6,
+        4.8,
+        -4
+      ],
+      "target": [
+        2,
+        4,
+        -20
+      ],
+      "fov": 74,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W11-45",
+      "F1-W11-117",
+      "U-SLIDER-LEFT"
+    ]
+  },
+  {
+    "type": "exterior",
+    "view": "Bouldin Street facade and Live Oak Street end",
+    "camera": "From across the Bouldin and Live Oak intersection, looking diagonally at the Live Oak corner and along the long Bouldin facade toward the alley/carport end. Crosswalk stripes and corner street signs mark the vantage point.",
+    "visible": "Two-story flat-roofed house with a white projecting upper volume, a dark-clad upper volume at the Live Oak end, and a recessed blue-green lower facade. Visible openings include a small upper end window, a broad dark upper window band with narrow vertical glazed sections, and narrow lower-level openings. Low masonry walls and dark horizontal fence panels border the yard. Gravel landscaping, yucca-like plants, a hydrant, sidewalk, curb, asphalt, utility poles, and overhead wires are visible. The foundation is not clearly exposed.",
+    "id": "P29",
+    "file": "photos/mls/1VcLRhemJ6dUGusyOlmL_zJWZzLhUk21y_hidden-005_img2.jpg",
+    "sha256": "1b033927cfac4a88e00bcbd0a8b081678025790b1056ed175bcaaf3c7446b67f",
+    "pose": {
+      "eye": [
+        -64,
+        4.5,
+        42
+      ],
+      "target": [
+        7,
+        7.5,
+        -5
+      ],
+      "fov": 38,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F2-W02-9",
+      "F2-W02-216",
+      "F2-W09-47",
+      "FEAT-STAIR-WINDOW",
+      "FEAT-CANTILEVER"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Living room facing the fireplace wall",
+    "camera": "From directly behind the black sofa, looking across the coffee table and paired lounge chairs toward the TV and fireplace, with courtyard glazing on the right and part of the dining area on the left.",
+    "visible": "Dark floor-to-ceiling fireplace surround with a wall-mounted TV and rectangular firebox, tall narrow glazing beside the surround, black-framed sliding glass doors with white curtains, and outdoor seating beyond the glass. Two pale lounge chairs, a wood coffee table, a patterned rug, a black sofa with bright pink-red cushions, plants, a small wood side cabinet, wall art, and partial views of green dining chairs and a ceiling fan.",
+    "id": "P30",
+    "file": "photos/mls/1_eKthEHcKkcUd3p9ikLLjAbl5uz2WzKf_019_img20.jpg",
+    "sha256": "6ae7559054d4602d6294b9baa930615e25f5f741403077b2e099ad3eb8dbfb3f",
+    "pose": {
+      "eye": [
+        11,
+        4.8,
+        -10
+      ],
+      "target": [
+        1,
+        4,
+        -2
+      ],
+      "fov": 77,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W07-12",
+      "F1-W07-67",
+      "F1-W11-0",
+      "F1-W11-45",
+      "F1-W11-117",
+      "U-SLIDER-LEFT",
+      "FEAT-FIREPLACE"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Media lounge, straight-on view toward the sofa wall",
+    "camera": "From the end opposite the sofa, looking between two beanbag chairs toward the window and projector, with the artwork wall on the left and a white partition on the right.",
+    "visible": "White sofa with orange cushions and a blue throw, wooden side tables, two tan beanbag chairs, a mottled rug over dark flooring, framed abstract art, and part of a leafy plant. A white shade covers most of the narrow window, leaving a strip of glazing visible at the top. A projector is mounted high on the wall with a cable running down.",
+    "id": "P31",
+    "file": "photos/mls/1cEX3fO2nndWLc21KM-mevhN9JiQgoZr4_025_img27.jpg",
+    "sha256": "0d9f979d900e529ff43f9062c74aa5ac4bd070625f2bb2d467432f0f203c42fe",
+    "pose": {
+      "eye": [
+        32,
+        17,
+        -9
+      ],
+      "target": [
+        38,
+        15,
+        -10
+      ],
+      "fov": 73,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F2-W06-5"
+    ]
+  },
+  {
+    "type": "exterior",
+    "view": "Private courtyard seating area and boundary fences; no house facade in view",
+    "camera": "From the open patio side of the seating area, looking across the pavers toward the corner where the dark fence meets the wood-slat fence.",
+    "visible": "Large rectangular patio pavers with dark joints, a gravel strip by the fence, a wicker-style sectional with white cushions and striped pillows, a matching low side table with a potted plant, and a low black rectangular table. A tall spiky plant and mature trees rise behind the seating, with a utility pole and overhead lines visible beyond the fence.",
+    "id": "P32",
+    "file": "photos/mls/1eyK7gicDUhOWK2vGJ-A1Yx6RPJLJcm0J_037_img38.jpg",
+    "sha256": "c71b759fdf00fb53a6431b5599e81242a11a3f917f0e0c64bee5a56bb547bf37",
+    "pose": {
+      "eye": [
+        -7,
+        4.5,
+        -7
+      ],
+      "target": [
+        -23,
+        3,
+        -23
+      ],
+      "fov": 68,
+      "quality": "approximate"
+    },
+    "mapped_features": []
+  },
+  {
+    "type": "interior",
+    "view": "Media lounge, diagonal view of the artwork and sofa walls",
+    "camera": "From beside the foreground beanbag, looking diagonally toward the corner where the artwork wall meets the sofa wall. The tall potted plant marks the left edge, and the shaded window is behind the sofa.",
+    "visible": "Three framed abstract prints, a tall leafy plant in a black planter, two tan beanbag chairs, a mottled rug over dark plank flooring, a wooden side table, and a white sofa with orange cushions and a blue throw. A narrow window is mostly covered by a white shade, and a projector is mounted high on the wall.",
+    "id": "P33",
+    "file": "photos/mls/1hOGDCUWAFj0RejyJMI-QynXEI1BjiwKc_024_img26.jpg",
+    "sha256": "a9e6336b75a98829ac84e656d0ed381ee70d2e7764ec77af52b5b0b9fc132e82",
+    "pose": {
+      "eye": [
+        34,
+        17,
+        -6
+      ],
+      "target": [
+        38,
+        15,
+        -12
+      ],
+      "fov": 73,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F2-W06-5"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Bathroom vanity area",
+    "camera": "From the open space in front of and slightly left of the vanity, looking toward the sink and mirror, with the towel ring on the left wall.",
+    "visible": "Dark recessed-panel vanity cabinet with small knobs, a light veined countertop, a rectangular white vessel sink, a black faucet, a dark soap dispenser, and a large mirror. A white hand towel hangs from a black ring, and part of a woven basket is visible beneath the cabinet.",
+    "id": "P34",
+    "file": "photos/mls/1jP28ndztnDL0wEQwzITx0Lm-SC44xyYa_026_img21.jpg",
+    "sha256": "04ec69ec4fe80fec6e0e8836af652f6a8d73b5549acfcf4b6f68eddf9faeebe3",
+    "pose": {
+      "eye": [
+        54,
+        4.8,
+        -6
+      ],
+      "target": [
+        58,
+        3.8,
+        -8
+      ],
+      "fov": 72,
+      "quality": "approximate"
+    },
+    "mapped_features": []
+  },
+  {
+    "type": "interior",
+    "view": "Living room facing the private courtyard",
+    "camera": "From the interior end of the living room, looking past the coffee table toward the black-framed sliding glass doors. The TV and fireplace wall is on the left, and the black sofa is on the right.",
+    "visible": "Wide sliding glass doors with white curtains, a wall-mounted TV above a partly visible fireplace opening, light upholstered seating with dark metal frames, a black tufted sofa with a bright red pillow, a low wood coffee table, a patterned rug, and a tall leafy plant. Courtyard pavers, fencing, and outdoor seating are visible through the glazing.",
+    "id": "P35",
+    "file": "photos/mls/1jqLDOkiLxtbxE6kJpgX6lwN4iL5Re6u6_018_img19.jpg",
+    "sha256": "b06ebc4b46457b86da52c4027266ba95cc127c7eb66fd404ffe9d1805ef31cf7",
+    "pose": {
+      "eye": [
+        11,
+        4.8,
+        -10
+      ],
+      "target": [
+        1,
+        4,
+        -2
+      ],
+      "fov": 77,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W11-45",
+      "F1-W11-117",
+      "U-SLIDER-LEFT",
+      "FEAT-FIREPLACE"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Interior sitting nook with lounge chair and floor mirror",
+    "camera": "From the open side of the nook, facing the wall with two vertically stacked prints. The chair is on the left, the ottoman projects toward the camera, and the arched mirror is on the right.",
+    "visible": "White upholstered lounge chair and matching ottoman with curved wood shells and metal pedestal bases, a coral cushion, a small pedestal side table, two framed prints, and a tall arched mirror. A light rug with curved white lines and a bright orange round rug are visible in the foreground.",
+    "id": "P36",
+    "file": "photos/mls/1kCSZAvJucdNpiU62kp0hz6qA7zrMFJJe_031_img32.jpg",
+    "sha256": "6be393d52e1ca11117d1d63002699199fea9365e3290724d1046bb51d1430102",
+    "pose": {
+      "eye": [
+        7,
+        17,
+        -12
+      ],
+      "target": [
+        2,
+        15,
+        -9
+      ],
+      "fov": 74,
+      "quality": "approximate"
+    },
+    "mapped_features": []
+  },
+  {
+    "type": "exterior",
+    "view": "Private courtyard and courtyard-facing facade",
+    "camera": "From the lounge end of the courtyard, looking past the back of the outdoor sofa toward the dining umbrella and far fence, with the house glazing on the left.",
+    "visible": "Black-framed full-height glazing beneath dark cladding and a projecting light-colored upper wall; a dark gravel strip with stepping stones beside the glazing; large rectangular patio slabs bordered by tan gravel; woven sofa with pale cushions, dark side table, potted plants, and a wooden dining set under a pale umbrella. Dark fencing encloses the courtyard, with a neighboring building, utility pole, and overhead wires visible beyond it.",
+    "id": "P37",
+    "file": "photos/mls/1kxaJaaakScjG2ANqJflba4o_4IqKwViH_036_img37.jpg",
+    "sha256": "5110b88989a20ccc50bfa9b6fd7dca030ffcddf99c420f051bc426f636bc6b13",
+    "pose": {
+      "eye": [
+        -19,
+        4.6,
+        -20
+      ],
+      "target": [
+        -3,
+        7,
+        -9
+      ],
+      "fov": 67,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W07-12",
+      "F1-W07-67",
+      "F1-W11-0",
+      "F1-W11-45",
+      "F1-W11-117",
+      "U-SLIDER-LEFT",
+      "FEAT-CANTILEVER"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Open dining area, kitchen, and adjoining hall",
+    "camera": "From the living-area edge beside the white upholstered seat at lower right, looking across the dining table toward the kitchen cabinetry, with the hall receding on the right.",
+    "visible": "Dark round dining table with a plant centerpiece, teal upholstered chairs with gold-tone legs, a pale rug, and light wood flooring. The kitchen has white upper and lower cabinets, tall cabinet doors, a pale patterned tile backsplash, a countertop espresso machine, and a cropped dark island or peninsula with stools. A doorway at the far end of the hall, a nearer door with dark hardware, and framed wall art are also visible.",
+    "id": "P38",
+    "file": "photos/mls/1lAJhB-tcor_V9kxy9muHi90uKzFc_jfp_014_img14.jpg",
+    "sha256": "749c58634a248053ace68c0e6a12032722fc26309bf79775be48325ed8ad080a",
+    "pose": {
+      "eye": [
+        18,
+        5,
+        -7
+      ],
+      "target": [
+        20,
+        4,
+        -21
+      ],
+      "fov": 75,
+      "quality": "approximate"
+    },
+    "mapped_features": []
+  },
+  {
+    "type": "interior",
+    "view": "Bathroom vanity and shower",
+    "camera": "From in front of the vanity, angled toward the shower on the left and the sink and mirror on the right.",
+    "visible": "Dark vanity with paneled cabinet doors and open cubbies, a light countertop, a rectangular white vessel sink, and a matte-black faucet reflected in the large mirror. Pump bottles sit on the countertop, and a white hand towel hangs beside the mirror. The shower has a clear glass panel, a white curb or threshold, pale marble-look wall tiles laid in an angular pattern, and wall-mounted controls.",
+    "id": "P39",
+    "file": "photos/mls/1mSfUIur0kwQbtxa01qH1AoBYcL0XKRRg_033_img34.jpg",
+    "sha256": "a85768e6939e9969e954663896d3e442cb8bf34b79502dedcec92a48068035a3",
+    "pose": {
+      "eye": [
+        54,
+        5,
+        -8
+      ],
+      "target": [
+        58,
+        4,
+        -11
+      ],
+      "fov": 75,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W05-73"
+    ]
+  },
+  {
+    "type": "interior",
+    "view": "Entry hall looking toward the dining and living areas",
+    "camera": "From the entry end of the hall beside the glazed door at left, looking past the console on the right toward the black-framed glazing at the far end.",
+    "visible": "Glazed entry door with dark lock and handle hardware, light wood flooring, white walls, and a slim console with gold-tone legs and potted plants. Two framed pictures hang above the console. Farther in are part of a teal dining chair, additional plants, white seating, a rug, a dark curtain, and a ceiling fan.",
+    "id": "P40",
+    "file": "photos/mls/1o3rLPlneUPjnbz-lSFrdOfNnc0KaJFM6_015_img7.jpg",
+    "sha256": "8295eb2ad345d2c339b34eacc81a26aab0f2d879ded2ae8f64f0303312b5936d",
+    "pose": {
+      "eye": [
+        49,
+        5,
+        -2
+      ],
+      "target": [
+        17,
+        4.8,
+        -10
+      ],
+      "fov": 68,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W04-241"
+    ]
+  },
+  {
+    "type": "exterior",
+    "view": "Private courtyard, courtyard-facing facade, and adjoining end wall",
+    "camera": "From the gravel edge of the courtyard opposite the house glazing, looking diagonally across the patio toward the projecting upper story, with the dining umbrella in the foreground on the right.",
+    "visible": "Large rectangular patio slabs set in tan gravel, a wooden dining table and chairs beneath a pale umbrella, woven lounge seating with pale cushions, and planters. The house has black-framed ground-floor glazing, a narrow dark gravel strip along its base, a projecting light-clad upper volume with a small two-panel window, and recessed dark upper-level glazing around the corner. Dark fences and a neighboring dark-clad upper story are visible.",
+    "id": "P41",
+    "file": "photos/mls/1vpt5oMsyWWVkUMR5WXkn4rNxlBtIYJvP_038_img39.jpg",
+    "sha256": "35431b5920689d8e8e8d9e426bb224eb799c5f1335b15eabd6f9c16d5404c26e",
+    "pose": {
+      "eye": [
+        -21.5,
+        3.8,
+        0.5
+      ],
+      "target": [
+        5,
+        8.5,
+        -10.2
+      ],
+      "fov": 59,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W07-12",
+      "F1-W07-67",
+      "F1-W11-0",
+      "F1-W11-45",
+      "F1-W11-117",
+      "F2-W08-328",
+      "F2-W09-47",
+      "U-SLIDER-LEFT",
+      "FEAT-CANTILEVER"
+    ]
+  },
+  {
+    "type": "exterior",
+    "view": "Bouldin Street entrance facade and alley-end carport",
+    "camera": "From across Bouldin Street, looking obliquely toward the long entrance facade and the carport opening on the right, with a leafless tree in front and the courtyard umbrella visible at far left.",
+    "visible": "Pale blue rectangular ground-floor cladding above a dark base, a glazed entry partly screened by the tree, narrow vertical glazing, and several dark exterior wall lights. Above is a projecting white frame around dark cladding and upper-level glazing. A flat carport canopy extends to the right over a driveway with pale gravel bands. The foreground includes the asphalt street, concrete driveway apron, and tan gravel landscaping; fencing is visible beyond the carport.",
+    "id": "P42",
+    "file": "photos/mls/1yxR9IPCQyJGEsWmD9S3AUIuL1X7UKFnA_002_img6.jpg",
+    "sha256": "99dbcfbeeb45ca3ebd060d018c18c842e7a04d4b4b4546f111a9ce429fc80715",
+    "pose": {
+      "eye": [
+        87,
+        4.1,
+        47
+      ],
+      "target": [
+        45,
+        8.4,
+        -0.5
+      ],
+      "fov": 40,
+      "quality": "approximate"
+    },
+    "mapped_features": [
+      "F1-W04-241",
+      "F1-W04-464",
+      "F1-W05-73",
+      "F2-W02-9",
+      "F2-W02-216",
+      "F2-W02-330",
+      "F2-W03-93",
+      "V4-entry-window",
+      "FEAT-STAIR-WINDOW",
+      "FEAT-CANTILEVER",
+      "FEAT-CARPORT"
+    ]
+  }
+]

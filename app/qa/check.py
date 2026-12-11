@@ -69,10 +69,16 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
                 lo, hi = image.getextrema()
                 assert min(image.size) >= 600 and hi-lo > 40, f'Blank or undersized owner-photo view {n}'
             print('PASS rendered owner-photo viewpoints — 4/4', flush=True)
+        ground = overlay_page.evaluate("import('./qa/ground_contact.js').then(m => m.check(qaScene.children.find(o=>o.userData.sourceUnits==='feet')))")
+        print('Ground contact:', {k:v for k,v in ground.items() if k!='facades'}, flush=True)
+        assert ground['pass'], ground
         report, source, rows = run_overlay(overlay_page, save=not os.environ.get('QA_NO_WRITE'), with_rows=True)
         overlay = overlay_checks(report)
         from elevation_checks import check as check_elevation
         elevation = check_elevation(rows)
+        from opening_plan_checks import check as check_opening_plan
+        opening_plan = check_opening_plan(source, rows)
+        print('Mapped plan openings:', opening_plan, flush=True)
         for key, result in elevation.items():
             print(f'{key}: {result}', flush=True)
         from owner_interior import check as check_owner_interior
@@ -210,7 +216,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
     # meshes. Missing or manual-only evidence is not a publication pass.
     if '--release' in sys.argv:
         from release_checks import check_owner_corrections
-        blockers = []
+        blockers = [f'FAIL mapped apertures against FPG: {opening_plan}'] if not opening_plan['pass'] else []
         try:
             check_owner_corrections({**envelope, **interior, **overlay, **owner_exterior, **owner_interior})
         except SystemExit as exc:

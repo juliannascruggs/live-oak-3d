@@ -3,7 +3,9 @@ import plan from './plan-data.js';
 import {buildInterior} from './interior.js';
 import {siteLayout as layout} from './site-data.js';
 
-export const FF2=11+10/12, CEILING2=FF2+9+4/12, ROOF=22.15, GRADE=-2;
+import {carportFF, gradeStations, parapet, terrainY} from './permit-grade.js';
+
+export const FF2=11+10/12, CEILING2=FF2+9+4/12, ROOF=22.15, GRADE=carportFF;
 export const palette={oak:['Oak plank',7,48,'#a97343'], white:['White oak',7,48,'#c6a477'], concrete:['Concrete',24,24,'#a8a49b'], terrazzo:['Terrazzo',12,24,'#e2d6c4'], marble:['Marble',24,36,'#f0e8db'], steel:['Black steel',24,48,'#343a39'], plaster:['Warm plaster',24,24,'#e9e4d8'], custom:['Product image',12,24,'#ffffff']};
 const fixed=(color,props={})=>new T.MeshStandardMaterial({color,roughness:.79,...props});
 const glass=fixed('#a9c1bb',{transparent:true,opacity:.43,depthWrite:false,roughness:.23,metalness:.12});
@@ -98,7 +100,7 @@ function poly(p,name,polygon,top,thickness,mat,finish,hole){
  const shape=new T.Shape(polygon.map(([x,z])=>new T.Vector2(x,-z)));
  if(hole)shape.holes.push(new T.Path(hole.map(([x,z])=>new T.Vector2(x,-z))));
  const geo=new T.ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:false});geo.rotateX(-Math.PI/2);
- if(typeof top==='function'){const a=geo.attributes.position;for(let i=0;i<a.count;i++)a.setY(i,a.getY(i)+top(a.getZ(i))-thickness);geo.computeVertexNormals();}
+ if(typeof top==='function'){const a=geo.attributes.position;for(let i=0;i<a.count;i++)a.setY(i,a.getY(i)+top(a.getZ(i),a.getX(i))-thickness);geo.computeVertexNormals();}
  const m=new T.Mesh(geo,mat);m.name=name;if(typeof top==='number')m.position.y=top-thickness;m.receiveShadow=true;m.castShadow=true;p.add(m);if(finish)tag(m,finish);return m;
 }
 const collider=[];
@@ -167,7 +169,7 @@ function rod(p,name,a,b,r0,r1,mat,sides=6){
  m.name=name;m.castShadow=r0>.12;m.receiveShadow=true;p.add(m);return m;
 }
 function canopyTree(site,name,x,z,height,spread,seed,dormant=false){
- const p=group(site,name),r=rng(seed);p.position.set(x,GRADE,z);
+ const p=group(site,name),r=rng(seed);p.position.set(x,terrainY(x),z);
  const fork=[.37,height*.48,-.22];
  rod(p,'Tree trunk',[0,0,0],[.1,height*.19,-.17],height*.027,height*.022,bark,9);
  rod(p,'Tree trunk',[.1,height*.19,-.17],fork,height*.022,height*.016,bark,8);
@@ -201,7 +203,7 @@ function canopyTree(site,name,x,z,height,spread,seed,dormant=false){
  }
 }
 function yucca(parent,x,z,h,seed){
- const p=group(parent,'Spiky yucca');p.position.set(x,GRADE,z);
+ const p=group(parent,'Spiky yucca');p.position.set(x,terrainY(x),z);
  const r=rng(seed), trunk=h*.62;
  if(h>3)rod(p,'Yucca trunk',[0,0,0],[.13,trunk,.15],h*.045,h*.034,bark,8);
  const mats=['#36422b','#475334','#60623c','#7d7c4d'].map(c=>fixed(c,{side:T.DoubleSide}));
@@ -236,11 +238,24 @@ function chainLink(site,a,b,h){
   if(hi>lo+.04)rod(p,'Galvanized diamond',pt(lo,(lo-u)/slope),pt(hi,(hi-u)/slope),.011,.011,metal,4);
  }
 }
+// Split at each grade break before triangulating, so no triangle bridges slopes.
+function buildTerrain(site, lot){
+ const clip=(loop,x,side)=>loop.flatMap((p,i)=>{
+  const q=loop[(i+1)%loop.length], a=side*(p[0]-x)>=0,b=side*(q[0]-x)>=0;
+  return [...(a?[p]:[]),...(a!==b?[[x,p[1]+(q[1]-p[1])*(x-p[0])/(q[0]-p[0])]]:[])];
+ });
+ const yard=group(site,'Orange decomposed granite');
+ const breaks=[Math.min(...lot.map(p=>p[0])),...gradeStations.map(p=>p[0]),Math.max(...lot.map(p=>p[0]))];
+ breaks.slice(1).forEach((x,i)=>{
+  const mesh=poly(yard,'Permit grade surface',clip(clip(lot,breaks[i],1),x,-1),(z,X)=>terrainY(X),.24,soil);
+  setUV(mesh,58,58);mesh.castShadow=false;mesh.userData.src='2013 permit pp. 9, 12–13, A/B/C section controls';
+ });
+}
 function buildSite(root){
  const site=group(root,'Site · Lot 9');site.userData.orientation='House +X approximately N30°E';
  box(site,'Context ground',270,.2,220,35,GRADE-.42,-14,fixed('#90947a'));
  const lot=[[-27,-33],[100.7,-33],[94.2,12.4],[62,12.4],[56,11.85],[52,11.76],[48,12.4],[43,12.88],[-27.5,12.88],[-31.2,12.3],[-33.1,10.6],[-33.85,8.7]];
- const yard=poly(site,'Orange decomposed granite',lot,GRADE,.24,soil);setUV(yard,58,58);yard.castShadow=false;
+ buildTerrain(site,lot);
  box(site,'Bouldin Avenue',206,.15,27,35,GRADE-.23,27.7,fixed('#525756')).userData.driveSurface='street';
  poly(site,'W Live Oak Street',[[-68,-72],[-43,-72],[-54,15],[-78,15]],GRADE-.14,.14,asphalt);
  const curb=fixed('#c3bdb3');
@@ -248,11 +263,11 @@ function buildSite(root){
  runBox(site,'Far curb',[83,14.4],[109,14.4],GRADE-.11,.38,.52,curb);
  const walk=poly(site,'Curving corner concrete sidewalk',[[-47,-42],[-43.4,-42],[-49.7,8.5],[-48.4,11.5],[-44.4,12.85],[59.75,12.85],[59.75,14.55],[-44.8,14.55],[-49.8,13.35],[-52.1,10.35],[-52.9,7.8]],GRADE+.018,.13,curb);walk.castShadow=false;
  const patio=group(site,'Courtyard patio and fences');
- box(patio,'Rectangular concrete patio',17.6,.19,17.4,-11,GRADE+.08,-10.8,walkway);
- for(const xx of [-17,-11,-5])box(patio,'Slab control joint',.026,.006,17.35,xx,GRADE+.179,-10.8,paleGravel);
- for(const zz of [-16.5,-10.75,-5])box(patio,'Slab control joint',17.55,.006,.026,-11,GRADE+.179,zz,paleGravel);
- for(let x=-22;x<0;x+=3.45)box(patio,'Individual stepping stone',2.52,.15,2.26,x,GRADE+.075,-22,walkway);
- for(let x=4;x<29;x+=2.65)box(patio,'Side path paver',2.43,.13,2.43,x,GRADE+.08,-23.9,walkway);
+ box(patio,'Rectangular concrete patio',17.6,.19,17.4,-11,terrainY(-11)+.08,-10.8,walkway);
+ for(const xx of [-17,-11,-5])box(patio,'Slab control joint',.026,.006,17.35,xx,terrainY(-11)+.179,-10.8,paleGravel);
+ for(const zz of [-16.5,-10.75,-5])box(patio,'Slab control joint',17.55,.006,.026,-11,terrainY(-11)+.179,zz,paleGravel);
+ for(let x=-22;x<0;x+=3.45)box(patio,'Individual stepping stone',2.52,.15,2.26,x,terrainY(x)+.075,-22,walkway);
+ for(let x=4;x<29;x+=2.65)box(patio,'Side path paver',2.43,.13,2.43,x,terrainY(x)+.08,-23.9,walkway);
  const graySlats=fixed('#5e605e');
  const fenceBay=(a,b,h,base=0)=>{
   const src='site_img1.jpg; site_img3.jpg; MLS 037_img38';
@@ -326,7 +341,7 @@ function buildUtilities(site){
 function buildCarport(root){
  const car=group(root,'Open carport'), {minX,maxX,minZ,maxZ}=layout.carport;
  const x=(minX+maxX)/2,z=(minZ+maxZ)/2,w=maxX-minX,d=maxZ-minZ;
- box(car,'Carport slab',w,.28,d,x,GRADE-.12,z,charcoal).userData.driveSurface='carport';
+ box(car,'Carport slab',w,.28,d,x,carportFF-.14,z,charcoal).userData.driveSurface='carport';
  const crest=11.55,bottom=10.05,soffitThickness=.36;
  box(car,'Separate carport canopy',w+.32,.43,d+.34,x,crest-.215,z,timber).userData.roofSurface=true;
  for(const zz of [minZ-.14,maxZ+.14])box(car,'Carport fascia',w+.45,crest-bottom,.22,x,(crest+bottom)/2,zz,chalk);
@@ -348,7 +363,7 @@ function buildCarport(root){
  box(car,'Gray carport wall',3.25,pierHeight,.65,maxX-2.1,GRADE+pierHeight/2,minZ+3.1,grayBlock).rotation.y=Math.PI/6;
  box(car,'Northwest corner support',.48,pierHeight,.48,maxX-.4,GRADE+pierHeight/2,minZ+.35,grayBlock);
  const rocks=group(car,'Rock garden behind carport');const random=rng(827);
- for(let i=0;i<180;i++){const r=.14+random()*.26,m=new T.Mesh(new T.IcosahedronGeometry(r,0),i%2?stone:grayBlock);m.position.set(minX+random()*w,GRADE+r*.45,minZ-.3-random()*3);m.scale.y=.65;rocks.add(m);}
+ for(let i=0;i<180;i++){const r=.14+random()*.26,m=new T.Mesh(new T.IcosahedronGeometry(r,0),i%2?stone:grayBlock);const xx=minX+random()*w;m.position.set(xx,terrainY(xx)+r*.45,minZ-.3-random()*3);m.scale.y=.65;rocks.add(m);}
  // West lot-line fence continues only to the house-side edge of the carport garden.
  screen(root,[25,-25],[minX-1,-25],5.8,cedar);
  const path=group(root,'Entry approach');
@@ -390,7 +405,7 @@ export function createHouse(root){
   // Structure and finish are separate: the slab edge is part of the facade (stucco above,
   // concrete at grade); only a thin top skin takes the floor finish, so a floor
   // texture can never wrap the outside of the house as a band (R24).
-  poly(g,'Floor structure',f.outline,y-.06,i?FF2-10-.06:.59,i?chalk:grayBlock,null,hole);
+  poly(g,'Floor structure',f.outline,y-.06,i?FF2-10-.06:3,i?chalk:grayBlock,null,hole);
   poly(g,'Floor slab',f.outline,y,.06,stone,'floors',hole);
   // The ordered perimeter keeps each thick masonry run inward of the measured face.
   f.outline.forEach((a,j)=>{
@@ -443,7 +458,7 @@ export function createHouse(root){
    poly(roof,'Lower setback roof',[[a,c],[b,c],[b,d],[a,d]],zz=>11.52+zz*.008,1.5,chalk).userData.roofSurface=true;
  }
  // Keep the cream silhouette level, independent of the concealed drain plane.
- const parapetTop=23;
+ const parapetTop=parapet;
  // Miter the *inside* edge of the parapet; the outside edge is exactly
  // the DXF face, including corners. The measured outline is orthogonal.
  const inward=outline.map(([x,z],i)=>{
@@ -520,7 +535,7 @@ export function renderObject(parent,o,deckY){
   for(let i=0;i<3;i++)box(g,'Fence rail',w,.31,.14,0,.75+i*1.75,0,mat);
   const n=Math.ceil(w/6);for(let i=0;i<=n;i++)box(g,'Fence post',.29,4.6,.29,-w/2+i*w/n,2.3,0,mat);
  }else if(o.type==='extstairs'){
-  const rise=deckY-GRADE,n=Math.ceil(rise/(7.5/12)),run=.82;
+  const rise=deckY-terrainY(o.x),n=Math.ceil(rise/(7.5/12)),run=.82;
   for(let j=0;j<n;j++)box(g,'Exterior tread',3.4,.14,run,0,(j+1)*rise/n,-(n-j-1)*run,frame);
   for(const xx of [-1.58,1.58]){
    for(let i=0;i<n;i+=5)box(g,'Stair rail post',.13,3.5,.13,xx,(i+1)*rise/n+1.75,-(n-i-1)*run,frame);
@@ -537,5 +552,5 @@ export function renderObject(parent,o,deckY){
  }
  return g;
 }
-export function worldY(o,deckY){return o.level==='roof'?deckY:o.level==='yard'?GRADE:o.level===1?FF2:0;}
+export function worldY(o,deckY){return o.level==='roof'?deckY:o.level==='yard'?terrainY(o.x):o.level===1?FF2:0;}
 export {plan};

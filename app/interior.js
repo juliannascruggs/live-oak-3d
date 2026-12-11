@@ -65,6 +65,9 @@ export function buildInterior(levels,{box,group},{FF2}){
  const F=group(G0,'Fireplace wall');
  put(F,'Dark fireplace wall',8.0,9.8,.25,7.5,4.9,.85,MAT.dark,'fpg:fireplace insert (7.5,1.4) + photo:016');
  put(F,'Low firebox',4.2,1.1,.1,7.5,1.6,1.02,MAT.fire,'photo:016 + owner:BRIEF-v4#17');
+ // The pale surround is visible in MLS 008/016/019; preserve the FPG firebox station.
+ for(const dx of [-2.22,2.22])put(F,'Firebox surround jamb',.24,1.58,.12,7.5+dx,1.6,1.13,MAT.plaster,'photo:008/016/019');
+ for(const dy of [-.67,.67])put(F,'Firebox surround rail',4.20,.24,.12,7.5,1.6+dy,1.13,MAT.plaster,'photo:008/016/019');
  put(F,'Hearth ledge',8.0,.5,1.0,7.5,.25,1.45,MAT.plaster,'photo:016');
  put(F,'TV above fireplace',4.6,2.6,.12,7.5,5.0,1.04,MAT.screen,'owner:BRIEF-v4#17');
  // Powder bath (FPG toilet + vanity between partitions 4C and BA).

@@ -1,0 +1,701 @@
+[
+  {
+    "opening_id": "F1-W04-241",
+    "kind": "entry",
+    "facade": "Bouldin",
+    "floor": 1,
+    "room": "Entry hall",
+    "plan_position": {
+      "wall_index": 4,
+      "wall_handles": "2:1",
+      "source": "FPG LINE 28C",
+      "start_in": 241.0,
+      "width_in": 36.0,
+      "sill_in": 0,
+      "head_in": 96
+    },
+    "exterior_photos": [
+      "P02",
+      "P03",
+      "P04",
+      "P11",
+      "P16",
+      "P42"
+    ],
+    "interior_photos": [
+      "P40"
+    ],
+    "conflict": null
+  },
+  {
+    "opening_id": "F1-W04-464",
+    "kind": "stacked",
+    "facade": "Bouldin",
+    "floor": 1,
+    "room": "Ground bedroom (candidate)",
+    "plan_position": {
+      "wall_index": 4,
+      "wall_handles": "2:1",
+      "source": "FPG LINE 26F",
+      "start_in": 464.0,
+      "width_in": 34.0,
+      "sill_in": 18,
+      "head_in": 100
+    },
+    "exterior_photos": [
+      "P03",
+      "P04",
+      "P11",
+      "P42"
+    ],
+    "interior_photos": [
+      "P24"
+    ],
+    "conflict": null
+  },
+  {
+    "opening_id": "F1-W05-73",
+    "kind": "frosted",
+    "facade": "Carport end",
+    "floor": 1,
+    "room": "Ground bedroom bath",
+    "plan_position": {
+      "wall_index": 5,
+      "wall_handles": "18:17",
+      "source": "FPG LINE 253",
+      "start_in": 73.0,
+      "width_in": 10.0,
+      "sill_in": 15,
+      "head_in": 93
+    },
+    "exterior_photos": [
+      "P04",
+      "P42"
+    ],
+    "interior_photos": [
+      "P07",
+      "P39"
+    ],
+    "conflict": null
+  },
+  {
+    "opening_id": "F1-W06-81",
+    "kind": "slider",
+    "facade": "Interior lot side",
+    "floor": 1,
+    "room": "Ground bedroom suite (candidate)",
+    "plan_position": {
+      "wall_index": 6,
+      "wall_handles": "16:15",
+      "source": "FPG LINE 274",
+      "start_in": 81.0,
+      "width_in": 70.0,
+      "sill_in": 0,
+      "head_in": 96
+    },
+    "exterior_photos": [],
+    "interior_photos": [
+      "P15"
+    ],
+    "conflict": null
+  },
+  {
+    "opening_id": "F1-W06-213",
+    "kind": "slider",
+    "facade": "Interior lot side",
+    "floor": 1,
+    "room": "Ground bedroom / adjoining circulation (unresolved)",
+    "plan_position": {
+      "wall_index": 6,
+      "wall_handles": "16:15",
+      "source": "FPG LINE 296",
+      "start_in": 213.0,
+      "width_in": 95.0,
+      "sill_in": 0,
+      "head_in": 96
+    },
+    "exterior_photos": [],
+    "interior_photos": [],
+    "conflict": null
+  },
+  {
+    "opening_id": "F1-W07-12",
+    "kind": "window",
+    "facade": "Courtyard return",
+    "floor": 1,
+    "room": "Living room / kitchen return (candidate)",
+    "plan_position": {
+      "wall_index": 7,
+      "wall_handles": "4B:4A",
+      "source": "Photo only; inferred jambs",
+      "start_in": 12,
+      "width_in": 18,
+      "sill_in": 12,
+      "head_in": 96
+    },
+    "exterior_photos": [
+      "P37",
+      "P41"
+    ],
+    "interior_photos": [
+      "P20",
+      "P30"
+    ],
+    "conflict": "Photo-supported candidate has no classified FPG opening span; verify raw plan jambs before certifying."
+  },
+  {
+    "opening_id": "F1-W07-67",
+    "kind": "window",
+    "facade": "Courtyard return",
+    "floor": 1,
+    "room": "Living room / kitchen return (candidate)",
+    "plan_position": {
+      "wall_index": 7,
+      "wall_handles": "4B:4A",
+      "source": "Photo only; inferred jambs",
+      "start_in": 67,
+      "width_in": 18,
+      "sill_in": 12,
+      "head_in": 96
+    },
+    "exterior_photos": [
+      "P37",
+      "P41"
+    ],
+    "interior_photos": [
+      "P20",
+      "P30"
+    ],
+    "conflict": "Photo-supported candidate has no classified FPG opening span; verify raw plan jambs before certifying."
+  },
+  {
+    "opening_id": "F1-W08-18",
+    "kind": "backsplash",
+    "facade": "Courtyard long wall",
+    "floor": 1,
+    "room": "Kitchen",
+    "plan_position": {
+      "wall_index": 8,
+      "wall_handles": "35:34",
+      "source": "FPG LINE 402",
+      "start_in": 18.0,
+      "width_in": 78.0,
+      "sill_in": 38,
+      "head_in": 53
+    },
+    "exterior_photos": [],
+    "interior_photos": [
+      "P10",
+      "P21",
+      "P26"
+    ],
+    "conflict": null
+  },
+  {
+    "opening_id": "F1-W11-0",
+    "kind": "window",
+    "facade": "Live Oak end",
+    "floor": 1,
+    "room": "Living room",
+    "plan_position": {
+      "wall_index": 11,
+      "wall_handles": "40:3F",
+      "source": "FPG LINE 446",
+      "start_in": 0.0,
+      "width_in": 39.0,
+      "sill_in": 12,
+      "head_in": 96
+    },
+    "exterior_photos": [
+      "P37",
+      "P41"
+    ],
+    "interior_photos": [
+      "P30"
+    ],
+    "conflict": null
+  },
+  {
+    "opening_id": "F1-W11-45",
+    "kind": "slider",
+    "facade": "Live Oak end",
+    "floor": 1,
+    "room": "Living room",
+    "plan_position": {
+      "wall_index": 11,
+      "wall_handles": "40:3F",
+      "source": "FPG LINE 473",
+      "start_in": 45.0,
+      "width_in": 72.0,
+      "sill_in": 0,
+      "head_in": 96
+    },
+    "exterior_photos": [
+      "P37",
+      "P41"
+    ],
+    "interior_photos": [
+      "P05",
+      "P13",
+      "P20",
+      "P27",
+      "P28",
+      "P30",
+      "P35"
+    ],
+    "conflict": null
+  },
+  {
+    "opening_id": "F1-W11-117",
+    "kind": "slider",
+    "facade": "Live Oak end",
+    "floor": 1,
+    "room": "Living room",
+    "plan_position": {
+      "wall_index": 11,
+      "wall_handles": "40:3F",
+      "source": "FPG LINE 467",
+      "start_in": 117.0,
+      "width_in": 72.0,
+      "sill_in": 0,
+      "head_in": 96
+    },
+    "exterior_photos": [
+      "P37",
+      "P41"
+    ],
+    "interior_photos": [
+      "P05",
+      "P13",
+      "P20",
+      "P27",
+      "P28",
+      "P30",
+      "P35"
+    ],
+    "conflict": null
+  },
+  {
+    "opening_id": "F2-W02-9",
+    "kind": "window",
+    "facade": "Bouldin",
+    "floor": 2,
+    "room": "Upper stair / primary-side hall (unresolved)",
+    "plan_position": {
+      "wall_index": 2,
+      "wall_handles": "664:663",
+      "source": "FPG LINE 7AA",
+      "start_in": 9.0,
+      "width_in": 34.0,
+      "sill_in": 20,
+      "head_in": 102
+    },
+    "exterior_photos": [
+      "P01",
+      "P02",
+      "P03",
+      "P04",
+      "P11",
+      "P12",
+      "P16",
+      "P29",
+      "P42"
+    ],
+    "interior_photos": [],
+    "conflict": null
+  },
+  {
+    "opening_id": "F2-W02-216",
+    "kind": "window",
+    "facade": "Bouldin",
+    "floor": 2,
+    "room": "Upper circulation (candidate)",
+    "plan_position": {
+      "wall_index": 2,
+      "wall_handles": "664:663",
+      "source": "FPG LINE A25",
+      "start_in": 216.0,
+      "width_in": 34.0,
+      "sill_in": 20,
+      "head_in": 102
+    },
+    "exterior_photos": [
+      "P01",
+      "P03",
+      "P04",
+      "P11",
+      "P12",
+      "P29",
+      "P42"
+    ],
+    "interior_photos": [],
+    "conflict": null
+  },
+  {
+    "opening_id": "F2-W02-330",
+    "kind": "window",
+    "facade": "Bouldin",
+    "floor": 2,
+    "room": "Upper hall / east bedroom (unresolved)",
+    "plan_position": {
+      "wall_index": 2,
+      "wall_handles": "664:663",
+      "source": "FPG LINE 9D9",
+      "start_in": 330.0,
+      "width_in": 34.0,
+      "sill_in": 20,
+      "head_in": 102
+    },
+    "exterior_photos": [
+      "P03",
+      "P04",
+      "P11",
+      "P42"
+    ],
+    "interior_photos": [],
+    "conflict": null
+  },
+  {
+    "opening_id": "F2-W03-93",
+    "kind": "window",
+    "facade": "Carport end",
+    "floor": 2,
+    "room": "East bedroom or bath (unresolved)",
+    "plan_position": {
+      "wall_index": 3,
+      "wall_handles": "75A:759",
+      "source": "FPG LINE A74",
+      "start_in": 93.0,
+      "width_in": 11.0,
+      "sill_in": 35,
+      "head_in": 93
+    },
+    "exterior_photos": [
+      "P04",
+      "P42"
+    ],
+    "interior_photos": [],
+    "conflict": null
+  },
+  {
+    "opening_id": "F2-W04-73",
+    "kind": "window",
+    "facade": "Interior lot side",
+    "floor": 2,
+    "room": "East bedroom (candidate)",
+    "plan_position": {
+      "wall_index": 4,
+      "wall_handles": "687:686",
+      "source": "FPG LINE A43",
+      "start_in": 73.0,
+      "width_in": 34.0,
+      "sill_in": 22,
+      "head_in": 101
+    },
+    "exterior_photos": [],
+    "interior_photos": [
+      "P18",
+      "P19"
+    ],
+    "conflict": null
+  },
+  {
+    "opening_id": "F2-W04-183",
+    "kind": "frosted",
+    "facade": "Interior lot side",
+    "floor": 2,
+    "room": "Upper bath (candidate)",
+    "plan_position": {
+      "wall_index": 4,
+      "wall_handles": "687:686",
+      "source": "FPG LINE A3E",
+      "start_in": 183.0,
+      "width_in": 11.0,
+      "sill_in": 25,
+      "head_in": 101
+    },
+    "exterior_photos": [],
+    "interior_photos": [
+      "P08"
+    ],
+    "conflict": null
+  },
+  {
+    "opening_id": "F2-W06-5",
+    "kind": "ribbon",
+    "facade": "Interior lot side",
+    "floor": 2,
+    "room": "Media lounge",
+    "plan_position": {
+      "wall_index": 6,
+      "wall_handles": "694:693",
+      "source": "FPG LINE A17",
+      "start_in": 5.0,
+      "width_in": 82.0,
+      "sill_in": 67,
+      "head_in": 102
+    },
+    "exterior_photos": [],
+    "interior_photos": [
+      "P31",
+      "P33"
+    ],
+    "conflict": null
+  },
+  {
+    "opening_id": "F2-W08-80",
+    "kind": "window",
+    "facade": "Interior lot side",
+    "floor": 2,
+    "room": "Media lounge / west bath (unresolved)",
+    "plan_position": {
+      "wall_index": 8,
+      "wall_handles": "654:653",
+      "source": "FPG LINE 9E2",
+      "start_in": 80.0,
+      "width_in": 34.0,
+      "sill_in": 22,
+      "head_in": 101
+    },
+    "exterior_photos": [],
+    "interior_photos": [],
+    "conflict": null
+  },
+  {
+    "opening_id": "F2-W08-328",
+    "kind": "window",
+    "facade": "Interior lot side",
+    "floor": 2,
+    "room": "Primary-side room (unresolved)",
+    "plan_position": {
+      "wall_index": 8,
+      "wall_handles": "654:653",
+      "source": "FPG LINE 78D",
+      "start_in": 328.0,
+      "width_in": 34.0,
+      "sill_in": 22,
+      "head_in": 101
+    },
+    "exterior_photos": [
+      "P41"
+    ],
+    "interior_photos": [],
+    "conflict": null
+  },
+  {
+    "opening_id": "F2-W09-47",
+    "kind": "window",
+    "facade": "Live Oak end",
+    "floor": 2,
+    "room": "Primary bedroom (candidate)",
+    "plan_position": {
+      "wall_index": 9,
+      "wall_handles": "6FD:6FC",
+      "source": "FPG LINE 788",
+      "start_in": 47.0,
+      "width_in": 70.0,
+      "sill_in": 42,
+      "head_in": 111
+    },
+    "exterior_photos": [
+      "P01",
+      "P12",
+      "P29",
+      "P41"
+    ],
+    "interior_photos": [
+      "P14"
+    ],
+    "conflict": null
+  },
+  {
+    "opening_id": "V4-entry-window",
+    "kind": "window",
+    "facade": "Bouldin",
+    "floor": 1,
+    "room": "Entry hall (candidate)",
+    "plan_position": {
+      "wall_index": 4,
+      "wall_handles": "2:1",
+      "source": "Photo only; inferred jambs",
+      "start_in": 195,
+      "width_in": 27,
+      "sill_in": 7,
+      "head_in": 105
+    },
+    "exterior_photos": [
+      "P02",
+      "P03",
+      "P04",
+      "P11",
+      "P16",
+      "P42"
+    ],
+    "interior_photos": [],
+    "conflict": "Photo-supported candidate has no classified FPG opening span; verify raw plan jambs before certifying."
+  },
+  {
+    "opening_id": "V4-patio-window",
+    "kind": "window",
+    "facade": "Bouldin",
+    "floor": 1,
+    "room": "Living / dining (candidate)",
+    "plan_position": {
+      "wall_index": 4,
+      "wall_handles": "2:1",
+      "source": "Photo only; inferred jambs",
+      "start_in": 16,
+      "width_in": 34,
+      "sill_in": 0,
+      "head_in": 100
+    },
+    "exterior_photos": [
+      "P02",
+      "P16"
+    ],
+    "interior_photos": [],
+    "conflict": "Photo-supported candidate has no classified FPG opening span; verify raw plan jambs before certifying."
+  },
+  {
+    "opening_id": "U-SLIDER-LEFT",
+    "kind": "window_candidate",
+    "facade": "Live Oak end / Courtyard return",
+    "floor": 1,
+    "room": "Living room",
+    "plan_position": {
+      "wall_index": null,
+      "wall_handles": "40:3F / 4B:4A",
+      "source": "Owner #17; no independent jamb span classified",
+      "marker": [
+        0,
+        -16
+      ]
+    },
+    "exterior_photos": [
+      "P37",
+      "P41"
+    ],
+    "interior_photos": [
+      "P20",
+      "P28",
+      "P30",
+      "P35"
+    ],
+    "conflict": "Distinct window left of the slider not independently identified on the raw plan or separated from the adjoining glazing in the photos."
+  },
+  {
+    "opening_id": "FEAT-FIREPLACE",
+    "kind": "feature",
+    "facade": "Bouldin fireplace jog",
+    "floor": 1,
+    "room": "Living room",
+    "plan_position": {
+      "wall_index": 2,
+      "wall_handles": "7B:7C",
+      "source": "FPG 7B/7C; Owner #11/#17",
+      "marker": [
+        7.5,
+        1.9167
+      ]
+    },
+    "exterior_photos": [
+      "P01",
+      "P02",
+      "P16"
+    ],
+    "interior_photos": [
+      "P05",
+      "P20",
+      "P27",
+      "P30",
+      "P35"
+    ],
+    "conflict": null
+  },
+  {
+    "opening_id": "FEAT-STAIR-WINDOW",
+    "kind": "feature",
+    "facade": "Bouldin",
+    "floor": 2,
+    "room": "Stair / upper circulation (unresolved)",
+    "plan_position": {
+      "wall_index": 2,
+      "wall_handles": "664:663",
+      "source": "Candidate FPG 7AA; not proven which sash serves stair",
+      "marker": [
+        19.5,
+        1.17
+      ]
+    },
+    "exterior_photos": [
+      "P01",
+      "P02",
+      "P03",
+      "P04",
+      "P11",
+      "P12",
+      "P16",
+      "P29",
+      "P42"
+    ],
+    "interior_photos": [],
+    "conflict": null
+  },
+  {
+    "opening_id": "FEAT-CANTILEVER",
+    "kind": "feature",
+    "facade": "Bouldin / Live Oak / courtyard",
+    "floor": 2,
+    "room": "Upper living volumes",
+    "plan_position": {
+      "wall_index": 2,
+      "wall_handles": "664:663",
+      "source": "FPG upper outline + permit pp. 12\u201313; projection does not show from inside",
+      "marker": [
+        25,
+        1.17
+      ]
+    },
+    "exterior_photos": [
+      "P01",
+      "P02",
+      "P03",
+      "P04",
+      "P11",
+      "P12",
+      "P16",
+      "P29",
+      "P37",
+      "P41",
+      "P42"
+    ],
+    "interior_photos": [],
+    "conflict": null
+  },
+  {
+    "opening_id": "FEAT-CARPORT",
+    "kind": "feature",
+    "facade": "Carport end",
+    "floor": 1,
+    "room": "Open carport (no interior room)",
+    "plan_position": {
+      "wall_index": 5,
+      "wall_handles": "18:17",
+      "source": "Permit A100 / p12\u201313; FPG 18/17 anchors the adjoining house wall",
+      "marker": [
+        71,
+        -6
+      ]
+    },
+    "exterior_photos": [
+      "P01",
+      "P03",
+      "P04",
+      "P11",
+      "P12",
+      "P42"
+    ],
+    "interior_photos": [],
+    "conflict": null
+  }
+]
