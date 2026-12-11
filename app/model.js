@@ -111,6 +111,8 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
  const g=group(p,name);g.position.set(a[0],y,a[1]);g.rotation.y=angle;
  const off=outside?-thick/2:0;
  const solid=(s,e,lo,hi)=>{
+  const split=treatment.finishBreaks?.find(x=>x>s+.001&&x<e-.001);
+  if(split!==undefined){solid(s,split,lo,hi);solid(split,e,lo,hi);return;}
   const material=treatment.finishAt?.((s+e)/2)??base;
   if(e-s<.001||hi-lo<.001)return;
   const m=box(g,name,e-s,hi-lo,thick,(s+e)/2,(lo+hi)/2,off,material,category);
@@ -370,15 +372,20 @@ function buildCarport(root){
  // West lot-line fence continues only to the house-side edge of the carport garden.
  screen(root,[25,-25],[minX-1,-25],5.8,cedar);
  const path=group(root,'Entry approach');
- const landingTop=-.15;
- for(let i=0;i<3;i++){
-  const top=GRADE+(i+1)*(landingTop-GRADE)/4;
-  box(path,'Stepped concrete walk',1.05,top-GRADE,3.6,minX-(i+.5)*1.05,(top+GRADE)/2,1.8,charcoal);
- }
- // Stop the raised approach at the measured entry, not at the patio wall.
  const ground=plan.floors[0], entry=ground.openings[4].find(o=>o.kind==='entry');
- const landingStart=ground.outline[4][0]+(entry.startIn+entry.widthIn/2)/12-3.35,landingEnd=minX-3.15;
- box(path,'Entry walkway landing',landingEnd-landingStart,landingTop-GRADE,3.6,(landingEnd+landingStart)/2,(landingTop+GRADE)/2,1.8,charcoal);
+ const doorX=ground.outline[4][0]+(entry.startIn+entry.widthIn/2)/12;
+ const landingStart=doorX-1.9, landingEnd=doorX+2.1, landingTop=-.15;
+ const source='P02/P03/P16: gravel at the frontage and localized dark entry stoop';
+ // Keep the long walk at gravel level, with only the door-end stairs and landing raised.
+ const segments=[[minX-1.05,minX],[landingEnd+2.1,minX-1.05],[landingEnd+1.05,landingEnd+2.1],[landingEnd,landingEnd+1.05]];
+ for(const [i,[a,b]] of segments.entries()){
+  const top=i===1?(_z,x)=>terrainY(x)+.04:landingTop-(4-i)*.43;
+  // The first paving segment meets the carport slab; the long run follows the permit slope.
+  const height=i===0?(_z,x)=>T.MathUtils.lerp(terrainY(a)+.04,GRADE,(x-a)/(b-a)):top;
+  poly(path,'Stepped concrete walk',[[a,.18],[b,.18],[b,3.42],[a,3.42]],height,.24,walkway).userData.src=source;
+ }
+ const plinth=terrainY(doorX)-.10;
+ box(path,'Entry walkway landing',landingEnd-landingStart,landingTop-plinth,3.6,(landingEnd+landingStart)/2,(landingTop+plinth)/2,1.8,charcoal).userData.src=source;
  // House return is the FPG x=830 wall; the low utilities face into the bay.
  for(const [zz,h] of [[-12,1.34],[-11.35,1.08],[-10.65,1.46]]){
   const m=new T.Mesh(new T.CylinderGeometry(.15,.15,.17,14),charcoal);m.rotation.z=Math.PI/2;m.position.set(minX+.12,GRADE+h,zz);m.name='Utility fitting on house return';car.add(m);
@@ -397,7 +404,7 @@ function buildCarport(root){
 }
 // Site photos 2–3 supplement the measured opening schedule on the Bouldin wall.
 export const entryWindows=[
- {id:'V4-entry-window',facade:'Bouldin',kind:'window',startIn:195,widthIn:27,sillIn:7,headIn:105},
+ {id:'V4-entry-window',facade:'Bouldin',kind:'window',startIn:119,widthIn:27,sillIn:7,headIn:105},
  {id:'V4-patio-window',facade:'Bouldin',kind:'window',startIn:16,widthIn:34,sillIn:0,headIn:100},
 ];
 export function createHouse(root){
@@ -419,7 +426,7 @@ export function createHouse(root){
     // Keep Live Oak jambs at FPG 788; use the squatter photo read within the permit tolerance.
     heights:j===9?{window:[43,108.5]}:[2,8].includes(j)?{window:[22,94]}:undefined
    }:j===11?{flushGlazing:true,glazedBank:true,heights:{slider:[0,87]}}
-    :j===4?{heights:{entry:[0,96]},finishAt:x=>x<1.25?chalk:entryPanel}:{};
+    :j===4?{heights:{entry:[0,96]},finishBreaks:[5.0,9.85],finishAt:x=>x<9.85?chalk:entryPanel}:{};
    if(!f.facadeDepths[j])return;
    // Photo 4: dark cladding wraps the broad shoulder; keep the narrow gray return.
    const finish=dark?cladding:!i&&j===9?sliderHead:masonry?blockwork:!i&&[4,5].includes(j)?entryPanel:chalk;
@@ -433,10 +440,9 @@ export function createHouse(root){
     const patio=entryWindows.find(w=>w.id==='V4-patio-window');
     box(facade,'Patio window canopy',3.7,1.15,2.4,(patio.startIn+patio.widthIn/2)/12,9.35,.98,black);
     box(facade,'Entry canopy',28,.74,2.8,33.9,10.08,1.0,chalk);
-    box(facade,'Dark base trim',len,.16,.12,len/2,-.14,.025,black);
-    for(const x of [14.0,26.2]){
-     box(facade,'Black wall sconce',.42,.88,.30,x,6.47,.17,black);
-     box(facade,'Sconce diffuser',.25,.12,.24,x,6.11,.18,fixed('#d5c4a2'));
+    for(const x of [14.0,26.2,36.35,44.7]){
+     box(facade,'Black wall sconce',.42,.88,.30,x,6.47,.17,black).userData.src='P42: four fixtures indexed by the entry and tall ground sash';
+     box(facade,'Sconce diffuser',.25,.12,.24,x,6.11,.18,fixed('#d5c4a2')).userData.src='P42';
     }
    }
    if(!i&&j===11){

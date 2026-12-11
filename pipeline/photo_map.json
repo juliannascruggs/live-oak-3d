@@ -513,12 +513,12 @@
     "kind": "window",
     "facade": "Bouldin",
     "floor": 1,
-    "room": "Entry hall (candidate)",
+    "room": "Living / entry frontage (candidate)",
     "plan_position": {
       "wall_index": 4,
       "wall_handles": "2:1",
-      "source": "Photo only; inferred jambs",
-      "start_in": 195,
+      "source": "P02/P42: narrow panel at right of white pier; no classified FPG jambs",
+      "start_in": 119,
       "width_in": 27,
       "sill_in": 7,
       "head_in": 105
