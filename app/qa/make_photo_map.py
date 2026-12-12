@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # Associations are review targets, not certified identifications. Blank sides
 # mean no unambiguous corresponding view is currently indexed.
-LINKS = [
+FPG_LINKS = [
  ('Entry hall','2 3 4 11 16 42','40'),
  ('Ground bedroom (candidate)','3 4 11 42','24'),
  ('Ground bedroom bath','4 42','7 39'),
@@ -30,7 +30,6 @@ LINKS = [
  ('Media lounge / west bath (unresolved)','',''),
  ('Primary-side room (unresolved)','41',''),
  ('Primary bedroom (candidate)','1 12 29 41','14'),
- ('Entry hall (candidate)','2 4 16 29 41 42',''),
 ]
 
 
@@ -47,18 +46,23 @@ def build():
     tree=ast.parse((ROOT/'app/derive_plan.py').read_text())
     handles=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign)
                  and any(isinstance(k,ast.Name) and k.id=='facade_faces' for k in n.targets))
-    doors=[(f+1,int(w),o) for f,floor in enumerate(floors) for w,openings in floor['openings'].items() for o in openings]
-    evidence=json.loads((ROOT/'pipeline/opening_inventory.json').read_text())['walls']['1:5']
-    fact=next(o for o in evidence['openings'] if o['identity']=='street-left')
-    a,b=fact['span']; width=evidence['length']*12
-    sill,head=(v*120 for v in fact['height'])
-    doors.append((1,4,dict(id=fact['id'],kind='window',facade='Bouldin',startIn=a*width,
-                           widthIn=(b-a)*width,sillIn=sill,headIn=head)))
-    assert len(doors)==len(LINKS)
+    openings=[(f+1,int(w),o) for f,floor in enumerate(floors) for w,group in floor['openings'].items() for o in group]
+    openings += [(1, 7, dict(id=f'F1-W07-{start}', kind='window', facade='Courtyard return',
+                             startIn=start, widthIn=18, sillIn=12, headIn=96)) for start in (12,67)]
+    openings.sort(key=lambda entry: (entry[0],entry[1],entry[2]['startIn']))
+    regular=[entry for entry in openings if entry[2].get('source')!='Permit plan']
+    assert len(regular)==len(FPG_LINKS)
+    permit_links={
+        'F1-W00-3': ('Living room', '1 2 12 16 29', '5 20 27 30'),
+        'F1-W04-0': ('Ground-floor fireplace / entry side (candidate)', '2 4 16 29 41 42', ''),
+    }
+    assert {o['id'] for _,_,o in openings if o.get('source')=='Permit plan'}==set(permit_links)
+    links=dict(zip((o['id'] for _,_,o in regular),FPG_LINKS,strict=True)) | permit_links
     rows=[]
-    for (floor,wall,o),(room,ext,interior) in zip(doors,LINKS):
+    for floor,wall,o in openings:
+        room,ext,interior=links[o['id']]
         source=o.get('source','Photo only; inferred jambs'); conflict=None
-        if not source.startswith('FPG LINE'):
+        if not source.startswith('FPG LINE') and source!='Permit plan':
             conflict='Photo-supported candidate has no classified FPG opening span; verify raw plan jambs before certifying.'
         if o['id'] in {'F1-W11-0','F1-W11-45','F1-W11-117'}:
             conflict='Historic FPG span; R38 P37/P41 show one continuous courtyard assembly, not three openings.'
@@ -66,7 +70,8 @@ def build():
             conflict='FPG station disagrees with R38 photo landmark estimate; editor uses merged photo placement.'
         rows.append(dict(opening_id=o['id'],kind=o['kind'],facade=o['facade'],floor=floor,room=room,
             plan_position=dict(wall_index=wall,wall_handles=handles[floor-1].split()[wall],source=source,
-                               start_in=o['startIn'],width_in=o['widthIn'],sill_in=o['sillIn'],head_in=o['headIn']),
+                               start_in=o['startIn'],width_in=o['widthIn'],sill_in=o['sillIn'],head_in=o['headIn'],
+                               **({'citation': 'source/pages/plan_p10.png', 'note': o['vertical']} if source=='Permit plan' else {})),
             exterior_photos=ids(ext),interior_photos=ids(interior),conflict=conflict))
     # Keep an owner-reported, plan-unresolved opening distinct from the measured schedule.
     rows.append(dict(opening_id='U-SLIDER-LEFT',kind='window_candidate',facade='Live Oak end / Courtyard return',floor=1,

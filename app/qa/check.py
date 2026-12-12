@@ -74,8 +74,10 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         plan_text = (QA.parent/'plan-data.js').read_text().split('export default ',1)[1]
         width_rows = overlay_page.evaluate(CAPTURE, {'bounds':[-10,-32,79,13], 'width':640, 'height':400})['rows']
         photo_details = overlay_page.evaluate("import('./qa/photo_details.js').then(m => m.check(qaScene.children.find(o=>o.userData.sourceUnits==='feet')))")
+        from permit_opening_evidence import load as load_permit_evidence
+        permit_openings = load_permit_evidence(QA.parent, QA.parents[1]/'build/crosscheck/report.json')
         widths = check_widths(Source(), width_rows, json.loads(plan_text.strip().rstrip(';')), openings,
-                              {'PHOTO-1-5-1':photo_details['cornerSlit']})
+                              {'PHOTO-1-5-1':photo_details['cornerSlit']}, permit=permit_openings)
         print(f'R40 opening widths: {json.dumps(widths)}', flush=True)
         assert widths['pass_'], widths
         for key, result in openings.items():
@@ -86,6 +88,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         for key, result in photo_facades.items():
             print(f'{key}: {result}', flush=True)
         assert all(r['pass'] for r in photo_facades.values()), photo_facades
+        verified_permit_slits = [r['id'] for w in widths['walls'].values() for r in w['installed']
+                                 if r['source'] == 'Permit plan']
+        if verified_permit_slits:
+            photo_details = overlay_page.evaluate(
+                "ids => import('./qa/photo_details.js').then(m => m.check(qaScene.children.find(o=>o.userData.sourceUnits==='feet'), ids))",
+                verified_permit_slits)
         for key, result in photo_details.items():
             print(f'{key}: {result}', flush=True)
         assert all(r['pass'] for r in photo_details.values()), photo_details
@@ -106,7 +114,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         from elevation_checks import check as check_elevation
         elevation = check_elevation(rows)
         from opening_plan_checks import check as check_opening_plan
-        opening_plan = check_opening_plan(source, rows)
+        opening_plan = check_opening_plan(source, rows, widths)
         print('Mapped plan openings:', opening_plan, flush=True)
         for key, result in elevation.items():
             print(f'{key}: {result}', flush=True)

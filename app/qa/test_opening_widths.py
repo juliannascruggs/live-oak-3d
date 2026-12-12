@@ -38,5 +38,25 @@ class ExteriorAuditTest(unittest.TestCase):
         self.assertFalse(check(Source(), [[measured, slit]], self.plan, {})['pass_'])
         self.assertFalse(check(Source(), [[measured, slit, slit]], self.plan, {}, accepted)['pass_'])
 
+    def test_permit_window_needs_independent_span_and_two_photo_confirmations(self):
+        plan = {'floors': [dict(self.plan['floors'][0], openings={'0': [
+            dict(id='P', source='Permit plan', planMarks=[], startIn=24, widthIn=36)]})]}
+        mesh = dict(kind='glazing', facadeWall='Facade 1', openingId='P', planIds=['P'],
+                    openingSource='Permit plan', pts=[(2, 1, -.25), (5, 1, -.25)])
+        evidence = dict(floor=0, wall=0, span=[24,60], citationVerified=True, confirmedPhotos=['a','b'])
+        def audit(e, meshes=None):
+            return check(Source(), [meshes if meshes is not None else [mesh]], plan, {}, permit={'P':e})
+        self.assertTrue(audit(evidence)['pass_'])
+        self.assertFalse(audit({})['pass_'])
+        self.assertFalse(audit(dict(evidence, citationVerified=False))['pass_'])
+        self.assertFalse(audit(evidence, [dict(mesh, pts=[(2, 1, -.25), (5.25, 1, -.25)])])['pass_'])
+        self.assertFalse(audit(evidence, [dict(mesh, pts=[(2, 1, .5), (5, 1, .5)])])['pass_'])
+        self.assertFalse(audit(dict(evidence, confirmedPhotos=['a','a']))['pass_'])
+        self.assertFalse(audit(dict(evidence, span=None))['pass_'])
+        self.assertFalse(audit(dict(evidence, wall=1))['pass_'])
+        self.assertFalse(audit(evidence, [dict(mesh, pts=[(2.25, 1, -.25), (5.25, 1, -.25)])])['pass_'])
+        self.assertFalse(audit(evidence, [mesh,mesh])['pass_'])
+        self.assertFalse(audit(evidence, [])['pass_'])
+
     def test_unmapped_geometry_fails(self):
         self.assertFalse(self.measure(plan_ids=())['pass_'])

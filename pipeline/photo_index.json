@@ -29,6 +29,7 @@
       "quality": "approximate"
     },
     "mapped_features": [
+      "F1-W00-3",
       "F2-W02-9",
       "F2-W02-216",
       "F2-W09-47",
@@ -68,9 +69,10 @@
       "quality": "approximate"
     },
     "mapped_features": [
+      "F1-W00-3",
+      "F1-W04-0",
       "F1-W04-241",
       "F2-W02-9",
-      "PHOTO-1-5-1",
       "FEAT-FIREPLACE",
       "FEAT-STAIR-WINDOW",
       "FEAT-CANTILEVER"
@@ -145,6 +147,7 @@
       "quality": "approximate"
     },
     "mapped_features": [
+      "F1-W04-0",
       "F1-W04-241",
       "F1-W04-464",
       "F1-W05-73",
@@ -152,7 +155,6 @@
       "F2-W02-216",
       "F2-W02-330",
       "F2-W03-93",
-      "PHOTO-1-5-1",
       "FEAT-STAIR-WINDOW",
       "FEAT-CANTILEVER",
       "FEAT-CARPORT"
@@ -187,6 +189,7 @@
       "quality": "approximate"
     },
     "mapped_features": [
+      "F1-W00-3",
       "F1-W11-45",
       "F1-W11-117",
       "FEAT-FIREPLACE"
@@ -380,6 +383,7 @@
       "quality": "approximate"
     },
     "mapped_features": [
+      "F1-W00-3",
       "F2-W02-9",
       "F2-W02-216",
       "F2-W09-47",
@@ -490,9 +494,10 @@
       "quality": "approximate"
     },
     "mapped_features": [
+      "F1-W00-3",
+      "F1-W04-0",
       "F1-W04-241",
       "F2-W02-9",
-      "PHOTO-1-5-1",
       "FEAT-FIREPLACE",
       "FEAT-STAIR-WINDOW",
       "FEAT-CANTILEVER"
@@ -597,6 +602,7 @@
       "quality": "approximate"
     },
     "mapped_features": [
+      "F1-W00-3",
       "F1-W07-12",
       "F1-W07-67",
       "F1-W11-45",
@@ -778,6 +784,7 @@
       "quality": "approximate"
     },
     "mapped_features": [
+      "F1-W00-3",
       "F1-W11-45",
       "F1-W11-117",
       "FEAT-FIREPLACE"
@@ -834,10 +841,11 @@
       "quality": "approximate"
     },
     "mapped_features": [
+      "F1-W00-3",
+      "F1-W04-0",
       "F2-W02-9",
       "F2-W02-216",
       "F2-W09-47",
-      "PHOTO-1-5-1",
       "FEAT-STAIR-WINDOW",
       "FEAT-CANTILEVER"
     ]
@@ -865,6 +873,7 @@
       "quality": "approximate"
     },
     "mapped_features": [
+      "F1-W00-3",
       "F1-W07-12",
       "F1-W07-67",
       "F1-W11-0",
@@ -1158,6 +1167,7 @@
       "quality": "approximate"
     },
     "mapped_features": [
+      "F1-W04-0",
       "F1-W07-12",
       "F1-W07-67",
       "F1-W11-0",
@@ -1165,7 +1175,6 @@
       "F1-W11-117",
       "F2-W08-328",
       "F2-W09-47",
-      "PHOTO-1-5-1",
       "U-SLIDER-LEFT",
       "FEAT-CANTILEVER"
     ]
@@ -1193,6 +1202,7 @@
       "quality": "approximate"
     },
     "mapped_features": [
+      "F1-W04-0",
       "F1-W04-241",
       "F1-W04-464",
       "F1-W05-73",
@@ -1200,7 +1210,6 @@
       "F2-W02-216",
       "F2-W02-330",
       "F2-W03-93",
-      "PHOTO-1-5-1",
       "FEAT-STAIR-WINDOW",
       "FEAT-CANTILEVER",
       "FEAT-CARPORT"

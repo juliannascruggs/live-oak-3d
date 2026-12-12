@@ -1,7 +1,7 @@
 import * as T from 'three';
 
 // Independent visual acceptance ranges, in scene feet. See photo-details.md.
-export function check(root){
+export function check(root, verifiedPermitSlits=[]){
  root.updateMatrixWorld(true);
  const meshes=[];
  root.traverseVisible(o=>{if(o.isMesh)meshes.push(o);});
@@ -28,8 +28,10 @@ export function check(root){
  const canopy=entryFace.getObjectByName('Entry canopy');
  const leftJambIn=slitPane&&(slitPane.position.x-slitPane.geometry.parameters.width/2)*12;
  return {
-  cornerSlit:{pass:!!(slitPane&&u1&&slider&&canopy&&slit.userData.openingSource==='photo-landmark'&&
-   Math.abs(leftJambIn)<=3&&Math.abs(slitPane.geometry.parameters.width*12-20)<=.01&&bounds(slitPane).max.x<bounds(u1).min.x&&
+  cornerSlit:{pass:!!(slitPane&&u1&&slider&&canopy&&
+   (slit.userData.openingSource==='Permit plan' ? verifiedPermitSlits.includes(slit.userData.openingId) :
+    slit.userData.openingSource==='photo-landmark'&&Math.abs(slitPane.geometry.parameters.width*12-20)<=.01)&&
+   Math.abs(leftJambIn)<=3&&bounds(slitPane).max.x<bounds(u1).min.x&&
    slit.children.filter(o=>o.name==='Horizontal frame').length===2&&
    Math.abs(bounds(slitPane).max.y-bounds(canopy).min.y)<=.03&&
    bounds(slider).max.x-bounds(slider).min.x<.2&&bounds(slider).max.z<-.1),leftJambIn},

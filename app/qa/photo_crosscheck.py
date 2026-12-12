@@ -61,9 +61,15 @@ def inputs(app):
         for side, refs in [('exterior',ext),('interior',inside)]:
             if set(refs)-{p['id'] for p in photos if p['type']==side and key in p['mapped_features']}:
                 raise ValueError(f'{key}: invalid reverse photo mapping')
-        items[key]={'text':f"{row['kind']} at {row['facade']} / {row['room']}; FPG evidence: {row['plan_position']}. Match the same aperture, proportions, position, frame, glass or feature in both images.",
+        pos = row['plan_position']
+        if pos['source'] == 'Permit plan':
+            citation = Path(pos.get('citation', ''))
+            if citation.parent != Path('source/pages') or not (ROOT/citation).is_file():
+                raise ValueError(f'{key}: missing permit floor-plan sheet')
+        items[key]={'text':f"{row['kind']} at {row['facade']} / {row['room']}; plan evidence: {pos}. Match the same aperture, proportions, position, frame, glass or feature in both images.",
                     'views':ext+inside,'map_block':row['conflict'] or ('Opening lacks sufficient room or two-sided photo evidence' if row['kind']!='feature' and (not ext or not inside or 'candidate' in row['room'] or 'unresolved' in row['room']) else None)}
     files = [p for p in app.rglob('*') if p.is_file() and 'qa' not in p.relative_to(app).parts and p.suffix in {'.js','.json','.html','.css'}]
+    files += [ROOT/r['plan_position']['citation'] for r in mapping if r['plan_position']['source']=='Permit plan']
     files += [QA/n for n in ('photo_crosscheck.py','photo_views.py','photo_vision_worker.py')]
     files += [ROOT/n for n in ('CHECKLIST.md','pipeline/photo_index.json','pipeline/photo_map.json','tests/liveoak_acceptance.json')]
     snapshot = {str(p.relative_to(app) if app in p.parents else p.relative_to(ROOT)):digest(p) for p in files}

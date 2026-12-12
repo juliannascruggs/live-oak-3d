@@ -1,0 +1,18 @@
+{
+  "F1-W00-3": {
+    "floor": 0,
+    "wall": 0,
+    "sheet": "source/pages/plan_p10.png",
+    "sha256": "921987c7339ab8ce56c9ad730df9e6c39d45c8f3779ddc73478cb1285685b7d6",
+    "span": null,
+    "note": "Corner sash is cited on p10; independent jamb stations have not been registered to the FPG wall. Do not reuse the generated 3 in start and 32 in width."
+  },
+  "F1-W04-0": {
+    "floor": 0,
+    "wall": 4,
+    "sheet": "source/pages/plan_p10.png",
+    "sha256": "921987c7339ab8ce56c9ad730df9e6c39d45c8f3779ddc73478cb1285685b7d6",
+    "span": null,
+    "note": "Fireplace-side sash is cited on p10; the generated 24 in width came from a photo/door ratio, not an independent plan measurement."
+  }
+}
