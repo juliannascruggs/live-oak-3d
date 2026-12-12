@@ -119,9 +119,35 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
   const material=treatment.finishAt?.((s+e)/2)??base;
   if(e-s<.001||hi-lo<.001)return;
   const m=box(g,name,e-s,hi-lo,thick,(s+e)/2,(lo+hi)/2,off,material,category);
+  // The traced outer corner stays fixed. Only the two *inner* endpoints
+  // move to the common intersection of adjacent offset wall lines.
+  if(treatment.cornerMiters){
+   const p=m.geometry.attributes.position;
+   for(let i=0;i<p.count;i++){
+    const x=p.getX(i);
+    if(p.getZ(i)<0){
+     if(x<0&&s<.001)p.setX(i,x+treatment.cornerMiters[0]);
+     if(x>0&&e>len-.001)p.setX(i,x+treatment.cornerMiters[1]);
+    }
+   }
+   m.geometry.computeVertexNormals();
+  }
   m.userData.wallSolid=true;
   if(category==='exterior'){originalExterior.set(m,material);const module=exteriorUV.get(material);if(module)setUV(m,...module,true);}
-  if(outside){const skin=box(g,'Inside finish',e-s,hi-lo,.014,(s+e)/2,(lo+hi)/2,off-thick/2-.006,stone,'interior');skin.castShadow=false;}
+  if(outside){
+   // The finish face is 1/4 in inside the wall; it does not compete with the substrate.
+   const finishDepth=1/48, skin=box(g,'Inside finish',e-s,hi-lo,finishDepth,(s+e)/2,(lo+hi)/2,off-thick/2-finishDepth/2,stone,'interior');
+   if(treatment.cornerMiters){
+    const p=skin.geometry.attributes.position;
+    for(let i=0;i<p.count;i++){
+     const x=p.getX(i);
+     if(x<0&&s<.001)p.setX(i,x+treatment.cornerMiters[0]);
+     if(x>0&&e>len-.001)p.setX(i,x+treatment.cornerMiters[1]);
+    }
+    skin.geometry.computeVertexNormals();
+   }
+   skin.castShadow=false;
+  }
   if(lo<5&&hi>1)collider.push({mesh:m});
  };
  let cursor=0;
@@ -152,7 +178,11 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
    const bar=(treatment.slimFrame||o.kind==='entry') ? .075 : .12;
    for(let i=0;i<=panels;i++)box(opening,'Vertical frame',bar,hh,.18,s+bar/2+(w-bar)*i/panels,(head+sill)/2,depth,frame);
    const lights=railStations(o.rails??(o.kind==='stacked'?'offset':treatment.split==='stacked'?'three-stack':treatment.split));
-   for(const q of lights)box(opening,'Horizontal frame',w,bar,.18,mid,sill+bar/2+(hh-bar)*q,depth,frame);
+   // Rails butt into continuous stiles; crossing solid boxes leave two coincident skins.
+   for(const q of lights)for(let i=0;i<panels;i++){
+    const pitch=(w-bar)/panels;
+    if(pitch>bar)box(opening,'Horizontal frame',pitch-bar,bar,.18,s+bar/2+pitch*(i+.5),sill+bar/2+(hh-bar)*q,depth,frame);
+   }
    if(o.kind==='entry')box(g,'Black entry step',w+.55,.18,1.05,mid,-.09,.50,black);
    if(o.kind==='entry'||o.kind==='slider')box(opening,'Door pull',.07,.48,.09,s+w*.88,sill+3.15,depth+.12,frame);
   }
@@ -247,23 +277,29 @@ function chainLink(site,a,b,h){
  }
 }
 // Split at each grade break before triangulating, so no triangle bridges slopes.
-function buildTerrain(site, lot){
- const clip=(loop,x,side)=>loop.flatMap((p,i)=>{
-  const q=loop[(i+1)%loop.length], a=side*(p[0]-x)>=0,b=side*(q[0]-x)>=0;
-  return [...(a?[p]:[]),...(a!==b?[[x,p[1]+(q[1]-p[1])*(x-p[0])/(q[0]-p[0])]]:[])];
+function buildTerrain(site, lot, cut){
+ const clip=(loop,x,side,k)=>loop.flatMap((p,i)=>{
+  const q=loop[(i+1)%loop.length], a=side*(p[k]-x)>=0,b=side*(q[k]-x)>=0;
+  return [...(a?[p]:[]),...(a!==b?[p.map((v,j)=>j===k?x:v+(q[j]-v)*(x-p[k])/(q[k]-p[k]))]:[])];
  });
  const yard=group(site,'Orange decomposed granite');
- const breaks=[Math.min(...lot.map(p=>p[0])),...gradeStations.map(p=>p[0]),Math.max(...lot.map(p=>p[0]))];
+ const breaks=[...new Set([Math.min(...lot.map(p=>p[0])),...gradeStations.map(p=>p[0]),
+  ...(cut?[cut.min.x,cut.max.x]:[]),Math.max(...lot.map(p=>p[0]))])].sort((a,b)=>a-b);
  breaks.slice(1).forEach((x,i)=>{
-  const mesh=poly(yard,'Permit grade surface',clip(clip(lot,breaks[i],1),x,-1),(z,X)=>terrainY(X),.24,soil);
-  setUV(mesh,58,58);mesh.castShadow=false;mesh.userData.src='2013 permit pp. 9, 12–13, A/B/C section controls';
+  const left=breaks[i], strip=clip(clip(lot,left,1,0),x,-1,0);
+  const loops=cut&&left>=cut.min.x-1e-6&&x<=cut.max.x+1e-6?
+   [clip(strip,cut.min.z,-1,1),clip(strip,cut.max.z,1,1)]:[strip];
+  for(const loop of loops.filter(p=>p.length>=3)){
+   const mesh=poly(yard,'Permit grade surface',loop,(z,X)=>terrainY(X),.24,soil);
+   setUV(mesh,58,58);mesh.castShadow=false;mesh.userData.src='2013 permit pp. 9, 12–13, A/B/C section controls';
+  }
  });
 }
 function buildSite(root){
  const site=group(root,'Site · Lot 9');site.userData.orientation='House +X approximately N30°E';
  box(site,'Context ground',270,.2,220,35,GRADE-.42,-14,fixed('#90947a'));
  const lot=[[-27,-33],[100.7,-33],[94.2,12.4],[62,12.4],[56,11.85],[52,11.76],[48,12.4],[43,12.88],[-27.5,12.88],[-31.2,12.3],[-33.1,10.6],[-33.85,8.7]];
- buildTerrain(site,lot);
+ site.userData.terrainLot=lot; // Grade is generated after the approach footprint is known.
  box(site,'Bouldin Avenue',206,.15,27,35,GRADE-.23,27.7,fixed('#525756')).userData.driveSurface='street';
  poly(site,'W Live Oak Street',[[-68,-72],[-43,-72],[-54,15],[-78,15]],GRADE-.14,.14,asphalt);
  const curb=fixed('#c3bdb3');
@@ -326,7 +362,8 @@ function buildNeighbors(site){
   const m=box(neighbor,'Neighbor stacked sash',turn?.1:2.1,7.15,turn?2.1:.1,x,GRADE+15,z,darkGlass);
   for(const y of [12.1,15,17.9])box(neighbor,'Neighbor sash division',turn?.14:2.1,.13,turn?2.1:.14,x,GRADE+y,z,frame);
  }
- box(neighbor,'Low neighbor annex',15,8.1,13,n.x-n.w/2-6,GRADE+4.05,n.z+.8,whiteSiding);
+ const annexEdge=n.x-n.w/2;
+ box(neighbor,'Low neighbor annex',13.5,8.1,13,annexEdge-6.75,GRADE+4.05,n.z+.8,whiteSiding);
  const roof=box(neighbor,'Low metal annex roof',16,.33,13.9,n.x-n.w/2-6,GRADE+8.5,n.z+.8,fixed('#8b8d85'));roof.rotation.x=.09;
  const across=group(site,'Light neighbor beyond the carport');
  box(across,'Light house wall',31,9.8,26,117,GRADE+4.9,-10,fixed('#d0ccba'));
@@ -375,16 +412,31 @@ function buildCarport(root){
  // West lot-line fence continues only to the house-side edge of the carport garden.
  screen(root,[25,-25],[minX-1,-25],5.8,cedar);
  const path=group(root,'Entry approach');
- const ground=plan.floors[0], entry=facadeOpenings(0,4).find(o=>o.kind==='entry');
- const doorX=ground.outline[4][0]+(entry.startIn+entry.widthIn/2)/12;
- const source='P02/P03/P04/P11/P16/P42: low dark landing and approach; permit grade controls';
- const grade=x=>terrainY(x)+.04, runEnd=minX-1.05;
- const {landing,steps,stepEnd}=entryRun({door:doorX,runEnd,threshold:entry.sillIn/12,grade});
- const paving=(a,b,top,finish)=>poly(path,'Stepped concrete walk',[[a,.18],[b,.18],[b,3.42],[a,3.42]],top,.24,finish).userData.src=source;
- for(const {start,end,top} of steps)paving(start,end,start===stepEnd?(_z,x)=>grade(x):top,start===stepEnd?walkway:charcoal);
- paving(runEnd,minX,(_z,x)=>T.MathUtils.lerp(grade(runEnd),GRADE,(x-runEnd)/(minX-runEnd)),walkway);
- const plinth=Math.min(terrainY(landing.start),terrainY(landing.end))-.06;
- box(path,'Entry walkway landing',landing.end-landing.start,landing.top-plinth,3.6,(landing.start+landing.end)/2,(landing.top+plinth)/2,1.8,charcoal).userData.src=source;
+ const approach=layout.approach, floor=plan.floors[approach.floor];
+ const [x0,z0]=floor.outline[approach.wall], [x1,z1]=floor.outline[(approach.wall+1)%floor.outline.length];
+ const length=Math.hypot(x1-x0,z1-z0), ux=(x1-x0)/length, uz=(z1-z0)/length;
+ const entry=facadeOpenings(approach.floor,approach.wall).find(o=>o.id===approach.entryId);
+ if(!entry || approach.photoIds.length<2 || approach.arrival!=='carport-house-edge' || Math.abs(ux)<.001)throw Error('Missing entry approach anchors');
+ const runEnd=(minX-x0)/ux, door=(entry.startIn+entry.widthIn/2)/12;
+ const {landing,walk,steps}=entryRun({...approach,door,runEnd,threshold:entry.sillIn/12,arrival:carportFF});
+ const point=(s,n)=>[x0+s*ux-n*uz,z0+s*uz+n*ux];
+ const normalA=approach.edgeOffset, normalB=normalA+approach.width;
+ const base=Math.min(carportFF,terrainY(x0+landing.start*ux))-.25;
+ const paving=(name,role,{start,end},startTop,endTop)=>{
+  const loop=[point(start,normalA),point(end,normalA),point(end,normalB),point(start,normalB)];
+  const m=poly(path,name,loop,base+1,1,charcoal), attr=m.geometry.attributes.position;
+  m.position.y=0;
+  for(let i=0;i<attr.count;i++){
+   const s=(attr.getX(i)-x0)*ux+(attr.getZ(i)-z0)*uz;
+   if(attr.getY(i)>.5)attr.setY(i,T.MathUtils.lerp(startTop,endTop,T.MathUtils.clamp((s-start)/(end-start),0,1)));
+   else attr.setY(i,base);
+  }
+  m.geometry.computeVertexNormals();
+  Object.assign(m.userData,{approachRole:role,src:[...approach.photoIds,approach.datum].join('; '),photoIds:approach.photoIds});
+ };
+ paving('Entry walkway landing','landing',landing,landing.top,landing.top);
+ paving('Stepped concrete walk','walk',walk,walk.startTop,walk.endTop);
+ for(const step of steps)paving('Stepped concrete walk','tread',step,step.top,step.top);
  // House return is the FPG x=830 wall; the low utilities face into the bay.
  for(const [zz,h] of [[-12,1.34],[-11.35,1.08],[-10.65,1.46]]){
   const m=new T.Mesh(new T.CylinderGeometry(.15,.15,.17,14),charcoal);m.rotation.z=Math.PI/2;m.position.set(minX+.12,GRADE+h,zz);m.name='Utility fitting on house return';car.add(m);
@@ -431,6 +483,14 @@ export function createHouse(root){
     split:j===9?'vertical':dark&&j!==6?'stacked':j===6?'vertical':'horizontal',slimFrame:true,flushGlazing:j===2
    }:j===11?{flushGlazing:true,glazedBank:true}:{};
    if(!f.facadeDepths[j])return;
+   const n=f.outline.length, prev=(j+n-1)%n, next=(j+1)%n;
+   const len0=Math.hypot(b[0]-a[0],b[1]-a[1]);
+   const ux=(b[0]-a[0])/len0,uz=(b[1]-a[1])/len0;
+   // Orthogonal measured perimeter; concave returns extend the inner edge.
+   const prevVec=a.map((v,k)=>v-f.outline[prev][k]);
+   const nextVec=f.outline[(j+2)%n].map((v,k)=>v-b[k]);
+   const inset=([x,z],depth)=>Math.sign(ux*z-uz*x)*depth;
+   treatment.cornerMiters=[inset(prevVec,f.facadeDepths[prev]),inset(nextVec,f.facadeDepths[next])];
    // Photo 4: dark cladding wraps the broad shoulder; keep the narrow gray return.
    const finish=dark?cladding:!i&&j===9?sliderHead:masonry?blockwork:!i&&[4,5].includes(j)?entryPanel:chalk;
    const openings=facadeOpenings(i,j);
@@ -466,7 +526,6 @@ export function createHouse(root){
  });
  buildInterior(levels,{box,group},{FF2});
  const roof=group(root,'Sloped roof and parapet');const [lower,outline]=plan.floors.map(f=>f.outline);
- poly(roof,'Drainage roof',outline,roofHeight,.7,asphalt).userData.roofSurface=true;
  // Partition the exposed part of the orthogonal lower outline into cells;
  // the upper slab covers the overlap, not the ground-only setbacks.
  const axes=[0,1].map(k=>[...new Set([...lower,...outline].map(p=>p[k]))].sort((a,b)=>a-b));
@@ -484,6 +543,8 @@ export function createHouse(root){
   return [(Z-z)/len,(x-X)/len];
  });
  const inner=outline.map((p,i)=>p.map((v,j)=>v+.77*(inward[i][j]+inward[(i+outline.length-1)%outline.length][j])));
+ // The roof terminates at the parapet's inside face; the two shells share only an opposed seam.
+ poly(roof,'Drainage roof',inner,roofHeight,.7,asphalt).userData.roofSurface=true;
  outline.forEach((a,i)=>{
   const j=(i+1)%outline.length;
   const edge=poly(roof,'Flush stucco parapet',[a,outline[j],inner[j],inner[i]],parapetTop,parapetTop-CEILING2,chalk);
@@ -510,6 +571,9 @@ export function createHouse(root){
   }
  }
  const car=buildCarport(root);
+ // The orthogonal site adapter gives the built walk exclusive ownership of its footprint.
+ const cut=new T.Box3().setFromObject(root.getObjectByName('Entry approach'),true);
+ buildTerrain(site,site.userData.terrainLot,cut);
  return {site,levels,roof,car};
 }
 export function walkObstacles(level){return collider.map(o=>o.mesh).filter(m=>{let g=m;while(g){if(g===level)return true;g=g.parent;}return false;}).map(m=>new T.Box3().setFromObject(m));}

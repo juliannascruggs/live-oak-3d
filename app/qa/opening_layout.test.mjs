@@ -14,12 +14,12 @@ test('framing includes off-center landmark rays without moving the eye',()=>{
  assert.ok(lens.target[0]<0);
 });
 test('entry run keeps its landing low and puts risers toward the approach',()=>{
- const p=layout.entryRun({door:30,runEnd:55,threshold:0,grade:x=>-.5-.02*x});
+ const p=layout.entryRun({door:30,runEnd:55,threshold:0,arrival:-1.6});
  assert.equal(p.landing.top,-.15);
  assert.equal(p.landing.end-p.landing.start,8);
  assert.equal(p.steps.at(-1).end,55);
- assert.ok(p.steps.every((s,i)=>s.top<(i?p.steps[i-1].top:p.landing.top)));
- assert.ok(p.steps.every((s,i)=>s.start===(i?p.steps[i-1].end:p.landing.end)));
+ assert.ok(p.steps.every((s,i)=>s.top<(i?p.steps[i-1].top:p.walk.endTop)));
+ assert.ok(p.steps.every((s,i)=>s.start===(i?p.steps[i-1].end:p.walk.end)));
 });
 test('three stacked sections use two interior rails and two perimeter rails',()=>{
  assert.deepEqual(layout.railStations('three-stack'),[0,1/3,2/3,1]);

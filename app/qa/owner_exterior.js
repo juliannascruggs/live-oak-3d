@@ -24,10 +24,8 @@ export function check(root){
  const postInCorner=!!(pb&&sb&&cb&&pb.max.x-pb.min.x<1&&pb.max.z-pb.min.z<1&&Math.abs(pb.max.x-maxX)<.5&&Math.abs(pb.min.z-minZ)<.5&&Math.abs(pb.min.y-sb.max.y)<.25&&Math.abs(pb.max.y-cb.min.y)<1.2);
  const glazing=meshes.filter(m=>m.name==='Glazing');
  const entryGlass=glazing.find(m=>m.parent.name.startsWith('entry ·')&&m.parent.userData.facade==='Bouldin');
- const eb=entryGlass&&bounds(entryGlass), step=one('Black entry step');
- const route=[...named('Stepped concrete walk'),...named('Entry walkway landing')].map(bounds).sort((a,b)=>b.max.x-a.max.x);
- const pathZ=1.8, pathEnd=eb?.getCenter(new T.Vector3()).x;
- const routeClear=!!(sb&&route.length>=2&&pathEnd!=null&&route[0].max.x>=sb.min.x-.05&&route.at(-1).min.x<=pathEnd&&route.every((b,i)=>b.min.z<=pathZ-1.4&&b.max.z>=pathZ+1.4&&(!i||(b.max.x>=route[i-1].min.x-.05&&b.max.y>route[i-1].max.y&&b.max.y-route[i-1].max.y<=.67)))&&step&&Math.abs(bounds(step).max.y-route.at(-1).max.y)<=.25);
+ const eb=entryGlass&&bounds(entryGlass);
+ const pathEnd=eb?.getCenter(new T.Vector3()).x; // Geometry approach check owns route connectivity and grade.
  const pathBlockers=pathEnd==null?['missing entry']:meshes.filter(m=>{
   const b=bounds(m);return b.intersectsBox(box(pathEnd,0,.7,minX-.02,6,2.9))&&b.max.y-b.min.y>2;
  }).map(m=>m.name);
@@ -71,7 +69,6 @@ export function check(root){
   carportBearing:{pass:bearing!=null&&bearing<5&&wall.material.name==='gray block'&&wall.geometry.parameters.width>3*wall.geometry.parameters.depth,bearing},
   carportCornerPost:{pass:postInCorner},
   entryNoPost:{pass:!pathBlockers.length,pathBlockers},
-  gradedRoute:{pass:routeClear,heights:route.map(b=>b.max.y)},
   // Photos (site_img4/6, MLS 001/002): solid wall + sconce immediately left of the door; the owner's
   // 'window left of the front door' is the tall window at the LEFT END of the blue cladding (R35).
   windowLeftOfEntry:{pass:!!sideWindow&&!!eb&&eb.min.x-sideWindow.max.x>6},

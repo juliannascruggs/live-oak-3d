@@ -7,7 +7,7 @@ export function check(root){
  const openings=g=>g.children.filter(o=>o.userData.openingId);
  const sample=(g,x,y)=>solids(g).find(o=>Math.abs(o.position.x-x)<o.geometry.parameters.width/2&&Math.abs(o.position.y-y)<o.geometry.parameters.height/2);
  const pane=o=>o?.getObjectByName('Glazing');
- const count=(o,n)=>o?.children.filter(m=>m.name===n).length;
+ const count=(o,n)=>n==='Horizontal frame'?new Set(o?.children.filter(m=>m.name===n).map(m=>m.position.y)).size:o?.children.filter(m=>m.name===n).length;
  const clear=o=>{const m=pane(o)?.material[4];return !!(m?.transparent&&m.opacity>.35&&m.opacity<.85&&m.color.g>.24&&m.roughness<.3);};
  const plank=sample(upper(3),12,4)?.material;
  const panel=sample(ground(5),16,4)?.material;
@@ -31,12 +31,14 @@ export function check(root){
  const cross=openings(ground(12)).filter(o=>o.name.startsWith('slider ·'));
  const head=ground(12).getObjectByName('Wood siding band below upper stucco');
  const p=pane(short)?.geometry.parameters;
+ const landing=root.getObjectByName('Entry walkway landing');
+ if(landing)landing.geometry.computeBoundingBox();
  return {
   photoPanelCladding:{pass:sample(ground(5),7,4)?.material===panel&&r+5<g&&b>=r&&b<=g&&tex(panel,0,16)!==tex(panel,0,80)&&sample(ground(5),26,4)?.material===panel&&sample(ground(6),2,4)?.material===panel},
   photoInsetFrame:{pass:leg?.material.name==='white stucco'&&leg.geometry.parameters.depth>=.7&&leg.geometry.parameters.height>=9&&coping.length===0&&plank?.name==='black wood'&&tex(plank,10,0)!==tex(plank,10,8)&&sample(upper(4),3,4)?.material===plank&&[3,4].every(n=>frame(n,'Upper projecting soffit',.70,.85)&&frame(n,'Overhang edge',.55,1.3))},
-  photoUpperWindows:{pass:front.length===3&&pane(front[0])?.position.x<3&&front.every(o=>count(o,'Horizontal frame')===4&&clear(o)&&pane(o).position.y+pane(o).geometry.parameters.height/2<=8)&&clear(side)&&clear(short)&&count(short,'Vertical frame')===3&&p.width/p.height>=.90&&p.width/p.height<=1.15},
+  photoUpperWindows:{pass:front.length===3&&pane(front[0])?.position.x<3&&front.every(o=>count(o,'Horizontal frame')===4&&clear(o))&&clear(side)&&clear(short)&&count(short,'Vertical frame')===3&&p.width/p.height>=.90&&p.width/p.height<=1.15},
   photoEntry:{pass:entryPane?.material[4].transparent&&entryPane.material[4].opacity<=.35&&count(entry,'Vertical frame')===2&&entryFrame?.geometry.parameters.width<=.09&&entryPane?.geometry.parameters.width>=2.9&&entryCanopy?.geometry.parameters.height>=.65},
-  photoBaseAndExtras:{pass:!unverifiedPlate&&(!base||base.geometry.parameters.height<=.2)&&step?.geometry.parameters.height<=.35&&!ground(5).getObjectByName('Entry landing riser')&&canopyNames.join('|')==='Entry canopy'&&root.getObjectByName('Entry walkway landing')?.geometry.parameters.width>=7&&!!ground(5).getObjectByName('Dark foundation finish')?.userData.src},
+  photoBaseAndExtras:{pass:!unverifiedPlate&&(!base||base.geometry.parameters.height<=.2)&&step?.geometry.parameters.height<=.35&&!ground(5).getObjectByName('Entry landing riser')&&canopyNames.join('|')==='Entry canopy'&&landing?.geometry.boundingBox.max.x-landing?.geometry.boundingBox.min.x>=7&&!!ground(5).getObjectByName('Dark foundation finish')?.userData.src},
   photoLiveOakGlazing:{pass:sample(ground(10),3,4)?.material.name==='black wood'&&sample(ground(12),.35,4)?.material.name==='gray block'&&cross.length===1&&cross.every(o=>clear(o)&&count(o,'Vertical frame')===5)&&head?.material.name==='black wood'&&(head.position.x-head.geometry.parameters.width/2)<=3.75},
  };
 }

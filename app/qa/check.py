@@ -52,6 +52,13 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         overlay_page = browser.new_page()
         overlay_page.goto(url+'?qa')
         overlay_page.locator('[data-ready="true"]').wait_for()
+        from scene_regressions import check as check_scene_regressions
+        regressions = check_scene_regressions(overlay_page)
+        for name, result in regressions.items():
+            print(f'Geometry {name}: {json.dumps(result)}', flush=True)
+        geometry_failures = [name for name, result in regressions.items() if not result['pass']]
+        if geometry_failures:
+            raise SystemExit(f'FAIL geometry regressions: {geometry_failures}')
         projection_blocker = None
         if '--release' in sys.argv:
             import subprocess
@@ -242,7 +249,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         if projection_blocker:
             blockers.append(projection_blocker)
         try:
-            check_owner_corrections({**envelope, **interior, **overlay, **owner_exterior, **owner_interior})
+            check_owner_corrections({**envelope, **interior, **overlay, **owner_exterior, **owner_interior,
+                                     'gradedRoute': regressions['approach']})
         except SystemExit as exc:
             blockers.append(str(exc))
         if owner_exterior.get('flushUpperStucco', {}).get('pass') is not True:

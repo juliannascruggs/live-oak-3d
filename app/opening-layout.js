@@ -21,16 +21,20 @@ export function frameLandmarks(eye,target,fov,aspect,points) {
  return {target:[x+distance*Math.sin(heading),target[1],z+distance*Math.cos(heading)],fov:Math.max(fov,required)};
 }
 
-export function entryRun({door,runEnd,threshold,grade,width=8,tread=1.05,maxRise=.5}) {
- const top=threshold-.15, end=door+width/2;
- const landing={start:door-width/2,end,top};
- const rise=top-grade(end);
- const count=Math.max(0,Math.ceil(rise/maxRise)-1);
- const stepEnd=Math.min(runEnd,end+count*tread), toe=grade(stepEnd);
- const steps=Array.from({length:count},(_,i)=>({start:end+(stepEnd-end)*i/count,
-  end:end+(stepEnd-end)*(i+1)/count,top:top-(i+1)*(top-toe)/(count+1)}));
- if(stepEnd<runEnd)steps.push({start:stepEnd,end:runEnd,top:toe});
- return {landing,steps,stepEnd};
+// Stations increase from the entry toward the sourced arrival paving edge.
+export function entryRun({door,runEnd,threshold,arrival,landingWidth=8,tread=1.05,maxRise=.5,minRisers=2,maxRisers=3,lip=.15}) {
+ const top=threshold-lip, end=door+landingWidth/2;
+ const landing={start:door-landingWidth/2,end,top};
+ if (![door,runEnd,threshold,arrival,landingWidth,tread,maxRise,lip].every(Number.isFinite)||tread<=0||landingWidth<=0||maxRise<=0||lip<0||
+     !Number.isInteger(minRisers)||!Number.isInteger(maxRisers)||minRisers<0||maxRisers<minRisers||arrival>top)
+  throw Error('Invalid approach run controls');
+ const count=arrival===top?0:Math.min(maxRisers,Math.max(minRisers,Math.ceil((top-arrival)/maxRise)));
+ const start=runEnd-count*tread, endTop=Math.min(top,arrival+count*maxRise);
+ if(start<=end || (top-endTop)/(start-end)>.0833)throw Error('Insufficient approach run');
+ const walk={start:end,end:start,startTop:top,endTop};
+ const steps=Array.from({length:count},(_,i)=>({start:start+i*tread,end:i===count-1?runEnd:start+(i+1)*tread,
+  top:i===count-1?arrival:endTop-(i+1)*(endTop-arrival)/count}));
+ return {landing,walk,steps};
 }
 
 export function railStations(profile) {

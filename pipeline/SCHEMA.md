@@ -30,3 +30,8 @@ Upper floor coordinates are already aligned onto the ground floor (same origin).
   "ground":"gravel_orange|grass|..." }
 
 ## Rule: every object has "src". build.js refuses objects without src (R1).
+
+## Exterior geometry evidence
+
+- `opening_height_picks.json`: calibrated elevation views with FF rows and spacing, and ordered facade runs of stable opening IDs and `[x, sillRow, headRow]` picks. Generate `opening_heights.json` with `uv run python pipeline/elevation_openings.py`, then regenerate the editor plan. Missing picks remain provisional datums, not permit-verified heights.
+- An approach record locates the entry by stable opening ID and wall, names the arrival paving anchor, and supplies the footprint width, landing span, tread/riser constraints, grade datum citation and two or more photo IDs. The current orthogonal site adapter lives in `app/site-data.js`; it does not infer approaches from an unregistered photo alone.
