@@ -1,7 +1,7 @@
 // Measured plan + merged photo facts → one cut per structural opening.
 export function glazingSpec(profile) {
  const clear=profile==='clear-leaf';
- return {color:clear?'#b5c2bf':'#929b9d',transparent:true,opacity:clear?.28:.60,
+ return {color:clear?'#8c9c99':'#929b9d',transparent:true,opacity:clear?.18:.60,
          depthWrite:false,roughness:clear?.18:.14,metalness:.12};
 }
 

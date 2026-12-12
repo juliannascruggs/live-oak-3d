@@ -29,11 +29,40 @@ def check(page, exercise=False):
         const path=root.getObjectByName('Entry approach');
         const route=()=>modules[2].check(root,{...approach,entry,axis,normal,path,
                   arrival:root.getObjectByName('Carport slab'),terrain:root.getObjectByName('Orange decomposed granite')});
-        const results={heights:height(), overlap:overlap(), approach:route()};
+        const glazing=()=>{
+          root.updateMatrixWorld(true);
+          const errors=[];let checked=0;
+          root.traverseVisible(o=>{
+            if(!o.name.startsWith('entry · ')||!o.userData.openingId)return;
+            checked++;
+            const pane=o.getObjectByName('Glazing');
+            if(!pane){errors.push(`${o.name}: no glazing`);return;}
+            const {width,height}=pane.geometry.parameters;
+            for(const tx of [-.3,0,.3])for(const ty of [-.3,0,.3])for(const side of [-1,1]){
+              const from=pane.localToWorld(new T.Vector3(width*tx,height*ty,side*.26));
+              const dir=new T.Vector3(0,0,-side).transformDirection(pane.matrixWorld);
+              const hits=new T.Raycaster(from,dir,0,.85).intersectObject(root,true).filter(h=>{
+                for(let o=h.object;o;o=o.parent)if(!o.visible)return false;
+                return true;
+              });
+              const pass=hits.some(h=>h.object===pane) && hits.every(h=>{
+                const m=Array.isArray(h.object.material)?h.object.material[h.face.materialIndex]:h.object.material;
+                return h.object===pane&&m.transparent&&!m.depthWrite&&m.opacity<=.22;
+              });
+              if(!pass)errors.push(`${o.name}: blocked or too opaque at ${tx},${ty} from side ${side}`);
+            }
+          });
+          return {pass:checked>0&&!errors.length,checked,errors};
+        };
+        const results={glazing:glazing(),heights:height(), overlap:overlap(), approach:route()};
         if(exercise){
          const upper=floors[1].group, sash=upper.getObjectByName('Glazing');
          sash.position.y+=.5;
          const shifted=height();
+         const paneMats=[...new Set([entry.material].flat())], opacity=paneMats.map(m=>m.opacity);
+         for(const m of paneMats)m.opacity=1;
+         const opaque=glazing();
+         paneMats.forEach((m,i)=>m.opacity=opacity[i]);
          sash.position.y-=.5;
          const landing=path.children.find(m=>m.userData.approachRole==='landing');
          landing.position.x+=1;
@@ -45,7 +74,7 @@ def check(page, exercise=False):
          const duplicate=modules[1].check(sample);
          b.position.x=2;
          const touching=modules[1].check(sample);
-         results.exercise={pass:shifted.errors.some(s=>s.startsWith('Permit height mismatch'))&&
+         results.exercise={pass:!opaque.pass&&shifted.errors.some(s=>s.startsWith('Permit height mismatch'))&&
             separated.errors.includes('Gap or overlap between segments')&&duplicate.conflicts===1&&touching.pass,
             shifted:shifted.errors, separated:separated.errors,duplicate:duplicate.conflicts,touching:touching.conflicts};
         }
