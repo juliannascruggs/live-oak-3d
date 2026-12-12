@@ -128,7 +128,7 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
  const ordered=openings.map(o=>Array.isArray(o)?{startIn:o[0]*len*12-o[1]/2,widthIn:o[1],sillIn:(o[2]??0)*12,headIn:(o[3]??7)*12}:o).sort((a,b)=>a.startIn-b.startIn);
  for(const o of ordered){
   const s=Math.max(cursor,o.startIn/12),e=Math.min(len,(o.startIn+o.widthIn)/12);
-  const [sill,head]=(treatment.heights?.[o.kind]??[o.sillIn,o.headIn]).map(v=>v/12);
+  const [sill,head]=[o.sillIn,o.headIn].map(v=>v/12);
   if(e<=s)continue;
   // FPG 446 fixes the span of this bay; the courtyard photos show it as
   // a blind, opaque continuation of the adjacent gray return, not a sash.
@@ -141,7 +141,7 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
   if(outside){
    const opening=group(g,`${o.kind} · ${o.id}`);
    opening.userData={openingId:o.id,facade:o.facade,openingKind:openingKind(o.kind),factId:o.factId,
-                     planIds:o.planIds??[o.id],openingSource:o.source,src:o.photos?.join('/')??o.source};
+                     planIds:o.planIds??[o.id],openingSource:o.source,heightSource:o.heightSource,src:o.photos?.join('/')??o.source};
    const mid=(s+e)/2,w=e-s,hh=head-sill;
    const frosted=o.kind==='frosted';
    const depth=treatment.flushGlazing||o.kind==='entry'?-.09:off;
@@ -428,11 +428,8 @@ export function createHouse(root){
    const b=f.outline[(j+1)%f.outline.length];
    const dark=i&&[2,3,6,8].includes(j), masonry=!i&&[8,9,10,11].includes(j);
    const treatment=i?{
-    split:j===9?'vertical':dark&&j!==6?'stacked':j===6?'vertical':'horizontal',slimFrame:true,flushGlazing:j===2,
-    // Keep Live Oak jambs at FPG 788; use the squatter photo read within the permit tolerance.
-    heights:j===9?{window:[43,108.5]}:[2,8].includes(j)?{window:[22,94]}:undefined
-   }:j===11?{flushGlazing:true,glazedBank:true,heights:{slider:[0,87]}}
-    :j===4?{heights:{entry:[0,96]}}:{};
+    split:j===9?'vertical':dark&&j!==6?'stacked':j===6?'vertical':'horizontal',slimFrame:true,flushGlazing:j===2
+   }:j===11?{flushGlazing:true,glazedBank:true}:{};
    if(!f.facadeDepths[j])return;
    // Photo 4: dark cladding wraps the broad shoulder; keep the narrow gray return.
    const finish=dark?cladding:!i&&j===9?sliderHead:masonry?blockwork:!i&&[4,5].includes(j)?entryPanel:chalk;

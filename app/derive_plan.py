@@ -88,6 +88,21 @@ permit_openings = [
   'photos site_img3, MLS 016_img16 (exterior) and 008_img17/019_img20/hidden-017_img18 (interior: narrow glass at the fireplace-side corner)'),
 ]
 
+height_schedule = json.loads((app.parent / "pipeline/opening_heights.json").read_text())
+
+def apply_heights(row, floor):
+    measured = height_schedule["openings"].get(row["id"])
+    if measured:
+        row.update(sillIn=measured["sillIn"], headIn=measured["headIn"])
+        row["heightSource"] = measured
+    else:
+        fallback = height_schedule["fallback"]
+        # Preserve specialty opening proportions; ordinary openings use the floor datum.
+        if row["kind"] not in ("ribbon", "backsplash"):
+            row["headIn"] = fallback["heads"][floor]
+        row["heightSource"] = dict(method="datum", evidence=fallback["evidence"] + " Legacy sill/type cue: " + row["vertical"])
+    return row
+
 def openings(floor, outline, depths):
     hints = {(wall,mark):(facade,kind,sill,head,note)
              for wall,facade,mark,kind,sill,head,note in schedule[floor]}
@@ -115,7 +130,7 @@ def openings(floor, outline, depths):
         rows.append(dict(id=f'F{floor+1}-W{wall:02d}-{start:g}',facade=f'Facade {wall+1}',startIn=start,widthIn=width,
                          sillIn=sill,headIn=head,kind=kind,source='Permit plan',planMarks=[],vertical=note))
         rows.sort(key=lambda r:r['startIn'])
-    return result
+    return {wall: [apply_heights(row, floor) for row in rows] for wall, rows in result.items()}
 # Trace the measured wall faces, not the continuous dimension/furniture lines.
 wall_pairs = [
     [('4','5'),('11','12'),('4C','4D'),('50','51'),('97','98'),('A3','A4'),

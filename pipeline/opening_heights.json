@@ -1,0 +1,56 @@
+{
+  "openings": {
+    "F2-W02-9": {
+      "sillIn": 3.41,
+      "headIn": 96.26,
+      "method": "elevation",
+      "evidence": "2013 permit p12 east, CCW native pixels x=1222, sill/head y=1550/1414, FFL y=1555",
+      "toleranceIn": 3
+    },
+    "F2-W02-216": {
+      "sillIn": 3.41,
+      "headIn": 96.26,
+      "method": "elevation",
+      "evidence": "2013 permit p12 east, CCW native pixels x=1478, sill/head y=1550/1414, FFL y=1555",
+      "toleranceIn": 3
+    },
+    "F2-W02-330": {
+      "sillIn": 3.41,
+      "headIn": 96.26,
+      "method": "elevation",
+      "evidence": "2013 permit p12 east, CCW native pixels x=1690, sill/head y=1550/1414, FFL y=1555",
+      "toleranceIn": 3
+    },
+    "F2-W09-47": {
+      "sillIn": 42.27,
+      "headIn": 110.96,
+      "method": "elevation",
+      "evidence": "2013 permit p12 south, CCW native pixels x=1732, sill/head y=481/377, FFL y=545",
+      "toleranceIn": 3
+    },
+    "F2-W03-93": {
+      "sillIn": 34.84,
+      "headIn": 93.35,
+      "method": "elevation",
+      "evidence": "2013 permit p13 north, CCW native pixels x=1926, sill/head y=492/403, FFL y=545",
+      "toleranceIn": 3
+    }
+  },
+  "fallback": {
+    "heads": [
+      96,
+      96
+    ],
+    "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures."
+  },
+  "alignments": [
+    {
+      "ids": [
+        "F2-W02-9",
+        "F2-W02-216",
+        "F2-W02-330"
+      ],
+      "evidence": "2013 permit p12 east: continuous row at y1414"
+    }
+  ]
+}

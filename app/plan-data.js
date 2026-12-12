@@ -402,11 +402,15 @@ export default {
             "startIn": 0,
             "widthIn": 24,
             "sillIn": 2,
-            "headIn": 116,
+            "headIn": 96,
             "kind": "window",
             "source": "Permit plan",
             "planMarks": [],
-            "vertical": "2013 permit p10: narrow window in the street wall directly adjoining the fireplace bump-out on the door side (17'-5 1/2\" from its door-side edge to the entry assembly); width 24 in = 2/3 of the measured 36 in door per photos P02/P04/P16/site_img6; head at soffit per same photos"
+            "vertical": "2013 permit p10: narrow window in the street wall directly adjoining the fireplace bump-out on the door side (17'-5 1/2\" from its door-side edge to the entry assembly); width 24 in = 2/3 of the measured 36 in door per photos P02/P04/P16/site_img6; head at soffit per same photos",
+            "heightSource": {
+              "method": "datum",
+              "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures. Legacy sill/type cue: 2013 permit p10: narrow window in the street wall directly adjoining the fireplace bump-out on the door side (17'-5 1/2\" from its door-side edge to the entry assembly); width 24 in = 2/3 of the measured 36 in door per photos P02/P04/P16/site_img6; head at soffit per same photos"
+            }
           },
           {
             "id": "F1-W04-241",
@@ -421,7 +425,11 @@ export default {
               "28C",
               "28A"
             ],
-            "vertical": "001_img4 / 002_img6"
+            "vertical": "001_img4 / 002_img6",
+            "heightSource": {
+              "method": "datum",
+              "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures. Legacy sill/type cue: 001_img4 / 002_img6"
+            }
           },
           {
             "id": "F1-W04-464",
@@ -429,14 +437,18 @@ export default {
             "startIn": 464.0,
             "widthIn": 34.0,
             "sillIn": 18,
-            "headIn": 100,
+            "headIn": 96,
             "kind": "stacked",
             "source": "FPG LINE 26F",
             "planMarks": [
               "26F",
               "26D"
             ],
-            "vertical": "001_img4 / 002_img6"
+            "vertical": "001_img4 / 002_img6",
+            "heightSource": {
+              "method": "datum",
+              "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures. Legacy sill/type cue: 001_img4 / 002_img6"
+            }
           }
         ],
         "5": [
@@ -446,14 +458,18 @@ export default {
             "startIn": 73.0,
             "widthIn": 10.0,
             "sillIn": 15,
-            "headIn": 93,
+            "headIn": 96,
             "kind": "frosted",
             "source": "FPG LINE 253",
             "planMarks": [
               "253",
               "251"
             ],
-            "vertical": "002_img6"
+            "vertical": "002_img6",
+            "heightSource": {
+              "method": "datum",
+              "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures. Legacy sill/type cue: 002_img6"
+            }
           }
         ],
         "6": [
@@ -470,7 +486,11 @@ export default {
               "274",
               "272"
             ],
-            "vertical": "020_img22 / 022_img23, primary"
+            "vertical": "020_img22 / 022_img23, primary",
+            "heightSource": {
+              "method": "datum",
+              "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures. Legacy sill/type cue: 020_img22 / 022_img23, primary"
+            }
           },
           {
             "id": "F1-W06-213",
@@ -485,7 +505,11 @@ export default {
               "296",
               "294"
             ],
-            "vertical": "listing courtyard/hall glazing; operation inferred"
+            "vertical": "listing courtyard/hall glazing; operation inferred",
+            "heightSource": {
+              "method": "datum",
+              "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures. Legacy sill/type cue: listing courtyard/hall glazing; operation inferred"
+            }
           }
         ],
         "8": [
@@ -502,7 +526,11 @@ export default {
               "402",
               "400"
             ],
-            "vertical": "011_img15"
+            "vertical": "011_img15",
+            "heightSource": {
+              "method": "datum",
+              "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures. Legacy sill/type cue: 011_img15"
+            }
           }
         ],
         "11": [
@@ -519,7 +547,11 @@ export default {
               "446",
               "444"
             ],
-            "vertical": "004_img1 / 038_img39"
+            "vertical": "004_img1 / 038_img39",
+            "heightSource": {
+              "method": "datum",
+              "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures. Legacy sill/type cue: 004_img1 / 038_img39"
+            }
           },
           {
             "id": "F1-W11-45",
@@ -534,7 +566,11 @@ export default {
               "473",
               "471"
             ],
-            "vertical": "004_img1 / 038_img39"
+            "vertical": "004_img1 / 038_img39",
+            "heightSource": {
+              "method": "datum",
+              "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures. Legacy sill/type cue: 004_img1 / 038_img39"
+            }
           },
           {
             "id": "F1-W11-117",
@@ -549,7 +585,11 @@ export default {
               "467",
               "465"
             ],
-            "vertical": "004_img1 / 038_img39"
+            "vertical": "004_img1 / 038_img39",
+            "heightSource": {
+              "method": "datum",
+              "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures. Legacy sill/type cue: 004_img1 / 038_img39"
+            }
           }
         ],
         "0": [
@@ -563,7 +603,11 @@ export default {
             "kind": "window",
             "source": "Permit plan",
             "planMarks": [],
-            "vertical": "2013 permit p10: window in the 3'-6\" Bouldin run between the Live Oak corner and the fireplace; photos site_img3, MLS 016_img16 (exterior) and 008_img17/019_img20/hidden-017_img18 (interior: narrow glass at the fireplace-side corner)"
+            "vertical": "2013 permit p10: window in the 3'-6\" Bouldin run between the Live Oak corner and the fireplace; photos site_img3, MLS 016_img16 (exterior) and 008_img17/019_img20/hidden-017_img18 (interior: narrow glass at the fireplace-side corner)",
+            "heightSource": {
+              "method": "datum",
+              "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures. Legacy sill/type cue: 2013 permit p10: window in the 3'-6\" Bouldin run between the Live Oak corner and the fireplace; photos site_img3, MLS 016_img16 (exterior) and 008_img17/019_img20/hidden-017_img18 (interior: narrow glass at the fireplace-side corner)"
+            }
           }
         ]
       }
@@ -1083,45 +1127,66 @@ export default {
             "facade": "Bouldin",
             "startIn": 9.0,
             "widthIn": 34.0,
-            "sillIn": 20,
-            "headIn": 102,
+            "sillIn": 3.41,
+            "headIn": 96.26,
             "kind": "window",
             "source": "FPG LINE 7AA",
             "planMarks": [
               "7AA",
               "7A8"
             ],
-            "vertical": "001_img4 / 002_img6"
+            "vertical": "001_img4 / 002_img6",
+            "heightSource": {
+              "sillIn": 3.41,
+              "headIn": 96.26,
+              "method": "elevation",
+              "evidence": "2013 permit p12 east, CCW native pixels x=1222, sill/head y=1550/1414, FFL y=1555",
+              "toleranceIn": 3
+            }
           },
           {
             "id": "F2-W02-216",
             "facade": "Bouldin",
             "startIn": 216.0,
             "widthIn": 34.0,
-            "sillIn": 20,
-            "headIn": 102,
+            "sillIn": 3.41,
+            "headIn": 96.26,
             "kind": "window",
             "source": "FPG LINE A25",
             "planMarks": [
               "A25",
               "A23"
             ],
-            "vertical": "001_img4 / 002_img6"
+            "vertical": "001_img4 / 002_img6",
+            "heightSource": {
+              "sillIn": 3.41,
+              "headIn": 96.26,
+              "method": "elevation",
+              "evidence": "2013 permit p12 east, CCW native pixels x=1478, sill/head y=1550/1414, FFL y=1555",
+              "toleranceIn": 3
+            }
           },
           {
             "id": "F2-W02-330",
             "facade": "Bouldin",
             "startIn": 330.0,
             "widthIn": 34.0,
-            "sillIn": 20,
-            "headIn": 102,
+            "sillIn": 3.41,
+            "headIn": 96.26,
             "kind": "window",
             "source": "FPG LINE 9D9",
             "planMarks": [
               "9D9",
               "9D7"
             ],
-            "vertical": "001_img4 / 002_img6"
+            "vertical": "001_img4 / 002_img6",
+            "heightSource": {
+              "sillIn": 3.41,
+              "headIn": 96.26,
+              "method": "elevation",
+              "evidence": "2013 permit p12 east, CCW native pixels x=1690, sill/head y=1550/1414, FFL y=1555",
+              "toleranceIn": 3
+            }
           }
         ],
         "3": [
@@ -1130,15 +1195,22 @@ export default {
             "facade": "Carport end",
             "startIn": 93.0,
             "widthIn": 11.0,
-            "sillIn": 35,
-            "headIn": 93,
+            "sillIn": 34.84,
+            "headIn": 93.35,
             "kind": "window",
             "source": "FPG LINE A74",
             "planMarks": [
               "A74",
               "A72"
             ],
-            "vertical": "2013 permit p13 north: glass y492/403, FFL y545"
+            "vertical": "2013 permit p13 north: glass y492/403, FFL y545",
+            "heightSource": {
+              "sillIn": 34.84,
+              "headIn": 93.35,
+              "method": "elevation",
+              "evidence": "2013 permit p13 north, CCW native pixels x=1926, sill/head y=492/403, FFL y=545",
+              "toleranceIn": 3
+            }
           }
         ],
         "4": [
@@ -1148,14 +1220,18 @@ export default {
             "startIn": 73.0,
             "widthIn": 34.0,
             "sillIn": 22,
-            "headIn": 101,
+            "headIn": 96,
             "kind": "window",
             "source": "FPG LINE A43",
             "planMarks": [
               "A43",
               "A41"
             ],
-            "vertical": "p12/p13 elevation proportions"
+            "vertical": "p12/p13 elevation proportions",
+            "heightSource": {
+              "method": "datum",
+              "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures. Legacy sill/type cue: p12/p13 elevation proportions"
+            }
           },
           {
             "id": "F2-W04-183",
@@ -1163,14 +1239,18 @@ export default {
             "startIn": 183.0,
             "widthIn": 11.0,
             "sillIn": 25,
-            "headIn": 101,
+            "headIn": 96,
             "kind": "frosted",
             "source": "FPG LINE A3E",
             "planMarks": [
               "A3E",
               "A3C"
             ],
-            "vertical": "034_img35, room correspondence inferred"
+            "vertical": "034_img35, room correspondence inferred",
+            "heightSource": {
+              "method": "datum",
+              "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures. Legacy sill/type cue: 034_img35, room correspondence inferred"
+            }
           }
         ],
         "6": [
@@ -1187,7 +1267,11 @@ export default {
               "A17",
               "A15"
             ],
-            "vertical": "024_img26 / 025_img27"
+            "vertical": "024_img26 / 025_img27",
+            "heightSource": {
+              "method": "datum",
+              "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures. Legacy sill/type cue: 024_img26 / 025_img27"
+            }
           }
         ],
         "8": [
@@ -1197,14 +1281,18 @@ export default {
             "startIn": 80.0,
             "widthIn": 34.0,
             "sillIn": 22,
-            "headIn": 101,
+            "headIn": 96,
             "kind": "window",
             "source": "FPG LINE 9E2",
             "planMarks": [
               "9E2",
               "9E0"
             ],
-            "vertical": "p12/p13 elevation proportions"
+            "vertical": "p12/p13 elevation proportions",
+            "heightSource": {
+              "method": "datum",
+              "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures. Legacy sill/type cue: p12/p13 elevation proportions"
+            }
           },
           {
             "id": "F2-W08-328",
@@ -1212,14 +1300,18 @@ export default {
             "startIn": 328.0,
             "widthIn": 34.0,
             "sillIn": 22,
-            "headIn": 101,
+            "headIn": 96,
             "kind": "window",
             "source": "FPG LINE 78D",
             "planMarks": [
               "78D",
               "78B"
             ],
-            "vertical": "p12/p13 elevation proportions"
+            "vertical": "p12/p13 elevation proportions",
+            "heightSource": {
+              "method": "datum",
+              "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures. Legacy sill/type cue: p12/p13 elevation proportions"
+            }
           }
         ],
         "9": [
@@ -1228,15 +1320,22 @@ export default {
             "facade": "Live Oak end",
             "startIn": 47.0,
             "widthIn": 70.0,
-            "sillIn": 42,
-            "headIn": 111,
+            "sillIn": 42.27,
+            "headIn": 110.96,
             "kind": "window",
             "source": "FPG LINE 788",
             "planMarks": [
               "788",
               "786"
             ],
-            "vertical": "2013 permit p12 south: glass y481/377, FFL y545"
+            "vertical": "2013 permit p12 south: glass y481/377, FFL y545",
+            "heightSource": {
+              "sillIn": 42.27,
+              "headIn": 110.96,
+              "method": "elevation",
+              "evidence": "2013 permit p12 south, CCW native pixels x=1732, sill/head y=481/377, FFL y=545",
+              "toleranceIn": 3
+            }
           }
         ]
       }

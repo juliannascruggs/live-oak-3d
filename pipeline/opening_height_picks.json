@@ -1,0 +1,15 @@
+{
+  "views": [
+    {"source":"2013 permit p12 east, CCW native pixels", "ffRows":[1763,1555], "ffSeparationIn":142,
+     "runs":[{"floor":1,"ids":["F2-W02-9","F2-W02-216","F2-W02-330"],"picks":[[1222,1550,1414],[1478,1550,1414],[1690,1550,1414]]}]},
+    {"source":"2013 permit p12 south, CCW native pixels", "ffRows":[760,545], "ffSeparationIn":142,
+     "runs":[{"floor":1,"ids":["F2-W09-47"],"picks":[[1732,481,377]]}]},
+    {"source":"2013 permit p13 north, CCW native pixels", "ffRows":[761,545], "ffSeparationIn":142,
+     "runs":[{"floor":1,"ids":["F2-W03-93"],"picks":[[1926,492,403]]}]}
+  ],
+  "fallback": {
+    "heads": [96,96],
+    "evidence": "Preview datum: front entry nominal head; upper east row nominal head. Not direct evidence for unregistered apertures."
+  },
+  "alignments": [{"ids":["F2-W02-9","F2-W02-216","F2-W02-330"],"evidence":"2013 permit p12 east: continuous row at y1414"}]
+}
