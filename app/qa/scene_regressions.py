@@ -3,9 +3,9 @@ import json
 from pathlib import Path
 
 
-def check(page):
+def check(page, exercise=False):
     schedule = json.loads((Path(__file__).resolve().parents[2] / 'pipeline/opening_heights.json').read_text())
-    return page.evaluate('''async schedule => {
+    return page.evaluate('''async ({schedule,exercise}) => {
         const root=qaScene.children.find(o=>o.userData.sourceUnits==='feet');
         const T=await import('three');
         const modules=await Promise.all(['height_check','overlap_check','approach_check'].map(m=>import('./qa/'+m+'.js')));
@@ -24,15 +24,39 @@ def check(page):
            return {group,ff:new T.Box3().setFromObject(group.getObjectByName('Floor slab'),true).max.y,
                    ceilingIn:i?(CEILING2-FF2)*12:120};
         });
-        return {heights:modules[0].check(root,schedule,floors), overlap:modules[1].check(root),
-                approach:modules[2].check(root,{...approach,entry,axis,normal,path:root.getObjectByName('Entry approach'),
-                  arrival:root.getObjectByName('Carport slab'),terrain:root.getObjectByName('Orange decomposed granite')})};
-    }''', schedule)
+        const height=()=>modules[0].check(root,schedule,floors);
+        const overlap=()=>modules[1].check(root);
+        const path=root.getObjectByName('Entry approach');
+        const route=()=>modules[2].check(root,{...approach,entry,axis,normal,path,
+                  arrival:root.getObjectByName('Carport slab'),terrain:root.getObjectByName('Orange decomposed granite')});
+        const results={heights:height(), overlap:overlap(), approach:route()};
+        if(exercise){
+         const upper=floors[1].group, sash=upper.getObjectByName('Glazing');
+         sash.position.y+=.5;
+         const shifted=height();
+         sash.position.y-=.5;
+         const landing=path.children.find(m=>m.userData.approachRole==='landing');
+         landing.position.x+=1;
+         const separated=route();
+         landing.position.x-=1;
+         const sample=new T.Group();
+         const a=new T.Mesh(new T.BoxGeometry(2,2,2)), b=a.clone();
+         sample.add(a,b);
+         const duplicate=modules[1].check(sample);
+         b.position.x=2;
+         const touching=modules[1].check(sample);
+         results.exercise={pass:shifted.errors.some(s=>s.startsWith('Permit height mismatch'))&&
+            separated.errors.includes('Gap or overlap between segments')&&duplicate.conflicts===1&&touching.pass,
+            shifted:shifted.errors, separated:separated.errors,duplicate:duplicate.conflicts,touching:touching.conflicts};
+        }
+        return results;
+    }''', {'schedule': schedule, 'exercise': exercise})
 
 
 if __name__ == '__main__':
     import functools
     import os
+    import sys
     import threading
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
     from playwright.sync_api import sync_playwright
@@ -48,6 +72,6 @@ if __name__ == '__main__':
             page = browser.new_page()
             page.goto(f'http://127.0.0.1:{server.server_port}/index.html?qa')
             page.locator('[data-ready=true]').wait_for()
-            report = check(page)
+            report = check(page, exercise='--exercise' in sys.argv)
             print(json.dumps(report, indent=2))
             raise SystemExit(not all(result['pass'] for result in report.values()))
