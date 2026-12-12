@@ -18,7 +18,7 @@ def check(page, exercise=False):
         const axis=[(b[0]-a[0])/span,(b[1]-a[1])/span], normal=[-axis[1],axis[0]];
         let entry;
         root.traverse(o=>{if(o.userData.openingId===approach.entryId)entry=o.getObjectByName('Glazing');});
-        const {FF2,CEILING2}=await import('./model.js');
+        const {FF2,CEILING2,assignSurfaceOwnership}=await import('./model.js');
         const floors=['Ground floor','Upper floor'].map((name,i)=>{
            const group=root.getObjectByName(name);
            return {group,ff:new T.Box3().setFromObject(group.getObjectByName('Floor slab'),true).max.y,
@@ -72,11 +72,31 @@ def check(page, exercise=False):
          const a=new T.Mesh(new T.BoxGeometry(2,2,2)), b=a.clone();
          sample.add(a,b);
          const duplicate=modules[1].check(sample);
+         // A partial duplicate must be cut out, not hidden with a depth bias.
+         // Retain the strip on either side and use one real surface in the middle.
+         const join=new T.Group();
+         const red=new T.MeshBasicMaterial({color:'red'}), blue=new T.MeshBasicMaterial({color:'blue'});
+         const left=new T.Mesh(new T.BoxGeometry(3,2,1),red),right=new T.Mesh(new T.BoxGeometry(3,2,1),blue);
+         left.position.x=-1;right.position.x=1;join.add(left,right);
+         const before=modules[1].check(join);
+         assignSurfaceOwnership?.(join);
+         const after=modules[1].check(join);
+         const mapped=[-2,0,2].map(x=>new T.Raycaster(new T.Vector3(x,.17,4),new T.Vector3(0,0,-1)).intersectObject(join,true));
+         const owned=!before.pass&&after.pass&&mapped.every(h=>h.length===1)&&
+          mapped[0][0].object===left&&mapped[2][0].object===right&&
+          mapped.every(h=>h[0].uv?.toArray().every(Number.isFinite));
          b.position.x=2;
          const touching=modules[1].check(sample);
-         results.exercise={pass:!opaque.pass&&shifted.errors.some(s=>s.startsWith('Permit height mismatch'))&&
+         const layered=new T.Group();
+         const clear=new T.Mesh(new T.BoxGeometry(2,2,1),new T.MeshBasicMaterial({transparent:true,opacity:.2}));
+         const solid=new T.Mesh(new T.BoxGeometry(1,2,1),blue);
+         layered.add(clear,solid);
+         assignSurfaceOwnership?.(layered);
+         const layeredHits=new T.Raycaster(new T.Vector3(.17,.23,4),new T.Vector3(0,0,-1)).intersectObject(layered,true);
+         const opaqueOwns=layeredHits.length===1&&layeredHits[0].object===solid;
+         results.exercise={pass:opaqueOwns&&owned&&!opaque.pass&&shifted.errors.some(s=>s.startsWith('Permit height mismatch'))&&
             separated.errors.includes('Gap or overlap between segments')&&duplicate.conflicts===1&&touching.pass,
-            shifted:shifted.errors, separated:separated.errors,duplicate:duplicate.conflicts,touching:touching.conflicts};
+            shifted:shifted.errors, separated:separated.errors,duplicate:duplicate.conflicts,touching:touching.conflicts,surfaceOwnership:owned,opaqueOwns};
         }
         return results;
     }''', {'schedule': schedule, 'exercise': exercise})

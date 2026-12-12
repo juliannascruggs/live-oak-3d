@@ -99,6 +99,100 @@ function setUV(mesh,w,l,anchor=false){
  for(let i=0;i<p.count;i++){const y=Math.abs(n.getY(i)),z=Math.abs(n.getZ(i));const horiz=y>.65;const u=horiz||z>.5?p.getX(i):p.getZ(i),v=horiz?p.getZ(i):p.getY(i);uv.setXY(i,(u+(anchor?mesh.position.x:0))*12/w,(v+(anchor?mesh.position.y:0))*12/l);}
  g.setAttribute('uv',uv);uv.needsUpdate=true;
 }
+// Give coincident, same-facing patches one owner in the generated geometry.
+// Keep materials, UVs, mesh identity and non-overlapping areas. Opposed faces
+// (butt joints) and nearby planes (separate layers) are not coalesced.
+export function assignSurfaceOwnership(root){
+ root.updateMatrixWorld(true);
+ const tol=1/(1024*12), eps=1e-9, rows=[];
+ const cross=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
+ const signedArea=p=>p.slice(2).reduce((sum,v,i)=>sum+cross(p[0],p[i+1],v),0);
+ root.traverseVisible(m=>{
+  if(m.isMesh&&m.geometry.attributes.position)rows.push({m,order:rows.length,b:new T.Box3().setFromObject(m,true)});
+ });
+ function faces(row){
+  if(row.faces)return row.faces;
+  const {m}=row,g=m.geometry,p=g.attributes.position,ix=g.index;
+  const vertices=Array.from({length:p.count},(_,i)=>new T.Vector3().fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld));
+  row.faces=[];
+  for(let i=0;i<(ix?.count??p.count);i+=3){
+   const ids=[0,1,2].map(k=>ix?ix.getX(i+k):i+k),[a,b,c]=ids.map(j=>vertices[j]);
+   const u=b.clone().sub(a),v=c.clone().sub(a),n=u.clone().cross(v);
+   const aa=u.dot(u),ab=u.dot(v),bb=v.dot(v),det=n.lengthSq();
+   if(det<eps*eps)continue;
+   const project=p=>{const w=p.clone().sub(a),x=w.dot(u),y=w.dot(v);return [(x*bb-y*ab)/det,(y*aa-x*ab)/det];};
+   row.faces.push({ids,a,b,c,n:n.normalize(),project,box:new T.Box3().setFromPoints([a,b,c]),
+     mat:g.groups.find(q=>q.start<=i&&i<q.start+q.count)?.materialIndex??0});
+   const f=row.faces.at(-1), material=Array.isArray(m.material)?m.material[f.mat]:m.material;
+   f.translucent=!!material?.transparent;
+  }
+  return row.faces;
+ }
+ // Subtract a convex triangle from a convex fragment: the strips rejected
+ // by successive half-planes are disjoint and constitute the difference.
+ function carve(poly,cut){
+  const result=[];
+  if(signedArea(cut)<0)cut.reverse();
+  for(let k=0;k<3&&poly.length;k++){
+   const a=cut[k],b=cut[(k+1)%3],inward=[],outward=[];
+   for(let j=0;j<poly.length;j++){
+    const p=poly[j],q=poly[(j+1)%poly.length],dp=cross(a,b,p),dq=cross(a,b,q);
+    if(dp>=-eps)inward.push(p);
+    if(dp<=eps)outward.push(p);
+    if(dp>eps&&dq< -eps||dp< -eps&&dq>eps){
+     const at=p.map((x,i)=>x+(q[i]-x)*dp/(dp-dq));inward.push(at);outward.push(at);
+    }
+   }
+   if(signedArea(outward)>eps)result.push(outward);
+   poly=inward;
+  }
+  // A mere shared edge must not retriangulate either member.
+  return signedArea(poly)>eps?result:null;
+ }
+ const sweep=[...rows].sort((a,b)=>a.b.min.x-b.b.min.x);
+ for(let i=0;i<sweep.length;i++)for(let j=i+1;j<sweep.length&&sweep[j].b.min.x<=sweep[i].b.max.x+tol;j++){
+  const [first,second]=[sweep[i],sweep[j]].sort((a,b)=>a.order-b.order);
+  if(!first.b.clone().expandByScalar(tol).intersectsBox(second.b))continue;
+  for(const a of faces(first))for(const b of faces(second)){
+   // An opaque frame or solid must not acquire a hole from coincident glass.
+   const [owner,f]=a.translucent&&!b.translucent?[b,a]:[a,b];
+   if(f.fragments?.length===0||f.n.dot(owner.n)<1-1e-7||!f.box.clone().expandByScalar(tol).intersectsBox(owner.box))continue;
+   const vertices=[owner.a,owner.b,owner.c];
+   if(vertices.some(v=>Math.abs(v.clone().sub(f.a).dot(f.n))>tol))continue;
+   const cut=vertices.map(f.project);
+   const fragments=f.fragments??[[[0,0],[1,0],[0,1]]];
+   const clipped=fragments.map(p=>carve(p,cut));
+   if(clipped.some(p=>p!==null))f.fragments=clipped.flatMap((p,i)=>p??[fragments[i]]);
+  }
+ }
+ for(const {m,faces:fs} of rows){
+  if(!fs?.some(f=>f.fragments))continue;
+  const old=m.geometry, g=new T.BufferGeometry();
+  const attrs=Object.entries(old.attributes).map(([key,a])=>[key,a,[]]);
+  let count=0;
+  for(const f of fs){
+   const start=count;
+   for(const polygon of f.fragments??[[[0,0],[1,0],[0,1]]])for(let i=2;i<polygon.length;i++){
+    const triangle=[polygon[0],polygon[i-1],polygon[i]];
+    if(signedArea(triangle)<=eps)continue;
+    for(const [x,y] of triangle){
+     for(const [,a,buffer] of attrs)for(let k=0;k<a.itemSize;k++){
+      const [v0,v1,v2]=f.ids.map(j=>a.getComponent(j,k));
+      buffer.push(v0+(v1-v0)*x+(v2-v0)*y);
+     }
+     count++;
+    }
+   }
+   if(count>start&&Array.isArray(m.material))g.addGroup(start,count-start,f.mat);
+  }
+  for(const [key,a,buffer] of attrs)g.setAttribute(key,new T.Float32BufferAttribute(buffer,a.itemSize));
+  // Nominal assembly dimensions remain available to the editor and plan QA.
+  if(old.parameters)g.parameters=old.parameters;
+  g.name=old.name;
+  g.computeBoundingBox();g.computeBoundingSphere();m.geometry=g;
+  // Several vegetation meshes share original geometries; do not dispose them here.
+ }
+}
 export function group(parent,name){const g=new T.Group();g.name=name;parent.add(g);return g;}
 export function box(p,name,w,h,d,x,y,z,mat=stone,finish){const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.name=name;m.castShadow=true;m.receiveShadow=true;p.add(m);if(finish)tag(m,finish);return m;}
 function poly(p,name,polygon,top,thickness,mat,finish,hole){
@@ -574,6 +668,7 @@ export function createHouse(root){
  // The orthogonal site adapter gives the built walk exclusive ownership of its footprint.
  const cut=new T.Box3().setFromObject(root.getObjectByName('Entry approach'),true);
  buildTerrain(site,site.userData.terrainLot,cut);
+ assignSurfaceOwnership(root);
  return {site,levels,roof,car};
 }
 export function walkObstacles(level){return collider.map(o=>o.mesh).filter(m=>{let g=m;while(g){if(g===level)return true;g=g.parent;}return false;}).map(m=>new T.Box3().setFromObject(m));}
