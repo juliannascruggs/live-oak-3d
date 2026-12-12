@@ -54,7 +54,18 @@ def check(page, exercise=False):
           });
           return {pass:checked>0&&!errors.length,checked,errors};
         };
-        const results={glazing:glazing(),heights:height(), overlap:overlap(), approach:route()};
+        const fireplace=()=>{
+          const facade=root.getObjectByProperty('name','Ground floor').children.find(o=>o.userData.feature==='fireplace-mass');
+          if(!facade)return {pass:false,reason:'missing projection'};
+          const span=plan.floors[0].outline[3][0]-plan.floors[0].outline[2][0];
+          const hits=[.15,.4,.65,.9].map(s=>{
+            const from=facade.localToWorld(new T.Vector3(s*span,5,2));
+            const normal=new T.Vector3(0,0,-1).transformDirection(facade.matrixWorld);
+            return new T.Raycaster(from,normal,0,2.1).intersectObject(facade,true)[0]?.object.material.name;
+          });
+          return {pass:hits.every(name=>name==='white stucco'),hits};
+        };
+        const results={glazing:glazing(),heights:height(), overlap:overlap(), approach:route(),fireplace:fireplace()};
         if(exercise){
          const upper=floors[1].group, sash=upper.getObjectByName('Glazing');
          sash.position.y+=.5;

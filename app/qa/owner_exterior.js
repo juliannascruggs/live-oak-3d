@@ -55,11 +55,15 @@ export function check(root){
   }
  }
  const fasciaAt=(n,b)=>b&&named(n).map(bounds).some(f=>f.max.y>b.max.y&&f.min.x<b.max.x&&f.max.x>b.min.x&&f.max.z>b.max.z+1);
- const mass=one('Projecting white stucco fireplace'), masonry=one('Gray masonry behind fireplace'), wood=one('Wood siding band below upper stucco');
+ const ground=root.getObjectByName('Ground floor');
+ const mass=ground.children.find(g=>g.userData.feature==='fireplace-mass'), adjacent=ground.getObjectByName('Facade 5'), wood=one('Wood siding band below upper stucco');
  const localZ=(m,facade)=>{const v=m.position.clone(), attr=m.geometry.attributes.position;let depth=-Infinity;for(let i=0;i<attr.count;i++)depth=Math.max(depth,facade.worldToLocal(v.fromBufferAttribute(attr,i).applyMatrix4(m.matrixWorld)).z);return depth;};
  const slider=glazing.filter(m=>m.parent.name.startsWith('slider ·')&&m.parent.userData.facade==='Live Oak end');
  const slidersFlush=slider.length===1&&slider.every(m=>{const g=m.parent.parent;const frames=m.parent.children.filter(f=>/frame/i.test(f.name));return g.children.some(f=>f.userData.wallSolid&&f.material.name==='gray block')&&frames.length>=4&&frames.every(f=>Math.abs(localZ(f,g))<=.02);});
- const projection=!!(mass&&masonry&&mass.material.name==='white stucco'&&masonry.material.name==='gray block'&&mass.parent===masonry.parent&&localZ(mass,mass.parent)-localZ(masonry,mass.parent)>.25&&mass.geometry.parameters.width<masonry.geometry.parameters.width);
+ const massFaces=mass?.children.filter(m=>m.userData.wallSolid)??[];
+ const streetFaces=adjacent?.children.filter(m=>m.userData.wallSolid)??[];
+ const projection=massFaces.length>0&&streetFaces.length>0&&massFaces.every(m=>m.material.name==='white stucco')&&
+   Math.max(...massFaces.map(m=>localZ(m,adjacent)))-Math.max(...streetFaces.map(m=>localZ(m,adjacent)))>.25;
  const floorBounds=n=>bounds(root.getObjectByName(n).getObjectByName('Floor slab'));
  const g=floorBounds('Ground floor'), u=floorBounds('Upper floor');
  const overhang=u.max.z-g.max.z;

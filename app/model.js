@@ -596,8 +596,10 @@ export function createHouse(root){
       .userData.src='P03/P04/P11/P16/P42: dark exposed base below the panel zone';
    }
    if(!i&&j===2){
-    box(facade,'Gray masonry behind fireplace',len,9.85,.04,len/2,4.925,.02,blockwork);
-    box(facade,'Projecting white stucco fireplace',4.1,9.8,.70,2.05,4.9,.36,chalk);
+    // The measured wall jog is the mass. Finish its actual exposed face,
+    // not a second box floating over a full-width masonry skin.
+    facade.userData.feature='fireplace-mass';
+    facade.userData.src='FPG 7B/7C; P02/P16; BRIEF-v4#11';
    }
    if(!i&&j===4){
     box(facade,'Entry canopy',28,.74,2.8,33.9,10.08,1.0,chalk);
