@@ -54,6 +54,12 @@ def check(page, exercise=False):
           });
           return {pass:checked>0&&!errors.length,checked,errors};
         };
+        const seating=root.getObjectByName('Island seating face');
+        const waterfall=root.getObjectByName('Island waterfall end');
+        const worktop=root.getObjectByName('Island counter');
+        const islandFinish={pass:!!seating&&seating.material.color.getHex()===0x252b36&&
+            !!waterfall&&waterfall.material===worktop?.material,
+            seatingColor:seating?.material.color.getHexString()};
         const fireplace=()=>{
           const facade=root.getObjectByProperty('name','Ground floor').children.find(o=>o.userData.feature==='fireplace-mass');
           if(!facade)return {pass:false,reason:'missing projection'};
@@ -65,7 +71,7 @@ def check(page, exercise=False):
           });
           return {pass:hits.every(name=>name==='white stucco'),hits};
         };
-        const results={glazing:glazing(),heights:height(), overlap:overlap(), approach:route(),fireplace:fireplace()};
+        const results={glazing:glazing(),heights:height(), overlap:overlap(), approach:route(),islandFinish,fireplace:fireplace()};
         if(exercise){
          const upper=floors[1].group, sash=upper.getObjectByName('Glazing');
          sash.position.y+=.5;

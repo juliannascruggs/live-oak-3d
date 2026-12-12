@@ -55,7 +55,7 @@ const soil=gravel();
 const blockwork=wallPattern('block'), cladding=wallPattern('cladding'), entryPanel=wallPattern('panel'), sliderHead=wallPattern('head');
 const exteriorUV=new Map([[cladding,[32,24]],[blockwork,[32,16]],[entryPanel,[84,36]],[sliderHead,[32,8]]]);
 const bark=fixed('#6a513a'), leaves=['#59734d','#688457','#74895b','#849965'].map(c=>fixed(c));
-const texCache=new Map(), meshes=new Map(), originalExterior=new WeakMap();
+const texCache=new Map(), meshes=new Map(), originalExterior=new WeakMap(), originalFinish=new WeakMap();
 export const finishDefaults=Object.fromEntries(Object.entries({floors:'white',counters:'marble',cabinets:'white',exterior:'plaster',interior:'plaster',deck:'oak'}).map(([group,key])=>[group,{key,w:palette[key][1],l:palette[key][2]}]));
 function rng(seed){return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);}
 export function swatch(key){
@@ -85,13 +85,17 @@ export async function productImage(url){
 export function applyFinish(group,spec,source){
  const t=texture(source||swatch(spec.key));const mat=fixed('#ffffff',{map:t,metalness:spec.key==='steel'?.57:0,roughness:spec.key==='marble'?.39:.78});
  for(const mesh of meshes.get(group)||[]){
-  const original=group==='exterior'&&spec.key==='plaster'?originalExterior.get(mesh):null;
+  const defaults=finishDefaults[group];
+  const isDefault=!source&&spec.key===defaults?.key&&spec.w===defaults.w&&spec.l===defaults.l;
+  const original=(isDefault&&originalFinish.get(mesh))||
+    (group==='exterior'&&spec.key==='plaster'?originalExterior.get(mesh):null);
   const module=exteriorUV.get(original);
   setUV(mesh,...(module??[spec.w,spec.l]),Boolean(module));mesh.material=original??mat;mesh.userData.finish=[spec.w,spec.l];
  }
  return mat;
 }
 export function tag(mesh,group){if(!meshes.has(group))meshes.set(group,new Set());meshes.get(group).add(mesh);mesh.userData.surface=group;}
+export function preserveFinish(mesh){originalFinish.set(mesh,mesh.material);}
 export function release(group){group.traverse(o=>{if(o.geometry){meshes.get(o.userData.surface)?.delete(o);o.geometry.dispose();}});}
 export function surfaces(group){return [...(meshes.get(group)||[])];}
 function setUV(mesh,w,l,anchor=false){
@@ -620,7 +624,7 @@ export function createHouse(root){
   f.interior.forEach(({handle,ends,thickness,openings,heightFraction})=>wall(g,`Partition ${handle}`,...ends,y,heightFraction!=null?heightFraction*FF2:i?CEILING2-FF2:10,thickness,'interior',openings));
   return g;
  });
- buildInterior(levels,{box,group},{FF2});
+ buildInterior(levels,{box,group,preserveFinish},{FF2});
  const roof=group(root,'Sloped roof and parapet');const [lower,outline]=plan.floors.map(f=>f.outline);
  // Partition the exposed part of the orthogonal lower outline into cells;
  // the upper slab covers the overlap, not the ground-only setbacks.

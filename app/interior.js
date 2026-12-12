@@ -14,9 +14,27 @@ const MAT={
  tread:m('#b38a5e'), plaster:m('#eeebe4'), sky:m('#dfeef5',{emissive:'#9fc3d6',emissiveIntensity:.35}),
  fire:m('#141414'), screen:m('#0d0f10',{roughness:.2})};
 
-export function buildInterior(levels,{box,group},{FF2}){
+// The worktop owns the plan footprint; optional finishes are inset or attached within it.
+function buildIsland(g,put,{x,d,width,depth,top,thickness},{waterfallEnds,seatingSetback,face,panelSource,counterSource}){
+ const underside=top-thickness, near=d-depth/2, far=d+depth/2;
+ put(g,'Island counter',width,thickness,depth,x,top-thickness/2,d,MAT.counter,counterSource,'counters');
+ for(const side of waterfallEnds){
+  put(g,'Island waterfall end',thickness,underside,depth,x+side*(width-thickness)/2,
+   underside/2,d,MAT.counter,counterSource,'counters').userData.islandRole='waterfall';
+ }
+ const left=x-width/2+(waterfallEnds.includes(-1)?thickness:.15);
+ const right=x+width/2-(waterfallEnds.includes(1)?thickness:.15);
+ const front=near+seatingSetback, back=far-.15, skin=.06;
+ put(g,'Island base',right-left,underside,back-front-skin,(left+right)/2,
+  underside/2,(front+skin+back)/2,MAT.cabinet,panelSource,'cabinets');
+ put(g,'Island seating face',right-left,underside,skin,(left+right)/2,
+  underside/2,front+skin/2,face,panelSource,'cabinets').userData.islandRole='seating-face';
+}
+
+export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  const out=[];
  const put=(g,name,w,h,dd,x,y,d,mat,src,finish)=>{const b=box(g,name,w,h,dd,x,y,-d,mat,finish);b.userData.src=src;out.push(b);return b;};
+ const sourced=(...args)=>{const mesh=put(...args);preserveFinish(mesh);return mesh;};
  const G0=group(levels[0],'Interior fit-out · ground'), G1=group(levels[1],'Interior fit-out · upper');
 
  // The same measured span cuts the wall and locates its closed leaf.
@@ -50,8 +68,10 @@ export function buildInterior(levels,{box,group},{FF2}){
  put(K,'Back counter',12.7,.15,2.75,20.25,2.97,20.5,MAT.counter,'fpg:back run','counters');
  put(K,'Range',2.5,.12,2.1,20.4,3.08,20.3,MAT.dark,'fpg:range (20.4,20.1)');
  put(K,'Upper cabinets',8,2.5,1.1,22.4,6.6,21.3,MAT.cabinet,'photo:011/013','cabinets');
- put(K,'Island base',9.5,2.9,3.5,19.2,1.45,14.0,MAT.cabinet,'fpg:island (19.2,14.0) + photo:011','cabinets');
- put(K,'Island counter',9.8,.15,3.8,19.2,2.97,14.0,MAT.counter,'fpg:island','counters');
+ // Fit-out appearance is a profile on the measured worktop, not a new footprint.
+ buildIsland(K,sourced,{x:19.2,d:14,width:9.8,depth:3.8,top:3.045,thickness:.15},
+  {waterfallEnds:[-1],seatingSetback:.72,face:m('#252b36'),
+   panelSource:'P10/P17/P21/P23/P26',counterSource:'FPG island + P10/P26'});
  put(K,'Island sink',2.4,.05,1.5,20.1,3.06,14.4,MAT.steel,'fpg:island sink (20.1,14.6)');
  put(K,'Counter return',2.6,2.9,9.4,27.9,1.45,14.5,MAT.cabinet,'fpg:481 line = cabinet face x26.6-29.2','cabinets');
  put(K,'Counter return top',2.75,.15,9.5,27.9,2.97,14.5,MAT.counter,'fpg:counter return','counters');
