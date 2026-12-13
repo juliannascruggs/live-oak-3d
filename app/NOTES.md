@@ -30,7 +30,8 @@ The Floor Plan Graphics 2022 DXF contains 3,088 LINE and 132 TEXT entities on la
 ## Known limits
 
 - The editor is for visual design, not permits or construction. Walk mode uses simplified wall collisions, not stair climbing or full furniture/grade collision. Switch stories using Ground only / Hide roof in Walk around. The exterior stair is a movable concept placeholder, not automatically fitted to the house or railing.
-- Product links must point directly to an HTTP(S) image that permits other websites to load it (HTTPS if hosted securely). The JSON saves image URLs, not image bytes. If a URL goes away, the editor uses a default finish; the GLB embeds textures available at export time.
+- **Product pages:** Tell Ace and Materials first read same-origin prepared records, then try the public product page directly if its host allows browser access (CORS). For a blocked page, prepare its metadata locally with `python3 pipeline/product_fetch.py 'https://example.com/product'` (or `--html saved-page.html`). The static editor reads the generated record only if `app/data/products/` is served next to it; the single-file build can only use direct browser fetches unless those records are deployed separately. If specs or a usable image are missing, the editor asks once; a direct image URL is also accepted. JSON saves image URLs, not image bytes. GLB embeds textures available when exported.
+- **Tell Ace requests:** unhandled requests stay in that browser’s queue and can be downloaded as `design-requests.json`; nothing is sent automatically.
 - Local browser saves are device- and address-specific; take a JSON backup to move the design. QA is browser automation, not an on-device iPad or Unreal Engine import test.
 
 ## Reproduce

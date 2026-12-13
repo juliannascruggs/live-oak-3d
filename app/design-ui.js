@@ -1,0 +1,147 @@
+import {parseRequest,colorValue,productDetails,webURL} from './design-request.js';
+import {roomKey,tileGuide,polygonContains} from './design-surfaces.js';
+
+export function wireDesignTools(ctx){
+ const {$,T,root,canvas,camera,rooms,levels,built,palette,productImage,newObject,add,redraw,persist,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,surfaceSources,design,visible,onMeasure}=ctx;
+ const result=text=>{$('ace-result').textContent=text;status(text);};
+ let pending=null,busy=false,guide=null,anchor=null;
+ const scopeFor=where=>{
+  if(!where)return '';
+  const floor=where.match(/^(ground|first|upper|second|floor (\d+))(?: floor)?$/);
+  if(floor){const i=floor[2]?+floor[2]-1:/upper|second/.test(where)?1:0;if(levels[i])return `floor:${i}`;}
+  const match=rooms.filter(r=>r.name.toLowerCase()===where||r.id.toLowerCase()===where);
+  return match.length===1?roomKey(match[0]):null;
+ };
+ function queueView(){
+  $('request-list').replaceChildren(...design().requests.map(r=>{const li=document.createElement('li');li.textContent=`${r.text} — ${r.reason}`;return li;}));
+  $('request-download').disabled=!design().requests.length;
+ }
+ function queue(text,reason){
+  if(design().requests.length>=200){result('The queue is full. Your request is still in the box.');return;}
+  design().requests.push({text,reason});const saved=persist();queueView();$('ace-request').value='';result(saved?'Saved for Ace on this browser. Download the queue to share it.':'Queued for this session only. Download the requests to keep them.');
+ }
+ $('request-download').onclick=()=>download(new Blob([JSON.stringify(design().requests,null,2)],{type:'application/json'}),'design-requests.json');
+ const cabinetIds=() => [...built.cabinets.keys(),...design().objects.filter(o=>['cabinet','island'].includes(o.type)).map(o=>`object/${o.id}`)];
+ function updateCabinets(ids,patch,image){
+  if(!ids.length)throw Error('No cabinet runs in this house.');
+  for(const id of ids){
+   if(id.startsWith('object/')){const o=design().objects.find(o=>`object/${o.id}`===id);Object.assign(o,patch);if(image)surfaceSources().set(id,image);else if(patch.finish)surfaceSources().delete(id);}
+   else{Object.assign(design().cabinets[id]??={},patch);if(image)surfaceSources().set(`cabinet/${id}`,image);else if(patch.finish)surfaceSources().delete(`cabinet/${id}`);}
+  }
+  redraw();persist();result(`Updated ${ids.length} cabinet run${ids.length===1?'':'s'}.`);
+ }
+ const runs=$('cabinet-run');
+ function cabinetView(){const before=runs.value,ids=cabinetIds();$('cabinet-form').hidden=!ids.length;
+  runs.replaceChildren(new Option('All cabinet runs',''),...ids.map(id=>new Option(built.cabinets.get(id)?.label||design().objects.find(o=>`object/${o.id}`===id)?.label,id)));runs.value=ids.includes(before)?before:'';}
+ $('cabinet-finish').replaceChildren(new Option('Keep current finish',''),...Object.entries(palette).filter(([k])=>k!=='custom').map(([k,p])=>new Option(p[0],k)));
+ runs.onchange=()=>{const id=runs.value,r=built.cabinets.get(id),v=id.startsWith('object/')?design().objects.find(o=>`object/${o.id}`===id):design().cabinets[id];$('cabinet-depth').value=v?.d??r?.d??'';$('cabinet-height').value=v?.h??r?.h??'';$('cabinet-color').value=v?.color??'';$('cabinet-finish').value=v?.finish?.key==='custom'?'':v?.finish?.key??'';};
+ $('cabinet-form').onsubmit=e=>{e.preventDefault();const raw=$('cabinet-color').value.trim(),color=colorValue(raw),d=+$('cabinet-depth').value,h=+$('cabinet-height').value,k=$('cabinet-finish').value;
+  if(raw&&!color){status('Enter a color such as navy or #123456.');return;}
+  const patch={...(d?{d}:{}),...(h?{h}:{}),...(color?{color}:{}),...(k?{finish:{key:k,w:palette[k][1],l:palette[k][2]}}:{})};
+  if(Object.keys(patch).length)updateCabinets(runs.value?[runs.value]:cabinetIds(),patch);
+ };
+ function replacement(command){
+  const alias={oven:['oven','range'],range:['range','oven'],refrigerator:['fridge','refrigerator'],fridge:['fridge','refrigerator']};
+  const kinds=alias[command.item]??[command.item], options=built.appliances.filter(o=>o.m.visible&&kinds.includes(o.kind));
+  const placed=design().objects.filter(o=>kinds.some(k=>new RegExp(`\\b${k}\\b`,'i').test(o.label)));
+  if(placed.length+options.length!==1)throw Error('I could not identify one existing item to replace.');
+  return {source:options[0],placed:placed[0]};
+ }
+ async function applyProduct(c,p,image){
+  if(c.kind==='object'){
+   const {source,placed}=c.replace?replacement(c):{};
+   const type=['sofa','chair','table','furniture'].includes(c.item)?'furniture':'appliance';
+   const item=placed||newObject(type,source?.level??0);
+   Object.assign(item,{type,w:p.w,d:p.d,h:p.h,label:String(p.title||c.item).slice(0,60),productUrl:c.url});
+   if(source)Object.assign(item,{x:source.x,z:source.z,turn:source.turn,baseY:source.y,replaces:source.id});
+   if(placed){redraw();persist();}else add(item);
+   result(`${c.replace?'Replaced':'Added'} ${item.label} · ${p.w} × ${p.d} × ${p.h} in.`);return;
+  }
+  const finish={key:'custom',w:p.w,l:p.l,url:p.image,productUrl:c.url};
+  if(c.kind==='cabinet'){updateCabinets(cabinetIds(),{...(c.d?{d:c.d}:{}),...(c.h?{h:c.h}:{}),...(c.color?{color:c.color}:{}),finish},image);return;}
+  installMaterial(c.surface,c.scope,finish,image);result(`Applied ${String(p.title||'product finish').slice(0,80)} · ${p.w} × ${p.l} in.`);
+ }
+ const valid=(n,max)=>typeof n==='number'&&Number.isFinite(n)&&n>=1&&n<=max;
+ function ask(c,p,text,missing,needsImage){
+  pending={c,p,text,missing,needsImage};tab('ace');$('product-missing').hidden=false;$('product-image-field').hidden=!needsImage;$('product-image').required=needsImage;$('product-image').value='';
+  $('product-question').textContent='The product page did not provide all the details. Fill in the missing information once, or save this request for Ace.';
+  $('product-dimensions').replaceChildren(...missing.map(k=>{const l=document.createElement('label'),el=document.createElement('input');l.textContent=`${{w:'Width',d:'Depth',h:'Height',l:'Length'}[k]} (in)`;Object.assign(el,{name:k,type:'number',min:1,max:c.kind==='object'?600:240,step:'any',required:true});l.append(el);return l;}));
+  $('ace-submit').disabled=true;
+ }
+ function closePending(){pending=null;$('product-missing').hidden=true;$('ace-submit').disabled=false;}
+ async function resolveProduct(c,text){
+  if(busy||pending){status('Finish the current product first.');return false;}
+  busy=true;$('ace-submit').disabled=true;result('Reading the product page…');
+  try{
+   if(c.kind==='surface'){c.scope??=scopeFor(c.where);if(c.scope===null)throw Error('I could not identify that room or floor.');}
+   if(c.kind==='object'&&c.replace)replacement(c);
+   const known=design().productDetails?.[c.url]||{};
+   let p;try{p={...await productDetails(c.url),...known};}catch{p={...known};}
+   if(c.kind!=='object')p.l??=p.d;
+   const keys=c.kind==='object'?['w','d','h']:['w','l'];
+   const missing=keys.filter(k=>!valid(p[k],c.kind==='object'?600:240));
+   let image;if(c.kind!=='object'&&webURL(p.image)){try{image=await productImage(p.image);}catch{/* ask for a usable image */}}
+   const needsImage=c.kind!=='object'&&!image;
+   if(missing.length||needsImage){ask(c,p,text,missing,needsImage);return false;}
+   await applyProduct(c,p,image);return true;
+  }catch(e){queue(text,e.message);return false;}
+  finally{busy=false;$('ace-submit').disabled=!!pending;}
+ }
+ $('product-missing').onsubmit=async e=>{e.preventDefault();if(!pending||busy)return;busy=true;e.submitter.disabled=true;
+  const {c,p,text,missing,needsImage}=pending;
+  try{
+   for(const k of missing)p[k]=+e.currentTarget.elements[k].value;
+   if(needsImage)p.image=webURL($('product-image').value.trim());
+   const img=c.kind==='object'?null:await productImage(p.image);
+   await applyProduct(c,p,img);
+   const details=Object.fromEntries(['w','l','d','h','image','title'].filter(k=>p[k]!=null).map(k=>[k,k==='title'?String(p[k]).slice(0,150):p[k]]));
+   (design().productDetails??={})[c.url]=details;persist();closePending();$('ace-request').value='';
+  }catch{closePending();queue(text,'Could not use the product details provided.');}
+  finally{busy=false;e.submitter.disabled=false;}
+ };
+ $('queue-pending').onclick=()=>{if(pending&&!busy){const {text}=pending;closePending();queue(text,'Missing product details.');}};
+ $('ace-form').onsubmit=async e=>{e.preventDefault();const input=$('ace-request'),text=input.value.trim();if(!text||pending||busy)return;
+  const c=parseRequest(text);if(!c){queue(text,'Not an edit I can apply automatically.');return;}
+  if(c.url){if(await resolveProduct(c,text))input.value='';return;}
+  try{updateCabinets(cabinetIds(),{...(c.d?{d:c.d}:{}),...(c.h?{h:c.h}:{}),...(c.color?{color:c.color}:{})});input.value='';}
+  catch(e){queue(text,e.message);}
+ };
+ function stripHiddenSources(src,clone){
+  for(let i=src.children.length-1;i>=0;i--){const original=src.children[i],copy=clone.children[i];if(built.appliances.some(a=>a.m===original&&!a.m.visible))copy.removeFromParent();else stripHiddenSources(original,copy);}
+ }
+ function clearScale(){if(guide){for(const m of guide.children){m.geometry.dispose();m.material.dispose();}guide.removeFromParent();guide=null;}anchor=null;$('scale-label').hidden=true;$('measure-scale').hidden=true;}
+ function showScale(hit,s){clearScale();clearPoints();const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+  const points=tileGuide(hit.point,s,normal);guide=new T.Group();guide.name='Tile scale check';ctx.scene.add(guide);
+  for(const [name,pointsList] of Object.entries(points)){const geometry=new T.BufferGeometry().setFromPoints(pointsList);const mat=new T.LineBasicMaterial({color:name==='tile'?0xc55220:0x254333,depthTest:false});const line=name==='marks'?new T.LineSegments(geometry,mat):new T.Line(geometry,mat);line.name=name;line.renderOrder=90;guide.add(line);}
+  anchor=points.tile[0];$('scale-label').textContent=`${s.w} × ${s.l} in tile · 2 ft ruler`;$('scale-label').hidden=false;
+  $('measure-scale').hidden=false;$('measure-scale').onclick=()=>{clearPoints();points.ruler.forEach(measureAt);};
+ }
+ function finishFor(hit){const d=hit.object.userData,face=d.finishFaces?.findLast(f=>f.start<=hit.faceIndex*3);
+  const s=face||d.designFinish||design().finishes[d.surface];return s?.w&&s?.l?s:null;}
+ canvas.addEventListener('pointerup',e=>{if(!$('scale-pick').dataset.armed)return;
+  const hit=ctx.ray(e).intersectObject(root,true).find(h=>visible(h.object)&&finishFor(h));
+  if(hit){delete $('scale-pick').dataset.armed;showScale(hit,finishFor(hit));}else status('Tap a visible finished surface.');
+ });
+ $('scale-check').onclick=()=>{
+  const g=$('surface').value,scope=$('surface-scope').value;const room=rooms.find(r=>roomKey(r)===scope);const floor=room?.level??(scope.startsWith('floor:')?+scope.slice(6):0);
+  orbitMode();setFloor(floor===0?'ground':'cut');onMeasure();
+  if(g==='floors'){
+   const candidates=[];levels[floor]?.traverse(m=>{if(m.userData.surface==='floors'&&(!room||m.userData.roomScope===scope))candidates.push(m);});
+   const patch=built.patches.children.find(m=>m.userData.roomScope===scope);if(patch)candidates.unshift(patch);
+   for(const m of candidates){m.updateWorldMatrix(true,false);const b=new T.Box3().setFromObject(m);const ctr=b.getCenter(new T.Vector3());
+    const guesses=room?[ctr,...room.poly.map(([x,z])=>new T.Vector3((x+ctr.x)/2,ctr.y,(z+ctr.z)/2))]:[ctr,...[.25,.75].flatMap(u=>[.25,.75].map(v=>new T.Vector3(T.MathUtils.lerp(b.min.x,b.max.x,u),ctr.y,T.MathUtils.lerp(b.min.z,b.max.z,v))))];
+    for(const pos of guesses){if(room&&!polygonContains(room.poly,pos.x,pos.z))continue;
+     const hit=new T.Raycaster(new T.Vector3(pos.x,b.max.y+.1,pos.z),new T.Vector3(0,-1,0)).intersectObject(m)[0];if(!hit)continue;
+     focusView([pos.x+3,b.max.y+9,pos.z+6],[pos.x,b.max.y,pos.z]);showScale(hit,finishFor(hit));return;
+    }
+   }
+  }
+  $('scale-pick').dataset.armed='true';status('Tap the finished surface to show one tile and a ruler.');
+ };
+ $('scale-pick').onclick=()=>{$('scale-pick').dataset.armed='true';status('Tap a finished surface to check its scale.');};
+ $('clear-measure').addEventListener('click',clearScale);
+ function updateScale(){if(!anchor)return;if($('measure-panel').hidden){clearScale();return;}
+  const p=anchor.clone().project(camera),label=$('scale-label');label.hidden=p.z>1||p.z< -1||Math.abs(p.x)>1||Math.abs(p.y)>1;label.style.left=`${(p.x+1)*canvas.clientWidth/2}px`;label.style.top=`${(1-p.y)*canvas.clientHeight/2}px`;
+ }
+ return {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView};
+}
