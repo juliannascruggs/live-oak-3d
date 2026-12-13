@@ -147,6 +147,8 @@ def editor_journey(browser, url):
     tell(page,f'I want this oven instead of the one I have {PRODUCT}/oven.html','Replaced')
     o=page.evaluate('designView().objects.at(-1)')
     assert [o[k] for k in ('w','d','h')]==[30,24,28]
+    dimensions=page.evaluate('''id=>{const row=qaScene.getObjectByName('Design objects').children.find(m=>m.userData.objectId===id); const body=row.getObjectByName('Body'); return ['width','depth','height'].map(k=>body.geometry.parameters[k]*12);}''',o['id'])
+    assert all(abs(actual-expected)<=.5 for actual,expected in zip(dimensions,(30,24,28))), dimensions
     assert math.hypot(o['x']-source['x'],o['z']-source['z'])<.001 and o['replaces']==source['id']
     assert not page.evaluate("qaAppliances().find(o=>o.kind==='range').visible")
     tell(page,f'floors on upper floor in {PRODUCT}/tile.html','Applied')
