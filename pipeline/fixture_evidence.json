@@ -1,0 +1,8 @@
+[
+  {"id":"living-fireplace", "floor":0, "kind":"fireplace", "boundsDxf":[176,-428,230,-424], "height":1.1, "base":1.05, "source":"FPG 7B/7C chimney jog + photo:MLS 016_img18, 018_img19; interior firebox size provisional"},
+  {"id":"living-desk", "floor":0, "kind":"desk", "boundsDxf":[123,-199,214,-171], "source":"photo:MLS 006_img9 and owner BRIEF-v4 #17; desk alcove footprint provisional"},
+  {"id":"living-skylight", "floor":0, "kind":"skylight", "boundsDxf":[142,-198,194,-173], "mount":"ceiling", "source":"photo:MLS 006_img9 and owner BRIEF-v4 #17; ceiling recess footprint provisional"},
+  {"id":"ground-shower", "floor":0, "kind":"shower", "marks":["116","117"], "nonstructuralMarks":["112","113","25F","261","263","264","265","266","267","268","269","26A","106","213"], "source":"FPG 116/117 and photo:MLS 023_img25; crossed pan, glass entry 112/113 and vanity lines 106/213 are not room partitions"},
+  {"id":"primary-builtin", "floor":1, "kind":"builtin", "marks":["B85","B86"], "nonstructuralMarks":["715","716","732","733"], "source":"FPG B85/B86 boxed feature adjoining primary suite and owner BRIEF-v4 #22"},
+  {"id":"primary-desk", "floor":1, "kind":"desk", "boundsDxf":[929,-161,983,-137], "source":"photo:MLS 030_img31 and owner BRIEF-v4 #22; desk footprint provisional"}
+]

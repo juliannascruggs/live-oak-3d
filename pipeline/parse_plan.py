@@ -121,6 +121,8 @@ def drop_markers(ls, tick=9, tol=1.0):
 
 def build_floor(f):
     ls = drop_markers([l for l in lines if floor_of(l['a'][0]) == f])
+    nonstructural = {h for row in fixture_evidence if row['floor'] == f for h in row.get('nonstructuralMarks', [])}
+    ls = [l for l in ls if l['h'] not in nonstructural]
     runs = walls_for(ls)
     # bridge gaps between collinear runs (<=72in) as openings -> single wall runs w/ gaps
     wide = [dict(r, _f=f) for r in walls_for(ls, 14.6) if r['t'] > 9.01 and r['hi'] - r['lo'] >= 36]
@@ -283,7 +285,9 @@ def mark_exterior(walls, outline):
     poly = Polygon(outline); ring = poly.exterior
     for w in walls:
         mid = Point((w['a'][0]+w['b'][0])/2, (w['a'][1]+w['b'][1])/2)
-        w['exterior'] = ring.distance(mid) < 0.6
+        # Thick exterior bands have centrelines more than 0.6 ft from
+        # the perimeter. Match the wall face rather than the centreline.
+        w['exterior'] = ring.distance(mid) <= w['t'] / 2 + 0.12
 
 def snap_extend(walls, reach=10 / 12):
     """Extend dangling wall ends (<= reach ft) to the nearest other wall so faces close. Returns LineStrings."""
@@ -486,7 +490,36 @@ def apply_room_evidence(fl, evidence):
         matches[0].update(name=row['kind'], nameSource=row['source'])
 
 
+def apply_fixture_evidence(fl, evidence):
+    """Install reviewed plan symbols and photo features in the common plan frame."""
+    shell = Polygon(fl['outline']).buffer(1 / 12)
+    ids = {f['id'] for f in fl['fixtures']}
+    for row in evidence:
+        if row['floor'] != fl['level']:
+            continue
+        marks = row.get('marks', [])
+        if marks:
+            entities = [m.doc.entitydb[h] for h in marks]
+            if any(e.dxftype() != 'LINE' or any(floor_of(p[0]) != fl['level'] for p in P(e)) for e in entities):
+                raise ValueError(f"Fixture marks don't belong to floor: {row['id']}")
+            xs, ys = zip(*(pt for e in entities for pt in P(e)))
+            x, y, X, Y = min(xs), min(ys), max(xs), max(ys)
+        else:
+            x, y, X, Y = row['boundsDxf']
+        corners = [tf(pt, fl['level']) for pt in ((x, y), (X, y), (X, Y), (x, Y))]
+        footprint = Polygon(corners)
+        if (x >= X or y >= Y or not shell.covers(footprint) or row['id'] in ids
+                or not row.get('source') or ('height' in row and row['height'] <= 0)):
+            raise ValueError(f"Invalid or conflicting fixture evidence: {row['id']}")
+        src = ('dxf:' + ','.join(marks) + ' (' + row['source'] + ')') if marks else row['source']
+        props = {k: row[k] for k in ('mount', 'height', 'base') if k in row}
+        fl['fixtures'].append(dict(id=row['id'], kind=row['kind'], poly=corners, rot=0, src=src, **props))
+        ids.add(row['id'])
+
+
 room_evidence = json.loads(Path(__file__).with_name('room_evidence.json').read_text())
+fixture_path = Path(os.environ.get('PLAN_FIXTURE_EVIDENCE', Path(__file__).with_name('fixture_evidence.json')))
+fixture_evidence = json.loads(fixture_path.read_text()) if fixture_path.exists() else []
 floors = []
 for f in (0, 1):
     walls, openings, stairs, runs, fixtures, wide = build_floor(f)
@@ -503,6 +536,7 @@ for fl in floors:
     print('gap doors', gap_doors(f, fl['walls'], fl['openings']))
     print('stub doors', stub_doors(f, fl['walls'], fl['openings']))
     fl['rooms'] = rooms_for(f, fl['walls'], fl['openings'], fl['_runs'], fl['outline'])
+    apply_fixture_evidence(fl, fixture_evidence)
     name_rooms(fl, fl['outline'])
     apply_room_evidence(fl, room_evidence)
     for o in fl['openings']: o.pop('_gap')
@@ -536,6 +570,6 @@ for fl, ax in zip(floors, axs):
 fig.savefig(out / 'parse_overlay.png', dpi=80, bbox_inches='tight')
 for fl in floors:
     k = collections.Counter(o['kind'] for o in fl['openings'])
-    print('  fixtures', dict(collections.Counter(x['kind'] for x in fl['fixtures'])), [x['src'].split('(')[1] for x in fl['fixtures']])
+    print('  fixtures', dict(collections.Counter(x['kind'] for x in fl['fixtures'])))
     print(f"floor {fl['level']}: walls={len(fl['walls'])} doors={k['door']} windows={k['window']} other_open={k['opening']} stairs={len(fl['stairs'])} rooms={len(fl['rooms'])} named={sum(r['name']!='other' for r in fl['rooms'])}")
 print('runtime %.2fs' % (time.time() - T0))

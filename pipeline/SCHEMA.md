@@ -22,7 +22,9 @@ Upper floor coordinates are already aligned onto the ground floor (same origin).
                             "projections":[{"kind":"fireplace|bay","from":0..1,"to":0..1,"depth":ft,"floor":0,"material":"..","src":".."}] } },
   "interior": [ {"photo":"..","room":"kitchen","hints":["island parallel to back counter, ~4ft away", ...]} ],
   "orientation": {"street_front":"north|...","notes":".."} }
-`from`/`to` are fractions along the side, left→right as seen from outside.
+`from`/`to` are fractions along the side, left→right as seen from outside. Alternatively, a reviewed zone can carry `wallMarks` and its corroborating `photos`; the builder applies it only to the exterior run containing those marks, not to the entire side.
+
+`fixture_evidence.json` supplies reviewed observations by floor and stable ID. `marks` names DXF lines bounding the feature; `boundsDxf` is a reviewed native-drawing rectangle when the fixture is not drawn. Use `nonstructuralMarks` only for identified enclosure or fit-out marks that must not participate in structural parsing. Cite the source and label estimated dimensions as provisional. Fixture output can carry `mount: "ceiling"`, `height` and `base` (feet above the finished floor for floor-mounted items). A ceiling-mounted skylight record represents the visible fixture, not a surveyed roof cut.
 
 ## site.json (from read_site.py)
 { "lot":[[x,y]..], "driveway":[[x,y]..], "walks":[[[x,y]..]], "neighbors":[{"poly":[[x,y]..],"height":ft,"src":".."}],
