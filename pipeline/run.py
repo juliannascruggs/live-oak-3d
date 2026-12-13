@@ -4,6 +4,7 @@ Pillow, requests and playwright installed (plus Playwright Chromium)."""
 import argparse
 from collections import Counter
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -47,13 +48,13 @@ def main():
     start = perf_counter()
     report = dict(name=args.name, stages={}, renders=[], validator=None, status='error')
 
-    def stage(name, script, *arguments, allowed=(0,), python=None):
+    def stage(name, script, *arguments, allowed=(0,), python=None, env=None):
         tick = perf_counter()
         log = out / f'{name}.log'
         row = report['stages'][name] = dict(log=str(log.relative_to(ROOT)))
         try:
             with log.open('w') as stream:
-                result = subprocess.run([python or sys.executable, '-u', str(HERE / script), *map(str, arguments)], cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
+                result = subprocess.run([python or sys.executable, '-u', str(HERE / script), *map(str, arguments)], cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT)
             row['exit_code'] = result.returncode
             if result.returncode not in allowed:
                 raise RuntimeError(f'{name}: exit {result.returncode}; see {log}')
@@ -63,7 +64,7 @@ def main():
             print(f"{name}: {row['seconds']:.3f}s (exit {row.get('exit_code', 'n/a')})", flush=True)
 
     try:
-        stage('parse_plan', 'parse_plan.py')
+        stage('parse_plan', 'parse_plan.py', env={**os.environ, 'PLAN_OUTPUT': str(out)})
         stage('read_photos', 'read_photos.py', ROOT, '--out', out, python=HERMES_PY)
         stage('read_site', 'read_site.py', '--out', out, '--parcel-id', 834380)
         report['validator'] = validation(stage('validate', 'validate.py', out, allowed=(0, 1)))

@@ -52,7 +52,10 @@ export function buildHouse(THREE, data, opts = {}) {
         const ox = nx * outSign, oy = ny * outSign;
         side = Math.abs(ox) > Math.abs(oy) ? (ox > 0 ? 'east' : 'west') : (oy > 0 ? 'north' : 'south');
       }
-      const zones = side ? zonesFor(side, fl.level) : [];
+      const allZones = side ? zonesFor(side, fl.level) : [];
+      const marks = new Set((w.src ?? '').match(/\b[0-9A-F]+\b/g) || []);
+      const registered = allZones.find(z => z.wallMarks?.length && z.wallMarks.every(h => marks.has(h)));
+      const zones = registered ? [{...registered, from: 0, to: 1}] : allZones.filter(z => !z.wallMarks);
       const bb = side ? bbox(fl.outline) : null;
       // fraction along side, left->right as seen from outside
       const frac = u => { const x = w.a[0] + ux * u, y = w.a[1] + uy * u;
@@ -115,9 +118,16 @@ export function buildHouse(THREE, data, opts = {}) {
     }
     // fixtures
     for (const f of fl.fixtures || []) {
-      const [h, c] = FIX[f.kind] || [3, '#999'], b = bbox(f.poly);
-      const m = add(g, box((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, fl.z + h / 2, b[2] - b[0], b[3] - b[1], h, (f.rot || 0) * Math.PI / 180, mat(c)), f.src, 'fixture');
-      if (m) m.userData.fixture = f.kind;
+      const [defaultHeight, c] = FIX[f.kind] || [3, '#999'];
+      const h = f.height ?? defaultHeight;
+      const base = f.mount === 'ceiling' ? zTop - h : fl.z + (f.base ?? 0);
+      const b = bbox(f.poly);
+      const geometry = f.mount || f.height !== undefined || f.base !== undefined
+        ? slab(f.poly, base, base + h, mat(c))
+        : box((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, base + h / 2,
+              b[2] - b[0], b[3] - b[1], h, (f.rot || 0) * Math.PI / 180, mat(c));
+      const mesh = add(g, geometry, f.src, 'fixture');
+      if (mesh) { mesh.userData.fixture = f.kind; mesh.userData.fixtureId = f.id; }
     }
   }
   // roof: one slab per floor outline at its ceiling, covers union; no holes

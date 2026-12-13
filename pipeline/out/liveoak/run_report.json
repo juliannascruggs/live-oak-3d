@@ -4,30 +4,30 @@
     "parse_plan": {
       "log": "pipeline/out/liveoak/parse_plan.log",
       "exit_code": 0,
-      "seconds": 6.516
+      "seconds": 2.382
     },
     "read_photos": {
       "log": "pipeline/out/liveoak/read_photos.log",
       "exit_code": 0,
-      "seconds": 0.15
+      "seconds": 0.22
     },
     "read_site": {
       "log": "pipeline/out/liveoak/read_site.log",
       "exit_code": 0,
-      "seconds": 0.967
+      "seconds": 0.226
     },
     "validate": {
       "log": "pipeline/out/liveoak/validate.log",
       "exit_code": 1,
-      "seconds": 0.18
+      "seconds": 0.298
     },
     "copy_editor_data": {
-      "seconds": 0.001
+      "seconds": 0.002
     },
     "render": {
       "log": "pipeline/out/liveoak/render.log",
       "exit_code": 0,
-      "seconds": 10.205
+      "seconds": 6.781
     }
   },
   "renders": [
@@ -38,18 +38,18 @@
   ],
   "validator": {
     "total": {
-      "PASS": 15,
-      "FAIL": 12,
+      "PASS": 24,
+      "FAIL": 3,
       "SKIP": 7
     },
     "checks": {
-      "PASS": 6,
-      "FAIL": 4,
+      "PASS": 8,
+      "FAIL": 2,
       "SKIP": 1
     },
     "acceptance_counts": {
-      "PASS": 9,
-      "FAIL": 8,
+      "PASS": 16,
+      "FAIL": 1,
       "SKIP": 6
     },
     "acceptance": [
@@ -105,13 +105,13 @@
       },
       {
         "id": 11,
-        "status": "FAIL",
-        "detail": "PASS:6 zones ok | PASS:absent | FAIL:cmu_gray on west floor 0 | PASS:1 fireplace projection(s)"
+        "status": "PASS",
+        "detail": "PASS:6 zones ok | PASS:absent | PASS:cmu_gray on west floor 0 | PASS:1 fireplace projection(s)"
       },
       {
         "id": 12,
         "status": "FAIL",
-        "detail": "FAIL:overhang 163sf notch 52sf | PASS:1 fireplace projection(s)"
+        "detail": "FAIL:overhang 171sf notch 60sf | PASS:1 fireplace projection(s)"
       },
       {
         "id": 13,
@@ -125,18 +125,18 @@
       },
       {
         "id": 15,
-        "status": "FAIL",
-        "detail": "FAIL:no bedroom on floor 0 | FAIL:no bath on floor 0 | FAIL:0 shower in bath | FAIL:0 toilet in bath | FAIL:0 vanity in bath | PASS:closet on floor 0"
+        "status": "PASS",
+        "detail": "PASS:1 room(s) have doors | PASS:1 room(s) have doors | PASS:1 shower in bath | PASS:1 toilet in bath | PASS:1 vanity in bath | PASS:closet on floor 0"
       },
       {
         "id": 16,
-        "status": "FAIL",
-        "detail": "FAIL:doorless: ['r0_3', 'r0_9'] | FAIL:doorless: ['r0_10'] | PASS:1 toilet in powder | FAIL:0 sink in powder"
+        "status": "PASS",
+        "detail": "PASS:2 room(s) have doors | PASS:1 room(s) have doors | PASS:1 toilet in powder | PASS:1 sink in powder"
       },
       {
         "id": 17,
-        "status": "FAIL",
-        "detail": "FAIL:0 fireplace | FAIL:0 desk | FAIL:0 skylight"
+        "status": "PASS",
+        "detail": "PASS:1 fireplace | PASS:1 desk | PASS:1 skylight"
       },
       {
         "id": 18,
@@ -146,7 +146,7 @@
       {
         "id": 19,
         "status": "PASS",
-        "detail": "PASS:1 room(s) have doors | PASS:4 room(s) have doors"
+        "detail": "PASS:2 room(s) have doors | PASS:3 room(s) have doors"
       },
       {
         "id": 20,
@@ -155,21 +155,21 @@
       },
       {
         "id": 21,
-        "status": "FAIL",
-        "detail": "FAIL:laundry on floor 1 | FAIL:no laundry on floor 1"
+        "status": "PASS",
+        "detail": "PASS:laundry on floor 1 | PASS:1 room(s) have doors"
       },
       {
         "id": 22,
-        "status": "FAIL",
-        "detail": "FAIL:0 builtin in bedroom | FAIL:0 desk in bedroom"
+        "status": "PASS",
+        "detail": "PASS:1 builtin in bedroom | PASS:1 desk in bedroom"
       },
       {
         "id": 23,
-        "status": "FAIL",
-        "detail": "PASS:1 tub in bath | PASS:2 shower in bath | FAIL:0 toilet in bath | PASS:1 vanity in bath"
+        "status": "PASS",
+        "detail": "PASS:2 tub in bath | PASS:1 shower in bath | PASS:1 toilet in bath | PASS:1 vanity in bath"
       }
     ]
   },
   "status": "validation_failed",
-  "total_seconds": 18.02
+  "total_seconds": 9.91
 }
