@@ -17,23 +17,24 @@ const MAT={
 // The worktop owns the plan footprint; optional finishes are inset or attached within it.
 function buildIsland(g,put,{x,d,width,depth,top,thickness},{waterfallEnds,seatingSetback,face,panelSource,counterSource}){
  const underside=top-thickness, near=d-depth/2, far=d+depth/2;
- put(g,'Island counter',width,thickness,depth,x,top-thickness/2,d,MAT.counter,counterSource,'counters');
+ const island=(role,...args)=>{const mesh=put(g,...args);mesh.userData.cabinet={id:'island',label:'Kitchen island',role};return mesh;};
+ island('top','Island counter',width,thickness,depth,x,top-thickness/2,d,MAT.counter,counterSource,'counters');
  for(const side of waterfallEnds){
-  put(g,'Island waterfall end',thickness,underside,depth,x+side*(width-thickness)/2,
+  island('panel','Island waterfall end',thickness,underside,depth,x+side*(width-thickness)/2,
    underside/2,d,MAT.counter,counterSource,'counters').userData.islandRole='waterfall';
  }
  const left=x-width/2+(waterfallEnds.includes(-1)?thickness:.15);
  const right=x+width/2-(waterfallEnds.includes(1)?thickness:.15);
  const front=near+seatingSetback, back=far-.15, skin=.06;
- put(g,'Island base',right-left,underside,back-front-skin,(left+right)/2,
+ island('body','Island base',right-left,underside,back-front-skin,(left+right)/2,
   underside/2,(front+skin+back)/2,MAT.cabinet,panelSource,'cabinets');
- put(g,'Island seating face',right-left,underside,skin,(left+right)/2,
+ island('panel','Island seating face',right-left,underside,skin,(left+right)/2,
   underside/2,front+skin/2,face,panelSource,'cabinets').userData.islandRole='seating-face';
 }
 
 export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  const out=[];
- const put=(g,name,w,h,dd,x,y,d,mat,src,finish)=>{const b=box(g,name,w,h,dd,x,y,-d,mat,finish);b.userData.src=src;out.push(b);return b;};
+ const put=(g,name,w,h,dd,x,y,d,mat,src,finish)=>{const b=box(g,name,w,h,dd,x,y,-d,mat,finish);b.userData.src=src;if(finish==='cabinets')b.userData.cabinet={id:`${g.name}/${name}`,label:`${g.name} · ${name}`,axis:dd>w?'x':'z'};out.push(b);return b;};
  const sourced=(...args)=>{const mesh=put(...args);preserveFinish(mesh);return mesh;};
  const G0=group(levels[0],'Interior fit-out · ground'), G1=group(levels[1],'Interior fit-out · upper');
 
@@ -63,10 +64,10 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  // Kitchen: FPG back run (fridge "R", range), island with sink; photo 011 confirms island parallel to the back run.
  const K=group(G0,'Kitchen');
  put(K,'Tall pantry cabinet',2.3,8,2.6,9.65,4,20.5,MAT.cabinet,'fpg:40C/41B box x8.5-10.8','cabinets');
- put(K,'Refrigerator',3.0,6.9,2.6,12.3,3.45,20.5,MAT.steel,'fpg:R symbol (12.2,20.4)');
+ put(K,'Refrigerator',3.0,6.9,2.6,12.3,3.45,20.5,MAT.steel,'fpg:R symbol (12.2,20.4)').userData.appliance={id:'fridge',kind:'fridge'};
  put(K,'Back base cabinets',12.7,2.9,2.6,20.25,1.45,20.5,MAT.cabinet,'fpg:back run x13.9-26.6','cabinets');
- put(K,'Back counter',12.7,.15,2.75,20.25,2.97,20.5,MAT.counter,'fpg:back run','counters');
- put(K,'Range',2.5,.12,2.1,20.4,3.08,20.3,MAT.dark,'fpg:range (20.4,20.1)');
+ put(K,'Back counter',12.7,.15,2.75,20.25,2.97,20.5,MAT.counter,'fpg:back run','counters').userData.cabinet={id:'Kitchen/Back base cabinets',role:'top'};
+ put(K,'Range',2.5,.12,2.1,20.4,3.08,20.3,MAT.dark,'fpg:range (20.4,20.1)').userData.appliance={id:'range',kind:'range',floorBase:true};
  put(K,'Upper cabinets',8,2.5,1.1,22.4,6.6,21.3,MAT.cabinet,'photo:011/013','cabinets');
  // Fit-out appearance is a profile on the measured worktop, not a new footprint.
  buildIsland(K,sourced,{x:19.2,d:14,width:9.8,depth:3.8,top:3.045,thickness:.15},
@@ -74,10 +75,10 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
    panelSource:'P10/P17/P21/P23/P26',counterSource:'FPG island + P10/P26'});
  put(K,'Island sink',2.4,.05,1.5,20.1,3.06,14.4,MAT.steel,'fpg:island sink (20.1,14.6)');
  put(K,'Counter return',2.6,2.9,9.4,27.9,1.45,14.5,MAT.cabinet,'fpg:481 line = cabinet face x26.6-29.2','cabinets');
- put(K,'Counter return top',2.75,.15,9.5,27.9,2.97,14.5,MAT.counter,'fpg:counter return','counters');
+ put(K,'Counter return top',2.75,.15,9.5,27.9,2.97,14.5,MAT.counter,'fpg:counter return','counters').userData.cabinet={id:'Kitchen/Counter return',axis:'x',role:'top'};
  // Desk alcove + skylight: photos 006/018 show a built-in desk right of the slider, opposite the fireplace, under a skylight.
  const D=group(G0,'Desk alcove');
- put(D,'Built-in desk top',7.6,.18,2.4,4.6,2.45,20.9,MAT.oak,'photo:006/018 + owner:BRIEF-v4#17','counters');
+ put(D,'Built-in desk top',7.6,.18,2.4,4.6,2.45,20.9,MAT.oak,'photo:006/018 + owner:BRIEF-v4#17','counters').userData.cabinet={id:'Desk alcove/Desk drawer pedestal',axis:'x',role:'linkedTop'};
  put(D,'Desk drawer pedestal',1.6,2.3,2.2,1.5,1.15,20.9,MAT.cabinet,'photo:006','cabinets');
  put(D,'Skylight well',4.5,.6,2.4,4.6,9.75,20.8,MAT.plaster,'photo:006 + owner:BRIEF-v4#17');
  put(D,'Skylight glazing',4.2,.06,2.1,4.6,9.48,20.8,MAT.sky,'photo:006 + owner:BRIEF-v4#17');

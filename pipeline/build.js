@@ -39,7 +39,7 @@ export function buildHouse(THREE, data, opts = {}) {
     // floor slabs per room (ground) or outline when no rooms
     const rooms = fl.rooms && fl.rooms.length ? fl.rooms : [{ poly: fl.outline, src: fl.src || 'outline' , id: 'outline'}];
     for (const r of rooms) {
-      const m = add(g, slab(r.poly, fl.z - 0.4, fl.z, mat(PALETTE.floor)), r.src, 'floor'); if (m) m.userData.room = r.name || r.id;
+      const m = add(g, slab(r.poly, fl.z - 0.4, fl.z, mat(PALETTE.floor)), r.src, 'floor'); if (m) {m.userData.room = r.name || r.id; m.userData.roomId=r.id; m.userData.stair=/^stairs?$/i.test(r.name||'');}
     }
     // walls
     for (const w of fl.walls) {
@@ -78,7 +78,7 @@ export function buildHouse(THREE, data, opts = {}) {
           const m6 = [inner, inner, outSign > 0 ? outer : inner, outSign > 0 ? inner : outer, inner, inner];
           const cx = w.a[0] + ux * um, cy = w.a[1] + uy * um;
           const mesh = add(g, box(cx, cy, (z0 + z1) / 2, b - a, w.t, z1 - z0, ang, m6), w.src, 'wall');
-          if (mesh) { mesh.userData.wall = w.id; mesh.userData.part = tag; if (zn) mesh.userData.zone = zn.src; }
+          if (mesh) { mesh.userData.wall = w.id; mesh.userData.outerFace=outSign>0?2:3; mesh.userData.part = tag; if (zn) mesh.userData.zone = zn.src; }
         }
       };
       const ops = (fl.openings || []).filter(o => o.wall === w.id).sort((a, b) => a.at - b.at);
@@ -127,7 +127,11 @@ export function buildHouse(THREE, data, opts = {}) {
         : box((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, base + h / 2,
               b[2] - b[0], b[3] - b[1], h, (f.rot || 0) * Math.PI / 180, mat(c));
       const mesh = add(g, geometry, f.src, 'fixture');
-      if (mesh) { mesh.userData.fixture = f.kind; mesh.userData.fixtureId = f.id; }
+      if (mesh) {
+        const d=mesh.userData;d.fixture=f.kind;d.fixtureId=f.id;
+        if (['range','oven','fridge','washer','dryer','tub','toilet','shower','sofa','chair','table','furniture','appliance','fixture'].includes(f.kind)) d.appliance={id:f.id,kind:f.kind};
+        if (['cabinet','builtin','vanity','island','counter'].includes(f.kind)) d.cabinet={id:f.cabinetId||f.id,label:f.label||`${f.kind} ${f.id}`,axis: b[3]-b[1]>b[2]-b[0]?'x':'y',role:f.cabinetRole||'body',vertical:'z',integratedTop:['vanity','island','counter'].includes(f.kind)};
+      }
     }
   }
   // roof: one slab per floor outline at its ceiling, covers union; no holes
@@ -153,6 +157,11 @@ export function buildHouse(THREE, data, opts = {}) {
     if (site.lot) add(sg, slab(site.lot, -2.2, -2.0, mat(gc)), site.lot_src || 'site:lot', 'lot');
     if (site.driveway) add(sg, slab(site.driveway, -2.0, -1.9, mat(PALETTE.driveway)), site.driveway_src || 'site:driveway', 'driveway');
     (site.walks || []).forEach((w, i) => add(sg, slab(w, -2.0, -1.92, mat(PALETTE.driveway)), 'site:walk' + i, 'walk'));
+    for (const road of site.streets || []) {
+      if (road.poly?.length < 3 || !road.src) continue;
+      const m = add(sg, slab(road.poly, -2.16, -2.03, mat('#535756')), road.src, 'street');
+      if(m) m.name = road.name || 'Street';
+    }
     for (const n of site.neighbors || []) add(sg, slab(n.poly, -2, n.height - 2, mat(PALETTE.neighbor)), n.src, 'neighbor');
     for (const t of site.trees || []) {
       const tr = new THREE.Mesh(new THREE.CylinderGeometry(.35, .5, t.h * .45, 8), mat(PALETTE.trunk)); tr.rotation.x = Math.PI / 2; tr.position.set(t.at[0], t.at[1], -2 + t.h * .225); add(sg, tr, t.src, 'tree');
