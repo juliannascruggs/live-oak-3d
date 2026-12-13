@@ -36,6 +36,7 @@ The Floor Plan Graphics 2022 DXF contains 3,088 LINE and 132 TEXT entities on la
 
 ## Reproduce
 
+- Run design-tool acceptance: `uv run --with playwright python app/qa/design_tool.py`. Install Playwright Chromium first, or point `QA_CHROMIUM` at a compatible executable. Catalog pages and images are offline fixtures. For offline Three.js too, point `QA_THREE` at a local `three@0.169.0` package (defaults to `build/node_modules/three`). The test writes desktop and iPad screenshots in `build/quick/`.
 - Run desktop QA: `uv run --with playwright python app/qa/check.py`. The script serves the static files on loopback and creates six screenshots and a GLB in `app/qa/`.
 - Regenerate the DXF extraction (not needed to run the website): `uv run --with ezdxf python app/derive_plan.py`.
 
