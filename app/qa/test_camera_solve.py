@@ -45,6 +45,18 @@ class CameraTest(unittest.TestCase):
         np.testing.assert_allclose(solved.eye, [6, 4, -36], atol=.005)
         self.assertLess(solved.rms_px, .01)
 
+    def test_projective_fit_minimizes_pixel_error(self):
+        from camera_solve import solve_projective
+        rng = np.random.default_rng(782)
+        world = rng.uniform([0, 0, 0], [40, 20, 15], (24, 3))
+        cam = world + [-16, -10, 46]
+        image = cam[:, :2] / cam[:, 2:] @ [[1200, 0], [24, 1100]] + [980, 520]
+        image += rng.normal(0, 1, image.shape)
+        solved = solve_projective(world, image, (1600, 1067))
+        # At a geometric least-squares minimum translating the principal
+        # point cannot reduce residuals in either image axis.
+        np.testing.assert_allclose((solved.project(world)[0] - image).mean(0), 0, atol=1e-5)
+
     def test_coplanar_control_cannot_solve_unknown_focal(self):
         from camera_solve import solve_camera
 

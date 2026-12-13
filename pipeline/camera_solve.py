@@ -147,6 +147,27 @@ def solve_projective(world, image, size, threshold_px=5):
         ids = np.flatnonzero(error <= threshold_px)
         if len(ids) < max(8, np.ceil(.75*n)) or not _spatial(world[ids]):
             continue
+        # DLT minimizes an algebraic error. Refine the consensus in actual
+        # image pixels, without letting held-out points enter the fit.
+        k = camera.matrix
+        seed = np.r_[camera.rotation, camera.translation, k[0,0], k[1,1], k[0,1], k[:2,2]]
+
+        def calibrated(p):
+            fx, fy, skew, cx, cy = p[6:]
+            return Camera(np.array([[fx, skew, cx], [0, fy, cy], [0, 0, 1.]]), p[:3], p[3:6], (), 0.)
+
+        refined = least_squares(lambda p: (calibrated(p).project(world[ids])[0]-image[ids]).ravel(),
+                                seed, x_scale='jac', max_nfev=120)
+        if refined.success:
+            candidate = calibrated(refined.x)
+            pixels, depths = candidate.project(world)
+            delta = np.linalg.norm(pixels-image, axis=1)
+            valid = np.flatnonzero(delta <= threshold_px)
+            focal = np.diag(candidate.matrix)[:2]
+            if (min(depths) > 0 and min(focal) > .25*w and max(focal) < 6*w
+                    and len(valid) >= len(ids) and _spatial(world[valid])
+                    and (len(valid) > len(ids) or np.linalg.norm(delta[valid]) <= np.linalg.norm(error[ids]))):
+                camera, error, ids = candidate, delta, valid
         camera.inliers = tuple(map(int,ids))
         camera.rms_px = float(np.sqrt(np.mean(error[ids]**2)))
         score = (-len(ids),camera.rms_px)
