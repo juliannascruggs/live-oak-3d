@@ -474,6 +474,19 @@ def derive_outline(walls, wide=(), close=0.5):
     poly = Polygon(big.exterior).simplify(0.15)
     return [[round(x, 3), round(y, 3)] for x, y in poly.exterior.coords][:-1]
 
+def apply_room_evidence(fl, evidence):
+    """Transfer reviewed room use onto an existing as-built polygon, never create a cell."""
+    for row in evidence:
+        if row['floor'] != fl['level']:
+            continue
+        anchor = Point(tf(row['anchorDxf'], fl['level']))
+        matches = [r for r in fl['rooms'] if Polygon(r['poly']).contains(anchor)]
+        if len(matches) != 1 or matches[0].get('nameSource') or matches[0].get('label'):
+            raise ValueError(f'Room evidence is ambiguous or conflicts with measured labels: {row}')
+        matches[0].update(name=row['kind'], nameSource=row['source'])
+
+
+room_evidence = json.loads(Path(__file__).with_name('room_evidence.json').read_text())
 floors = []
 for f in (0, 1):
     walls, openings, stairs, runs, fixtures, wide = build_floor(f)
@@ -491,10 +504,11 @@ for fl in floors:
     print('stub doors', stub_doors(f, fl['walls'], fl['openings']))
     fl['rooms'] = rooms_for(f, fl['walls'], fl['openings'], fl['_runs'], fl['outline'])
     name_rooms(fl, fl['outline'])
+    apply_room_evidence(fl, room_evidence)
     for o in fl['openings']: o.pop('_gap')
     fl.pop('_runs')
 house = dict(source=Path(src).name, units_per_ft=12, floors=floors, carport=None)
-out = root / 'pipeline/out/liveoak'; out.mkdir(parents=True, exist_ok=True)
+out = Path(os.environ.get('PLAN_OUTPUT', root / 'pipeline/out/liveoak')); out.mkdir(parents=True, exist_ok=True)
 (out / 'house.json').write_text(json.dumps(house, indent=1))
 
 # overlay

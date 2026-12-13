@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Screenshot app/index.html?gen=1: roof-hidden top views per floor and two exteriors."""
-import functools, json, sys, threading
+import functools, json, os, sys, threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -20,7 +20,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch()
+            b = p.chromium.launch(executable_path=os.getenv('QA_CHROMIUM'),
+                                  args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
             page = b.new_page(viewport={'width': 1440, 'height': 960})
             errors = []
             page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
