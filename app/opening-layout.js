@@ -38,6 +38,11 @@ export function entryRun({door,runEnd,threshold,arrival,landingWidth=8,tread=1.0
 }
 
 export function railStations(profile) {
+ if(Array.isArray(profile)){
+  if(profile[0]!==0||profile.at(-1)!==1||profile.some((v,i)=>!Number.isFinite(v)||(i>0&&v<=profile[i-1])))
+   throw Error('Invalid rail stations');
+  return profile;
+ }
  return profile==='three-stack'?[0,1/3,2/3,1]:profile==='offset'?[0,.62,1]:profile==='horizontal'?[0,.48,1]:[0,1];
 }
 

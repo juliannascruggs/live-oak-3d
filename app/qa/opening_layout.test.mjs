@@ -21,6 +21,10 @@ test('entry run keeps its landing low and puts risers toward the approach',()=>{
  assert.ok(p.steps.every((s,i)=>s.top<(i?p.steps[i-1].top:p.walk.endTop)));
  assert.ok(p.steps.every((s,i)=>s.start===(i?p.steps[i-1].end:p.walk.end)));
 });
+test('a reviewed unequal sash overrides the facade default without altering the aperture',()=>{
+ assert.deepEqual(layout.railStations([0,.17,.43,1]),[0,.17,.43,1]);
+ assert.throws(()=>layout.railStations([0,.5,.25,1]), /rail stations/);
+});
 test('three stacked sections use two interior rails and two perimeter rails',()=>{
  assert.deepEqual(layout.railStations('three-stack'),[0,1/3,2/3,1]);
 });

@@ -563,6 +563,8 @@ function buildCarport(root){
 const openingStyles={
  // No 'street-left' window: the FPG floor plan shows no opening on the street wall between the fireplace and the entry (R42).
  'street-right':{rails:'three-stack'},
+ // P02 shows the two dividers toward the sill; other views confirm three lights.
+ 'upper-left':{rails:[0,.17,.43,1]},
  'upper-middle':{facade:'Bouldin'},
  'patio-door':{facade:'Live Oak end',kind:'slider',continuous:true},
 };
