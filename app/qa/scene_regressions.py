@@ -71,7 +71,18 @@ def check(page, exercise=False):
           });
           return {pass:hits.every(name=>name==='white stucco'),hits};
         };
-        const results={glazing:glazing(),heights:height(), overlap:overlap(), approach:route(),islandFinish,fireplace:fireplace()};
+        const cornerYucca=()=>{
+          root.updateMatrixWorld(true);
+          const plant=root.getObjectByName('Mailbox-corner yucca');
+          const fence=root.getObjectByName('Masonry mailbox return');
+          if(!plant||!fence)return {pass:false,reason:'missing corner-plant or masonry anchor'};
+          const b=new T.Box3().setFromObject(plant,true), f=new T.Box3().setFromObject(fence,true);
+          const h=f.max.y-f.min.y, height=(b.max.y-b.min.y)/h, width=(b.max.x-b.min.x)/h;
+          const offset=plant.position.x-f.max.x;
+          return {pass:height>=1.9&&height<=2.6&&width>=1.8&&width<=2.8&&offset>=0&&offset<=h&&
+            plant.position.z>f.max.z&&/P01/.test(plant.userData.src??'')&&/P29/.test(plant.userData.src??''),height,width,offset};
+        };
+        const results={glazing:glazing(),heights:height(), overlap:overlap(), approach:route(),islandFinish,fireplace:fireplace(),cornerYucca:cornerYucca()};
         if(exercise){
          const upper=floors[1].group, sash=upper.getObjectByName('Glazing');
          sash.position.y+=.5;
@@ -111,7 +122,12 @@ def check(page, exercise=False):
          assignSurfaceOwnership?.(layered);
          const layeredHits=new T.Raycaster(new T.Vector3(.17,.23,4),new T.Vector3(0,0,-1)).intersectObject(layered,true);
          const opaqueOwns=layeredHits.length===1&&layeredHits[0].object===solid;
-         results.exercise={pass:opaqueOwns&&owned&&!opaque.pass&&shifted.errors.some(s=>s.startsWith('Permit height mismatch'))&&
+         const plant=root.getObjectByName('Mailbox-corner yucca');
+         const originalScale=plant?.scale.clone();
+         if(plant)plant.scale.multiplyScalar(.5);
+         const undersizedPlant=cornerYucca();
+         if(plant&&originalScale)plant.scale.copy(originalScale);
+         results.exercise={pass:opaqueOwns&&owned&&!opaque.pass&&!undersizedPlant.pass&&shifted.errors.some(s=>s.startsWith('Permit height mismatch'))&&
             separated.errors.includes('Gap or overlap between segments')&&duplicate.conflicts===1&&touching.pass,
             shifted:shifted.errors, separated:separated.errors,duplicate:duplicate.conflicts,touching:touching.conflicts,surfaceOwnership:owned,opaqueOwns};
         }

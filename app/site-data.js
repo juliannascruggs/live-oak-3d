@@ -8,6 +8,8 @@ export const siteLayout={
   edgeOffset:.025,width:2.4,landingWidth:8,tread:1.05,minRisers:2,maxRisers:3,maxRise:.5,lip:.15,
   photoIds:['site_img6','site_img4','002_img6'],datum:'2013 permit: carport FF and ground FF',
   note:'Layout from photos; width and tread depth are preview estimates, not surveyed.'},
+ mailboxYucca:{name:'Mailbox-corner yucca',src:'P01/P29 (independent); P02',x:-21.7,z:7.7,height:12,
+  crowns:[[-2.4,7.3,.2,1],[.4,9.2,0,1],[2.8,6.4,.3,.8]]},
  neighbor:{x:5,z:-46.5,w:48,d:24,h:22},
  neighborTrees:[[-12,-41,33,17,965],[36,-43,34,18,1385],[101,-21,42,15,853],[119,-39,30,17,397]],
  // The photos constrain the span and the location of the visible guy anchor;

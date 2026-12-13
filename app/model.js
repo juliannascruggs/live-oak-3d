@@ -338,18 +338,21 @@ function canopyTree(site,name,x,z,height,spread,seed,dormant=false){
   }
  }
 }
-function yucca(parent,x,z,h,seed){
- const p=group(parent,'Spiky yucca');p.position.set(x,terrainY(x),z);
- const r=rng(seed), trunk=h*.62;
- if(h>3)rod(p,'Yucca trunk',[0,0,0],[.13,trunk,.15],h*.045,h*.034,bark,8);
+function yucca(parent,x,z,h,seed,profile={}){
+ const p=group(parent,profile.name??'Spiky yucca');p.position.set(x,terrainY(x),z);
+ if(profile.src)p.userData.src=profile.src;
+ const crowns=profile.crowns??[[.13,h*.62,.15,1]];
+ crowns.forEach(([ox,trunk,oz,mult],index)=>{
+ const r=rng(seed+index*137);
+ if(h>3)rod(p,'Yucca trunk',[0,0,0],[ox,trunk,oz],h*.045*mult,h*.034*mult,bark,8);
  const mats=['#36422b','#475334','#60623c','#7d7c4d'].map(c=>fixed(c,{side:T.DoubleSide}));
  for(let ring=0;ring<4;ring++){
   const verts=[],indices=[];
   for(let j=0;j<22;j++){
-   const a=j*2.39996+ring*.55, length=h*(.22+r()*.24),fall=(ring-1.45)*.48+(r()-.5)*.26;
+   const a=j*2.39996+ring*.55, length=h*mult*(.22+r()*.24),fall=(ring-1.45)*.48+(r()-.5)*.26;
    const spread=Math.sqrt(1-Math.min(.95,fall*fall));
    const dx=Math.cos(a),dz=Math.sin(a),w=h*(.012+r()*.009),start=verts.length/3;
-   const cx=.13+dx*.08,cz=.15+dz*.08,cy=trunk-ring*h*.013;
+   const cx=ox+dx*.08,cz=oz+dz*.08,cy=trunk-ring*h*.013;
    verts.push(cx,cy,cz,cx+dx*length*.55*spread-dz*w,cy+length*(.12-fall*.42),cz+dz*length*.55*spread+dx*w,
     cx+dx*length*.57*spread,cy+length*(.15-fall*.42),cz+dz*length*.57*spread,
     cx+dx*length*.55*spread+dz*w,cy+length*(.12-fall*.42),cz+dz*length*.55*spread-dx*w,
@@ -359,6 +362,7 @@ function yucca(parent,x,z,h,seed){
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(indices);geo.computeVertexNormals();
   const m=new T.Mesh(geo,mats[ring]);m.castShadow=true;m.receiveShadow=true;p.add(m);
  }
+ });
 }
 function fencePosts(p,a,b,h){
  const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/6);
@@ -437,7 +441,11 @@ function buildSite(root){
   wire(lights,'Sagging light cord',[[a,GRADE+6,6.08],[(a+b)/2,GRADE+5.45,6.08],[b,GRADE+6,6.08]],.014,black);
   for(let j=1;j<=5;j++){const t=j/6;box(lights,'String bulb',.095,.16,.095,a+6*t,GRADE+5.91-.55*Math.sin(Math.PI*t),6.08,bulb);}
  }
- for(const [i,[x,z,h]] of [[-12,9.4,8.3],[-5.8,9.8,7.1],[5.5,8,4.4],[19.3,8.2,2.6],[49,4,2.1],[54,6.5,1.5],[-20,-21,7.5],[-17,-22,5.8],[-11,3.9,6.5],[8,-22.9,3.4],[23,-24,2.8],[42,-24,2.8]].entries())yucca(patio,x,z,h,731+i*45);
+ // P01/P29 independently show a broad multi-crown plant above the mailbox fence.
+ // Anchor to the masonry return; the photo-derived crown dimensions are approximate.
+ const mailbox=layout.mailboxYucca;
+ yucca(patio,mailbox.x,mailbox.z,mailbox.height,731,mailbox);
+ for(const [i,[x,z,h]] of [[-5.8,9.8,7.1],[5.5,8,4.4],[19.3,8.2,2.6],[49,4,2.1],[54,6.5,1.5],[-20,-21,7.5],[-17,-22,5.8],[-11,3.9,6.5],[8,-22.9,3.4],[23,-24,2.8],[42,-24,2.8]].entries())yucca(patio,x,z,h,731+(i+1)*45);
  buildNeighbors(site);
  canopyTree(site,'Bouldin foreground deciduous tree',52,8.6,31,16,578,true);
  for(const [x,z,h,s,seed] of layout.neighborTrees)canopyTree(site,'Neighbor tree',x,z,h,s,seed);
