@@ -70,6 +70,7 @@
   },
   "P42": {"sha256":"99dbcfbeeb45ca3ebd060d018c18c842e7a04d4b4b4546f111a9ce429fc80715","resized_from":"P04"},
   "P12": {"sha256":"80308597c2031d925872187d112d3103125e60c6ff727759a75f8ad57bcf91dc","resized_from":"P01"},
+  "P16": {"sha256":"f5e9a4ee6e9b0931c6c6bade1c2a83bb0bcca776afeb822ed287986a5fa3386e","resized_from":"P02"},
   "P06": {"sha256":"e62080911651491d0d489ce359d62ee27246b5f2655771d47645e272f2d6e440","not_applicable":"Outward patio view; no house facade or jamb is in view."},
   "P32": {"sha256":"c71b759fdf00fb53a6431b5599e81242a11a3f917f0e0c64bee5a56bb547bf37","not_applicable":"Courtyard fence and seating view; no house facade or jamb is in view."}
 }

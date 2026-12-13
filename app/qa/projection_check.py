@@ -31,16 +31,24 @@ SCENE = '''() => {
 }'''
 
 
-def audit(scene, output=None):
+def audit(scene, output=None, registration_report=None):
     import numpy as np
     from PIL import Image, ImageDraw
     sys.path.insert(0, str(ROOT/'pipeline'))
     from camera_solve import solve_camera, solve_projective, compare_jambs
+    from measure_landmarks import measure
+    from floor_registration import summarize
+    from registration_audit import audit_registration
+    import cv2
+
+    seeds = json.loads(DATA.with_name('liveoak-landmarks.json').read_text())
+    registration = {}
     from photo_facts import load_plan
 
     data = json.loads(DATA.read_text())
     photos = json.loads((ROOT/'pipeline/photo_index.json').read_text())
-    floors = load_plan(ROOT/'app/plan-data.js')['floors']
+    plan_data = load_plan(ROOT/'app/plan-data.js')
+    floors = plan_data['floors']
     plan = {}
     for floor, layer in enumerate(floors):
         for wall, openings in layer['openings'].items():
@@ -75,7 +83,31 @@ def audit(scene, output=None):
         with Image.open(path) as im:
             image = im.convert('RGB')
         draw = ImageDraw.Draw(image)
-        controls = spec['controls']
+        if key not in seeds:
+            report[key] = {'status':'UNVERIFIED','reason':'no native-image landmark measurement spec'}
+            continue
+        angles = seeds[key]['angles']
+        gray = cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2GRAY)
+        controls = []
+        misses = []
+        for i, (c, directions) in enumerate(zip(spec['controls'],angles,strict=True)):
+            try:
+                measured = measure(gray,c['pixel'],directions,12)
+            except ValueError as exc:
+                misses.append({'id':c['id'],'seed':c['pixel'],'reason':str(exc),'holdout':c.get('holdout',False)})
+                continue
+            controls.append({**c, **measured, 'index':i, 'seed':c['pixel']})
+            for segment in measured['segments']:
+                draw.line([tuple(p) for p in segment],fill='#16ffff',width=2)
+            x,y = measured['pixel']
+            draw.ellipse((x-3,y-3,x+3,y+3),outline='yellow',width=2)
+        registration[key] = audit_registration(key,controls,seeds[key]['ground'],image.size,
+                                               spec.get('edited_export',False),
+                                               missing_holdout=any(c['holdout'] for c in misses))
+        evidence = {'sha256':spec['sha256'], 'landmarks':controls,'missing_landmarks':misses,
+                    'ground_registration':registration[key]}
+        if output:
+            image.save(output/f'{key}-landmarks.jpg',quality=95)
         fitting = [i for i,c in enumerate(controls) if not c.get('holdout')]
         rows = [(controls[i]['world'],controls[i]['pixel']) for i in fitting]
         mode = 'projective' if spec.get('edited_export') else 'pinhole'
@@ -91,14 +123,15 @@ def audit(scene, output=None):
                 diagnostic = True
                 mode = 'pinhole diagnostic only (edited export did not calibrate)'
         except ValueError as exc:
-            report[key] = {'status':'UNVERIFIED','reason':str(exc)}
+            report[key] = {**evidence, 'status':'UNVERIFIED','reason':str(exc)}
             continue
-        fit, _ = camera.project([c['world'] for c in controls])
+        fit, depths = camera.project([c['world'] for c in controls])
         residuals = np.linalg.norm(fit-np.array([c['pixel'] for c in controls]),axis=1)
         inliers = {fitting[i] for i in camera.inliers}
         holdouts = [i for i,c in enumerate(controls) if c.get('holdout')]
-        validated = bool(holdouts) and max(residuals[holdouts]) <= 5 and not diagnostic
-        entry = report[key] = {'status':'UNVERIFIED','camera_model':mode,'rms_px':camera.rms_px, 'eye_ft':camera.eye.tolist(),
+        validated = (bool(holdouts) and max(residuals[holdouts]) <= 5 and min(depths)>0
+                     and not diagnostic and not any(c['holdout'] for c in misses))
+        entry = report[key] = {**evidence,'status':'UNVERIFIED','camera_model':mode,'rms_px':camera.rms_px, 'eye_ft':camera.eye.tolist(),
             'rotation':camera.rotation.tolist(), 'translation_ft':camera.translation.tolist(), 'intrinsics':camera.matrix.tolist(),
             'validated':bool(validated), 'size_px':list(image.size), 'controls':[
                 {'id':c['id'],'role':'holdout' if i in holdouts else 'inlier' if i in inliers else 'rejected',
@@ -147,6 +180,13 @@ def audit(scene, output=None):
                     if opening['status']=='PASS'}
         if expected and expected <= verified and report[parent]['status']=='PASS':
             row['status'] = 'PASS'
+    if registration_report is not None:
+        # Permit evidence is not a guessed XY pair: currently only the east
+        # enclosed edge provides a confirmed single-axis check (see elevation_checks).
+        registration_report.update(summary=summarize(registration.values(),None), views=registration,
+            current_plan_shift_in=plan_data['registration']['applied']['shiftIn'],
+            permit_reference={'east_enclosed_edge':{'dx_in':0,'source':'p12 east; p10/p11 FPG faces 18/664'},
+                              'full_translation':None})
     return report
 
 
@@ -160,10 +200,14 @@ def main():
         page = browser.new_page()
         page.goto(f'http://127.0.0.1:{server.server_port}/index.html?qa')
         page.locator('[data-ready=true]').wait_for()
-        report = audit(page.evaluate(SCENE),output)
+        registration = {}
+        report = audit(page.evaluate(SCENE),output,registration)
         browser.close()
     (output/'report.json').write_text(json.dumps(report,indent=2)+'\n')
+    (output/'registration.json').write_text(json.dumps(registration,indent=2)+'\n')
     print(json.dumps(report,indent=2))
+    # Permit registration is already gated by the independent scene/elevation
+    # check; this command gates the exterior photo and opening evidence.
     return int(not any(row['status']=='PASS' for row in report.values()) or
                any(row['status'] not in {'PASS','NOT_APPLICABLE'} for row in report.values()))
 
