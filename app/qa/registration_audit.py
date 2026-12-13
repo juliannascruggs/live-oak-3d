@@ -5,8 +5,9 @@ from camera_solve import solve_camera, solve_projective
 from floor_registration import fit_upper_shift
 
 
-def audit_registration(key, controls, ground, size, edited, *, missing_holdout=False):
-    row = {'capture':key, 'camera_validated':False, 'validated':False}
+def audit_registration(key, controls, ground, size, edited, *, matrix=None, missing_holdout=False):
+    row = {'capture':key, 'camera_validated':False, 'validated':False,
+           'camera_model':'projective' if edited else 'exif-fixed' if matrix is not None else 'pinhole'}
     g = [c for c in controls if c['index'] in ground]
     fixed = [c for c in g if not c.get('holdout')]
     hold = [c for c in g if c.get('holdout')]
@@ -17,7 +18,7 @@ def audit_registration(key, controls, ground, size, edited, *, missing_holdout=F
         return {**row, 'reason':'Not enough measured ground-floor controls'}
     w, p = zip(*[(c['world'],c['pixel']) for c in fixed])
     try:
-        camera = (solve_projective if edited else solve_camera)(w,p,size,5)
+        camera = solve_projective(w,p,size,5) if edited else solve_camera(w,p,size,5,matrix=matrix)
     except ValueError as exc:
         return {**row, 'reason':str(exc)}
     row['ground_fit_rms_px'] = camera.rms_px

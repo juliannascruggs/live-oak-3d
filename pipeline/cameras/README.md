@@ -18,6 +18,20 @@ None passed the unchanged 5 px holdout limit. `build/proj/registration.json` rec
 
 The full 42-photo visual crosscheck independently returned 47 UNVERIFIED, 19 FAIL, 4 PLAN_ONLY (previously 49/17/4 on identical inputs). Both changes were UNVERIFIED → FAIL; none became PASS. This visual pass used the existing approximate render cameras, not these rejected metric candidates.
 
+## EXIF-fixed rerun (R56): registration not established
+
+At 1600 × 1067, the 36 mm sensor gives P03 (33 mm) `fx=fy=1466.67 px`, `cx=800`, `cy=533.5`, assuming square pixels, centered full-width export and negligible distortion. P11 has nominal `916.67 px` at 1000 px wide but is the same capture. P01 (45 mm, nominal 2000 px), P02 and P04 (33 mm, nominal 1466.67 px) have Lightroom crop/Upright flags, so nominal EXIF values are not their effective JPEG matrices. The code records the source hash and XMP flags. Edited views must still pass the same independent holdouts with an effective projective camera.
+
+| Photo | Old → new worst held-out residual | Ground fit / ground holdout controls |
+|---|---|---|
+| P01 | 20.50 → 20.50 px (effective projective) | 0 / 0 |
+| P03 | Unmeasurable → unmeasurable (fixed K cannot reach 5 px consensus on the measured mixed-story controls; upper holdout still missing) | 5 / 0 |
+| P04 | 52.11 → 52.11 px (effective projective) | 7 / 0 |
+
+No frozen ground camera passed; photo-derived ΔX/ΔZ are both unknown. On permit pp. 12–13 the two finished-floor datums are 563′-4½″ and 575′-2½″: 142 in apart, matching the default editor. The p12 enclosed east right edge, matched to p10/p11 (FPG 18/664), expects zero relative X offset and measures −1 in in the editor. Its nominal +1 in correction is within tolerance and is not independent evidence of Z. The other elevation outline picks mix planes (see `app/qa/elevation-notes.md`), so the permit does not yet supply a defensible two-axis translation. Keep the wall-overlap shift (X −43 in, Z +2 in) provisional and unchanged.
+
+Fresh visual report: 42/42 comparisons; 15 FAIL / 51 UNVERIFIED / 4 PLAN_ONLY / 0 PASS. This is not an improvement in geometric validation. Unmodified publish and independent release checks blocked. The separate generated-house validator was unchanged at 19 PASS / 8 FAIL / 7 SKIP (owner subset 11 / 6 / 6); a scratch pipeline run using the installed Chrome for its renderer took 9.066 s with warmed caches and returned `validation_failed`.
+
 ## Historical baseline (before native edge measurement)
 
 - Raw DXF mark 446 and the cold editor agree: window jambs at **0.00 and 3.25 ft**, measured from the courtyard corner toward Bouldin. Marks 473/467 are the 12-ft slider, starting at 3.75 ft. No measured reversal or five-foot scene shift was found. Do not move these cuts to agree with an unvalidated image fit.

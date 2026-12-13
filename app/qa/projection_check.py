@@ -35,7 +35,7 @@ def audit(scene, output=None, registration_report=None):
     import numpy as np
     from PIL import Image, ImageDraw
     sys.path.insert(0, str(ROOT/'pipeline'))
-    from camera_solve import solve_camera, solve_projective, compare_jambs
+    from camera_solve import solve_camera, solve_projective, compare_jambs, exif_intrinsics
     from measure_landmarks import measure
     from floor_registration import summarize
     from registration_audit import audit_registration
@@ -43,6 +43,7 @@ def audit(scene, output=None, registration_report=None):
 
     seeds = json.loads(DATA.with_name('liveoak-landmarks.json').read_text())
     registration = {}
+    metadata = {}
     from photo_facts import load_plan
 
     data = json.loads(DATA.read_text())
@@ -67,7 +68,13 @@ def audit(scene, output=None, registration_report=None):
         if p['type'] != 'exterior':
             continue
         key = p['id']; path = ROOT / p['file']; spec = data.get(key)
-        if spec and spec.get('not_applicable') and not p['mapped_features'] and p['sha256'] == spec.get('sha256') == hashlib.sha256(path.read_bytes()).hexdigest():
+        source_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+        if source_hash == p['sha256']:
+            with Image.open(path) as im:
+                tags = im.getexif()
+                metadata[key] = {**exif_intrinsics(im.size, tags, tags.get_ifd(34665), im.info.get('xmp')),
+                                 'sha256': source_hash, 'size_px': list(im.size)}
+        if spec and spec.get('not_applicable') and not p['mapped_features'] and p['sha256'] == spec.get('sha256') == source_hash:
             report[key] = {'status':'NOT_APPLICABLE','reason':spec['not_applicable']}
             continue
         if not spec:
@@ -101,21 +108,25 @@ def audit(scene, output=None, registration_report=None):
                 draw.line([tuple(p) for p in segment],fill='#16ffff',width=2)
             x,y = measured['pixel']
             draw.ellipse((x-3,y-3,x+3,y+3),outline='yellow',width=2)
+        exif = metadata[key]
+        edited = spec.get('edited_export', False) or exif['edited']
+        matrix = None if edited else exif['matrix']
         registration[key] = audit_registration(key,controls,seeds[key]['ground'],image.size,
-                                               spec.get('edited_export',False),
+                                               edited, matrix=matrix,
                                                missing_holdout=any(c['holdout'] for c in misses))
-        evidence = {'sha256':spec['sha256'], 'landmarks':controls,'missing_landmarks':misses,
+        evidence = {'sha256':spec['sha256'], 'exif':exif, 'landmarks':controls,'missing_landmarks':misses,
                     'ground_registration':registration[key]}
         if output:
             image.save(output/f'{key}-landmarks.jpg',quality=95)
         fitting = [i for i,c in enumerate(controls) if not c.get('holdout')]
         rows = [(controls[i]['world'],controls[i]['pixel']) for i in fitting]
-        mode = 'projective' if spec.get('edited_export') else 'pinhole'
+        mode = 'projective' if edited else 'exif-fixed' if matrix is not None else 'pinhole'
         diagnostic = False
         try:
             try:
                 solver = solve_projective if mode == 'projective' else solve_camera
-                camera = solver(*zip(*rows), image.size, spec.get('threshold_px',5))
+                camera = solver(*zip(*rows), image.size, spec.get('threshold_px',5),
+                                **({'matrix': matrix} if not edited else {}))
             except ValueError:
                 if mode != 'projective':
                     raise
@@ -183,7 +194,7 @@ def audit(scene, output=None, registration_report=None):
     if registration_report is not None:
         # Permit evidence is not a guessed XY pair: currently only the east
         # enclosed edge provides a confirmed single-axis check (see elevation_checks).
-        registration_report.update(summary=summarize(registration.values(),None), views=registration,
+        registration_report.update(summary=summarize(registration.values(),None), views=registration, exif=metadata,
             current_plan_shift_in=plan_data['registration']['applied']['shiftIn'],
             permit_reference={'east_enclosed_edge':{'dx_in':0,'source':'p12 east; p10/p11 FPG faces 18/664'},
                               'full_translation':None})

@@ -5,6 +5,7 @@ Assumes square pixels, centered principal point, and corrected/negligible lens
 """
 from dataclasses import dataclass
 from itertools import combinations, islice
+import re
 
 import cv2
 import numpy as np
@@ -35,7 +36,37 @@ def _spatial(points):
     return s[-1] > .01 * s[0] > 0
 
 
-def solve_camera(world, image, size, threshold_px=5):
+SENSOR_WIDTH_MM = {"Canon EOS-1D X Mark III": 36.0}
+
+
+def exif_intrinsics(size, tags, capture, xmp):
+    """Nominal full-width focal in export pixels; never fix it on edited images."""
+    w, h = size
+    model = str(tags.get(272, '')).strip()
+    width = SENSOR_WIDTH_MM.get(model)
+    try:
+        mm = float(capture[37386])
+    except (KeyError, ValueError, TypeError, ZeroDivisionError):
+        mm = None
+    focal = mm * w / width if width and mm and np.isfinite(mm) and mm > 0 else None
+    xmp = xmp.decode(errors='replace') if isinstance(xmp, bytes) else (xmp or '')
+    attrs = dict(re.findall(r'crs:(\w+)="([^"]*)"', xmp))
+    neutral = dict(PerspectiveUpright=0, PerspectiveVertical=0, PerspectiveHorizontal=0,
+                   PerspectiveRotate=0, PerspectiveAspect=0, PerspectiveScale=100,
+                   PerspectiveX=0, PerspectiveY=0, LensProfileEnable=0, CropAngle=0,
+                   CropTop=0, CropLeft=0, CropRight=1, CropBottom=1)
+    edits = [k for k, v in neutral.items() if k in attrs and attrs[k] not in {str(v), f'{v:.1f}', f'{v:.2f}', f'{v:.6f}'}]
+    if attrs.get('HasCrop', '').lower() == 'true':
+        edits.append('HasCrop')
+    matrix = None
+    if focal and not edits and attrs.get('HasCrop', '').lower() == 'false' and tags.get(274, 1) == 1:
+        matrix = [[focal, 0, w/2], [0, focal, h/2], [0, 0, 1]]
+    return {'model':model, 'focal_mm':mm if mm is not None and np.isfinite(mm) else None,
+            'sensor_width_mm':width, 'nominal_focal_px':focal, 'edited':bool(edits),
+            'edit_flags':edits, 'matrix':matrix}
+
+
+def solve_camera(world, image, size, threshold_px=5, *, matrix=None):
     world = np.ascontiguousarray(world, dtype=float)
     image = np.ascontiguousarray(image, dtype=float)
     w, h = size
@@ -49,26 +80,40 @@ def solve_camera(world, image, size, threshold_px=5):
     def intrinsic(f):
         return np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1.]])
 
+    if matrix is not None:
+        matrix = np.asarray(matrix, dtype=float)
+        if (matrix.shape != (3, 3) or not np.isfinite(matrix).all()
+                or min(matrix[0, 0], matrix[1, 1]) <= 0
+                or np.any(matrix[[0, 1], [1, 0]]) or not np.array_equal(matrix[2], [0, 0, 1])):
+            raise ValueError('Expected a finite zero-skew intrinsic matrix')
+
+    def calibration(p):
+        return matrix if matrix is not None else intrinsic(np.exp(p[6]))
+
     def residual(p, ids):
-        return (cv2.projectPoints(world[ids], p[:3], p[3:6], intrinsic(np.exp(p[6])), None)[0][:, 0] - image[ids]).ravel()
+        return (cv2.projectPoints(world[ids], p[:3], p[3:6], calibration(p), None)[0][:, 0] - image[ids]).ravel()
 
     best = None
     all_ids = np.arange(len(world))
-    for f in np.geomspace(.4 * scale, 4 * scale, 25):
-        # At a trial focal length allow loose consensus to seed joint refinement.
-        ok, r, t, inliers = cv2.solvePnPRansac(world, image, intrinsic(f), None,
+    seeds = [matrix[0, 0]] if matrix is not None else np.geomspace(.4 * scale, 4 * scale, 25)
+    bounds = (-np.inf, np.inf) if matrix is not None else (
+        [-np.inf] * 6 + [np.log(.25 * scale)], [np.inf] * 6 + [np.log(6 * scale)])
+    for f in seeds:
+        # Allow loose seed consensus; the final fit must meet the pixel limit.
+        ok, r, t, inliers = cv2.solvePnPRansac(world, image, matrix if matrix is not None else intrinsic(f), None,
             iterationsCount=300, reprojectionError=max(2 * threshold_px, .015 * scale),
             flags=cv2.SOLVEPNP_EPNP)
         if not ok or inliers is None or len(inliers) < 6:
             continue
-        params = np.r_[r.ravel(), t.ravel(), np.log(f)]
+        params = np.r_[r.ravel(), t.ravel()]
+        if matrix is None:
+            params = np.r_[params, np.log(f)]
         ids = inliers.ravel()
         for loss in ('soft_l1', 'linear', 'linear'):
             if len(ids) < max(6, np.ceil(.65 * len(world))) or not _spatial(world[ids]):
                 break
             fit = least_squares(residual, params, args=(ids,), loss=loss, f_scale=threshold_px,
-                bounds=([-np.inf] * 6 + [np.log(.25 * scale)], [np.inf] * 6 + [np.log(6 * scale)]),
-                max_nfev=100)
+                bounds=bounds, max_nfev=100)
             params = fit.x
             err = np.linalg.norm(residual(params, all_ids).reshape(-1, 2), axis=1)
             ids = np.flatnonzero(err <= threshold_px)
@@ -76,7 +121,7 @@ def solve_camera(world, image, size, threshold_px=5):
             if len(ids) < max(6, np.ceil(.65 * len(world))) or not _spatial(world[ids]):
                 continue
             rms = float(np.sqrt(np.mean(err[ids] ** 2)))
-            camera = Camera(intrinsic(np.exp(params[6])), params[:3], params[3:6], tuple(map(int, ids)), rms)
+            camera = Camera(calibration(params), params[:3], params[3:6], tuple(map(int, ids)), rms)
             if min(camera.project(world)[1]) <= 0:
                 continue
             score = (-len(ids), rms)
