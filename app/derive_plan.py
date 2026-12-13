@@ -146,6 +146,13 @@ registration_lines = [[([local(*a,i),local(*b,i)]) for a,b in map(raw,handles)] 
 # Use continuous overlaps at least 5 ft long; shorter incidental contacts
 # dominate the score otherwise. Allow a 2-inch face discrepancy between stories.
 reg = registration(registration_lines, tolerance=2, min_overlap=60)
+# Audit documentary evidence separately from the provisional overlap fit.
+# An incomplete document fit never supplies the missing coordinate by inference.
+import sys
+sys.path.insert(0, str(app.parent / 'pipeline'))
+from dimension_registration import resolve_offsets
+observations = json.loads((app.parent / 'pipeline/registration_sources.json').read_text())
+reg['dimensionAudit'] = resolve_offsets(observations)
 shift = reg['applied']['shiftIn']
 data = {'feetPerUnit':scale,'floors':[], 'checks':[],
         'registration':{**reg,'wallHandles':faces,'wallLines':registration_lines}}

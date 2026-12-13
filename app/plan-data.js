@@ -1403,6 +1403,25 @@ export default {
     "radiusIn": 72,
     "toleranceIn": 2,
     "minOverlapIn": 60,
+    "dimensionAudit": {
+      "axes": {
+        "x": {
+          "bySource": {
+            "2013 permit elevation p12 east": [
+              -42
+            ]
+          },
+          "spreadIn": 0,
+          "accepted": false
+        },
+        "z": {
+          "bySource": {},
+          "spreadIn": null,
+          "accepted": false
+        }
+      },
+      "shiftIn": null
+    },
     "wallHandles": [
       [
         "1",

@@ -1,0 +1,6 @@
+[
+  {"source":"2014 Holt Carson survey, p1","offsets":{},"note":"127.70/127.69 ft lot sides; 46.16/46.11 ft ends; house footprint 1180 sq ft and carport 391 sq ft. No separately identified second-floor wall footprint. Guest-house overlay is not the existing upper floor."},
+  {"source":"2023 site-plan DWG and pool permit A100","offsets":{},"note":"Existing two-story house and carport; A-FLOR-OVHD entities are not a continuous, story-labeled upper-wall outline. A100 repeats survey bearings and lengths, not independent story controls."},
+  {"source":"2013 permit plans pp10–11","offsets":{},"note":"Rotated CCW: shared 8 ft span ticks p10 x640–834 and p11 x642–838; preceding chains 3 ft 6 in vs 6 ft 0 in imply a 30 in Live Oak-ward framing-station shift if the ticks refer to the same datum. Not a certified FPG wall pair or a two-axis solution. Permit says face of framing. No validated transverse shared datum."},
+  {"source":"2013 permit elevation p12 east","offsets":{"x":[-42]},"note":"Enclosed right faces ground 18 / upper 75A are drawn aligned; as-built local stations differ by +42 in before the shift. This is a single-axis correspondence, not a complete floor transform."}
+]
