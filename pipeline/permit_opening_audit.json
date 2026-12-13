@@ -5,7 +5,7 @@
     "sheet": "source/pages/plan_p10.png",
     "sha256": "921987c7339ab8ce56c9ad730df9e6c39d45c8f3779ddc73478cb1285685b7d6",
     "span": null,
-    "note": "Corner sash is cited on p10; independent jamb stations have not been registered to the FPG wall. Do not reuse the generated 3 in start and 32 in width."
+    "note": "P10 upright native-pixel band [549,1469,642,1485]: the strong strokes coincide with the corner and fireplace return; no separable paired glazing jambs were verified. The measured PDF/DXF shows no matching jamb pair. Exterior P01/P02/P12/P16/P29 and interior P05/P20/P27/P30 are candidate views, not confirmations. Do not reuse the generated 3 in start and 32 in width."
   },
   "F1-W04-0": {
     "floor": 0,
@@ -13,6 +13,6 @@
     "sheet": "source/pages/plan_p10.png",
     "sha256": "921987c7339ab8ce56c9ad730df9e6c39d45c8f3779ddc73478cb1285685b7d6",
     "span": null,
-    "note": "Fireplace-side sash is cited on p10; the generated 24 in width came from a photo/door ratio, not an independent plan measurement."
+    "note": "P10 upright native-pixel band [832,1470,896,1488]: the prominent strokes are the fireplace return and the start of a separate longer feature, not a verified jamb pair. The measured PDF/DXF shows no matching jamb pair. P02/P04/P16/P29/P41/P42 are candidate views; P16 is not independent of P02. Do not reuse the photo-ratio width of 24 in."
   }
 }
