@@ -6,6 +6,8 @@ import sys, os, re, json, glob, hashlib, asyncio, time, argparse, collections, c
 sys.path.insert(0, os.path.expanduser('~/.hermes/hermes-agent'))
 from tools.vision_tools import vision_analyze_tool
 from PIL import Image
+from pathlib import Path
+from facade_evidence import apply_reviewed_finishes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PALETTE = ["stucco_white", "cmu_gray", "wood_black", "wood_light", "glass", "metal_black"]
@@ -241,6 +243,9 @@ def main():
             print(f"  {d['_name']}: {d.get('kind')} {d.get('room') or [v.get('side') for v in d.get('views') or []]}", flush=True)
     reads.sort(key=lambda d: d['_photo'])
     sides = merge(reads)
+    evidence = Path(root) / 'pipeline' / 'facade_evidence.json'
+    if evidence.is_file():
+        apply_reviewed_finishes(sides, json.loads(evidence.read_text()), {r['_name'] for r in reads})
     interior = [{'photo': d['_name'], 'room': d.get('room'), 'hints': d.get('hints', [])} for d in reads if d.get('kind') == 'interior']
     st = collections.defaultdict(list)
     for d in reads:
