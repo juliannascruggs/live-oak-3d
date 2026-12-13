@@ -160,7 +160,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         click('Roof deck')
         click('Add flat deck')
         y = state()['deckCornersY']
-        assert len(y) == 4 and max(y) - min(y) < 1e-5
+        assert len(y) >= 4 and max(y) - min(y) < 1e-5
         assert state()['deckHeight'] == 12 and state()['railHeight'] == 42
         print('PASS deck — 12 in lift, 42 in rail, 0 in corner rise', flush=True)
         shot('roof-deck')

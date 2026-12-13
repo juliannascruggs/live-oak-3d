@@ -110,12 +110,12 @@ def vision(image, cache):
 Coordinates are [x from left, y from top] in this image's pixels, always inside the image (0..{image.width}, 0..{image.height}); read them off the grid labels.
 The bright pink line is an overlay of the GIS parcel: detect site features only, not parcel lines.
 Return ONLY a JSON object, with this shape:
-{{"driveway": [[x,y],...], "walks": [[[x,y],...]],
+{{"driveway": [[x,y],...], "walks": [[[x,y],...]], "streets": [[[x,y],...]],
  "neighbors": [{{"poly": [[x,y],...], "stories": 1}}],
  "trees": [{{"at":[x,y],"r_px":number}}], "poles": [[x,y],...], "wires": [[i,j],...],
  "fences": [{{"line": [[x,y],...], "kind":"wood|metal|masonry|unknown"}}],
  "ground":"gravel_orange|gravel|grass|mixed|unknown"}}
-Trace driveway from street access to subject parking only; distinguish street and sidewalk. Keep walks only when discernible. Neighbors are roofs of buildings outside the parcel (never pavement, cars, or the street). Approximate story count only when visually supported; otherwise null. Trees are only leafy canopies over grass or soil, never cars, pavement, or shadows; give the crown's visible center and radius. Poles are only seen as a small dark dot with a long thin shadow, on the verge, never in the traffic lanes. Use trunk location if visible, otherwise the canopy center. Wires are zero-based indexes of the two observed poles they join; do not infer wires or poles from a street alignment. Trace only visible fences and do not fill the GIS outline with guesses. Use empty arrays or unknown when details are obscured or ambiguous.'''
+Trace visible street pavement polygons separately; use an empty list if obscured. Trace driveway from street access to subject parking only; distinguish street and sidewalk. Keep walks only when discernible. Neighbors are roofs of buildings outside the parcel (never pavement, cars, or the street). Approximate story count only when visually supported; otherwise null. Trees are only leafy canopies over grass or soil, never cars, pavement, or shadows; give the crown's visible center and radius. Poles are only seen as a small dark dot with a long thin shadow, on the verge, never in the traffic lanes. Use trunk location if visible, otherwise the canopy center. Wires are zero-based indexes of the two observed poles they join; do not infer wires or poles from a street alignment. Trace only visible fences and do not fill the GIS outline with guesses. Use empty arrays or unknown when details are obscured or ambiguous.'''
     buf = BytesIO()
     image.save(buf, format='PNG')
     data = buf.getvalue()
@@ -201,6 +201,7 @@ def convert(raw, ring, origin, size, scale, source):
         'lot': polygon(ring),
         'driveway': polygon(driveway) if shape(driveway) else [],
         'walks': [polygon(p) for p in raw['walks'] if shape(p)],
+        'streets': [{'poly': polygon(p), 'src': source+'#street pavement'} for p in raw.get('streets', []) if shape(p)],
         'neighbors': [{'poly': polygon(d['poly']), 'height': 10*d['stories'] if d.get('stories') in (1,2,3) else 10,
                        'src': source+'#roof; height is a story-based estimate or 10 ft default'}
                       for d in raw['neighbors'] if isinstance(d,dict) and shape(d.get('poly'))

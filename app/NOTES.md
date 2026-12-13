@@ -36,6 +36,9 @@ The Floor Plan Graphics 2022 DXF contains 3,088 LINE and 132 TEXT entities on la
 
 ## Reproduce
 
+- Check the approved exterior and D7–D9/D11: `PYTHONDONTWRITEBYTECODE=1 uv run --with playwright --with pillow python app/qa/design_tool_outdoor.py --output build/quick`. `--exterior-only` runs the release gate: it renders the source revision named in `qa/baselines/owner-approved-2026-12-13/COMMIT` and the current default in isolated Playwright contexts, then requires pixel equality in all four approved views. Keep the approved revision in Git history; no JPEG files are required.
+- Generate and verify a private video tour: `uv run --with playwright python pipeline/tour.py` then `python3 app/qa/check_tour.py build/tour/tour.mp4`. Use `--design` with a saved design JSON to tour an edited house. Requires Chromium and ffmpeg.
+
 - Run design-tool acceptance: `uv run --with playwright python app/qa/design_tool.py`. Install Playwright Chromium first, or point `QA_CHROMIUM` at a compatible executable. Catalog pages and images are offline fixtures. For offline Three.js too, point `QA_THREE` at a local `three@0.169.0` package (defaults to `build/node_modules/three`). The test writes desktop and iPad screenshots in `build/quick/`.
 - Run desktop QA: `uv run --with playwright python app/qa/check.py`. The script serves the static files on loopback and creates six screenshots and a GLB in `app/qa/`.
 - Regenerate the DXF extraction (not needed to run the website): `uv run --with ezdxf python app/derive_plan.py`.

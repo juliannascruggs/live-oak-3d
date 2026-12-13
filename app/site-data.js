@@ -2,6 +2,8 @@
 // A100, 2013 p09, Esri z20 and listing-photo registration; not a survey.
 export const siteLayout={
  lot:[[-27,-33],[100.7,-33],[93.85,12.61],[-33.85,12.61]],
+ // Established modeled trunk datum; the name does not assert species.
+ referenceTree:{label:'Bouldin foreground deciduous tree',at:[52,8.6],h:31,r:16,reference:true,lot:'own',src:'2013 site plan and listing-photo foreground tree registration'},
  carport:{minX:59.75,maxX:82.25,minZ:-15.5,maxZ:2.5},
  driveway:{minX:59.75,maxX:82.25,streetZ:15,apronZ:9.4},
  approach:{entryId:'F1-W04-241',floor:0,wall:4,arrival:'carport-house-edge',

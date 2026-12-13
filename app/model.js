@@ -3,6 +3,7 @@ import plan from './plan-data.js';
 import openingFacts from './opening-data.js';
 import {resolveOpenings, openingKind, glazingSpec, entryRun, railStations} from './opening-layout.js';
 import {buildInterior} from './interior.js';
+import {buildDeck, buildExteriorStairs} from './deck.js';
 import {siteLayout as layout} from './site-data.js';
 
 import {carportFF, gradeStations, parapet, terrainY} from './permit-grade.js';
@@ -82,8 +83,12 @@ export async function productImage(url){
  const image=await createImageBitmap(await response.blob(),{resizeWidth:512,resizeHeight:512});
  const c=document.createElement('canvas');c.width=image.width;c.height=image.height;c.getContext('2d').drawImage(image,0,0);image.close();return c;
 }
-export function applyFinish(group,spec,source){
+export function finishMaterial(spec,source){
  const t=texture(source||swatch(spec.key));const mat=fixed('#ffffff',{map:t,metalness:spec.key==='steel'?.57:0,roughness:spec.key==='marble'?.39:.78});
+ mat.name=palette[spec.key][0];return mat;
+}
+export function applyFinish(group,spec,source){
+ const mat=finishMaterial(spec,source);
  for(const mesh of meshes.get(group)||[]){
   const defaults=finishDefaults[group];
   const isDefault=!source&&spec.key===defaults?.key&&spec.w===defaults.w&&spec.l===defaults.l;
@@ -98,9 +103,12 @@ export function tag(mesh,group){if(!meshes.has(group))meshes.set(group,new Set()
 export function preserveFinish(mesh){originalFinish.set(mesh,mesh.material);}
 export function release(group){group.traverse(o=>{if(o.geometry){meshes.get(o.userData.surface)?.delete(o);o.geometry.dispose();}});}
 export function surfaces(group){return [...(meshes.get(group)||[])];}
-function setUV(mesh,w,l,anchor=false){
+export function setUV(mesh,w,l,anchor=false,world=false){
  const g=mesh.geometry,p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv||new T.BufferAttribute(new Float32Array(p.count*2),2);
- for(let i=0;i<p.count;i++){const y=Math.abs(n.getY(i)),z=Math.abs(n.getZ(i));const horiz=y>.65;const u=horiz||z>.5?p.getX(i):p.getZ(i),v=horiz?p.getZ(i):p.getY(i);uv.setXY(i,(u+(anchor?mesh.position.x:0))*12/w,(v+(anchor?mesh.position.y:0))*12/l);}
+ if(world){
+  const normal=new T.Vector3(),v=new T.Vector3(),matrix=new T.Matrix3().getNormalMatrix(mesh.matrixWorld);
+  for(let i=0;i<p.count;i++){normal.fromBufferAttribute(n,i).applyNormalMatrix(matrix);v.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld);const horizontal=Math.abs(normal.y)>.65;uv.setXY(i,(horizontal||Math.abs(normal.z)>.5?v.x:v.z)*12/w,(horizontal?v.z:v.y)*12/l);}
+ }else for(let i=0;i<p.count;i++){const y=Math.abs(n.getY(i)),z=Math.abs(n.getZ(i));const horiz=y>.65;const u=horiz||z>.5?p.getX(i):p.getZ(i),v=horiz?p.getZ(i):p.getY(i);uv.setXY(i,(u+(anchor?mesh.position.x:0))*12/w,(v+(anchor?mesh.position.y:0))*12/l);}
  g.setAttribute('uv',uv);uv.needsUpdate=true;
 }
 // Give coincident, same-facing patches one owner in the generated geometry.
@@ -447,7 +455,8 @@ function buildSite(root){
  yucca(patio,mailbox.x,mailbox.z,mailbox.height,731,mailbox);
  for(const [i,[x,z,h]] of [[-5.8,9.8,7.1],[5.5,8,4.4],[19.3,8.2,2.6],[49,4,2.1],[54,6.5,1.5],[-20,-21,7.5],[-17,-22,5.8],[-11,3.9,6.5],[8,-22.9,3.4],[23,-24,2.8],[42,-24,2.8]].entries())yucca(patio,x,z,h,731+(i+1)*45);
  buildNeighbors(site);
- canopyTree(site,'Bouldin foreground deciduous tree',52,8.6,31,16,578,true);
+ const t=layout.referenceTree;
+ canopyTree(site,t.label,...t.at,t.h,t.r,578,true);
  for(const [x,z,h,s,seed] of layout.neighborTrees)canopyTree(site,'Neighbor tree',x,z,h,s,seed);
  buildUtilities(site);
  return site;
@@ -688,24 +697,6 @@ export function createHouse(root){
  return {site,levels,roof,car};
 }
 export function walkObstacles(level){return collider.map(o=>o.mesh).filter(m=>{let g=m;while(g){if(g===level)return true;g=g.parent;}return false;}).map(m=>new T.Box3().setFromObject(m));}
-export function deckObject(g,o,mat){
- const w=o.w/12,d=o.d/12;
- box(g,'Deck platform',w,.34,d,0,-.17,0,mat,'deck');
- for(const x of [-w/2+.105,w/2-.105])for(const z of [-d/2+.105,d/2-.105])box(g,'Rail corner post',.18,3.5,.18,x,1.75,z,frame);
- for(const side of [-1,1]){
-  const x=side*(w/2-.105),z=side*(d/2-.105);
-  box(g,'42 in top rail',w,.12,.15,0,3.44,z,frame);box(g,'42 in top rail',.15,.12,d,x,3.44,0,frame);
-  if(o.rail==='glass'){
-   box(g,'Glass guard',w-.32,3.25,.065,0,1.73,z,glass).castShadow=false;
-   box(g,'Glass guard',.065,3.25,d-.32,x,1.73,0,glass).castShadow=false;
-  }else if(o.rail==='cable'){
-   for(let i=1;i<=9;i++){box(g,'Cable',w,.027,.027,0,i*.34,z,frame);box(g,'Cable',.027,.027,d,x,i*.34,0,frame);}
-  }else{
-   for(let i=-w/2+.35;i<w/2-.25;i+=.38)box(g,'Steel picket',.062,3.35,.065,i,1.68,z,frame);
-   for(let i=-d/2+.35;i<d/2-.25;i+=.38)box(g,'Steel picket',.062,3.35,.065,x,1.68,i,frame);
-  }
- }
-}
 function crown(g,name,large){
  const r=rng(167),s=large?1:.46;
  box(g,'Trunk',1.15*s,10*s,1.05*s,0,5*s,0,bark);
@@ -714,34 +705,34 @@ function crown(g,name,large){
   mesh.name=name;mesh.position.set(Math.cos(a)*l,(9.5+r()*6)*s,Math.sin(a)*l);mesh.scale.set(1.15*s,.66*s,1.08*s);mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);
  }
 }
-function labelPlaque(g,text,w,h,d){
+function labelPlaque(g,text,w,h,d,offset=.009){
  const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');ctx.fillStyle='#242e2b';ctx.fillRect(0,0,512,96);ctx.font='42px sans-serif';ctx.fillStyle='#fff9eb';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,256,48,476);
- const mesh=new T.Mesh(new T.PlaneGeometry(Math.min(w*.84,3),Math.min(.46,h*.32)),new T.MeshBasicMaterial({map:texture(c)}));mesh.name='Label';mesh.position.set(0,h*.68,d/2+.009);g.add(mesh);
+ const mesh=new T.Mesh(new T.PlaneGeometry(Math.min(w*.84,3),Math.min(.46,h*.32)),new T.MeshBasicMaterial({map:texture(c)}));mesh.name='Label';mesh.position.set(0,h*.68,d/2+offset);g.add(mesh);
 }
-export function renderObject(parent,o,deckY){
- const g=group(parent,o.label||o.type);g.userData.objectId=o.id;
+export function renderObject(parent,o,deckY,context){
+ const g=group(parent,o.label||o.type);g.userData.objectId=o.id;g.userData.src='User design concept';if(o.type==='tub')g.userData.warning='Needs an engineer to check';
  const w=o.w/12,d=o.d/12,h=o.h/12,mat=fixed(o.color);
- if(o.type==='deck')deckObject(g,o,mat);
+ if(o.type==='deck')buildDeck(g,context.roof,o,mat,poly,box,frame,glass,context.access);
+ else if(o.type==='lounge'){
+  box(g,'Lounge base',w,.32,d,0,.36,0,frame);box(g,'Seat cushion',w-.12,.26,d-.15,0,.65,0,mat);
+  box(g,'Back cushion',w-.12,.26,d*.34,0,.99,-d*.31,mat).rotation.x=.49;
+ }
  else if(o.type==='tree'||o.type==='liveoak')crown(g,'Oak canopy',o.type==='liveoak');
  else if(o.type==='plant'){for(let i=0;i<5;i++){const m=new T.Mesh(new T.IcosahedronGeometry(.65,1),leaves[i%4]);m.position.set(Math.cos(i*2)*.45,.66+Math.sin(i)*.18,Math.sin(i*2)*.45);m.castShadow=true;g.add(m);}}
  else if(o.type==='fence'){
   for(let i=0;i<3;i++)box(g,'Fence rail',w,.31,.14,0,.75+i*1.75,0,mat);
   const n=Math.ceil(w/6);for(let i=0;i<=n;i++)box(g,'Fence post',.29,4.6,.29,-w/2+i*w/n,2.3,0,mat);
  }else if(o.type==='extstairs'){
-  const rise=deckY-terrainY(o.x),n=Math.ceil(rise/(7.5/12)),run=.82;
-  for(let j=0;j<n;j++)box(g,'Exterior tread',3.4,.14,run,0,(j+1)*rise/n,-(n-j-1)*run,frame);
-  for(const xx of [-1.58,1.58]){
-   for(let i=0;i<n;i+=5)box(g,'Stair rail post',.13,3.5,.13,xx,(i+1)*rise/n+1.75,-(n-i-1)*run,frame);
-   const rail=box(g,'Sloped stair handrail',.13,.13,Math.hypot((n-1)*rise/n,(n-1)*run),xx,3.5+(n+1)*rise/n/2,-(n-1)*run/2,frame);rail.rotation.x=-Math.atan2(rise/n,run);
-  }
+  buildExteriorStairs(g,deckY-context.stairBase,box,frame);
  }else if(o.type==='tub'){
   box(g,'Spa shell',8,2.65,8,0,1.325,0,mat);box(g,'Water',7.3,.06,7.3,0,2.71,0,water);
   for(const s of [-1,1]){box(g,'Spa rim',8,.35,.35,0,2.825,s*3.825,mat);box(g,'Spa rim',.35,.35,7.3,s*3.825,2.825,0,mat);}
  }else{
-  const k=['cabinet','island','outdoor'].includes(o.type), cap=k?.13:0;
-  box(g,'Body',w,h-cap,d,0,(h-cap)/2,0,mat);
+  const k=['cabinet','island','outdoor'].includes(o.type), cap=k?Math.min(.13,h/3):0;
+  box(g,'Body',w,h-cap,d,0,(h-cap)/2,0,mat,k&&o.finish?'cabinets':undefined);
   if(k){box(g,'Worktop',w+.03,cap,d+.03,0,h-cap/2,0,stone,o.level==='roof'?undefined:'counters');box(g,'Pull',.38,.065,.1,0,h-.42,d/2+.035,frame);}
-  if(o.type==='appliance')labelPlaque(g,o.label,w,h,d);
+  if(o.type==='appliance'||o.productUrl)labelPlaque(g,o.label,w,h,d,.001);
+  if(o.productUrl)Object.assign(g.userData,{productUrl:o.productUrl,dimensionsIn:[o.w,o.d,o.h],replaces:o.replaces||null});
  }
  return g;
 }

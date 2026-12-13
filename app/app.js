@@ -1,8 +1,18 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {plan,FF2 as FF2m,GRADE,ROOF as ROOFm,palette,finishDefaults,swatch,productImage,applyFinish,group,createHouse,walkObstacles,renderObject,release,surfaces,worldY,tag} from './model.js';
 
+import {webURL} from './design-request.js';
+import legacyRooms from './legacy-rooms.js';
+import {catalog,cabinetGeometry,roomFloorPatch,clearPatches,roomKey} from './design-surfaces.js';
+import {finishMaterial,setUV} from './model.js';
+import {roofDeckSpec,stairBase} from './deck.js';
+import {referenceTree,distanceToTree,yardStart} from './yard.js';
+import {siteLayout} from './site-data.js';
+import {terrainY} from './permit-grade.js';
+import {renderMode} from './render-mode.js';
+import {planTour,tourCamera} from './tour-path.js';
+import {exportGLB,unrealZip} from './unreal-package.js';
 import {frameLandmarks} from './opening-layout.js';
 
 const $=id=>document.getElementById(id), status=text=>$('status').textContent=text;
@@ -13,51 +23,142 @@ const root=group(scene,'900 W Live Oak');root.userData={sourceUnits:'feet'};
 // ?gen=1 builds the house from app/data/*.json (pipeline output) instead of the hand-made model.js.
 const gen=new URLSearchParams(location.search).get('gen')==='1';
 let G=null;
+
+let roomData=[];
 if(gen){try{
  const [{buildHouse},...parts]=await Promise.all([import('./data/build.js'),...['house','facades','site'].map(n=>fetch(`./data/${n}.json`).then(r=>{if(!r.ok)throw Error(n);return r.json();}))]);
  const data={house:parts[0],facades:parts[1],site:parts[2]},built=buildHouse(T,data);root.add(built);built.updateMatrixWorld(true);
- const fl=data.house.floors,top=fl.at(-1),bb=p=>{const x=p.map(a=>a[0]),y=p.map(a=>a[1]);return [Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)];};
+ const fl=data.house.floors;roomData=fl;root.name=data.house.name||'Generated house';document.querySelector('h1').textContent=root.name;document.title=`${root.name} · Design Studio`;document.querySelector('.edition').textContent='GENERATED HOUSE';
+ const top=fl.at(-1),bb=p=>{const x=p.map(a=>a[0]),y=p.map(a=>a[1]);return [Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)];};
  const b0=bb(fl[0].outline),b1=bb((fl[1]||fl[0]).outline);
- for(const f of fl){const g=built.getObjectByName('floor'+f.level);g.traverse(o=>{if(!o.isMesh)return;const k=o.userData.kind;if(k==='floor')tag(o,'floors');else if(k==='wall')tag(o,f.walls.find(w=>w.id===o.userData.wall)?.exterior?'exterior':'interior');});}
- G={levels:fl.map(f=>built.getObjectByName('floor'+f.level)),roof:built.getObjectByName('roof'),FF2:(fl[1]||fl[0]).z,ROOF:top.z+top.ceiling+.5,
+ for(const f of fl){const g=built.getObjectByName('floor'+f.level);g.traverse(o=>{if(!o.isMesh)return;const k=o.userData.kind;if(k==='floor'){if(!o.userData.stair)tag(o,'floors');o.userData.roomScope=`room:${fl.indexOf(f)}:${o.userData.roomId}`;}else if(k==='wall'){const ext=f.walls.find(w=>w.id===o.userData.wall)?.exterior;tag(o,'interior');o.userData.exteriorFaces=ext?[o.userData.outerFace]:[];}else if(o.userData.cabinet)tag(o,o.userData.fixture==='counter'?'counters':'cabinets');});}
+ G={house:data.house,site:data.site,levels:fl.map(f=>built.getObjectByName('floor'+f.level)),roof:built.getObjectByName('roof'),FF2:(fl[1]||fl[0]).z,ROOF:top.z+top.ceiling+.5,
   plan:{floors:fl.map(f=>({outline:f.outline.map(([x,y])=>[x,-y])})),frontSpan:[[b0[0],-b0[1]],[b0[2],-b0[1]]]},
   start:[[(b0[0]+b0[2])/2,-(b0[1]+b0[3])/2],[(b1[0]+b1[2])/2,-(b1[1]+b1[3])/2]],
   obstacles:l=>{const out=[];l.traverse(o=>{if(o.isMesh&&['wall','fixture'].includes(o.userData.kind))out.push(new T.Box3().setFromObject(o));});return out;}};
 }catch(e){console.error('Generated model failed to load',e);document.title='Generated model unavailable';}}
+if(gen&&!G)throw Error('Generated model unavailable');
 const FF2=G?G.FF2:FF2m,ROOF=G?G.ROOF:ROOFm,P=G?G.plan:plan;
 const {levels,roof}=G||createHouse(root);
+const roofDesign=roofDeckSpec(roof,P.floors.at(-1).outline);
+const siteDesign=G?{lot:G.site?.lot?.map(([x,y])=>[x,-y]),trees:G.site?.trees?.map(t=>({...t,at:[t.at[0],-t.at[1]]}))}:{lot:siteLayout.lot,trees:[siteLayout.referenceTree]};
+const treeReference=referenceTree(siteDesign);
+const grade=G?()=>G.site?.grade??-2:terrainY;
+const yardObjects=()=>design.objects.filter(o=>o.level==='yard');
+function updateTreeDistance(){
+ const o=design.objects.find(o=>o.id===selected);
+ $('tree-distance').textContent=!treeReference?'No existing tree is recorded on this lot.':
+ o&&['plant','tree','fence'].includes(o.type)?`${distanceToTree(o,treeReference).toFixed(1)} ft from ${treeReference.label||'the largest existing tree'}${o.type==='fence'?' to the closest point on the fence':''}.`:
+ `Select a plant, tree, or fence to measure from ${treeReference.label||'the largest existing tree'}.`;
+}
+
+if(!gen)roomData=legacyRooms.floors;
+const floorY=i=>G?.house.floors[i]?.z??(i===1?FF2:0);
+const rooms=roomData.flatMap((f,i)=>(f.rooms||[]).filter(x=>x.poly?.length>=3).map(x=>({...x,level:i,poly:G?x.poly.map(([a,b])=>[a,-b]):x.poly})));
+const houseBounds=new T.Box3().setFromObject(levels[0]);
+const center=houseBounds.getCenter(new T.Vector3());
+const span=Math.max(8,...houseBounds.getSize(new T.Vector3()).toArray());
+const home=G?[[center.x-span*.8,span*.8,center.z+span], [center.x,span*.1,center.z]]:[[-27,53,72],[29,7,-8]];
+const built=catalog(root,levels,rooms);
 const placed=group(root,'Design objects');const guides=group(scene,'Measurement guides');
 const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.19;
 const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label','3D model. Drag to look around.');$('viewport').append(canvas);
 const hemi=new T.HemisphereLight('#f8fcff','#8b806e',2.2);scene.add(hemi);
 const sun=new T.DirectionalLight('#fff0d8',2.65);sun.position.set(-33,72,49);sun.target.position.set(29,0,-9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-65,right:65,top:65,bottom:-65,near:1,far:175});sun.shadow.normalBias=.05;sun.shadow.bias=-.0001;scene.add(sun,sun.target);
-const camera=new T.PerspectiveCamera(42,1,.08,350), orbit=new OrbitControls(camera,canvas);orbit.enableDamping=true;orbit.minDistance=3;orbit.maxDistance=200;orbit.maxPolarAngle=Math.PI*.49;orbit.target.set(29,7,-8);camera.position.set(-27,53,72);orbit.update();
+const quality=renderMode({scene,renderer,sun,hemi,onFallback(){ $('realistic').setAttribute('aria-pressed','false');status('Switched to the standard view to keep movement smooth.'); }});
+$('realistic').onclick=()=>{quality.toggle(!quality.enabled);$('realistic').setAttribute('aria-pressed',String(quality.enabled));};
+const camera=new T.PerspectiveCamera(42,1,.08,350), orbit=new OrbitControls(camera,canvas);orbit.enableDamping=true;orbit.minDistance=3;orbit.maxDistance=200;orbit.maxPolarAngle=Math.PI*.49;orbit.target.set(...home[1]);camera.position.set(...home[0]);orbit.update();
 const obstacles=l=>G?G.obstacles(l):walkObstacles(l);const groundColliders=obstacles(levels[0]),upperColliders=obstacles(levels[1]||levels[0]);
-const library={cabinet:['Cabinet',30,24,36,'#a8977d'],island:['Island',72,36,36,'#a8977d'],appliance:['Oven 30in',30,25,33,'#454a48'],furniture:['Furniture block',72,32,30,'#b58160'],deck:['Roof deck',216,144,4,'#ac804f'],extstairs:['Exterior stair',42,390,300,'#444a44'],outdoor:['Outdoor kitchen',72,27,38,'#6d7264'],tub:['Hot tub',96,96,36,'#685449'],tree:['Tree',120,120,94,'#688457'],plant:['Plant',24,24,18,'#688457'],fence:['Fence run',144,4,55,'#8e7657'],liveoak:['Existing live oak',286,265,218,'#688457']};
+const library={cabinet:['Cabinet',30,24,36,'#a8977d'],island:['Island',72,36,36,'#a8977d'],appliance:['Oven 30in',30,25,33,'#454a48'],furniture:['Furniture block',72,32,30,'#b58160'],deck:['Roof deck',216,144,4,'#ac804f'],extstairs:['Exterior stair',42,390,300,'#444a44'],lounge:['Lounge chair',31,70,18,'#e0cfb3'],outdoor:['Outdoor kitchen',72,27,38,'#6d7264'],tub:['Hot tub',96,96,36,'#685449'],tree:['Tree',120,120,94,'#688457'],plant:['Plant',24,24,18,'#688457'],fence:['Fence run',144,4,55,'#8e7657'],liveoak:['Existing live oak',286,265,218,'#688457']};
 const uuid=()=>globalThis.crypto?.randomUUID?.()??`item-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 function definition(type,x,z,level){const [label,w,d,h,color]=library[type];return {id:uuid(),type,label,w,d,h,color,x:snap(x),z:snap(z),level,turn:0};}
-let design={version:1,finishes:structuredClone(finishDefaults),objects:[]};
+let design={version:1,finishes:structuredClone(finishDefaults),objects:[],scoped:{},cabinets:{},removed:[],requests:[],house:houseKey()};
 let mode='orbit',floor='both',active='materials',measuring=false,front=false,selected=null,points=[], yaw=0,pitch=0,walkLevel=0;
 let nodes=new Map(),activeTextures=new Map(),surfaceSources=new Map(),highlight=null;
 const ray=new T.Raycaster(), v2=new T.Vector2(), joy=new T.Vector2(), keys=new Set();
-const deck=()=>design.objects.find(o=>o.type==='deck'), deckY=()=>ROOF+(deck()?.lift??12)/12;
+const deck=()=>design.objects.find(o=>o.type==='deck'), deckY=()=>roofDesign.roofPeak+(deck()?.lift??12)/12;
+function objectY(o){return o.baseY??(Number.isInteger(o.level)?floorY(o.level):o.level==='yard'?grade(o.x,o.z):worldY(o,deckY()));}
+function houseKey(){const source=G?JSON.stringify([G.house.source,G.house.floors.map(f=>[f.level,f.z,f.outline])]):root.name;let h=2166136261;for(const c of source)h=Math.imul(h^c.charCodeAt(0),16777619);return String(h>>>0);}
 function redraw(){
  if(highlight){highlight.geometry.dispose();scene.remove(highlight);highlight=null;}
  for(const n of nodes.values()){release(n);n.removeFromParent();}nodes.clear();
- for(const o of design.objects){const n=renderObject(placed,o,deckY());nodes.set(o.id,n);position(o);}
- for(const [g,s] of Object.entries(design.finishes))refreshFinish(g,s);
+ for(const o of design.objects){const n=renderObject(placed,o,deckY(),{roof:roofDesign,access:design.objects.some(o=>o.type==='extstairs'),stairBase:o.type==='extstairs'?stairBase(roofDesign,grade,deckY()):0});nodes.set(o.id,n);n.traverse(m=>{if(m.isMesh)m.userData.designLevel=o.level;});position(o);}
+ for(const item of built.appliances)item.m.visible=!design.removed.includes(item.id)&&!design.objects.some(o=>o.replaces===item.id);
+ refreshDesignFinishes();
  visibility();list();deckForm();
 }
-function refreshFinish(g,s){if(G&&!surfaceSources.has(g)&&s.key===finishDefaults[g]?.key&&!activeTextures.has(g))return;const prev=activeTextures.get(g), source=surfaceSources.get(g);const mat=applyFinish(g, s.key==='custom'&&!source?finishDefaults[g]:s,source);activeTextures.set(g,mat);if(prev){prev.map.dispose();prev.dispose();}}
-function position(o){const n=nodes.get(o.id);n.position.set(o.x,worldY(o,deckY()),o.z);n.rotation.y=o.turn*Math.PI/2;}
-function visible(o){return o.type==='deck'||o.level==='roof'?floor==='both':o.level===1?floor!=='ground':true;}
-function visibility(){levels[1].visible=floor!=='ground';roof.visible=floor==='both';for(const o of design.objects)nodes.get(o.id).visible=visible(o);if(selected&&!visible(design.objects.find(o=>o.id===selected)))selected=null;for(const id of ['ground','both','cut'])$(id).setAttribute('aria-pressed',String(id===floor));}
+const originalMaterials=new WeakMap(), originalGroups=new WeakMap();
+function remember(mesh){if(!originalMaterials.has(mesh)){originalMaterials.set(mesh,mesh.material);originalGroups.set(mesh,mesh.geometry.groups.map(x=>({...x})));}return originalMaterials.get(mesh);}
+function paint(mesh,s,key){
+ const source=surfaceSources.get(key); if(s.key==='custom'&&!source)return null;
+ if(!activeTextures.has(key))activeTextures.set(key,finishMaterial(s,source));
+ const mat=activeTextures.get(key);setUV(mesh,s.w,s.l,false,true);return mat;
+}
+function pickSpec(g,m,scope=m.userData.roomScope){
+ for(const key of [scope&&`${g}/${scope}`,`${g}/floor:${m.userData.designLevel}`,g]){
+  const s=key&&(key===g?design.finishes[g]:design.scoped[key]);if(s)return [s,key];
+ }
+}
+function refreshDesignFinishes(){
+ clearPatches(built.patches);for(const mat of activeTextures.values()){mat.map?.dispose();mat.dispose();}activeTextures.clear();
+ for(const run of built.cabinets.values())cabinetGeometry(run,design.cabinets[run.id]);
+ root.updateMatrixWorld(true);
+ if(!G)for(const room of rooms)if(!/^stairs?$/i.test(room.name)&&design.scoped[`floors/${roomKey(room)}`])roomFloorPatch(built.patches,room,floorY(room.level));
+ root.updateMatrixWorld(true);
+ for(const g of ['floors','counters','cabinets','interior','exterior','deck']){
+  const s=design.finishes[g], base=finishDefaults[g];
+  for(const m of surfaces(g)){
+   const original=remember(m);m.material=original;
+   m.geometry.groups=originalGroups.get(m).map(x=>({...x}));
+  }
+  if(!G){const mat=applyFinish(g,s.key==='custom'&&!surfaceSources.get(g)?base:s,surfaceSources.get(g)); activeTextures.set(g,mat);}
+  for(const m of surfaces(g)){
+   const original=originalMaterials.get(m), [spec,key]=pickSpec(g,m), changed=key!==g||spec.key!==base.key||spec.w!==base.w||spec.l!==base.l;
+   if(g==='interior'&&m.userData.wallFaces&&(changed||Object.keys(design.scoped).some(k=>k.startsWith('interior/'))||G&&design.finishes.exterior.key!==finishDefaults.exterior.key)){
+    const local=m.material, list=[];m.geometry.clearGroups();m.userData.finishFaces=[];
+    for(const face of m.userData.wallFaces){const outer=m.userData.exteriorFaces?.includes(face.materialIndex);
+     const [f,k]=outer?[design.finishes.exterior,'exterior']:pickSpec(g,m,face.scope);
+     const baseline=finishDefaults[outer?'exterior':g];
+     const doPaint=k!==(outer?'exterior':g)||f.key!==baseline.key||f.w!==baseline.w||f.l!==baseline.l;
+     const old=Array.isArray(original)?original[face.materialIndex]:local;
+     const next=doPaint?paint(m,f,k)||old:old;
+     list.push(next);m.geometry.addGroup(face.start,face.count,list.length-1);
+     if(doPaint&&next!==old)m.userData.finishFaces.push({start:face.start,scope:face.scope,key:k,w:f.w,l:f.l,productUrl:f.productUrl});
+    }
+    m.material=list;continue;
+   }
+   if(changed||key!==g){const mat=paint(m,spec,key);if(mat)m.material=mat;}
+   if(changed&&m.material!==original){m.userData.finish=[spec.w,spec.l];m.userData.designFinish={key,w:spec.w,l:spec.l,...(spec.productUrl?{productUrl:spec.productUrl}:{})};}else delete m.userData.designFinish;
+  }
+ }
+ for(const run of built.cabinets.values()){
+  const spec=design.cabinets[run.id];
+  for(const {m,role} of run.parts){
+   if(role==='top')continue;
+   delete m.userData.cabinetDesign;
+   if(!spec)continue;
+   const f=spec.finish;let mat=f?paint(m,f,`cabinet/${run.id}`):null;
+   if(spec.color){const key=`color/${run.id}`;
+    if(!activeTextures.has(key)){const c=Array.isArray(m.material)?m.material[0]:m.material;const tint=(mat||c).clone();if(!mat&&!f)tint.map=null;else if(tint.map)tint.map=tint.map.clone();tint.color.set(spec.color);tint.name=`Cabinet ${spec.color}`;activeTextures.set(key,tint);}mat=activeTextures.get(key);}
+   if(mat)m.material=mat;
+   m.userData.cabinetDesign={...spec};
+  }
+ }
+ for(const o of design.objects.filter(o=>o.finish))nodes.get(o.id)?.traverse(m=>{if(m.userData.surface==='cabinets'){
+  const f=o.finish,mat=paint(m,f,`object/${o.id}`);if(mat)m.material=mat;}});
+}
+function position(o){const n=nodes.get(o.id);n.position.set(o.x,objectY(o),o.z);n.rotation.y=o.turn*Math.PI/2;
+ if(o.type==='extstairs'){const {x,z,yaw}=roofDesign.stairs;n.position.set(x,stairBase(roofDesign,grade,deckY()),z);n.rotation.y=yaw;}}
+function fixedToRoof(o){return ['deck','extstairs'].includes(o?.type);}
+function visible(o){return o.type==='deck'||o.level==='roof'?floor==='both':Number.isInteger(o.level)&&o.level>0?floor!=='ground':true;}
+function visibility(){levels.slice(1).forEach(l=>l.visible=floor!=='ground');roof.visible=floor==='both';built.patches.children.forEach(m=>m.visible=m.userData.designLevel===0||floor!=='ground');for(const o of design.objects)nodes.get(o.id).visible=visible(o);if(selected&&!visible(design.objects.find(o=>o.id===selected)))selected=null;for(const id of ['ground','both','cut'])$(id).setAttribute('aria-pressed',String(id===floor));}
 function setFloor(f){floor=f;visibility();list();if(mode==='walk'&&f==='ground'&&walkLevel===1)walk(0);}
 function list(){
+ cabinetView();
  const select=$('object-list');select.replaceChildren(new Option('Select an object…',''));
  for(const o of design.objects)select.add(new Option(o.label+(visible(o)?'':' (hidden)'),o.id));
  select.value=selected||'';
- for(const id of ['rotate','delete'])$(id).disabled=!selected;
+ $('rotate').disabled=!selected||fixedToRoof(design.objects.find(o=>o?.id===selected));$('delete').disabled=!selected;updateTreeDistance();
  $('selection-hint').textContent=selected?'Drag on the model to move · snaps every inch':'Select an object to edit.';
  if(highlight){highlight.geometry.dispose();scene.remove(highlight);highlight=null;}
  if(selected){highlight=new T.BoxHelper(nodes.get(selected),0xb86a36);highlight.material.depthTest=false;highlight.renderOrder=20;scene.add(highlight);}
@@ -75,7 +176,7 @@ function tab(id){active=id;if(id!=='measure-panel'){measuring=false;showFront(fa
  for(const b of document.querySelectorAll('nav [data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===id));
  $('measure').setAttribute('aria-pressed',String(measuring));
 }
-function orbitMode(reset=false){mode='orbit';orbit.enabled=true;keys.clear();joy.set(0,0);$('joystick').hidden=true;$('orbit').setAttribute('aria-pressed','true');$('walk').setAttribute('aria-pressed','false');$('view-hint').textContent='Drag to orbit · Scroll or pinch to zoom';if(reset)focusView([-27,53,72],[29,7,-8]);}
+function orbitMode(reset=false){mode='orbit';orbit.enabled=true;keys.clear();joy.set(0,0);$('joystick').hidden=true;$('orbit').setAttribute('aria-pressed','true');$('walk').setAttribute('aria-pressed','false');$('view-hint').textContent='Drag to orbit · Scroll or pinch to zoom';if(reset)focusView(...home);}
 function walk(level=0){mode='walk';walkLevel=level;orbit.enabled=false;showFront(false);if(level===1) setFloor('cut');camera.position.set(...(G?(level?[G.start[1][0],FF2+5.5,G.start[1][1]]:[G.start[0][0],5.5,G.start[0][1]]):(level?[54,FF2+5.5,-9]:[7.2,5.5,-13])));yaw=level?-Math.PI/2:-1.75;pitch=-.05;look();$('joystick').hidden=false;$('orbit').setAttribute('aria-pressed','false');$('walk').setAttribute('aria-pressed','true');$('view-hint').textContent='Drag to look · WASD, arrows or joystick to move';canvas.focus({preventScroll:true});}
 function look(){camera.rotation.set(pitch,yaw,0,'YXZ');}
 function doWalk(dt){let x=joy.x+Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));let z=joy.y+Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));const norm=Math.max(1,Math.hypot(x,z)),speed=5*dt/norm;
@@ -95,93 +196,169 @@ let pointer;
 canvas.addEventListener('pointerdown',e=>{
  if(pointer||e.button!==0)return;
  if(mode==='walk'||measuring){pointer={id:e.pointerId,x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY};if(mode==='walk')canvas.setPointerCapture(e.pointerId);return;}
- const o=hitObject(e);if(!o)return;
- const at=planeAt(e,worldY(o,deckY()));if(!at)return;
+ const o=hitObject(e);if(!o)return;if(fixedToRoof(o)){selectObject(o.id);return;}
+ const at=planeAt(e,objectY(o));if(!at)return;
  e.stopImmediatePropagation();selectObject(o.id);orbit.enabled=false;canvas.setPointerCapture(e.pointerId);pointer={id:e.pointerId,o,dx:o.x-at.x,dz:o.z-at.z,x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY};
 },true);
 canvas.addEventListener('pointermove',e=>{
  const p=pointer;if(p?.id!==e.pointerId)return;
- if(p.o){const point=planeAt(e,worldY(p.o,deckY()));if(point){const x=snap(T.MathUtils.clamp(point.x+p.dx,-45,123)),z=snap(T.MathUtils.clamp(point.z+p.dz,-57,35));const dx=x-p.o.x,dz=z-p.o.z;p.o.x=x;p.o.z=z;position(p.o);if(p.o.type==='deck')for(const o of design.objects.filter(o=>o.level==='roof'&&o!==p.o)){o.x=snap(o.x+dx);o.z=snap(o.z+dz);position(o);}highlight?.update();}}
+ if(p.o){const point=planeAt(e,objectY(p.o));if(point){const x=snap(T.MathUtils.clamp(point.x+p.dx,(G?center.x-span*2:-45),(G?center.x+span*2:123))),z=snap(T.MathUtils.clamp(point.z+p.dz,(G?center.z-span*2:-57),(G?center.z+span*2:35)));const dx=x-p.o.x,dz=z-p.o.z;p.moved||=Boolean(dx||dz);p.o.x=x;p.o.z=z;position(p.o);updateTreeDistance();highlight?.update();}}
  else if(mode==='walk'&&!measuring){yaw-=(e.clientX-p.x)*.005;pitch=T.MathUtils.clamp(pitch-(e.clientY-p.y)*.005,-1.3,1.3);look();}
  p.x=e.clientX;p.y=e.clientY;
 });
-function endPointer(e){const p=pointer;if(p?.id!==e.pointerId)return;pointer=null;if(p.o){orbit.enabled=mode==='orbit';return;}
+function endPointer(e){const p=pointer;if(p?.id!==e.pointerId)return;pointer=null;if(p.o){orbit.enabled=mode==='orbit';if(p.moved)persist();return;}
  if(measuring&&e.type==='pointerup'&&Math.hypot(e.clientX-p.ox,e.clientY-p.oy)<8){const hit=eventRay(e).intersectObject(root,true).find(h=>isVisible(h.object));if(hit)measureAt(hit.point);else status('Tap a visible surface in the model.');}}
-canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);
+canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);canvas.addEventListener('lostpointercapture',endPointer);
 const pad=$('joystick');let joyID=null;
 function joystick(e){if(joyID!==e.pointerId)return;const b=pad.getBoundingClientRect();joy.set((e.clientX-b.x-b.width/2)/34,(e.clientY-b.y-b.height/2)/34).clampLength(0,1);pad.firstChild.style.transform=`translate(${joy.x*33}px,${joy.y*33}px)`;}
 pad.onpointerdown=e=>{joyID=e.pointerId;pad.setPointerCapture(e.pointerId);joystick(e);};pad.onpointermove=joystick;pad.onpointerup=pad.onpointercancel=e=>{if(e.pointerId===joyID){joyID=null;joy.set(0,0);pad.firstChild.style.transform='';}};
 const movement=['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'];
 window.addEventListener('keydown',e=>{if(mode==='walk'&&movement.includes(e.key.toLowerCase())&&!['INPUT','SELECT','TEXTAREA','BUTTON'].includes(e.target.tagName)){e.preventDefault();keys.add(e.key.toLowerCase());}});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{keys.clear();joy.set(0,0);});
 $('orbit').onclick=()=>{orbitMode(true);if(floor==='ground')setFloor('both');};$('walk').onclick=()=>walk(floor==='cut'?1:0);
-$('reset').onclick=()=>{if(mode==='walk')walk(walkLevel);else if(front)showFrontView();else focusView([-27,53,72],[29,7,-8]);};
+$('reset').onclick=()=>{if(mode==='walk')walk(walkLevel);else if(front)showFrontView();else focusView(...home);};
 for(const id of ['ground','both','cut'])$(id).onclick=()=>{if(mode==='walk')walk(id==='cut'?1:0);setFloor(id);};
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>tab(b.dataset.tab);
 $('measure').onclick=()=>{if(measuring){tab('materials');return;}measuring=true;tab('measure-panel');};
 function showFrontView(){orbitMode();setFloor('ground');const dist=Math.max(70,99/camera.aspect);focusView([29.875,21,dist],[29.875,0,0]);showFront(true);}
 $('front-view').onclick=showFrontView;$('clear-measure').onclick=clearPoints;
 $('object-list').onchange=e=>selectObject(e.target.value);
-$('rotate').onclick=()=>{const o=design.objects.find(o=>o.id===selected);if(!o)return;o.turn=(o.turn+1)%4;position(o);highlight?.update();status(`${o.label} rotated 90°.`);};
-$('delete').onclick=()=>{const o=design.objects.find(o=>o.id===selected);if(!o)return;design.objects=design.objects.filter(a=>a!==o&&(o.type!=='deck'||a.level!=='roof'));selected=null;redraw();status(`${o.label} removed${o.type==='deck'?' with any furniture on it':''}.`);};
+$('rotate').onclick=()=>{const o=design.objects.find(o=>o.id===selected);if(!o)return;o.turn=(o.turn+1)%4;position(o);updateTreeDistance();highlight?.update();persist();status(`${o.label} rotated 90°.`);};
+$('delete').onclick=()=>{const o=design.objects.find(o=>o.id===selected);if(!o)return;design.objects=design.objects.filter(a=>a!==o&&(o.type!=='deck'||(a.level!=='roof'&&a.type!=='extstairs')));selected=null;redraw();persist();status(`${o.label} removed${o.type==='deck'?' with any furniture on it':''}.`);};
 
 for(const [k,[name]] of Object.entries(palette)){ $('finish').add(new Option(name,k));if(k!=='custom')$('deck-finish').add(new Option(name,k)); }
-function chooseFinish(key,spec){$('finish').value=key;$('tile-w').value=spec?.w??palette[key][1];$('tile-l').value=spec?.l??palette[key][2];$('image-field').hidden=key!=='custom';$('image-url').required=key==='custom';$('image-url').value=spec?.url??'';const source=key==='custom'?surfaceSources.get($('surface').value):swatch(key);$('swatch').style.backgroundImage=source?`url(${source.toDataURL()})`:'';}
-function materialForm(){const s=design.finishes[$('surface').value];chooseFinish(s.key,s);}
-$('surface').onchange=materialForm;$('finish').onchange=()=>chooseFinish($('finish').value);
+const scopeEl=$('surface-scope');
+function scopes(){const g=$('surface').value;scopeEl.replaceChildren(new Option('Everywhere',''));
+ if(['floors','interior'].includes(g)){
+  levels.forEach((_,i)=>scopeEl.add(new Option(levelLabel(i),`floor:${i}`)));
+  for(const room of rooms.filter(r=>g!=='floors'||!/^stairs?$/i.test(r.name)))scopeEl.add(new Option(`${room.name} · ${levelLabel(room.level)} (${room.id})`,roomKey(room)));
+ }
+}
+const levelLabel=i=>i===0?'Ground floor':i===1?'Upper floor':`Floor ${i+1}`;
+function chooseFinish(key,spec){$('finish').value=key;$('tile-w').value=spec?.w??palette[key][1];$('tile-l').value=spec?.l??palette[key][2];$('image-field').hidden=key!=='custom';$('image-url').required=key==='custom';$('image-url').value=spec?.url??'';const source=key==='custom'?surfaceSources.get(surfaceKey()):swatch(key);$('swatch').style.backgroundImage=source?`url(${source.toDataURL()})`:'';}
+function surfaceKey(){const g=$('surface').value;return scopeEl.value?`${g}/${scopeEl.value}`:g;}
+function materialForm(){const g=$('surface').value,s=design.scoped[surfaceKey()]||design.finishes[g];chooseFinish(s.key,s);}
+function installMaterial(g,scope,s,img){
+ const k=scope?`${g}/${scope}`:g;
+ if(!scope){for(const key of Object.keys(design.scoped))if(key.startsWith(g+'/')){delete design.scoped[key];surfaceSources.delete(key);}}
+ else if(scope.startsWith('floor:'))for(const key of Object.keys(design.scoped))if(key.startsWith(`${g}/room:${scope.slice(6)}:`)){delete design.scoped[key];surfaceSources.delete(key);}
+ if(img)surfaceSources.set(k,img);else surfaceSources.delete(k);
+ if(scope)design.scoped[k]=s;else design.finishes[g]=s;
+ refreshDesignFinishes();persist();materialForm();deckForm();
+}
+$('surface').onchange=()=>{scopes();materialForm();};scopeEl.onchange=materialForm;$('finish').onchange=()=>chooseFinish($('finish').value);
 $('material-form').onsubmit=async e=>{
- e.preventDefault();const g=$('surface').value,key=$('finish').value,spec={key,w:+$('tile-w').value,l:+$('tile-l').value};const button=e.submitter;button.disabled=true;
- try{let img;if(key==='custom'){spec.url=$('image-url').value.trim();status('Loading product image…');img=await productImage(spec.url);}if(img)surfaceSources.set(g,img);else surfaceSources.delete(g);design.finishes[g]=spec;refreshFinish(g,spec);materialForm();deckForm();status(`${palette[key][0]} applied · ${spec.w} × ${spec.l} in.`);}
- catch{status('Could not open that image. Try a direct image link that allows use on other websites.');}finally{button.disabled=false;}
+ e.preventDefault();const g=$('surface').value,scope=scopeEl.value,key=$('finish').value,spec={key,w:+$('tile-w').value,l:+$('tile-l').value},button=e.submitter;
+ if(key!=='custom'){installMaterial(g,scope,spec);status(`${palette[key][0]} applied · ${spec.w} × ${spec.l} in.`);return;}
+ button.disabled=true;try{const url=webURL($('image-url').value.trim());if(!url)throw Error('Use an HTTP or HTTPS product link.');
+ await resolveProduct({kind:'surface',surface:g,scope,url},`Apply material ${url}`);
+ }catch(e){status(e.message);}finally{button.disabled=false;}
 };
+function newObject(type,level){
+ const outline=P.floors[level].outline;
+ const xs=outline.map(p=>p[0]),zs=outline.map(p=>p[1]);
+ const bounds=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)];
+ const [x,X,z,Z]=bounds, points=[.5,.3,.7].flatMap(a=>[.5,.3,.7].map(b=>[x+(X-x)*a,z+(Z-z)*b])).filter(p=>inPoly(...p,outline));
+ const count=design.objects.filter(o=>o.level===level).length;
+ return definition(type,...(points[count%points.length]||outline[0]),level);
+}
+if(G){$('object-level').replaceChildren(...levels.map((_,i)=>new Option(levelLabel(i),i)));$('both').textContent='All floors';}
 function objectForm(){const [label,w,d,h,color]=library[$('object-type').value];$('object-w').value=w;$('object-d').value=d;$('object-h').value=h;$('object-color').value=color;$('object-label').placeholder=label;}
 $('object-type').onchange=objectForm;
-function add(o){design.objects.push(o);selected=o.id;floor=o.level===1?'cut':o.level==='roof'?'both':floor;redraw();status(`${o.label} added.`);}
-$('object-form').onsubmit=e=>{e.preventDefault();const level=+$('object-level').value;const count=design.objects.filter(o=>o.level===level).length,o=definition($('object-type').value,(level?52:20)+count%5*1.4,level?-9:-15,level);Object.assign(o,{w:+$('object-w').value,d:+$('object-d').value,h:+$('object-h').value,color:$('object-color').value,label:$('object-label').value.trim()||o.label});add(o);$('object-label').value='';};
+function add(o){design.objects.push(o);selected=o.id;floor=o.level>0&&Number.isInteger(o.level)?'cut':o.level==='roof'?'both':floor;redraw();persist();status(`${o.label} added.`);}
+$('object-form').onsubmit=e=>{e.preventDefault();const level=+$('object-level').value;const o=newObject($('object-type').value,level);Object.assign(o,{w:+$('object-w').value,d:+$('object-d').value,h:+$('object-h').value,color:$('object-color').value,label:$('object-label').value.trim()||o.label});add(o);$('object-label').value='';};
 function deckForm(){const d=deck();$('deck-submit').textContent=d?'Update deck':'Add flat deck';$('deck-height').value=d?.lift??12;$('deck-rail').value=d?.rail??'glass';$('deck-finish').value=design.finishes.deck.key==='custom'?'':design.finishes.deck.key;}
-$('deck-form').onsubmit=e=>{e.preventDefault();const d=deck()||definition('deck',16.3,-13.45,'roof');d.lift=+$('deck-height').value;d.rail=$('deck-rail').value;const key=$('deck-finish').value;if(key&&key!==design.finishes.deck.key){design.finishes.deck={key,w:palette[key][1],l:palette[key][2]};surfaceSources.delete('deck');}if(!deck())add(d);else{selected=d.id;redraw();status('Roof deck updated.');}orbitMode();setFloor('both');focusView([d.x+37,52,d.z+43],[d.x+6,19,d.z]);materialForm();};
+$('deck-form').onsubmit=e=>{e.preventDefault();const d=deck()||definition('deck',...roofDesign.center,'roof');d.lift=+$('deck-height').value;d.rail=$('deck-rail').value;const key=$('deck-finish').value;if(key&&key!==design.finishes.deck.key){design.finishes.deck={key,w:palette[key][1],l:palette[key][2]};surfaceSources.delete('deck');}if(!deck())add(d);else{selected=d.id;redraw();persist();status('Roof deck updated.');}orbitMode();setFloor('both');focusDeck();materialForm();};
+function focusDeck(){const d=deck(),y=deckY(),bb=new T.Box3().setFromObject(roof,true),center=bb.getCenter(new T.Vector3()),span=Math.max(bb.max.x-bb.min.x,bb.max.z-bb.min.z,20);focusView([center.x+span*.55,y+span*.55,center.z+span*.64],[center.x,y,center.z]);}
+function addYard(type,length){
+ const existing=yardObjects();const point=yardStart(siteDesign.lot,P.floors[0].outline,treeReference,existing);
+ if(!point){status('No open yard area is available in this site plan.');return;}
+ const o=definition(type,point.x,point.z,'yard');if(length)o.w=Math.round(length*12);
+ add(o);orbitMode();focusView([o.x-18,24,o.z+27],[o.x,0,o.z]);
+}
 for(const b of document.querySelectorAll('[data-add]'))b.onclick=()=>{
- const type=b.dataset.add,d=deck(),yard=['tree','plant','extstairs'].includes(type);if(!yard&&!d){status('Add a flat deck before placing this object.');return;}
- if(type==='extstairs'&&!d){status('Add the deck first so the stairs reach the right height.');return;}
- const n=design.objects.filter(o=>o.type===type).length;
- const o=definition(type,yard?(type==='extstairs'?d.x:-14+n*3):d.x+(type==='tub'?4:-5),yard?(type==='extstairs'?d.z+6:-6-n*2):d.z,yard?'yard':'roof');if(type==='extstairs')o.turn=2;add(o);
+ const type=b.dataset.add,d=deck();
+ if(['tree','plant'].includes(type)){addYard(type);return;}
+ if(!d){status('Add a flat deck first.');return;}
+ if(type==='extstairs'){
+  if(design.objects.some(o=>o.type===type)){status('This deck already has a stair.');return;}
+  if(roofDesign.access.length<5){status('There is no roof edge wide enough for the stair concept.');return;}
+  add(definition(type,roofDesign.stairs.x,roofDesign.stairs.z,'roof'));
+ }else {
+  const n=design.objects.filter(o=>o.level==='roof'&&!fixedToRoof(o)).length;
+  const x=d.x+(n%3-1)*7,z=d.z+(n>=3?5:0);
+  add(definition(type,inPoly(x,z,roofDesign.points)?x:d.x,inPoly(x,z,roofDesign.points)?z:d.z,'roof'));
+ }
+ if(type==='tub')status('Hot tub added. Needs an engineer to check.');
 };
-$('fence-form').onsubmit=e=>{e.preventDefault();const o=definition('fence',12,-29,'yard');o.w=Math.round(+$('fence-l').value*12);add(o);};
+$('fence-form').onsubmit=e=>{e.preventDefault();addYard('fence',+$('fence-l').value);};
 
-const key='live-oak-design-v1';
+const key=G?`house-design-${houseKey()}`:'live-oak-design-v1';
+function persist(){try{localStorage.setItem(key,JSON.stringify(design));return true;}catch{return false;}}
+
 function validate(d){
  if(d?.version!==1||!Array.isArray(d.objects)||d.objects.length>250)throw Error('Not a supported design file.');
  const numeric=(v,lo,hi)=>typeof v==='number'&&Number.isFinite(v)&&v>=lo&&v<=hi;
- const finishes=Object.fromEntries(Object.keys(finishDefaults).map(g=>{const s=d.finishes?.[g];if(!s||!Object.hasOwn(palette,s.key)||![s.w,s.l].every(n=>numeric(n,1,240))||(s.key==='custom'&&(typeof s.url!=='string'||s.url.length>4096||!/^https?:\/\//i.test(s.url))))throw Error('Invalid material settings.');return [g,{key:s.key,w:s.w,l:s.l,...(s.key==='custom'?{url:s.url}:{})}];}));
+ if(d.house&&d.house!==houseKey())throw Error('This design belongs to a different house.');
+ const cleanFinish=s=>{if(!s||!Object.hasOwn(palette,s.key)||![s.w,s.l].every(n=>numeric(n,1,240))||(s.key==='custom'&&!webURL(s.url)))throw Error('Invalid material settings.');return {key:s.key,w:s.w,l:s.l,...(s.key==='custom'?{url:webURL(s.url),productUrl:webURL(s.productUrl)||webURL(s.url)}:{})};};
+ const finishes=Object.fromEntries(Object.keys(finishDefaults).map(g=>[g,cleanFinish(d.finishes?.[g])]));
  const ids=new Set();const objects=d.objects.map(o=>{
-  if(!o||!Object.hasOwn(library,o.type)||!['yard','roof',0,1].includes(o.level)||typeof o.id!=='string'||o.id.length>100||ids.has(o.id)||typeof o.label!=='string'||o.label.length>60||!/^#[0-9a-f]{6}$/i.test(o.color)||!numeric(o.x,-200,200)||!numeric(o.z,-200,200)||![o.w,o.d,o.h].every(n=>numeric(n,1,1560))||![0,1,2,3].includes(o.turn))throw Error('Invalid object settings.');ids.add(o.id);
+  if(!o||!Object.hasOwn(library,o.type)||!['yard','roof',...levels.map((_,i)=>i)].includes(o.level)||typeof o.id!=='string'||o.id.length>100||ids.has(o.id)||typeof o.label!=='string'||o.label.length>60||!/^#[0-9a-f]{6}$/i.test(o.color)||!numeric(o.x,-1e6,1e6)||!numeric(o.z,-1e6,1e6)||![o.w,o.d,o.h].every(n=>numeric(n,1,1560))||![0,1,2,3].includes(o.turn))throw Error('Invalid object settings.');ids.add(o.id);
   if(o.type==='deck'&&(o.level!=='roof'||!numeric(o.lift,4,60)||!['glass','steel','cable'].includes(o.rail)||o.w<36||o.d<36))throw Error('Invalid roof deck.');
-  const fields=['id','type','label','level','w','d','h','color','x','z','turn',...(o.type==='deck'?['rail','lift']:[])];return Object.fromEntries(fields.map(k=>[k,o[k]]));
+  const fields=['id','type','label','level','w','d','h','color','x','z','turn',...(o.type==='deck'?['rail','lift']:[])];const item=Object.fromEntries(fields.map(k=>[k,o[k]]));
+  if(o.productUrl){if(!webURL(o.productUrl))throw Error('Invalid product link.');item.productUrl=webURL(o.productUrl);}
+  if(o.finish)item.finish=cleanFinish(o.finish);
+  if(o.replaces){const source=built.appliances.find(x=>x.id===o.replaces);if(!source)throw Error('Could not find the replaced fixture.');item.replaces=source.id;item.baseY=source.y;}
+  return item;
  });
- if(objects.filter(o=>o.type==='deck').length>1||(!objects.some(o=>o.type==='deck')&&objects.some(o=>o.level==='roof')))throw Error('Roof objects need one deck.');return {version:1,finishes,objects};
+ if(objects.filter(o=>o.type==='deck').length>1||(!objects.some(o=>o.type==='deck')&&objects.some(o=>o.level==='roof')))throw Error('Roof objects need one deck.');const scoped=Object.fromEntries(Object.entries(d.scoped||{}).map(([k,v])=>{
+  const [g,scope,...rest]=k.split('/');if(rest.length)throw Error('Invalid surface scope.');if(!['floors','interior'].includes(g)||![...rooms.map(roomKey),...levels.map((_,i)=>`floor:${i}`)].includes(scope))throw Error('Unknown room or floor.');return [k,cleanFinish(v)];}));
+ const cabinets=Object.fromEntries(Object.entries(d.cabinets||{}).map(([k,v])=>{
+  if(!built.cabinets.has(k)||!v||!['d','h'].every(a=>v[a]===undefined||numeric(v[a],1,600))||(v.color&&!/^#[\da-f]{6}$/i.test(v.color)))throw Error('Invalid cabinet settings.');
+  return [k,{...(v.d!==undefined?{d:v.d}:{}),...(v.h!==undefined?{h:v.h}:{}),...(v.color?{color:v.color}:{}),...(v.finish?{finish:cleanFinish(v.finish)}:{})}];}));
+ if(!Array.isArray(d.removed??[]))throw Error('Invalid removed objects.');
+ const removed=(d.removed||[]).filter(id=>built.appliances.some(o=>o.id===id));
+ if(!Array.isArray(d.requests??[])||(d.requests?.length??0)>200||d.requests?.some(r=>typeof r?.text!=='string'||r.text.length>4000||typeof r.reason!=='string'||r.reason.length>300))throw Error('Invalid request queue.');
+ const requests=(d.requests||[]).map(({text,reason})=>({text,reason}));
+ return {version:1,house:houseKey(),finishes,objects,scoped,cabinets,removed,requests,productDetails:cleanProducts(d.productDetails)};
+}
+function cleanProducts(records){
+ return Object.fromEntries(Object.entries(records||{}).slice(0,200).flatMap(([url,p])=>{
+  if(!webURL(url)||!p||typeof p!=='object')return [];
+  const spec=Object.fromEntries(['w','l','d','h'].filter(k=>Number.isFinite(p[k])&&p[k]>=1&&p[k]<=600).map(k=>[k,p[k]]));
+  if(webURL(p.image))spec.image=webURL(p.image);
+  if(typeof p.title==='string')spec.title=p.title.slice(0,150);
+  return [[url,spec]];
+ }));
 }
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 let loadBusy=false;
 async function restore(raw){if(loadBusy)return;loadBusy=true;try{const state=validate(JSON.parse(raw));const s=new Map();let misses=0;
- await Promise.all(Object.entries(state.finishes).filter(([,v])=>v.key==='custom').map(async([g,v])=>{try{s.set(g,await productImage(v.url));}catch{misses++;}}));
- design=state;surfaceSources=s;selected=null;redraw();materialForm();status(misses?`Design loaded. ${misses} product image(s) unavailable; default finishes shown for those surfaces.`:'Design loaded.');
+ await Promise.all(Object.entries({...state.finishes,...state.scoped,...Object.fromEntries(Object.entries(state.cabinets).map(([k,v])=>[`cabinet/${k}`,v.finish])),...Object.fromEntries(state.objects.map(o=>[`object/${o.id}`,o.finish]))}).filter(([,v])=>v?.key==='custom').map(async([g,v])=>{try{s.set(g,await productImage(v.url));}catch{misses++;}}));
+ const restoredDeck=state.objects.find(o=>o.type==='deck');
+ if(restoredDeck){[restoredDeck.x,restoredDeck.z]=roofDesign.center;restoredDeck.turn=0;state.objects=state.objects.filter((o,i,a)=>o.type!=='extstairs'||i===a.findIndex(t=>t.type==='extstairs'));for(const o of state.objects)if(o.type==='extstairs'){o.level='roof';o.x=roofDesign.stairs.x;o.z=roofDesign.stairs.z;}}
+ else state.objects=state.objects.filter(o=>o.type!=='extstairs');
+ design=state;surfaceSources=s;selected=null;redraw();materialForm();queueView();persist();status(misses?`Design loaded. ${misses} product image(s) unavailable; default finishes shown for those surfaces.`:'Design loaded.');
  }catch(e){status(`Design not loaded: ${e instanceof SyntaxError?'file is not valid JSON':e.message}`);}finally{loadBusy=false;}}
 $('save').onclick=()=>{try{localStorage.setItem(key,JSON.stringify(design));status('Design saved on this browser.');}catch{status('Browser save unavailable. Download a JSON copy instead.');}};
 $('load').onclick=()=>{try{const v=localStorage.getItem(key);if(v)restore(v);else status('No design saved on this browser yet.');}catch{status('Browser save unavailable.');}};
-$('json').onclick=()=>{download(new Blob([JSON.stringify(design,null,2)],{type:'application/json'}),'live-oak-design.json');status('Design file downloaded.');};
+$('json').onclick=()=>{download(new Blob([JSON.stringify(design,null,2)],{type:'application/json'}),G?'house-design.json':'live-oak-design.json');status('Design file downloaded.');};
 $('import').onclick=()=>$('json-file').click();$('json-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>1e6)throw Error();await restore(await f.text());}catch{status('Could not read that design file.');}};
 $('glb').onclick=async()=>{
  $('glb').disabled=true;status('Preparing your GLB…');
- try{const model=root.clone(true);model.scale.setScalar(.3048);model.userData={sourceUnits:'feet',exportUnits:'meters'};const bytes=await new GLTFExporter().parseAsync(model,{binary:true,onlyVisible:false});download(new Blob([bytes],{type:'model/gltf-binary'}),'900-w-live-oak.glb');status('Model downloaded.');}
- catch{status('Could not export the model. Try again after product images finish loading.');}finally{$('glb').disabled=false;}
+ try{const bytes=await exportGLB(root,design,stripHiddenSources);download(new Blob([bytes],{type:'model/gltf-binary'}),G?'house-design.glb':'900-w-live-oak.glb');status('Model downloaded.');}
+ catch(error){console.error(error);status('Could not export the model. Try again after product images finish loading.');}finally{$('glb').disabled=false;}
 };
+import {wireDesignTools} from './design-ui.js';
+const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>{selected=o.id;list();}});
+$('unreal').onclick=async()=>{const b=$('unreal');b.disabled=true;status('Preparing the Unreal package…');try{const [x,z]=G?.start[0]??[7.2,-13];const bytes=await unrealZip(root,design,stripHiddenSources,[x,floorY(0),z]);download(new Blob([bytes],{type:'application/zip'}),'unreal-design.zip');status('Unreal package downloaded.');}catch(e){console.error(e);status('Could not prepare the Unreal package.');}finally{b.disabled=false;}};
 new ResizeObserver(()=>{const {clientWidth:w,clientHeight:h}=$('viewport');if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);if(front)showFrontView();}).observe($('viewport'));
-let then=performance.now();function frame(now){const dt=Math.min(.05,(now-then)/1000);then=now;
+let then=performance.now(),previousRender=then;function frame(now){const dt=Math.min(.05,(now-then)/1000);then=now;
  if(mode==='orbit'&&orbit.enabled)orbit.update();if(mode==='walk'&&!measuring)doWalk(dt);
- renderer.render(scene,camera);
+ renderer.render(scene,camera);quality.frame((now-previousRender)/1000);previousRender=now;updateScale();
  if(front){const w=$('viewport').clientWidth,h=$('viewport').clientHeight;[...$('corners').children].forEach((b,i)=>{const p=cornerPoint(i).project(camera);b.style.left=`${(p.x+1)*w*.5}px`;b.style.top=`${(1-p.y)*h*.5}px`;b.hidden=p.z>1||Math.abs(p.x)>.98||Math.abs(p.y)>.98;});}
  requestAnimationFrame(frame);
 }
-window.designView=()=>({camera:camera.position.toArray(),eyeHeight:mode==='walk'?camera.position.y-(walkLevel?FF2:0):null,finishes:structuredClone(design.finishes),objects:structuredClone(design.objects),floorTexture:surfaces('floors')[0]?.userData.finish,deckHeight:deck()?.lift,railHeight:deck()?Math.round(nodes.get(deck().id).children.filter(c=>c.name==='42 in top rail').reduce((m,c)=>Math.max(m,c.position.y+c.geometry.parameters.height/2),0)*12):null,deckCornersY:deck()?(()=>{const d=deck(),n=nodes.get(d.id);n.updateMatrixWorld(true);return [-1,1].flatMap(x=>[-1,1].map(z=>n.localToWorld(new T.Vector3(x*d.w/24,0,z*d.d/24)).y));})():[]});
+window.designView=()=>({camera:camera.position.toArray(),eyeHeight:mode==='walk'?camera.position.y-(walkLevel?FF2:0):null,finishes:structuredClone(design.finishes),objects:structuredClone(design.objects),floorTexture:surfaces('floors')[0]?.userData.finish,deckHeight:deck()?.lift,railHeight:deck()?Math.round(nodes.get(deck().id).children.filter(c=>c.name==='42 in top rail').reduce((m,c)=>Math.max(m,c.position.y+c.geometry.parameters.height/2),0)*12):null,deckCornersY:deck()?roofDesign.points.map(()=>nodes.get(deck().id).position.y):[]});
 // Local QA camera only; normal editor controls and saved designs do not change.
 if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].includes(location.hostname)){
  window.qaExteriorView=(eye,target,fov,landmarks=[])=>{
@@ -190,6 +367,29 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
   orbit.enabled=false;mode='photo';renderer.render(scene,camera);
  };
  window.qaScene=scene;
+ window.qaTourPlan=()=>{
+  root.updateMatrixWorld(true);
+  const boxes=levels.map((l,i)=>[...obstacles(l),...design.objects.filter(o=>o.level===i).map(o=>new T.Box3().setFromObject(nodes.get(o.id),true))]);
+  return planTour(rooms,P.floors.map((f,i)=>({outline:f.outline,y:floorY(i)})),(i,x,y,z)=>boxes[i].some(b=>b.min.y<y+.25&&b.max.y>y-1&&x>b.min.x-.25&&x<b.max.x+.25&&z>b.min.z-.25&&z<b.max.z+.25));
+ };
+ window.qaTourFrames=({chapter,start,count,total})=>{
+  mode='tour-capture';orbit.enabled=false;guides.visible=false;if(highlight)highlight.visible=false;roof.visible=false;
+  levels.forEach((l,i)=>{l.visible=i===chapter.level;});
+  built.patches.children.forEach(m=>m.visible=m.userData.designLevel===chapter.level);
+  for(const o of design.objects)nodes.get(o.id).visible=o.level===chapter.level;
+  renderer.setPixelRatio(1);renderer.setSize(1280,720,false);camera.aspect=1280/720;camera.fov=60;camera.updateProjectionMatrix();
+  renderer.shadowMap.autoUpdate=false; renderer.shadowMap.needsUpdate=true;
+  return Array.from({length:count},(_,i)=>{
+   const [eye,target]=tourCamera(chapter.path,(start+i)/(total-1));
+   camera.position.set(...eye);camera.lookAt(...target);renderer.render(scene,camera);
+   return canvas.toDataURL('image/jpeg',.84).split(',')[1];
+  });
+ };
+ window.qaEditView=(eye,target)=>{orbitMode();focusView(eye,target);};
+ window.qaProject=(x,y,z)=>{const p=new T.Vector3(x,y,z).project(camera),b=canvas.getBoundingClientRect();return [b.x+(p.x+1)*b.width/2,b.y+(1-p.y)*b.height/2];};
+ window.qaDesign=()=>structuredClone(design);
+ window.qaCabinets=()=>[...built.cabinets.values()].map(r=>({id:r.id,parts:r.parts.map(({m,axis,role})=>{m.geometry.computeBoundingBox();const v=m.geometry.boundingBox.getSize(new T.Vector3()).multiply(m.scale);return {name:m.name,role,depth:v[axis]*12};})}));
+ window.qaAppliances=()=>built.appliances.map(({m,...a})=>({...a,visible:m.visible}));
  window.qaOrthographic=([x,z,X,Z],w,h)=>{
   const cx=(x+X)/2,cz=(z+Z)/2;
   const top=new T.OrthographicCamera(-(X-x)/2,(X-x)/2,(Z-z)/2,-(Z-z)/2,.1,200);
@@ -217,4 +417,6 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
  window.qaFloor=f=>{floor=f;visibility();};
  window.qaTop=(f,cx,cz,h)=>{floor=f;visibility();roof.visible=false;levels[0].visible=f!=='upper';camera.fov=40;camera.updateProjectionMatrix();camera.position.set(cx,h,cz+.01);camera.up.set(0,0,-1);camera.lookAt(cx,0,cz);orbit.enabled=false;mode='photo';renderer.render(scene,camera);};
 }
-redraw();materialForm();objectForm();frame(performance.now());$('startup').hidden=true;document.body.dataset.ready='true';
+scopes();redraw();materialForm();objectForm();queueView();
+try{const saved=localStorage.getItem(key);if(saved)await restore(saved);}catch{/* Storage can be disabled. */}
+frame(performance.now());$('startup').hidden=true;document.body.dataset.ready='true';
