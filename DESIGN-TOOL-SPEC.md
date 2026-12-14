@@ -40,3 +40,12 @@ D18 Unreal mirror: every edit (D14–D17 included) syncs to the Unreal level on 
 - D22 Walk always starts inside the main ground-floor entry regardless of orbit cutaway, at 5.5 ft eye height. Travel at 4 ft/s (Shift: 8), with wall sliding, touch steering, and a continuous stair route. Browser acceptance: `app/qa/walk_mode.py`.
 - D23 Tell Ace applies a supported single-object command to live geometry, uses room and nearby geometry to narrow the target, and records a reversible History step. Ambiguous requests offer candidates; unsupported commands keep the text without queuing it. Browser acceptance: `app/qa/tell_ace_edits.py`.
 - R67 Check final fixture footprints against exterior wall bands and the envelope before replacing generated editor data. Also check actual cabinet meshes in `app/qa/check.py`. A DXF symbol already gives its orientation; do not rotate its bounding box a second time. The owner withdrew the inferred primary-bedroom cabinet.
+
+## Anthesis — biophilic 3D-printed light sculpture (owner, 2026-12-13 ~22:30, topic 3133)
+- D24 Placement: "Choose a wall" then one tap on any wall snaps the camera square to that wall. Test: camera looks along the wall normal (|dot| > .95).
+- D25 Size: drag on the wall to draw width × height. Test: a real mouse drag gives a box whose W/H match the drag within 1 in.
+- D26 Depth: after rotating the camera to a new angle, drag the glowing handle out from the wall to set depth. Test: real drag changes depth; typed inches also work.
+- D27 Imagine: generated arrangements fill the box and never leave it; Next/Previous cycle ideas; More upright / More cascading; colour schemes; styles. Test: every mesh inside the box; Next changes geometry; Upright raises mean bloom height.
+- D28 Lights: lit positions shown in the model (LED seats, stem channels, joints) for three realistic build systems; build sheet counts parts, LEDs, watts. Test: lights toggle hides/shows; sheet counts match plan.
+- D29 Clear vs cloudy: per part-group toggles and tap a flower to flip it. Test: tap flips that flower only.
+- D30 Build/repair: every stem split into printer-bed-length segments with keyed joints; each bloom is a replaceable module; GLB + build-sheet download. Learns from kept ideas (Keep biases later ideas). Test: segments ≤ 10 in; GLB downloads with transmission materials; reload restores the sculpture.
