@@ -31,7 +31,13 @@ def check(glb):
             assert mat.get('extras', {}).get('renderFinish') == 'paint-white', n.get('name')
             pbr = mat['pbrMetallicRoughness']
             assert 'baseColorTexture' not in pbr and min(pbr['baseColorFactor'][:3]) > .7, n.get('name')
-    assert set(node_finish('Worktop around sink')) == {'marble_01'}, 'Island retained flat preview material'
+    assert set(node_finish('Worktop around sink')) == {'white_island'}, 'Island worktop not white veined stone'
+    assert set(node_finish('Island waterfall end')) == {'white_island'}, 'Waterfall has a different finish'
+    assert set(node_finish('Diamond tile backsplash cooking wall')) == {'diamond_ceramic'}
+    for name in ('Range hood canopy', 'Range hood chimney', 'Floating kitchen shelf 1', 'Floating kitchen shelf 2'):
+        node_finish(name)
+    assert len({tuple(n['extras']['lightingPhotos']) for n in doc['nodes']
+                if n.get('extras', {}).get('bakeRoomLumens') and n['extras'].get('lightingPhotos')}) == 6
     assert set(node_finish('Bouldin Avenue')) == {'asphalt_track'}, 'Street retained flat preview material'
     assert set(node_finish('Neighbor lawn')) == {'grass_medium_01'}, 'Lawn retained flat preview material'
     assert set(node_finish('Front curb')) == {'concrete_floor_02'}, 'Curb retained flat preview material'

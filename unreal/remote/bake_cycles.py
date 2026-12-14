@@ -14,7 +14,7 @@ import struct
 import bpy
 from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bake_rules import atlas_layer, missing_triangles
+from bake_rules import atlas_layer, missing_triangles, ceiling_fill_power
 
 
 def sun_angles(dt, lat, lon):
@@ -410,19 +410,22 @@ def run(source, design_path, output):
         fill.location = anchor_point + Vector(offset)
         if name == 'Living fill':
             fill.rotation_euler = (anchor_point - fill.location).to_track_quat('-Z', 'Y').to_euler()
-    # Hall-only fill; locate the ceiling from the actual exported solids.
+    # Local fill only; locate the ceiling from the actual exported solids.
     depsgraph = bpy.context.evaluated_depsgraph_get()
     up = Vector((0,0,1))
     for obj in list(scene.objects):
-        lumens = obj.get('bakeHallLumens', 0)
-        if obj.type != 'EMPTY' or not isinstance(lumens, (int,float)) or not 0 < lumens <= 1500:
+        lumens = obj.get('bakeRoomLumens', obj.get('bakeHallLumens', 0))
+        if obj.type != 'EMPTY' or not lumens:
             continue
         point = obj.matrix_world.translation
         hit, ceiling, normal, *_ = scene.ray_cast(depsgraph, point, up, distance=3.5)
-        if not hit or normal.z > -.8 or ceiling.z-point.z < .3:
+        watts = ceiling_fill_power(lumens, normal.z, ceiling.z-point.z) if hit else None
+        if watts is None:
             continue
-        data = bpy.data.lights.new('Hall ceiling fill','AREA')
-        data.energy = lumens / 35; data.size = .38; data.color = (1,.91,.79)
+        hall = obj.name.startswith('Hall lighting anchor')
+        print(f'Placed local fill {obj.name}: {watts:.1f} W', flush=True)
+        data = bpy.data.lights.new('Hall ceiling fill' if hall else 'Room ceiling fill','AREA')
+        data.energy = watts; data.size = .38 if hall else .8; data.color = (1,.91,.79) if hall else (1,.97,.93)
         fill = bpy.data.objects.new(data.name,data); scene.collection.objects.link(fill)
         fill.location = ceiling - up*.10
     # Warm downward emitters follow the source-mounted diffuser meshes.

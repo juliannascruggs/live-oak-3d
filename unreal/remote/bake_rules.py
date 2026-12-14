@@ -1,5 +1,14 @@
 """House-independent lightmap rules (also usable without Blender)."""
-from math import ceil, floor
+from math import ceil, floor, isfinite
+
+
+def ceiling_fill_power(lumens, normal_z, distance_m):
+    """Bound invisible room fill and reject upward-facing or too-near hits."""
+    if any(type(v) not in (int, float) or not isfinite(v) for v in (lumens, normal_z, distance_m)):
+        return None
+    if 0 < lumens <= 1500 and normal_z <= -.8 and .3 <= distance_m <= 3.5:
+        return lumens / 35
+    return None
 
 
 def atlas_layer(chain):

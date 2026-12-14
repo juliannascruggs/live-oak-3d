@@ -5,8 +5,16 @@ import {prepareRenderAssets} from './render-assets.js';
 import {Object3D} from 'three';
 import {fitFixture} from './fixture-placement.js';
 
-function markHallLighting(model, rooms, floorY) {
-  for (const room of rooms.filter(r=>/^(hall(?:way)?|corridor|circulation)(?:\s|$)/i.test(r.name))) {
+// The listing review identifies these specific fitted rooms as underlit.
+// Room IDs refer to the measured polygons, not inferred photo camera poses.
+const liveOakFill={r0_3:['P07','P39'],r0_5:['P24','P25'],r1_4:['P09'],
+  r1_5:['P18','P19'],r1_7:['P31','P33'],r1_16:['P08']};
+
+function markRoomLighting(model, rooms, floorY, photoEvidence) {
+  for (const room of rooms) {
+    const hall=/^(hall(?:way)?|corridor|circulation)(?:\s|$)/i.test(room.name);
+    const photos=photoEvidence[room.id];
+    if(!hall&&!photos)continue;
     if (!room.src) continue;
     const xs=room.poly.map(p=>p[0]),zs=room.poly.map(p=>p[1]);
     const minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);
@@ -21,9 +29,10 @@ function markHallLighting(model, rooms, floorY) {
       const [x,z]=point, key=point.map(Math.round).join(',');
       if(spots.has(key))continue;
       spots.add(key);
-      const mark=new Object3D();mark.name='Hall lighting anchor';
+      const mark=new Object3D();mark.name=hall?'Hall lighting anchor':'Room lighting anchor';
       mark.position.set(x,floorY(room.level)+5,z);
-      mark.userData={bakeHallLumens:1000,src:room.src,lighting:'Inferred ceiling light; bake only'};
+      mark.userData={bakeRoomLumens:hall?1000:850,src:room.src,lighting:'Inferred ceiling fill; bake only',
+        ...(photos?{lightingPhotos:photos}:{} )};
       model.add(mark);
     }
   }
@@ -67,7 +76,7 @@ export async function exportGLB(root, design, prune, {realistic=false, rooms=[],
   let release;
   try{
     if(realistic){
-      markHallLighting(model,rooms,floorY);
+      markRoomLighting(model,rooms,floorY,design.house==='129371020'?liveOakFill:{});
       release=await prepareRenderAssets(model,outlines);
     }
     return await new GLTFExporter().parseAsync(model,{binary:true,onlyVisible:false,trs:true});

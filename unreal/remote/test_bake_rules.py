@@ -8,6 +8,12 @@ class BakeRules(unittest.TestCase):
                      (1, ((.51, .51), (.52, .51), (.51, .52)))]
         self.assertEqual(missing_triangles(triangles, 32), {1})
 
+    def test_local_fill_refuses_wrong_surface_or_unbounded_power(self):
+        from bake_rules import ceiling_fill_power
+        self.assertEqual(ceiling_fill_power(700, -1, 1.4), 20)
+        for args in [(700, 1, 1.4), (10000, -1, 1.4), (700, -1, .2), (True, -1, 1.4)]:
+            self.assertIsNone(ceiling_fill_power(*args))
+
     def test_generated_floor_names_are_not_site(self):
         self.assertEqual(atlas_layer(['floor0']), 'ground')
         self.assertEqual(atlas_layer(['floor1']), 'upper')

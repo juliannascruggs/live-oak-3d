@@ -16,6 +16,8 @@ const tree=dormant=>load(`tree-${dormant?'bare':'leafy'}.glb`,u=>new GLTFLoader(
 const photo={
   'White oak': ['white_oak_veneer', [1,1]],
   'Marble': ['marble_01', [.5,.75]],
+  'White island stone': ['white_island', [.5,.75], .10],
+  'Diamond ceramic tile': ['diamond_ceramic', [1,1], .2, 1],
   'Warm plaster': ['white_plaster_02', [1,1], .31, 2.5],
   'white stucco': ['white_plaster_02', [1,1], .15, 3],
   'Concrete': ['concrete_floor_02', [1,1], .28],

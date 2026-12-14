@@ -10,6 +10,10 @@ import {fitFixture} from './fixture-placement.js';
 
 const m=(c,p={})=>new T.MeshStandardMaterial({color:c,roughness:.7,...p});
 const MAT={
+ whiteStone:m('#f7f7f6',{name:'White island stone',roughness:.37}),
+ hood:m('#b8bec0',{roughness:.36,metalness:.66}),
+ shelf:m('#34302c'),
+ tile:m('#e8e5df',{name:'Diamond ceramic tile',roughness:.48}),
  porcelain:m('#f4f3ef',{roughness:.25}), cabinet:m('#e9e6de'), counter:m('#f0e8db',{roughness:.35}),
  oak:m('#a97343'), dark:m('#2b2c2b'), steel:m('#9ea3a3',{metalness:.6,roughness:.3}),
  door:m('#f1efe9'), glass:m('#bcd3d0',{transparent:true,opacity:.35,depthWrite:false}),
@@ -20,10 +24,10 @@ const MAT={
 function buildIsland(g,put,{x,d,width,depth,top,thickness},{waterfallEnds,seatingSetback,face,panelSource,counterSource}){
  const underside=top-thickness, near=d-depth/2, far=d+depth/2;
  const island=(role,...args)=>{const mesh=put(g,...args);mesh.userData.cabinet={id:'island',label:'Kitchen island',role};return mesh;};
- island('top','Island counter',width,thickness,depth,x,top-thickness/2,d,MAT.counter,counterSource,'counters');
+ island('top','Island counter',width,thickness,depth,x,top-thickness/2,d,MAT.whiteStone,counterSource,'counters');
  for(const side of waterfallEnds){
   island('panel','Island waterfall end',thickness,underside,depth,x+side*(width-thickness)/2,
-   underside/2,d,MAT.counter,counterSource,'counters').userData.islandRole='waterfall';
+   underside/2,d,MAT.whiteStone,counterSource,'counters').userData.islandRole='waterfall';
  }
  const left=x-width/2+(waterfallEnds.includes(-1)?thickness:.15);
  const right=x+width/2-(waterfallEnds.includes(1)?thickness:.15);
@@ -84,8 +88,29 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2,uppe
  put(K,'Refrigerator',3.0,6.9,fridgeBack-fridgeFront,12.3,3.45,(fridgeFront+fridgeBack)/2,MAT.steel,'fpg:R symbol (12.2,20.4); rear of proxy limited by room-side wall').userData.appliance={id:'fridge',kind:'fridge'};
  modules(cabinetBack(K,'Back base cabinets',12.7,2.9,19.2,20.25,1.45,MAT.cabinet,'fpg:back run x13.9-26.6','cabinets'),'base','z');
  cabinetBack(K,'Back counter',12.7,.15,19.125,20.25,2.97,MAT.counter,'fpg:back run','counters').userData.cabinet={id:'Kitchen/Back base cabinets',role:'top'};
- put(K,'Range',2.5,.12,2.1,20.4,3.08,20.3,MAT.dark,'fpg:range (20.4,20.1)').userData.appliance={id:'range',kind:'range',floorBase:true,run:{id:'Kitchen/Back base cabinets',bounds:[13.9,26.6],back:-back}};
- modules(cabinetBack(K,'Upper cabinets',8,2.5,20.75,22.4,6.6,MAT.cabinet,'photo:011/013','cabinets'),'upper','z');
+ const rangeX=20.4;
+ const range=put(K,'Range',2.5,.12,2.1,rangeX,3.08,20.3,MAT.dark,'fpg:range (20.4,20.1)');
+ range.userData.appliance={id:'range',kind:'range',floorBase:true,run:{id:'Kitchen/Back base cabinets',bounds:[13.9,26.6],back:-back}};
+ // P10/P21/P26 show an exposed chimney, two dark shelves on the return,
+ // and light diamond tile. Fit them to the plan walls, never over a sash.
+ const cookingEvidence='photo:P10/P21/P26; appearance and inferred fit-out dimensions';
+ modules(cabinetBack(K,'Upper cabinets',4.15,3,20.65,15.98,7.35,MAT.cabinet,cookingEvidence,'cabinets'),'upper','z');
+ cabinetBack(K,'Range hood canopy',2.75,.28,20.06,rangeX,5.76,MAT.hood,cookingEvidence);
+ cabinetBack(K,'Range hood chimney',.97,4.10,21.05,rangeX,7.95,MAT.hood,cookingEvidence);
+ const skin=1/48, tileDepth=1/48;
+ const tile=(name,w,h,depth,x,y,d)=>put(K,`Diamond tile backsplash ${name}`,w,h,depth,x,y,d,MAT.tile,cookingEvidence);
+ tile('cooking wall',12.7,5.34,tileDepth,20.25,5.715,back-skin-tileDepth/2);
+ const returnBand=[9.8,back-skin-tileDepth], window=plan.floors[0].openings[8].find(o=>o.kind==='backsplash');
+ const jamb=-(plan.floors[0].outline[8][1]+window.startIn/12), other=jamb-window.widthIn/12;
+ const tileReturn=(name,a,b,lo,hi)=>{
+  if(b>a&&hi>lo)tile(name,tileDepth,hi-lo,b-a,side-skin-tileDepth/2,(lo+hi)/2,(a+b)/2);
+ };
+ tileReturn('below window',...returnBand,3.045,window.sillIn/12);
+ tileReturn('above window',...returnBand,window.headIn/12,8.385);
+ tileReturn('near window',returnBand[0],other,window.sillIn/12,window.headIn/12);
+ tileReturn('beyond window',jamb,returnBand[1],window.sillIn/12,window.headIn/12);
+ for(const [i,y,d,len] of [[1,5.23,18.5,4.75],[2,6.62,17.75,5.05]])
+  put(K,`Floating kitchen shelf ${i}`,1,.16,len,side-skin-tileDepth-.5,y,d,MAT.shelf,cookingEvidence);
  // Fit-out appearance is a profile on the measured worktop, not a new footprint.
  buildIsland(K,sourced,{x:19.2,d:14,width:9.8,depth:3.8,top:3.045,thickness:.15},
   {waterfallEnds:[-1],seatingSetback:.72,face:m('#252b36'),
