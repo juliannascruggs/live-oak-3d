@@ -12,6 +12,10 @@ def journey(page, generated=False):
     eye = lambda: page.evaluate('designView().camera')
     start = eye()
     assert abs(start[1]-5.5)<.01, ('Walk started upstairs after viewing cutaway', start)
+    # R65: the first W press from the spawn must walk into the house, not into a wall.
+    page.keyboard.down('w'); page.wait_for_timeout(1500); page.keyboard.up('w')
+    first = dist(start, eye()); print('first W from spawn', round(first,2), flush=True)
+    assert first >= 3, ('spawn faces a wall', first)
     for key in 'wasd':
         page.locator('#reset').click()
         start = eye()
@@ -21,8 +25,10 @@ def journey(page, generated=False):
         moved = dist(start, eye())
         print(('generated' if generated else 'Live Oak'), key, round(moved, 2), flush=True)
         assert moved > .55 and moved < 7, (key, moved)
-        if key in 'ad':
-            assert moved >= 3, (key, moved)
+        if moved < 3:
+            page.locator('#reset').click()
+            room = page.evaluate(f"qaClear('{key}')")
+            assert room < moved + .6, (key, moved, 'stopped short of open floor', room)
     if not generated:
         page.locator('#reset').click()
         page.screenshot(path=APP.parent/'build/quick/walk-start.png')
@@ -39,7 +45,7 @@ def touch_journey(context, page):
     start = page.evaluate('designView().camera')
     assert abs(start[1]-5.5)<.01, start
     pad = page.locator('#joystick').bounding_box()
-    point = {'x':pad['x']+pad['width']*.82, 'y':pad['y']+pad['height']/2}
+    point = {'x':pad['x']+pad['width']/2, 'y':pad['y']+pad['height']*.18}
     cdp = context.new_cdp_session(page)
     cdp.send('Input.dispatchTouchEvent', {'type':'touchStart','touchPoints':[point]})
     page.wait_for_timeout(1500)

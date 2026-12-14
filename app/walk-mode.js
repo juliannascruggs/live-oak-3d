@@ -49,6 +49,12 @@ export function navigation({supports,solids,rooms,entries,datum}){
   }
   return null;
  }
+ // Face the most open direction from a start point (prefer the entry heading on ties)
+ // so the first W press walks into the house instead of into a wall.
+ function clear(x,z,y,a){let d=0;for(;d<30;d+=.25){const X=x-Math.sin(a)*d,Z=z-Math.cos(a)*d;if(support(X,Z,y)===undefined||blocks(X,Z,y).length)break;}return d;}
+ function openHeading(s){if(!s)return s;const [x,y,z,a0]=s;let best=a0,bd=clear(x,z,y,a0);
+  for(let i=0;i<24;i++){const a=a0+i*Math.PI/12,d=clear(x,z,y,a);if(d>bd+1.5){bd=d;best=a;}}
+  return [x,y,z,best,bd];}
  function advance(p,dx,dz){
   function move(x,z){
    const length=Math.hypot(x-p.x,z-p.z)||1;
@@ -72,5 +78,5 @@ export function navigation({supports,solids,rooms,entries,datum}){
    move(p.x+dx,p.z);move(p.x,p.z+dz);
   }
  }
- return {spawn,advance};
+ return {spawn:()=>openHeading(spawn()),advance,clear};
 }

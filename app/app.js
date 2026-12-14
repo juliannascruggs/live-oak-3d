@@ -469,7 +469,7 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
   orbit.enabled=false;mode='photo';renderer.render(scene,camera);
  };
  window.qaScene=scene;
- window.qaWalk=(p=null,delta=null)=>{const v=p?new T.Vector3(...p):feet.clone();if(delta)walkWorld.advance(v,...delta);return v.toArray();};
+ window.qaClear=(dir)=>{const a=yaw+{w:0,a:Math.PI/2,s:Math.PI,d:-Math.PI/2}[dir];return walkWorld.clear(feet.x,feet.z,feet.y,a);};window.qaWalk=(p=null,delta=null)=>{const v=p?new T.Vector3(...p):feet.clone();if(delta)walkWorld.advance(v,...delta);return v.toArray();};
  window.qaTourPlan=()=>{
   root.updateMatrixWorld(true);
   const boxes=levels.map((l,i)=>[...walkColliders[i],...design.objects.filter(o=>o.level===i&&!surfaceModel.prunes(nodes.get(o.id))).map(o=>new T.Box3().setFromObject(nodes.get(o.id),true))]);
