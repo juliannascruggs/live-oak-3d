@@ -2,6 +2,7 @@
 import argparse
 from io import BytesIO
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -26,6 +27,59 @@ def camera_status(solve):
     return 'Validated angle' if solve and solve.get('validated') is True else 'Estimated angle'
 
 
+def matched_camera(photo, solve, size):
+    if (not solve or solve.get('validated') is not True or solve.get('sha256') != photo['sha256']
+            or solve.get('size_px') != list(size) or any(c.get('holdout') for c in solve.get('missing_landmarks', []))):
+        return None
+    errors = [c['error_px'] for c in solve.get('controls', []) if c['role'] == 'holdout']
+    if not errors or any(not math.isfinite(e) or e < 0 or e > 5 for e in errors):
+        return None
+    try:
+        k, r, eye = (solve[key] for key in ('intrinsics', 'rotation', 'eye_ft'))
+        if len(k) != 3 or any(len(row) != 3 for row in k) or len(r) != 3 or len(eye) != 3:
+            return None
+        if not all(map(math.isfinite, [*sum(k, []), *r, *eye])) or min(k[0][0], k[1][1]) <= 0 or k[2] != [0, 0, 1] or k[1][0] != 0:
+            return None
+    except (TypeError, KeyError):
+        return None
+    return {'eye': eye, 'rotation': r, 'intrinsics': k, 'size': list(size)}
+
+
+def edge_distance(model_edges, photo_edges):
+    """Median one-way edge distance in units of the full image width."""
+    import cv2
+    import numpy as np
+    if model_edges.shape != photo_edges.shape or model_edges.ndim != 2:
+        raise ValueError('Edge maps must share the same raster')
+    if not model_edges.any() or not photo_edges.any():
+        return math.inf
+    distance = cv2.distanceTransform(np.uint8(~photo_edges), cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+    return float(np.median(distance[model_edges])) / model_edges.shape[1]
+
+
+def edge_overlay(source, model):
+    import cv2
+    import numpy as np
+    from PIL import Image
+
+    def lines(im):
+        gray = cv2.cvtColor(np.asarray(im), cv2.COLOR_RGB2GRAY)
+        # Keep supported long segments rather than counting tile, upholstery,
+        # or lightmap texture as evidence of architectural alignment.
+        detected = cv2.createLineSegmentDetector().detect(gray)[0]
+        mask = np.zeros(gray.shape, np.uint8)
+        if detected is not None:
+            for ax, ay, bx, by in detected.reshape(-1, 4):
+                if math.hypot(bx-ax, by-ay) >= gray.shape[1] * .045:
+                    cv2.line(mask, (round(ax), round(ay)), (round(bx), round(by)), 1)
+        return mask.astype(bool)
+
+    model_edges, photo_edges = lines(model), lines(source)
+    overlay = np.asarray(source).copy()
+    overlay[model_edges] = (0, 255, 235)
+    return edge_distance(model_edges, photo_edges), Image.fromarray(overlay)
+
+
 def photo_floor(photo):
     # A photographic camera belongs inside the intact building. Cutaway
     # would remove upper ceilings and the roof over single-story rooms.
@@ -38,12 +92,31 @@ def render(args):
     from PIL import Image, ImageDraw, ImageFont
     from playwright.sync_api import sync_playwright
     from design_tool_outdoor import serve, editor
-    from photo_views import capture
+    from photo_views import capture_calibrated
 
     photos = listing_inventory()
-    solves = json.loads((ROOT/'pipeline/cameras/liveoak.json').read_text())
+    solves = json.loads(args.cameras.read_text())
     args.out.mkdir(parents=True, exist_ok=True)
-    manifest = {'model': args.glb.name, 'model_sha256': digest(args.glb), 'photos': []}
+    if any(args.out.glob('[0-9][0-9]-P*.jpg')):
+        raise ValueError('Use a fresh output directory so stale pairs cannot be mistaken for verified output')
+    manifest = {'model': args.glb.name, 'model_sha256': digest(args.glb), 'photos': [], 'unmatched': [], 'edge_checks': {}}
+    pending = []
+    for p in photos:
+        if args.only and p['id'] not in args.only:
+            continue
+        with Image.open(ROOT/p['file']) as raw:
+            calibration = matched_camera(p, solves.get(p['id']), raw.size)
+        if calibration:
+            pending.append((p, calibration))
+        else:
+            manifest['unmatched'].append(p['id'])
+    # Even the zero-success run produces evidence without opening the browser.
+    def save_manifest():
+        (args.out/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+    if not pending:
+        save_manifest()
+        print(f"Verified comparisons: 0/{len(manifest['unmatched'])}")
+        return
     with sync_playwright() as pw, serve(ROOT/'app') as url:
         browser = pw.chromium.launch(executable_path=os.getenv('QA_CHROMIUM'), args=['--use-angle=swiftshader','--enable-unsafe-swiftshader'])
         with editor(browser, url) as page:
@@ -52,12 +125,9 @@ def render(args):
                 page.locator('#baked-view[aria-pressed=true]').wait_for(timeout=30000)
             except Exception as exc:
                 raise RuntimeError(page.locator('#status').text_content()) from exc
-            for p in photos:
-                if args.only and p['id'] not in args.only:
-                    continue
-                # No rejected calibration is applied; the logged viewing pose is a provisional seed.
-                quality = camera_status(None)
-                pose = p['pose']
+            overlays = args.out/'internal-overlays'
+            overlays.mkdir(exist_ok=True)
+            for p, calibration in pending:
                 num = listing_number(p['file'])
                 with Image.open(ROOT/p['file']) as raw:
                     h = args.height
@@ -65,10 +135,19 @@ def render(args):
                     source = raw.convert('RGB').resize((w,h), Image.Resampling.LANCZOS)
                 page.set_viewport_size({'width':w,'height':h})
                 page.evaluate('f=>qaFloor(f)', photo_floor(p))
-                model = Image.open(BytesIO(capture(page, pose['eye'], pose['target'], pose['fov']))).convert('RGB')
+                model = Image.open(BytesIO(capture_calibrated(page, calibration))).convert('RGB')
                 if model.size != source.size:
                     raise RuntimeError(f'{p["id"]}: expected {source.size}, got {model.size}; do not stretch a camera image')
                 page.locator('#baked-view[aria-pressed=true]').wait_for(timeout=1000)
+                distance, overlay = edge_overlay(source, model)
+                overlay_path = overlays/f'{num:02d}-{p["id"]}.png'
+                overlay.save(overlay_path)
+                manifest['edge_checks'][p['id']] = {'median_width_fraction': distance if math.isfinite(distance) else None,
+                    'passed': distance < .02, 'overlay': str(overlay_path.relative_to(args.out))}
+                if not distance < .02:
+                    manifest['unmatched'].append(p['id'])
+                    continue
+                quality = 'Verified angle'
                 title = f'{num:02d} / {p["id"]}   {p["view"]}  ·  {quality}'
                 pair = Image.new('RGB',(2*w+8,h+66),'#202422')
                 draw = ImageDraw.Draw(pair)
@@ -81,13 +160,16 @@ def render(args):
                 path = args.out/f'{num:02d}-{p["id"]}.jpg'
                 pair.save(path,quality=91)
                 manifest['photos'].append(dict(id=p['id'], listing_number=num, view=p['view'], source_sha256=p['sha256'],
-                    filename=path.name, camera_status=quality, pose=pose, calibration=solves.get(p['id'], {}).get('status','not solved')))
-                (args.out/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+                    filename=path.name, camera_status=quality, pose=calibration,
+                    calibration=solves.get(p['id'], {}).get('status','not solved')))
                 print(path,flush=True)
         browser.close()
     expected = {p['id'] for p in photos if not args.only or p['id'] in args.only}
-    if {p['id'] for p in manifest['photos']} != expected:
+    if ({p['id'] for p in manifest['photos']} | set(manifest['unmatched'])) != expected or len(manifest['photos']) + len(manifest['unmatched']) != len(expected):
         raise RuntimeError('Incomplete comparison run')
+    (args.out/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+    if manifest['unmatched']:
+        print(f"Verified comparisons: {len(manifest['photos'])}/{len(expected)}")
 
 
 if __name__ == '__main__':
@@ -96,4 +178,5 @@ if __name__ == '__main__':
     parser.add_argument('out',type=Path)
     parser.add_argument('--only',nargs='+')
     parser.add_argument('--height',type=int,default=560)
+    parser.add_argument('--cameras',type=Path,default=ROOT/'pipeline/cameras/liveoak.json')
     render(parser.parse_args())

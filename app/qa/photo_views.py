@@ -19,3 +19,15 @@ def capture(page, eye, target, fov):
                   'qaExteriorView(eye,target,fov,landmarks); }', [eye, target, fov, landmarks])
     page.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
     return page.locator('#viewport canvas').screenshot()
+
+
+def capture_calibrated(page, camera):
+    # Wait for ResizeObserver to update the drawing buffer first; it would
+    # otherwise overwrite the calibrated projection with a centered one.
+    page.evaluate('''async camera=>{
+      document.querySelector('#viewport').style.cssText='position:fixed;inset:0;width:100vw;height:100vh;z-index:10000';
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+      qaListingCamera(camera);
+      await new Promise(r=>requestAnimationFrame(r));
+    }''', camera)
+    return page.locator('#viewport canvas').screenshot()

@@ -598,6 +598,18 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
   camera.fov=fov;camera.updateProjectionMatrix();camera.position.set(...eye);camera.lookAt(...target);
   orbit.enabled=false;mode='photo';renderer.render(scene,camera);
  };
+ // OpenCV extrinsics use right/down/forward; Three uses right/up/back.
+ window.qaListingCamera=({eye,rotation,intrinsics:k,size:[w,h]})=>{
+  const axis=new T.Vector3(...rotation), angle=axis.length();
+  const r=new T.Matrix4().makeRotationAxis(angle?axis.divideScalar(angle):new T.Vector3(1,0,0),angle).transpose();
+  const toThree=new T.Matrix4().makeScale(1,-1,-1);
+  camera.position.set(...eye);camera.quaternion.setFromRotationMatrix(r.multiply(toThree));
+  const n=camera.near,f=camera.far;
+  camera.projectionMatrix.set(2*k[0][0]/w,-2*k[0][1]/w,1-2*k[0][2]/w,0,
+   0,2*k[1][1]/h,2*k[1][2]/h-1,0,0,0,-(f+n)/(f-n),-2*f*n/(f-n),0,0,-1,0);
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  orbit.enabled=false;mode='photo';renderer.render(scene,camera);
+ };
  window.qaScene=scene;
  window.qaShopView=()=>{const a=built.appliances.find(a=>a.kind==='range');if(!a)return;setFloor('ground');window.qaExteriorView([a.x+2.3,5,a.z+4.3],[a.x,2.0,a.z],56);};
  window.qaShop=()=>{
