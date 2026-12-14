@@ -1,4 +1,7 @@
 {
+ "orientation": {
+  "xBearingDeg": 30
+ },
  "source": "1KeRkBUnF0drMI3YT8sqQLYN-9PkYbWSV_013877WithDimensions.dxf",
  "units_per_ft": 12,
  "floors": [
@@ -6282,28 +6285,54 @@
      "src": "dxf:AF0,AF1,AF3,AF4,AF5,AF6 (75 lines 28x22in)"
     },
     {
+     "id": "primary-builtin",
+     "kind": "builtin",
+     "poly": [
+      [
+       11.4167,
+       5.0
+      ],
+      [
+       14.8333,
+       5.0
+      ],
+      [
+       14.8333,
+       8.0833
+      ],
+      [
+       11.4167,
+       8.0833
+      ]
+     ],
+     "rot": 0,
+     "src": "dxf:B85,B86 (FPG B85/B86 boxed feature adjoining primary suite; owner BRIEF-v4 #22 requested blocky built-in; height provisional)",
+     "height": 6.5
+    },
+    {
      "id": "primary-desk",
      "kind": "desk",
      "poly": [
       [
-       3.0833,
-       16.3333
+       1.4167,
+       15.3333
       ],
       [
-       7.5833,
-       16.3333
+       5.9167,
+       15.3333
       ],
       [
-       7.5833,
-       18.3333
+       5.9167,
+       17.3333
       ],
       [
-       3.0833,
-       18.3333
+       1.4167,
+       17.3333
       ]
      ],
      "rot": 0,
-     "src": "photo:MLS 030_img31 and owner BRIEF-v4 #22; desk footprint provisional"
+     "src": "photo:MLS 030_img31 and owner BRIEF-v4 #22; desk footprint provisional",
+     "roomId": "r1_1"
     }
    ],
    "outline": [
@@ -6849,6 +6878,7 @@
      ],
      "src": "dxf:653,654,677,678,6FC,6FD,707,708,712,713,735,736",
      "fixtures": [
+      "builtin",
       "desk"
      ],
      "nameSource": "2013 permit p11 primary suite at Live Oak end, matched by FPG end wall 6FC/6FD and interior 712/713; owner BRIEF-v4 #22. Size-based classifier had called the largest unlabeled cell living."

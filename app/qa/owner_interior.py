@@ -98,10 +98,9 @@ def check(source, rows, overlay):
     record('laundryFit', door=doors(1,'9C7:9C9'), washer=washer is not None, dryer=dryer is not None,
            stack=bool(washer and dryer and abs(max(y for _,y,_ in washer['pts']) -
                                                 min(y for _,y,_ in dryer['pts'])) < .05))
-    # Separate the traced candidate footprint from proof that the photos
-    # identify this particular box, not another fixture near the bedroom.
-    record('primaryFurniture', withdrawnCabinetAbsent=not any(r['name']=='Blocky built-in' for r in rows[1]),
-           desk=fit(1,'Desk top',primary))
+    record('primaryFurniture', builtin=matches_symbol(1,'Blocky built-in','B85','B86'),
+           **{name: any(r['name']==name and primary.buffer(-.07).covers(footprint(r))
+                        for r in rows[1] if r['kind']=='fixture') for name in ('Desk top','Desk base')})
     record('upperBathPlacement',
            westTub=matches_symbol(1,'Freestanding tub','945','966','992','94D'),
            westShower=matches_symbol(1,'Shower pan','8B9','8BA','8CA'),

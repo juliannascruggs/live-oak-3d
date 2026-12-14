@@ -52,6 +52,10 @@ export function buildHouse(THREE, data, opts = {}) {
         const ox = nx * outSign, oy = ny * outSign;
         side = Math.abs(ox) > Math.abs(oy) ? (ox > 0 ? 'east' : 'west') : (oy > 0 ? 'north' : 'south');
       }
+      const bearing=(house.orientation?.xBearingDeg ?? 90)*Math.PI/180;
+      const north=outSign*(nx*Math.cos(bearing)+ny*Math.sin(bearing));
+      const east=outSign*(nx*Math.sin(bearing)-ny*Math.cos(bearing));
+      const compassSide=!w.exterior?null:Math.abs(north)>Math.abs(east)?(north>0?'north':'south'):(east>0?'east':'west');
       const allZones = side ? zonesFor(side, fl.level) : [];
       const marks = new Set((w.src ?? '').match(/\b[0-9A-F]+\b/g) || []);
       const registered = allZones.find(z => z.wallMarks?.length && z.wallMarks.every(h => marks.has(h)));
@@ -90,7 +94,8 @@ export function buildHouse(THREE, data, opts = {}) {
         piece(o.at, o.at + o.width, fl.z + head, zTop, 'lintel');
         const cx = w.a[0] + ux * (o.at + o.width / 2), cy = w.a[1] + uy * (o.at + o.width / 2);
         if (o.kind === 'window' || o.kind === 'slider') {
-          add(g, box(cx, cy, fl.z + (sill + head) / 2, o.width, 0.08, head - sill, ang, mat(PALETTE.glass, { transparent: true, opacity: .35, roughness: .1 })), o.src, 'glass');
+          const sash=add(g, box(cx, cy, fl.z + (sill + head) / 2, o.width, 0.08, head - sill, ang, mat(PALETTE.glass, { transparent: true, opacity: .35, roughness: .1 })), o.src, 'glass');
+          if(sash)sash.userData.compassSide=compassSide;
         } else if (o.kind === 'door') {
           // leaf swung 90deg about hinge
           const hingeA = o.hinge !== 'b', hu = hingeA ? o.at : o.at + o.width;

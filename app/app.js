@@ -8,7 +8,7 @@ import {catalog,cabinetGeometry,roomFloorPatch,clearPatches,roomKey} from './des
 import {finishMaterial,setUV} from './model.js';
 import {roofDeckSpec,stairBase} from './deck.js';
 import {referenceTree,distanceToTree,yardStart} from './yard.js';
-import {siteLayout} from './site-data.js';
+import {siteLayout,xBearingDeg} from './site-data.js';
 import {terrainY} from './permit-grade.js';
 import {renderMode} from './render-mode.js';
 import {planTour,tourCamera} from './tour-path.js';
@@ -17,7 +17,7 @@ import {cleanOps,createSurfaceEdits} from './surface-edits.js';
 import {wireSurfaceUI} from './surface-ui.js';
 import {directSelection,cleanDirectEdits} from './direct-selection.js';
 import {editHistory} from './edit-history.js';
-import {parseObjectEdit,resolveObjectEdit} from './ace-edits.js';
+import {compassSide,parseObjectEdit,resolveObjectEdit} from './ace-edits.js';
 import {navigation,obstacle,eyeHeight} from './walk-mode.js';
 import {frameLandmarks} from './opening-layout.js';
 
@@ -382,15 +382,26 @@ function aceTargets(text){
  const command=parseObjectEdit(text,palette);if(!command)return null;
  root.updateMatrixWorld(true);
  const exterior=levels.map(()=>[]);
- for(const [i,l] of levels.entries())l.traverse(m=>{if(m.isMesh&&m.visible&&(m.userData.wallSolid&&/^Facade /.test(m.parent.name)||G?.house.floors[i].walls.some(w=>w.exterior&&w.id===m.userData.wall)))exterior[i].push(new T.Box3().setFromObject(m,true));});
+ const facadeSide=parent=>{const v=new T.Vector3(0,0,1).transformDirection(parent.matrixWorld);return compassSide(v.x,v.z,xBearingDeg);};
+ for(const [i,l] of levels.entries())l.traverse(m=>{
+  if(!m.isMesh||!m.visible||direct.hidden(m)||surfaceModel.prunes(m))return;
+  let side;
+  if(G){
+   if(!G.house.floors[i].walls.some(w=>w.exterior&&w.id===m.userData.wall))return;
+   const v=new T.Vector3(0,m.userData.outerFace===2?1:-1,0).transformDirection(m.matrixWorld);
+   side=compassSide(v.x,v.z,G.house.orientation?.xBearingDeg);
+  }else if(m.userData.wallSolid&&/^Facade /.test(m.parent.name))side=facadeSide(m.parent);
+  if(side)exterior[i].push(Object.assign(new T.Box3().setFromObject(m,true),{side}));
+ });
  const items=direct.editableRows().map(r=>{
   const m=r.parts[0], d=m.userData, level=d.designLevel;
   const item=r.id.startsWith('object:')&&design.objects.find(o=>o.id===r.id.slice(7));
   const words=`${r.name} ${d.kind??''} ${d.fixture??''} ${item?.type??''}`.toLowerCase();
-  const categories=words.match(/\b(?:counter|island|vanity|desk|tub|toilet|sofa|rug|table|chair|wall|window|door|shelf|fridge|oven|range|washer|dryer|cabinet)\b/g)||[];
+  const categories=words.match(/\b(?:counter|island|vanity|desk|tub|toilet|sofa|rug|table|chair|wall|window|door|shelf|fridge|oven|range|washer|dryer|cabinet|bench|dresser)\b/g)||[];
   if(d.cabinet)categories.push('cabinet');if(d.doorLeaf)categories.push('door');if(d.kind==='glass')categories.push('window');
+  const side=G?d.compassSide:(m.parent.userData.openingId?facadeSide(m.parent.parent):null);
   const run=d.cabinet&&built.cabinets.get(`${level}:${d.cabinet.id}`);
-  return {...r,level,categories,run,item};
+  return {...r,level,categories,run,item,side};
  });
  const namedRooms=rooms.map(r=>({...r,aliases:r.nameSource?.match(/primary suite/i)&&r.name==='bedroom'?['primary bedroom']:[]}));
  return {command,options:resolveObjectEdit(command,items,namedRooms,exterior,i=>Number.isInteger(i)?floorY(i):0)};
@@ -410,7 +421,6 @@ function aceApply(c,o){
  return direct.commitTarget(o.id,c.kind,c.delta,label)?label:null;
 }
 function previewAce(o){
- if(Number.isInteger(o.level)&&o.level>0&&floor==='ground')setFloor('cut');
  direct.select({id:o.id},false);
 }
 function undoAce(before,after){return history.token()===after&&history.jump(before);}
@@ -490,6 +500,7 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
  };
  window.qaEditView=(eye,target)=>{orbitMode();focusView(eye,target);};
  window.qaProject=(x,y,z)=>{camera.updateMatrixWorld();const p=new T.Vector3(x,y,z).project(camera),b=canvas.getBoundingClientRect();return [b.x+(p.x+1)*b.width/2,b.y+(1-p.y)*b.height/2];};
+ window.qaCamera=()=>[...camera.position.toArray(),...orbit.target.toArray(),floor];
  window.qaDesign=()=>structuredClone(design);
  window.qaHit=(x,y)=>{camera.updateMatrixWorld();const hit=eventRay({clientX:x,clientY:y}).intersectObject(root,true).find(h=>isVisible(h.object));return hit&&{name:hit.object.name,point:hit.point.toArray(),normal:hit.face.normal.clone().transformDirection(hit.object.matrixWorld).toArray()};};
  window.qaCabinets=()=>[...built.cabinets.values()].filter(r=>r.parts.some(({m})=>m.visible)).map(r=>({id:r.id,parts:r.parts.map(({m,axis,role})=>{m.geometry.computeBoundingBox();const v=m.geometry.boundingBox.getSize(new T.Vector3()).multiply(m.scale);return {name:m.name,role,depth:v[axis]*12};})}));

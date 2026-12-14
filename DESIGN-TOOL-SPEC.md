@@ -39,7 +39,9 @@ D18 Unreal mirror: every edit (D14–D17 included) syncs to the Unreal level on 
 ## R65–R67 — walkthrough, language edits, and cabinet fit
 - D22 Walk always starts inside the main ground-floor entry regardless of orbit cutaway, at 5.5 ft eye height. Travel at 4 ft/s (Shift: 8), with wall sliding, touch steering, and a continuous stair route. Browser acceptance: `app/qa/walk_mode.py`.
 - D23 Tell Ace applies a supported single-object command to live geometry, uses room and nearby geometry to narrow the target, and records a reversible History step. Ambiguous requests offer candidates; unsupported commands keep the text without queuing it. Browser acceptance: `app/qa/tell_ace_edits.py`.
-- R67 Check final fixture footprints against exterior wall bands and the envelope before replacing generated editor data. Also check actual cabinet meshes in `app/qa/check.py`. A DXF symbol already gives its orientation; do not rotate its bounding box a second time. The owner withdrew the inferred primary-bedroom cabinet.
+- R67 Check final fixture footprints against exterior wall bands and the envelope before replacing generated editor data. Also check actual cabinet meshes in `app/qa/check.py`. A DXF symbol already gives its orientation; do not rotate its bounding box a second time. R68 supersedes the withdrawal: restore the requested built-in; move the desk inside instead.
+
+- R68 acceptance: `app/qa/r68_clearance.py` checks complete interior object bounds and reproduces the protrusion; `app/qa/tell_ace_edits.py` checks spatial targeting, status, Undo and History with a stationary camera. A description without an edit verb may identify the object but must not edit it.
 
 ## Anthesis — biophilic 3D-printed light sculpture (owner, 2026-12-13 ~22:30, topic 3133)
 - D24 Placement: "Choose a wall" then one tap on any wall snaps the camera square to that wall. Test: camera looks along the wall normal (|dot| > .95).

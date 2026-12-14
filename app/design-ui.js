@@ -109,6 +109,7 @@ export function wireDesignTools(ctx){
    const edit=ctx.aceTargets(text);
    if(!edit){result('Try naming one object and what to do with it, for example “remove the cabinet in the primary bedroom.”');return false;}
    const finish=o=>{
+    if(edit.command.kind==='describe'){result(`That matches ${o.name}.`);choices.hidden=true;choices.replaceChildren();return true;}
     const before=ctx.historyIndex(), label=ctx.aceApply(edit.command,o);
     if(!label){result('That change did not apply. Try a different size or select the object again.');return false;}
     const after=ctx.historyIndex();choices.hidden=true;choices.replaceChildren();undo.hidden=after===before;const token=ctx.historyToken();

@@ -83,7 +83,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         width_rows = overlay_page.evaluate(CAPTURE, {'bounds':[-10,-32,79,13], 'width':640, 'height':400})['rows']
         from fixture_scene import check as check_fixtures
         clearance = check_fixtures(width_rows)
-        print(f'R67 rendered cabinet clearance: {clearance}', flush=True)
+        print(f'R68 rendered interior object clearance: {clearance}', flush=True)
         assert clearance['pass'], clearance
         photo_details = overlay_page.evaluate("import('./qa/photo_details.js').then(m => m.check(qaScene.children.find(o=>o.userData.sourceUnits==='feet')))")
         from permit_opening_evidence import load as load_permit_evidence

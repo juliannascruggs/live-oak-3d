@@ -5,6 +5,8 @@
 // 'owner:BRIEF-v4#N' = Julianna's correction (logged in pipeline/overrides/liveoak.json).
 import * as T from 'three';
 import plan from './plan-data.js';
+import rooms from './legacy-rooms.js';
+import {fitFixture} from './fixture-placement.js';
 
 const m=(c,p={})=>new T.MeshStandardMaterial({color:c,roughness:.7,...p});
 const MAT={
@@ -69,25 +71,25 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  const sideFit=(front)=>[side-front,(front+side)/2];
  const cabinetBack=(g,name,w,h,front,x,y,mat,src,finish)=>{const [depth,d]=backFit(front);return put(g,name,w,h,depth,x,y,d,mat,src,finish);};
  const cabinetSide=(g,name,front,h,depth,y,d,mat,src,finish)=>{const [w,x]=sideFit(front);return put(g,name,w,h,depth,x,y,d,mat,src,finish);};
- cabinetBack(K,'Tall pantry cabinet',2.3,8,19.2,9.65,4,MAT.cabinet,'fpg:40C/41B box x8.5-10.8','cabinets');
- put(K,'Refrigerator',3.0,6.9,2.6,12.3,3.45,20.5,MAT.steel,'fpg:R symbol (12.2,20.4)').userData.appliance={id:'fridge',kind:'fridge'};
- cabinetBack(K,'Back base cabinets',12.7,2.9,19.2,20.25,1.45,MAT.cabinet,'fpg:back run x13.9-26.6','cabinets');
+ cabinetBack(K,'Tall pantry cabinet',2.3,8,19.2,9.65,4,MAT.cabinet,'fpg:40C/41B box x8.5-10.8','cabinets';
+ put(K,'Refrigerator',3.0,6.9,2.6,12.3,3.45,Math.min(20.5,back-1.3-1/12),MAT.steel,'fpg:R symbol (12.2,20.4)').userData.appliance={id:'fridge',kind:'fridge'};
+ cabinetBack(K,'Back base cabinets',12.7,2.9,19.2,20.25,1.45,MAT.cabinet,'fpg:back run x13.9-26.6','cabinets';
  cabinetBack(K,'Back counter',12.7,.15,19.125,20.25,2.97,MAT.counter,'fpg:back run','counters').userData.cabinet={id:'Kitchen/Back base cabinets',role:'top'};
  put(K,'Range',2.5,.12,2.1,20.4,3.08,20.3,MAT.dark,'fpg:range (20.4,20.1)').userData.appliance={id:'range',kind:'range',floorBase:true};
- cabinetBack(K,'Upper cabinets',8,2.5,20.75,22.4,6.6,MAT.cabinet,'photo:011/013','cabinets');
+ cabinetBack(K,'Upper cabinets',8,2.5,20.75,22.4,6.6,MAT.cabinet,'photo:011/013','cabinets';
  // Fit-out appearance is a profile on the measured worktop, not a new footprint.
  buildIsland(K,sourced,{x:19.2,d:14,width:9.8,depth:3.8,top:3.045,thickness:.15},
   {waterfallEnds:[-1],seatingSetback:.72,face:m('#252b36'),
    panelSource:'P10/P17/P21/P23/P26',counterSource:'FPG island + P10/P26'});
  put(K,'Island sink',2.4,.05,1.5,20.1,3.06,14.4,MAT.steel,'fpg:island sink (20.1,14.6)').userData.editAssembly={id:'island',label:'Kitchen island'};
- cabinetSide(K,'Counter return',26.6,2.9,9.4,1.45,14.5,MAT.cabinet,'fpg:481 line = cabinet face x26.6-29.2','cabinets');
+ cabinetSide(K,'Counter return',26.6,2.9,9.4,1.45,14.5,MAT.cabinet,'fpg:481 line = cabinet face x26.6-29.2','cabinets';
  cabinetSide(K,'Counter return top',26.525,.15,9.5,2.97,14.5,MAT.counter,'fpg:counter return','counters').userData.cabinet={id:'Kitchen/Counter return',axis:'x',role:'top'};
  // Desk alcove + skylight: photos 006/018 show a built-in desk right of the slider, opposite the fireplace, under a skylight.
  const D=group(G0,'Desk alcove');
  cabinetBack(D,'Built-in desk top',7.6,.18,19.7,4.6,2.45,MAT.oak,'photo:006/018 + owner:BRIEF-v4#17','counters').userData.cabinet={id:'Desk alcove/Desk drawer pedestal',axis:'x',role:'linkedTop'};
  cabinetBack(D,'Desk drawer pedestal',1.6,2.3,19.8,1.5,1.15,MAT.cabinet,'photo:006','cabinets');
- put(D,'Skylight well',4.5,.6,2.4,4.6,9.75,20.8,MAT.plaster,'photo:006 + owner:BRIEF-v4#17');
- put(D,'Skylight glazing',4.2,.06,2.1,4.6,9.48,20.8,MAT.sky,'photo:006 + owner:BRIEF-v4#17');
+ put(D,'Skylight well',4.5,.6,2.4,4.6,9.75,Math.min(20.8,back-1.2-1/12),MAT.plaster,'photo:006 + owner:BRIEF-v4#17');
+ put(D,'Skylight glazing',4.2,.06,2.1,4.6,9.48,Math.min(20.8,back-1.2-1/12),MAT.sky,'photo:006 + owner:BRIEF-v4#17');
  // Fireplace: FPG front projection x3.4-11.6 + photo 016 (low rectangular firebox in a dark wall, TV above).
  const F=group(G0,'Fireplace wall');
  // Interior finishes project from the room-side face of the traced exterior wall.
@@ -117,8 +119,9 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  const B=group(G0,'Ground bedroom bath');
  fixture(B,'groundShower','Shower pan',.25,0,MAT.porcelain);
  put(B,'Shower glass',4.9,7,.06,56.7,3.5,12.45,MAT.glass,'fpg:jamb line d12.25-12.67');
- put(B,'Toilet bowl',2.0,1.3,1.4,58.2,.65,11.1,MAT.porcelain,'fpg:toilet (57.9,11.1)');
- put(B,'Toilet tank',.7,1.2,1.6,58.95,1.8,11.1,MAT.porcelain,'fpg:toilet');
+ const bathToiletShift=Math.max(0,59.3-(plan.floors[0].outline[5][0]-plan.floors[0].facadeDepths[5]-1/12));
+ put(B,'Toilet bowl',2.0,1.3,1.4,58.2-bathToiletShift,.65,11.1,MAT.porcelain,'fpg:toilet (57.9,11.1)');
+ put(B,'Toilet tank',.7,1.2,1.6,58.95-bathToiletShift,1.8,11.1,MAT.porcelain,'fpg:toilet');
  put(B,'Vanity',1.9,2.8,3.8,58.2,1.4,7.8,MAT.cabinet,'fpg:vanity (58.2,7.8)','cabinets');
  put(B,'Basin',1.1,.35,1.4,58.2,2.95,8.4,MAT.porcelain,'fpg:basin');
  put(B,'Bath closet shelving',4.4,7,1.8,56.8,3.5,1.7,MAT.cabinet,'owner:BRIEF-v4#15','cabinets');
@@ -169,14 +172,15 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  fixture(L,'laundry','Washer',3.2,y,MAT.porcelain);
  fixture(L,'laundry','Dryer',3.2,y+3.2,MAT.porcelain);
  const PB=group(G1,'Primary bedroom · registered built-in');
- // Keep its source identity for older saved designs, but the owner withdrew
- // this inferred fit-out. The drawn box does not establish a 6.5-ft cabinet.
- const withdrawn=fixture(PB,'primaryBuiltin','Blocky built-in',6.5,y,MAT.oak,'cabinets');withdrawn.visible=false;withdrawn.userData.withdrawn=true;
- const desk=group(upperFixtures,'Primary bedroom · desk');
- put(desk,'Desk top',4.5,.32,2.0,2.4,y+2.45,9.2,MAT.porcelain,'photo:030_img31 (light top over dark base); owner:BRIEF-v4#22 (position inferred)','counters');
- put(desk,'Desk base',4.3,2.3,1.8,2.4,y+1.15,9.2,MAT.dark,'owner:BRIEF-v4#22');
+ const builtin=fixture(PB,'primaryBuiltin','Blocky built-in',6.5,y,MAT.oak,'cabinets');
+ builtin.userData.src+=' + owner:BRIEF-v4#22 (height provisional)';
+ const desk=group(upperFixtures,'Primary bedroom · desk');desk.userData.editObject=true;
+ const primary=rooms.floors[1].rooms.find(r=>r.nameSource?.includes('primary suite'));
+ const [deskX,deskZ]=fitFixture(primary.poly,2.4+dx,-9.2+dz,4.5,2);
+ put(desk,'Desk top',4.5,.32,2.0,deskX-dx,y+2.46,dz-deskZ,MAT.porcelain,'photo:030_img31 (light top over dark base); owner:BRIEF-v4#22 (position inferred)','counters');
+ put(desk,'Desk base',4.3,2.3,1.8,deskX-dx,y+1.15,dz-deskZ,MAT.dark,'owner:BRIEF-v4#22');
  const LV=group(upperFixtures,'Upstairs living');
  const upperBack=-(plan.floors[1].outline[8][1]+plan.floors[1].facadeDepths[8]-dz),front=7.5;
- put(LV,'Built-in cabinet run',2.1,3.0,upperBack-front,38.1,y+1.5,(front+upperBack)/2,MAT.cabinet,'fpg:central built-in run (38.1,11.3)','cabinets');
+ put(LV,'Built-in cabinet run',2.1,3.0,upperBack-front,38.1,y+1.5,(front+upperBack)/2,MAT.cabinet,'fpg:central built-in run (38.1,11.3)','cabinets';
  return out;
 }

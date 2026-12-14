@@ -34,3 +34,19 @@ def test_footprint_cannot_bridge_concave_exterior_notch():
     h=house(fixture([(2,1),(8,1),(8,8),(2,8)]))
     h['floors'][0]['outline']=[(0,0),(10,0),(10,10),(7,10),(7,4),(3,4),(3,10),(0,10)]
     assert 'outside' in violations(h)[0]
+
+
+def test_non_cabinet_placed_object_is_checked():
+    h=house()
+    h['floors'][0]['objects']=[dict(id='desk', kind='desk', poly=[(2,.3),(4,.3),(4,2),(2,2)])]
+    assert any('desk: penetrates exterior wall north' in issue for issue in violations(h))
+
+
+def test_inferred_placement_keeps_size_and_respects_concave_room():
+    from fixture_clearance import fit_in_room
+    from shapely.geometry import Polygon, box
+    room=Polygon([(0,0),(10,0),(10,10),(7,10),(7,4),(3,4),(3,10),(0,10)])
+    before=box(2,2,8,5)
+    after=fit_in_room(before,room)
+    assert after.area == before.area
+    assert room.buffer(-1/12).covers(after)

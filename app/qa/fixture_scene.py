@@ -1,4 +1,4 @@
-"""Check world-space cabinet meshes, not just plan source rectangles."""
+"""Check world-space interior object meshes, not just plan source rectangles."""
 from plan_overlay import footprint
 
 
@@ -12,7 +12,7 @@ def check(rows):
             return r['name'], min(heights), max(heights), footprint(r)
         walls = [solid(r) for r in objects if r['kind']=='wall' and r['wallName'].startswith('Facade ')]
         for part in objects:
-            if not part.get('cabinet'):
+            if not part.get('interiorObject', part['kind']=='fixture'):
                 continue
             count += 1
             name, low, high, shape = solid(part)

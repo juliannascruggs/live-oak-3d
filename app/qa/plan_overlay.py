@@ -97,23 +97,27 @@ CAPTURE = """({bounds, width, height}) => {
  const root=qaScene.children.find(o=>o.userData.sourceUnits==='feet');
  const levels=['Ground floor','Upper floor'].map(n=>root.getObjectByName(n));
  qaScene.updateMatrixWorld(true);
- const rows=levels.map(level=>{
+ const rows=levels.map((level,i)=>{
    const meshes=[];
-   level.traverseVisible(o=>{
+   const capture=o=>{
      const d=o.userData;
      if(d.blind && /^Facade [0-9]+$/.test(o.parent.name))
        meshes.push({kind:'blind',openingId:d.openingId,facadeWall:o.parent.name,deniedBy:d.deniedBy});
      if(!o.isMesh)return;
-     const kind=d.wallSolid?'wall':d.doorLeaf?'door':o.name==='Glazing' && /^Facade [0-9]+$/.test(o.parent.parent?.name || '')?'glazing':d.stairTread?'tread':d.stairLanding?'landing':o.name==='Floor slab'?'slab':d.src?'fixture':null;
+     let interior=false;
+     for(let n=o.parent;n&&n!==level;n=n.parent)if(n.userData.objectId||n.name.startsWith('Interior fit-out · '))interior=true;
+     const kind=d.wallSolid?'wall':d.doorLeaf?'door':o.name==='Glazing' && /^Facade [0-9]+$/.test(o.parent.parent?.name || '')?'glazing':d.stairTread?'tread':d.stairLanding?'landing':o.name==='Floor slab'?'slab':(d.src || interior)?'fixture':null;
      if(!kind)return;
      const attr=o.geometry.attributes.position, v=o.position.clone(), pts=[];
      for(let i=0;i<attr.count;i++) pts.push(v.fromBufferAttribute(attr,i).applyMatrix4(o.matrixWorld).toArray());
-     meshes.push({kind, cabinet:!!d.cabinet, name:o.name, source:d.src, facade:o.parent.userData.facade,
+     meshes.push({kind, interiorObject:interior || kind==='fixture' && !/^Facade [0-9]+$/.test(o.parent.name), cabinet:!!d.cabinet, name:o.name, source:d.src, facade:o.parent.userData.facade,
                   openingId:o.parent.userData.openingId, planIds:o.parent.userData.planIds,
                   openingSource:o.parent.userData.openingSource, factId:o.parent.userData.factId,
                   wallName:o.parent.name, facadeWall:kind==='glazing'?o.parent.parent.name:null,
                   level:level.position.y, pts});
-   });
+   };
+   level.traverseVisible(capture);
+   root.getObjectByName('Design objects')?.traverseVisible(o=>{if(o.userData.designLevel===i)capture(o);});
    return meshes;
  });
  return {rows, view:qaOrthographic(bounds,width,height)};

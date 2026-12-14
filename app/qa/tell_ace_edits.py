@@ -7,24 +7,35 @@ from design_tool_outdoor import serve, APP
 REQUEST = "There's a random cabinet floating through the exterior wall under one of the windows in the primary bedroom. Get rid of it."
 
 
+FOLLOWUP = 'the cabinet is under the primary bedroom window - on the south facing wall'
+SPATIAL = [REQUEST, 'Remove the cupboard sticking through the south wall in the master bedroom',
+           'Please delete the cabinet beneath the south-facing window in the main bedroom',
+           'Could you take out the cabinet below the primary bedroom window on the south wall?',
+           'Get rid of the boxy cabinet poking through the exterior wall upstairs']
+
+
 def journey(page):
-    cabinet = lambda: page.evaluate("qaScene.getObjectByName('Blocky built-in').visible")
-    page.evaluate('qaFloor("cut");qaEditView([4,17,-7],[9,15,2])')
-    assert cabinet()
-    page.screenshot(path=APP.parent/'build/quick/tellace-cabinet-before.png')
-    tell(page, REQUEST, 'Removed')
-    assert not cabinet() and not page.evaluate('qaDesign().requests')
-    page.screenshot(path=APP.parent/'build/quick/tellace-cabinet-after.png')
-    page.locator('#ace-undo').click()
-    assert cabinet()
-    tell(page, 'Remove the cabinet in the primary bedroom', 'Removed')
+    def visible(*names):
+        return page.evaluate('names=>names.every(n=>qaScene.getObjectByName(n).visible)', names)
+    page.evaluate('qaFloor("cut");qaEditView([3,17,-14],[1,13,-7])')
+    camera = page.evaluate('qaCamera()')
+    assert visible('Desk top','Desk base','Blocky built-in')
+    tell(page, FOLLOWUP, 'That matches Primary bedroom · desk')
+    assert not page.evaluate('qaDesign().directEdits')
+    for text in SPATIAL:
+        tell(page, text, 'Removed Primary bedroom · desk')
+        assert all(not visible(part) for part in ['Desk top','Desk base']) and visible('Blocky built-in')
+        assert page.evaluate('qaCamera()') == camera and not page.evaluate('qaDesign().requests')
+        page.locator('#ace-undo').click()
+        assert visible('Desk top','Desk base','Blocky built-in') and page.evaluate('qaCamera()') == camera
+    tell(page, REQUEST, 'Removed Primary bedroom · desk')
     page.reload()
     page.locator('[data-ready=true]').wait_for()
-    assert not cabinet(), 'Edit did not survive reload'
+    assert not visible('Desk top') and not visible('Desk base') and visible('Blocky built-in')
     page.locator('[data-tab=history-panel]').click()
-    expect(page.locator('#history-list [aria-current=step]')).to_contain_text('Removed')
+    expect(page.locator('#history-list [aria-current=step]')).to_contain_text('Removed Primary bedroom · desk')
     page.get_by_role('button',name='Starting design',exact=True).click()
-    assert cabinet()
+    assert visible('Desk top','Desk base')
 
 
 def phrasing(page):
@@ -59,14 +70,12 @@ if __name__ == '__main__':
     with sync_playwright() as pw, serve(APP) as url:
         browser = pw.chromium.launch(executable_path=getenv('QA_CHROMIUM'), args=['--enable-unsafe-swiftshader'])
         context, page, errors = open_editor(browser,url)
-        assert not page.evaluate("qaScene.getObjectByName('Blocky built-in').visible"), 'Removed fixture reappeared in the default scene'
-        # Reproduce a model created before the owner correction, using the
-        # same source geometry and editor code. It must still accept her edit.
+        # Reproduce the old fixture position using the working editor and the whole assembly.
         def prior_model(route):
             source=(APP/'interior.js').read_text()
-            old="withdrawn.visible=false;withdrawn.userData.withdrawn=true;"
+            old='fitFixture(primary.poly,2.4+dx,-9.2+dz,4.5,2)'
             assert source.count(old)==1
-            route.fulfill(body=source.replace(old,''),content_type='text/javascript')
+            route.fulfill(body=source.replace(old,'[2.4+dx,-9.2+dz]'),content_type='text/javascript')
         page.route('**/interior.js',prior_model)
         page.reload()
         page.locator('[data-ready=true]').wait_for()

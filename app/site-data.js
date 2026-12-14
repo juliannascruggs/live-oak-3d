@@ -1,3 +1,5 @@
+// Survey/aerial orientation used by compass-language edits.
+export const xBearingDeg=30;
 // Coordinates in house feet: +X toward alley (~N30°E); +Z toward Bouldin.
 // A100, 2013 p09, Esri z20 and listing-photo registration; not a survey.
 export const siteLayout={

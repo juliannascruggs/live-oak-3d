@@ -1,9 +1,8 @@
 import * as T from 'three';
 import {group,surfaces,tag,release} from './model.js';
 
-export const polygonContains=(poly,x,z)=>poly.reduce((inside,[a,b],i)=>{
- const [c,d]=poly[(i+1)%poly.length];return inside!==((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a);
-},false);
+import {polygonContains} from './fixture-placement.js';
+export {polygonContains};
 export const roomKey=r=>`room:${r.level}:${r.id}`;
 export function catalog(root,levels,rooms){
  root.updateMatrixWorld(true);

@@ -3,6 +3,7 @@ import ezdxf, glob, json, math, time, collections
 from pathlib import Path
 from shapely.geometry import LineString, Polygon, Point
 from shapely.ops import polygonize, unary_union
+from fixture_clearance import fit_in_room
 T0 = time.time()
 import os; DEBUG = bool(os.environ.get('PLAN_DEBUG'))
 root = Path(__file__).resolve().parent.parent
@@ -508,11 +509,21 @@ def apply_fixture_evidence(fl, evidence):
             x, y, X, Y = row['boundsDxf']
         corners = [tf(pt, fl['level']) for pt in ((x, y), (X, y), (X, Y), (x, Y))]
         footprint = Polygon(corners)
+        props = {k: row[k] for k in ('mount', 'height', 'base') if k in row}
+        # Photo-only/inferred rows with a measured room anchor may be nudged;
+        # plan marks are never moved. Unanchored legacy rows stay subject to the gate.
+        inferred = not marks and ('inferred' in row.get('source', '').lower() or 'fpg' not in row.get('source', '').lower())
+        if inferred and 'roomAnchorDxf' in row:
+            anchor = Point(tf(row['roomAnchorDxf'], fl['level']))
+            room, = [r for r in fl['rooms'] if Polygon(r['poly']).contains(anchor)]
+            fitted = fit_in_room(footprint, Polygon(room['poly']))
+            corners = list(fitted.exterior.coords)[:-1]
+            footprint = fitted
+            props['roomId'] = room['id']
         if (x >= X or y >= Y or not shell.covers(footprint) or row['id'] in ids
                 or not row.get('source') or ('height' in row and row['height'] <= 0)):
             raise ValueError(f"Invalid or conflicting fixture evidence: {row['id']}")
         src = ('dxf:' + ','.join(marks) + ' (' + row['source'] + ')') if marks else row['source']
-        props = {k: row[k] for k in ('mount', 'height', 'base') if k in row}
         fl['fixtures'].append(dict(id=row['id'], kind=row['kind'], poly=corners, rot=0, src=src, **props))
         ids.add(row['id'])
 
@@ -541,7 +552,7 @@ for fl in floors:
     apply_room_evidence(fl, room_evidence)
     for o in fl['openings']: o.pop('_gap')
     fl.pop('_runs')
-house = dict(source=Path(src).name, units_per_ft=12, floors=floors, carport=None)
+house = dict(orientation={"xBearingDeg": 30}, source=Path(src).name, units_per_ft=12, floors=floors, carport=None)
 out = Path(os.environ.get('PLAN_OUTPUT', root / 'pipeline/out/liveoak')); out.mkdir(parents=True, exist_ok=True)
 (out / 'house.json').write_text(json.dumps(house, indent=1))
 
