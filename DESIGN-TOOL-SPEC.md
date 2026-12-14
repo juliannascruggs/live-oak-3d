@@ -106,3 +106,14 @@ Standing rules that apply: one feature at a time shown to her (R64); edits never
 - Heights: counter / pantry / floor-to-ceiling. Depths: counter (24) / top-cabinet (15) / extra deep (24 boxes on a 6 in rail, 30 in top).
 - W1 Double-tap/double-click a wall face opens the Wall finishes chat (Add walls adds more faces). W2 Say look + colours + budget → up to 6 real products with take-off quantity, material cost and installed range, best fit first; tap to preview on the wall. W3 "line of steel rods" → rod screen (quote). W4 DIY + budget prices materials only. W5 Esc closes. Unmatched requests queue to Ace for research.
 - Data: app/data/cabinet-catalog.json, cabinet-hardware.json, wall-finishes.json (seen 2026-12-14); research notes in research/.
+
+## Phase 5 — Address → scene (owner, Dec 14 2026 ~17:10; verbatim in PURPOSE.md)
+- **S1 Scene selector** is the first screen: "New scene from address" + list of saved scenes by address (open, rename, delete). Each scene = one address folder with sources, generated model, edits, History.
+- **S2 Topo:** first step loads real ground from the public lidar/elevation data on ArcGIS (Austin/TNRIS/USGS 3DEP lidar DEM services), clipped to the parcel + margin, as the site terrain.
+- **S3 Site plan:** latest site plan from the Austin Build + Connect public portal; structures placed at their site-plan location on the parcel (registered to parcel lines/survey).
+- **S4 Floor plans + elevations** from the latest permit documents; floor plan registered to the site-plan footprint; every level aligned vertically from elevation datums.
+- **S5 Listing photos:** find the latest listing photos; add furniture, cabinets, window heights and finishes from them; every change source-tagged.
+- **S6 Cameras:** solve the listing-photo camera inside the model; only verified matches are used for comparison (R72).
+- **S7 Training routine:** self-argument loop (proposer vs. critic with the rule checker as judge) on site-plan placement, floor-plan placement, camera placement and photo verification, across many Austin addresses; scores logged, corrections become checks.
+- **S8 Editable by anyone** with interior design ideas (existing design tools apply to every scene).
+- **S9 Navigation:** desktop like Unreal: two-finger trackpad = look around, single click = move to the clicked spot, arrows/WASD = move. Phone/iPad: one-finger drag = look, tap = move there, on-screen joystick optional, pinch = step forward/back.
