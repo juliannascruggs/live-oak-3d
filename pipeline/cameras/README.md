@@ -1,5 +1,24 @@
 # Live Oak camera evidence
 
+## Proposer / critic camera run (S6–S7)
+
+`app/qa/train_listing_cameras.py` accepts a frozen baked GLB, native photo inventory/directory, registered floor polygons, and a local ONNX SegFormer B0 ADE20K model (Xenova export, `onnx/model.onnx`, SHA-256 `3e5c18a4be395f16646438d54c42377ddc202edfa33d5eced0c9506de75c44c2`). It runs locally. The semantic masks are photo-only estimates, not reviewed annotations; exterior neighbors, interior furnishings, glass, and occlusion can lower IoU or contaminate edge evidence. Keep the raw overlays internal.
+
+```sh
+GLB=build/baked/photo-vs-model/kitchen-r2/baked.glb
+OUT=$(mktemp -d build/camera-debate.XXXXXX)
+PYTHONDONTWRITEBYTECODE=1 uv run --python 3.12 --with onnxruntime --with scipy --with opencv-python --with trimesh --with pillow \
+  python3 app/qa/train_listing_cameras.py --root . --plan app/legacy-rooms.js --legacy --glb "$GLB" \
+  --index pipeline/photo_index.json --prefix photos/mls/ --controls pipeline/cameras/liveoak-lines.json \
+  --weights build/camera-weights/segformer.onnx --out "$OUT" --log pipeline/training/cameras.jsonl --house liveoak
+PYTHONDONTWRITEBYTECODE=1 uv run --with scipy --with opencv-python --with pillow --with playwright \
+  python3 app/qa/listing_bake_audit.py "$GLB" "$OUT/strict" --debate "$OUT/cameras.json" --masks "$OUT/masks.json" --gate
+```
+
+The proposer searches plan-room eyes and exterior stations, associates long native segments to model creases, and robustly refines pose, focal, vertical optical center and radial distortion. The critic uses separate named photo/3D junctions, reporting signed residuals; wrong-view feedback switches seeds rather than tightening the same fit. Critic landmark coordinates are not optimization targets. The unchanged raster judge can consider the first passing frozen candidate only after the 5 px projection check; no named holdouts means no approval. The journal records each rejection, not a training-weight update. For a generated property, omit `--legacy` and use its registered `house.json` and listing photo directory; `photo-index.json` in the output preserves per-photo identity and the provisional interior/exterior classification. The Chromium audit command above uses the Live Oak editor/inventory; candidate generation on another house is not a strict browser verification there.
+
+Run results: Live Oak **0/38**, 190 proposals, median 0.69 s/photo for proposal and criticism (not render time); 36 lacked named holdouts, two failed the 5 px limit. The best worst-point error from the new proposals was 552 px for P12 and 197 px for P26, versus 30.7 / 360.9 px in the original line-first method. Neither method passed, and nearest-edge association selected wrong views despite strong fit support. The four diagnostic reference views scored 0.46–0.54 IoU against the automatic estimates; none were accepted. Hank generated 200 proposals for 40 photos, Banister 175 for 36; neither had a verified camera. One Banister photo also lacked enough detected lines. Next evidence to acquire: named, plan-supported junctions across several visible planes; retain the original line-first calibration as a comparison rather than replacing it with the anonymous edge-fit winner.
+
 ## Line-first listing comparison
 
 Run from the repo root with a fresh output directory:

@@ -3,6 +3,7 @@ photos/
 training/houses/
 pipeline/cache/
 pipeline/inputs/
+pipeline/training/cameras.jsonl
 build/
 *.glb
 *.png

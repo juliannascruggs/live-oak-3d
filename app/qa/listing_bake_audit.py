@@ -45,6 +45,23 @@ def matched_camera(photo, solve, size):
     return {'eye': eye, 'rotation': r, 'intrinsics': k, 'size': list(size)}
 
 
+def debate_cameras(photo, record, size, model_hash):
+    """Bind each frozen training proposal to the exact model and native photo."""
+    if record.get('model_sha256') != model_hash:
+        return []
+    out = []
+    for row in record.get('candidates', [])[:6]:
+        controls = [p for p in row.get('controls', []) if p.get('role') == 'holdout']
+        if len({p.get('id') for p in controls if p.get('id')}) < 3:
+            continue
+        calibration = matched_camera(photo, row, size)
+        radial = row.get('radial_k1', 0.)
+        if (calibration and type(row.get('round')) is int and 0 <= row['round'] <= 5
+                and isinstance(radial, (int,float)) and math.isfinite(radial) and abs(radial) <= .2):
+            out.append((row, {**calibration, 'radial_k1': radial}, radial))
+    return out
+
+
 def edge_distance(model_edges, photo_edges):
     """Median one-way edge distance in units of the full image width."""
     import cv2
@@ -125,7 +142,8 @@ def render(args):
         raise ValueError(f'Unknown listing IDs in --only: {sorted(unknown)}')
     photos = [p for p in inventory if not args.only or p['id'] in args.only]
     solves = json.loads(args.cameras.read_text()) if args.cameras else {}
-    if args.line_controls:
+    debate = json.loads(args.debate.read_text()) if args.debate else None
+    if args.line_controls and debate is None:
         from listing_line_cameras import solve_listing
         solves.update(solve_listing(ROOT, inventory,
                                     json.loads(args.line_controls.read_text()), only=args.only))
@@ -143,12 +161,22 @@ def render(args):
         manifest['camera_checks'][p['id']] = row
         with Image.open(ROOT/p['file']) as raw:
             calibration = matched_camera(p, row, raw.size)
-        if calibration:
-            pending.append((p, calibration, None))
+            candidates = debate_cameras(p, debate.get(p['id'], {}), raw.size, manifest['model_sha256']) if debate is not None else []
+        if candidates:
+            pending.extend((p, cal, None, candidate, radial) for candidate, cal, radial in candidates)
             continue
+        if calibration and debate is None:
+            pending.append((p, calibration, None, row, 0.))
+            continue
+        if debate is not None:
+            record = debate.get(p['id'], {})
+            row = {'status':'UNVERIFIED', 'reason':record.get('reason', 'No frozen training proposals')}
+            if record.get('model_sha256') not in (None, manifest['model_sha256']):
+                row['reason'] = 'Training proposals belong to different model bytes'
+            manifest['camera_checks'][p['id']] = row
         manifest['unmatched_reasons'][p['id']] = row.get('reason', 'Camera evidence did not pass export checks')
         if p['id'] in references:
-            pending.append((p, None, references[p['id']]))
+            pending.append((p, None, references[p['id']], row, 0.))
         else:
             manifest['unmatched'].append(p['id'])
     # Even the zero-success run produces evidence without opening the browser.
@@ -168,17 +196,37 @@ def render(args):
                 raise RuntimeError(page.locator('#status').text_content()) from exc
             overlays = args.out/'internal-overlays'
             overlays.mkdir(exist_ok=True)
-            for p, calibration, reference in pending:
+            manifest['debate_checks'] = {}
+            for p, calibration, reference, row, radial in pending:
+                if any(photo['id'] == p['id'] for photo in manifest['photos']):
+                    continue
                 num = listing_number(p['file'])
                 with Image.open(ROOT/p['file']) as raw:
                     w, h = raw.size
                     source = raw.convert('RGB')
-                page.set_viewport_size({'width':w,'height':h})
+                raster = calibration
+                rw, rh = w, h
+                if radial:
+                    import cv2
+                    from camera_training import warp_maps
+                    k = calibration['intrinsics']
+                    q = np.r_[np.zeros(6), np.log(k[0][0]/w), k[1][2]/h-.5, radial]
+                    mx,my = warp_maps(q,(w,h))
+                    left, top = max(0, math.ceil(-mx.min())), max(0, math.ceil(-my.min()))
+                    rw, rh = max(w, math.ceil(mx.max())+1)+left, max(h, math.ceil(my.max())+1)+top
+                    if rw > 2*w or rh > 2*h:
+                        manifest['unmatched_reasons'][p['id']] = 'Radial solve requires excessive overscan'
+                        continue
+                    matrix = [r.copy() for r in k]
+                    matrix[0][2] += left; matrix[1][2] += top
+                    raster = {**calibration, 'intrinsics':matrix, 'size':[rw,rh]}
+                    mx += left; my += top
+                page.set_viewport_size({'width':rw,'height':rh})
                 page.evaluate('f=>qaFloor(f)', photo_floor(p))
-                data = capture_calibrated(page, calibration) if calibration else capture(page, *reference)
+                data = capture_calibrated(page, raster) if calibration else capture(page, *reference)
                 model = Image.open(BytesIO(data)).convert('RGB')
-                if model.size != source.size:
-                    raise RuntimeError(f'{p["id"]}: expected {source.size}, got {model.size}; do not stretch a camera image')
+                if model.size != (rw,rh):
+                    raise RuntimeError(f'{p["id"]}: expected {(rw,rh)}, got {model.size}; do not stretch a camera image')
                 page.locator('#baked-view[aria-pressed=true]').wait_for(timeout=1000)
                 photo_mask = source_mask(p, (w, h))
                 encoded = page.evaluate('qaListingMask()')
@@ -186,23 +234,30 @@ def render(args):
                 if encoded:
                     with Image.open(BytesIO(b64decode(encoded.split(',', 1)[1]))) as mask:
                         model_mask = np.asarray(mask.convert('L')) >= 128
+                if radial:
+                    model = Image.fromarray(cv2.remap(np.asarray(model),mx,my,cv2.INTER_LINEAR))
+                    if model_mask is not None:
+                        model_mask = cv2.remap(model_mask.astype('uint8'),mx,my,cv2.INTER_NEAREST).astype(bool)
                 a = edge_map(model, model_mask if photo_mask is not None else None)
                 b = edge_map(source, photo_mask)
-                row = manifest['camera_checks'][p['id']]
+                manifest['camera_checks'][p['id']] = row
                 # Bad poses can still supply diagnostic landmarks but cannot certify anything.
                 landmarks = rendered_landmarks(model, row.get('controls', []))
                 score = assess(a, b, model_mask, photo_mask, landmarks)
                 pixels = np.asarray(source).copy()
                 pixels[a] = (0, 255, 235)
-                overlay_path = overlays/f'{num:02d}-{p["id"]}.png'
+                suffix = f'-r{row["round"]}' if 'round' in row else ''
+                overlay_path = overlays/f'{num:02d}-{p["id"]}{suffix}.png'
                 Image.fromarray(pixels).save(overlay_path)
                 manifest['edge_checks'][p['id']] = {**score, 'passed': bool(calibration and score['passed']),
                     'pose_kind': 'calibrated' if calibration else 'reference',
                     'overlay': str(overlay_path.relative_to(args.out))}
+                if 'round' in row:
+                    manifest['debate_checks'].setdefault(p['id'], []).append({
+                        **manifest['edge_checks'][p['id']], 'round':row['round']})
                 if calibration and not score['passed']:
                     manifest['unmatched_reasons'][p['id']] = 'Line-up failed: ' + ', '.join(
                         key for key, passed in score['checks'].items() if not passed)
-                    manifest['unmatched'].append(p['id'])
                     continue
                 quality = 'Verified angle' if calibration else 'Unverified reference angle'
                 title = f'{num:02d} / {p["id"]}   {p["view"]}  ·  {quality}'
@@ -229,6 +284,10 @@ def render(args):
                 print(path,flush=True)
         browser.close()
     expected = {p['id'] for p in photos}
+    matched_ids = {p['id'] for p in manifest['photos']}
+    manifest['unmatched'] = sorted(expected - matched_ids)
+    for id in matched_ids:
+        manifest['unmatched_reasons'].pop(id, None)
     if ({p['id'] for p in manifest['photos']} | set(manifest['unmatched'])) != expected or len(manifest['photos']) + len(manifest['unmatched']) != len(expected):
         raise RuntimeError('Incomplete comparison run')
     (args.out/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
@@ -245,6 +304,7 @@ if __name__ == '__main__':
     parser.add_argument('--only',nargs='+')
     parser.add_argument('--masks',type=Path,help='JSON index of independently annotated native photo masks')
     parser.add_argument('--cameras',type=Path,help='Optional legacy camera report (not used for line-controlled photos)')
+    parser.add_argument('--debate',type=Path,help='Model-bound camera candidates from train_listing_cameras.py')
     parser.add_argument('--line-controls',type=Path,default=ROOT/'pipeline/cameras/liveoak-lines.json')
     parser.add_argument('--approved-exteriors',action='store_true',help='Render reference poses for internal comparison; never count them as solved')
     parser.add_argument('--gate', action='store_true', help='Exit nonzero if any selected comparison is unverified')
