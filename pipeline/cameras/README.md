@@ -12,7 +12,17 @@ PYTHONDONTWRITEBYTECODE=1 uv run --with scipy --with opencv-python --with pillow
 
 Set `QA_CHROMIUM` to an installed Chromium executable or install Playwright Chromium first. `liveoak-lines.json` stores manually identified axis/feature seeds tied to native photo hashes, not camera settings. LSD measures real line support and junctions. The solver initializes a centered, square-pixel camera from three orthogonal line families and two physical junctions, then jointly refines pose and focal length without fitting the holdouts. A withheld junction over 5 native pixels rejects the camera. The native-raster render must separately pass bidirectional edge median <1% and p90 <2.5% of width, house-mask IoU >0.90, and every named held-out render junction <1.5% of width (at least three). Supply independent binary PNG photo masks at native resolution via `--masks masks.json`: each photo ID maps to `{"file":"relative.png","photo_sha256":"…","mask_sha256":"…"}`. The model mask comes from the visible baked house layers, excluding site and sky. Missing mask, missing correspondence, or an unknown view fails closed. `--approved-exteriors` renders diagnostic-only reference poses; those can never pass. The manifest gives a reason per photo and individual measurements wherever supported.
 
-Pilot result: P26 kitchen and P12 exterior both fit their two anchors within 1 px, but missed independent junctions by up to 361 px and 30 px respectively. No geometry was changed to force a match. Four approved exterior references passed the global overlay check (P12 1.43%, P16 1.90%, P11 1.39%, P42 1.51%). Those are useful side-by-sides but do not overturn the independent landmark failures.
+Strict Chromium rerun (`--gate`, 38 listing images, exit 1): 0 verified, 38 withheld. The four earlier references all passed the old one-way 2% rule; all four fail both new edge criteria even without masks. The values below are diagnostic reference-render scores, not verified camera scores.
+
+| Listing photo | Bidirectional median / width | Bidirectional p90 / width | Photo mask IoU | Largest camera holdout |
+|---|---:|---:|---:|---:|
+| P12 | 1.51% | 8.10% | Not measured | 30.67 px |
+| P16 | 1.50% | 5.67% | Not measured | No solve |
+| P11 | 2.00% | 16.13% | Not measured | No solve |
+| P42 | 1.49% | 4.42% | Not measured | No solve |
+| P26 | No calibrated render | No calibrated render | Not measured | 360.85 px |
+
+For P12 only one of three rendered junctions was resolved (6.66 px on the reference pose); P16, P11 and P42 have no registered listing holdouts. The other 33 listing images have no verified pose and were not rendered for comparison (P29, P40, P13, P28, P17, P23, P10, P38, P21, P20, P05, P27, P35, P30, P34, P14, P15, P25, P07, P33, P31, P18, P19, P09, P22, P36, P24, P39, P08, P06, P37, P32, P41). No independently marked photo segmentation was available for this run; no IoU is inferred from a model mask. Each photo has its own status in `build/lineup-strict.oNItsx/manifest.json`. No geometry was changed to force a match.
 
 ## Original exterior registration audit
 
