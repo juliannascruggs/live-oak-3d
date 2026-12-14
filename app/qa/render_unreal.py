@@ -8,8 +8,10 @@ from io import BytesIO
 import os
 from pathlib import Path
 import secrets
+import subprocess
 import sys
 import threading
+import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -33,7 +35,10 @@ def main():
             return
         from render_service import make_server
         password = secrets.token_urlsafe(24)
-        with make_server(0, hashlib.sha256(password.encode()).digest(), serve_editor=True) as server:
+        from unreal_endurance import metrics
+        maintenance = '--maintenance' in sys.argv
+        with make_server(0, hashlib.sha256(password.encode()).digest(), serve_editor=True,
+                         maintenance=maintenance) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             url = f'http://127.0.0.1:{server.server_port}'
             try:
@@ -77,6 +82,24 @@ def main():
                     assert all(abs(a-b)<1e-6 for a,b in zip(report['camera']['eye'],eye)), report
                     print(f'PASS {label}: {im.size}, {len(raw):,} bytes, {report["actors"]} actors, island ID verified, download exact',flush=True)
                 assert len(checksums)==2 and not errors, errors
+                if maintenance:
+                    before = metrics()
+                    deadline = time.monotonic() + 240
+                    while time.monotonic() < deadline:
+                        time.sleep(5)
+                        try:
+                            after = metrics()
+                        except (ValueError, subprocess.SubprocessError):
+                            continue  # editor is between the clean quit and relaunch
+                        if after['pid'] != before['pid'] and after['mirror_mb'] < before['mirror_mb']:
+                            break
+                    else:
+                        raise AssertionError('Idle cleanup did not reclaim project storage and reopen Unreal')
+                    page.get_by_role('button',name='Render in Unreal',exact=True).click()
+                    expect(page.locator('#render-status')).to_have_text('Unreal render ready.',timeout=290_000)
+                    assert server.job.report['mode'] == 'noop', server.job.report
+                    assert f'object:{object_id}' in server.job.report['verified_ids']
+                    print(f'PASS automatic idle cleanup: {before} → {after}; saved scene rendered without reimport',flush=True)
             finally:
                 ctx.close(); server.shutdown()
 

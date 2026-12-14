@@ -179,16 +179,14 @@ def plan(previous, current):
     old, new = previous.keys(), current.keys()
     replace, move, retag = new - old, set(), set()
     remove = old - new
-    full = any(not current[k]['editable'] for k in replace) or any(not previous[k]['editable'] for k in remove)
+    # The incoming snapshot is authoritative for shell meshes as well as objects.
+    # Only an unverified live baseline requires rebuilding the whole scene.
     for k in old & new:
         a,b = previous[k], current[k]
-        geometric = a['geometry'] != b['geometry']
-        if geometric and not (a['editable'] and b['editable']):
-            full = True
         if a['mesh'] != b['mesh'] or a['basis'] != b['basis']:
             replace.add(k)
         elif math.dist(a['pos'], b['pos']) > 1e-7:
             move.add(k)
         elif a != b:
             retag.add(k)
-    return dict(full=full, replace=replace, remove=remove, move=move, retag=retag)
+    return dict(full=False, replace=replace, remove=remove, move=move, retag=retag)

@@ -43,7 +43,11 @@ def wall(page):
     raise AssertionError('No partition selected')
 
 
-def run(out):
+def run(out, quick=False):
+    edits = ['shell', 'shell', 'shell', 'shell'] if quick else [
+        'add', 'move', 'delete', 'finish', 'shell', 'add',
+        'shell', 'finish', 'shell', 'move', 'delete', 'shell',
+    ]
     out.mkdir(parents=True, exist_ok=False)
     password = secrets.token_urlsafe(24)
     with make_server(0,hashlib.sha256(password.encode()).digest(),serve_editor=True) as server, sync_playwright() as pw:
@@ -51,38 +55,32 @@ def run(out):
         try:
             browser = pw.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
             context, page, errors = open_editor(browser,f'http://127.0.0.1:{server.server_port}/?qa=1&legacy-surfaces=1')
-            for i in range(13):
+            for i, label in enumerate(['warmup', *edits]):
                 start = time.monotonic()
-                expected_id = None
-                if i in (1,5,9):
+                expected_id = removed = None
+                if label == 'add':
                     click(page,'[data-tab=add]')
                     page.locator('#object-type').select_option('island')
                     page.locator('#object-label').fill(f'Endurance island {i}')
                     click(page,'#object-form button')
                     expected_id = page.evaluate('qaDesign().objects.at(-1).id')
-                    label = 'add'
-                elif i in (2,6,10):
+                elif label == 'move':
                     click(page,'[data-tab=add]')
                     expected_id = page.evaluate('qaDesign().objects.at(-1).id')
                     page.locator('#object-list').select_option(expected_id)
                     page.get_by_role('button', name='Move right').click()
                     assert page.evaluate('qaDesign().directEdits.at(-1).kind') == 'move'
-                    label = 'move'
-                elif i in (3,7):
+                elif label == 'delete':
                     click(page,'[data-tab=add]')
-                    page.locator('#object-list').select_option(page.evaluate('qaDesign().objects.at(-1).id'))
+                    removed = page.evaluate('qaDesign().objects.at(-1).id')
+                    page.locator('#object-list').select_option(removed)
                     click(page,'#delete')
                     assert not page.evaluate('qaDesign().objects.length')
-                    label = 'delete'
-                elif i in (4,8):
+                elif label == 'finish':
                     material = 'walnut' if i == 4 else 'terrazzo'
                     tell(page,f'all floors in {material}',f'Applied {material.title()}')
-                    label = 'finish'
-                elif i in (11,12):
+                elif label == 'shell':
                     wall(page)
-                    label = 'shell'
-                else:
-                    label = 'warmup'
                 page.evaluate('([e,t])=>qaEditView(e,t)',[[3,5.5,-4],[23,4,-6]])
                 click(page,'[data-tab=files]')
                 page.get_by_role('button',name='Render in Unreal',exact=True).click()
@@ -105,8 +103,13 @@ def run(out):
                 assert not errors, errors
                 if expected_id:
                     assert 'object:'+expected_id in report['verified_ids'], report
+                if removed is not None:
+                    assert 'object:'+removed not in report['verified_ids'], report
                 if i:
-                    assert report['mode']==('full' if label=='shell' else 'delta'), report
+                    assert report['mode']=='delta', report
+                    if label=='shell':
+                        assert report['removed'] + report['imported_meshes'] > 0, report
+                        assert report['imported_meshes'] < report['actors'] * .1, report
                     if label in ('move','delete'):
                         assert report['imported_meshes']==0, report
                     if label=='move':
@@ -115,15 +118,18 @@ def run(out):
         finally:
             server.shutdown()
     rows = [json.loads(line) for line in (out/'results.jsonl').read_text().splitlines()][1:]
-    assert len(rows)==12
+    assert len(rows)==len(edits)
     assert len({r['pid'] for r in rows})==1, 'Editor restarted during endurance run'
     for key in ('rss_mb','mirror_mb'):
-        growth = (rows[-1][key]/rows[0][key]-1)*100
-        print(f'{key}: {rows[0][key]} → {rows[-1][key]}, {growth:+.1f}%', flush=True)
-        assert growth<20, f'{key} grew {growth:.1f}%'
+        peak = max(r[key] for r in rows)
+        growth = (peak/rows[0][key]-1)*100
+        print(f'{key}: {rows[0][key]} → {rows[-1][key]}, peak {peak} ({growth:+.1f}%)', flush=True)
+        assert growth<20, f'{key} peaked {growth:.1f}% above render 1'
 
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('out',type=Path)
-    run(parser.parse_args().out)
+    parser.add_argument('--quick', action='store_true', help='Four shell-only measured renders')
+    args = parser.parse_args()
+    run(args.out, args.quick)

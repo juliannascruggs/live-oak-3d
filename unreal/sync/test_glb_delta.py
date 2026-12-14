@@ -31,5 +31,30 @@ class DeltaTest(unittest.TestCase):
         self.assertEqual(set(mapping.values()), change['replace'])
         self.assertEqual(Scene(raw).rows, {k:added.rows[k] for k in change['replace']})
 
-    def test_base_geometry_change_falls_back(self):
-        self.assertTrue(plan(scene().rows, scene(geometry=b'5678').rows)['full'])
+    def test_shell_edit_patches_only_changed_wall(self):
+        before = scene(extra=True)
+        after = scene(extra=True, geometry=b'5678')
+        # Keep the chair's resource unchanged, even though its GLB index changes.
+        after.doc['meshes'].append(before.doc['meshes'][0])
+        after.doc['accessors'].append(dict(before.doc['accessors'][0], bufferView=1))
+        after.doc['bufferViews'].append({'buffer':0, 'byteOffset':4, 'byteLength':4})
+        after.doc['meshes'][1] = {'primitives':[{'attributes':{'POSITION':1},'material':0}]}
+        after.doc['nodes'][2]['mesh'] = 1
+        after = Scene(pack(after.doc, b'56781234'))
+        diff = plan(before.rows, after.rows)
+        wall = after.keys[1]
+        self.assertFalse(diff['full'])
+        self.assertEqual(diff['replace'], {wall})
+        self.assertFalse(diff['remove'] or diff['move'])
+        subset, mapping = after.subset(diff['replace'])
+        self.assertEqual(set(mapping.values()), {wall})
+        self.assertEqual(Scene(subset).rows, {wall:after.rows[wall]})
+
+    def test_shell_remove_only_removes_wall(self):
+        before = scene(extra=True)
+        before.doc['nodes'][0]['children'] = [2]
+        after = Scene(pack(before.doc, b'1234'))
+        diff = plan(before.rows, after.rows)
+        self.assertFalse(diff['full'])
+        self.assertEqual(diff['remove'], {before.keys[1]})
+        self.assertFalse(diff['replace'])

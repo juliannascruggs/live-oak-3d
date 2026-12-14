@@ -166,7 +166,7 @@ def apply(folder, render=False):
     verified = (markers == [prior.get('revision')] and prior.get('house') == design['house']
                 and len(mapped) == len(old) and set(mapped) == prior.get('rows', {}).keys())
     delta = plan(prior['rows'], rows) if verified else None
-    full = delta is None or delta['full']
+    full = delta is None
     replace = set(rows) if full else delta['replace']
     move = set() if full else delta['move']
     retag = set() if full else delta['retag']
