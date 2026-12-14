@@ -1,5 +1,6 @@
 import {Box3, CanvasTexture, Color, SRGBColorSpace, RepeatWrapping, TextureLoader, Vector3, Matrix3, BufferAttribute} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {addRenderDetail} from './render-detail.js';
 
 const cache=new Map();
 const url=name=>new URL('./data/render/'+name,document.baseURI).href;
@@ -12,7 +13,7 @@ const tree=dormant=>load(`tree-${dormant?'bare':'leafy'}.glb`,u=>new GLTFLoader(
 const photo={
   'White oak': ['white_oak_veneer', [1,1]],
   'Marble': ['marble_01', [.5,.75]],
-  'Warm plaster': ['white_plaster_02', [1,1], .08],
+  'Warm plaster': ['white_plaster_02', [1,1], .21, 2.5],
   'white stucco': ['white_plaster_02', [1,1], .15, 3],
   'Concrete': ['concrete_floor_02', [1,1], .28],
 };
@@ -117,7 +118,7 @@ export async function prepareRenderAssets(model){
         return facades.get(mat);
       }
       const road=node.userData.driveSurface==='street'||node.name==='W Live Oak Street';
-      const actual=road?['asphalt_track',[1,1],.24,8]:photo[finish]??
+      const actual=road?['asphalt_track',[1,1],.29,8]:node.userData.stairTread?['white_oak_veneer',[1,.45],.28]:photo[finish]??
         (finish==='counters · #f0e8db'?photo.Marble:
         /concrete (patio|sidewalk|curb apron)/i.test(node.name)?['concrete_floor_02',[1,1],.22,6]:null);
       if(!actual)return mat;
@@ -141,6 +142,7 @@ export async function prepareRenderAssets(model){
       n.material=Array.isArray(old)?await Promise.all(old.map(m=>surfaceMaterial(m,n))):await surfaceMaterial(old,n);
     }));
     const failed=changes.find(x=>x.status==='rejected');if(failed)throw failed.reason;
+    addRenderDetail(model,releases);
   }catch(e){for(const r of releases)r.dispose();throw e;}
   return ()=>{for(const r of releases)r.dispose();};
 }

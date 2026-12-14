@@ -52,6 +52,8 @@ export function buildHouse(THREE, data, opts = {}) {
         const ox = nx * outSign, oy = ny * outSign;
         side = Math.abs(ox) > Math.abs(oy) ? (ox > 0 ? 'east' : 'west') : (oy > 0 ? 'north' : 'south');
       }
+      (g.userData.renderWalls??=[]).push({id:w.id, origin:[...w.a,fl.z], angle:ang, len:L, ends:[0,L],
+        faces:w.exterior?[outSign*w.t/2]:[-w.t/2,w.t/2]});
       const bearing=(house.orientation?.xBearingDeg ?? 90)*Math.PI/180;
       const north=outSign*(nx*Math.cos(bearing)+ny*Math.sin(bearing));
       const east=outSign*(nx*Math.sin(bearing)-ny*Math.cos(bearing));
@@ -72,7 +74,7 @@ export function buildHouse(THREE, data, opts = {}) {
         const f0 = frac(0), f1 = frac(L); if (Math.abs(f1 - f0) < 1e-9) continue;
         const u = (f - f0) / (f1 - f0) * L; if (u > u0 + 1e-6 && u < u1 - 1e-6) c.push(u); }
         return [...new Set(c)].sort((a, b) => a - b); };
-      const piece = (u0, u1, z0, z1, tag) => {
+      const piece = (u0, u1, z0, z1, tag, aperture) => {
         if (u1 - u0 < 1e-4 || z1 - z0 < 1e-4) return;
         const cuts = cutsFor(u0, u1);
         for (let i = 0; i < cuts.length - 1; i++) {
@@ -82,7 +84,11 @@ export function buildHouse(THREE, data, opts = {}) {
           const m6 = [inner, inner, outSign > 0 ? outer : inner, outSign > 0 ? inner : outer, inner, inner];
           const cx = w.a[0] + ux * um, cy = w.a[1] + uy * um;
           const mesh = add(g, box(cx, cy, (z0 + z1) / 2, b - a, w.t, z1 - z0, ang, m6), w.src, 'wall');
-          if (mesh) { mesh.userData.wall = w.id; mesh.userData.outerFace=outSign>0?2:3; mesh.userData.part = tag; if (zn) mesh.userData.zone = zn.src; }
+          if (mesh) {
+            mesh.userData.renderWallId=w.id;
+            if(z0===fl.z)mesh.userData.renderWallBase=[a,b,z1-z0];
+            if(aperture&&i===0)mesh.userData.renderAperture=aperture;
+            mesh.userData.wall = w.id; mesh.userData.outerFace=outSign>0?2:3; mesh.userData.part = tag; if (zn) mesh.userData.zone = zn.src; }
         }
       };
       const ops = (fl.openings || []).filter(o => o.wall === w.id).sort((a, b) => a.at - b.at);
@@ -91,7 +97,7 @@ export function buildHouse(THREE, data, opts = {}) {
         const sill = o.sill ?? 0, head = o.head ?? (o.kind === 'window' ? 7 : 6.8);
         piece(cur, o.at, fl.z, zTop, 'full');
         if (sill > 0) piece(o.at, o.at + o.width, fl.z, fl.z + sill, 'sill');
-        piece(o.at, o.at + o.width, fl.z + head, zTop, 'lintel');
+        piece(o.at, o.at + o.width, fl.z + head, zTop, 'lintel', [o.at,o.at+o.width,sill,head,o.kind]);
         const cx = w.a[0] + ux * (o.at + o.width / 2), cy = w.a[1] + uy * (o.at + o.width / 2);
         if (o.kind === 'window' || o.kind === 'slider') {
           const sash=add(g, box(cx, cy, fl.z + (sill + head) / 2, o.width, 0.08, head - sill, ang, mat(PALETTE.glass, { transparent: true, opacity: .35, roughness: .1 })), o.src, 'glass');

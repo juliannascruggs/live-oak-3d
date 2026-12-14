@@ -252,7 +252,7 @@ def run(source, design_path, output):
     a,e = (math.radians(x) for x in (az-site['bearing'],el))
     # Blender glTF import maps editor (x,y,z) -> (x,-z,y).
     direction = Vector((math.cos(a)*math.cos(e),-math.sin(a)*math.cos(e),math.sin(e)))
-    light = bpy.data.lights.new('Site sun','SUN'); light.energy=2.0;light.angle=math.radians(.85);light.color=(1,.947,.867)
+    light = bpy.data.lights.new('Site sun','SUN'); light.energy=2.0;light.angle=math.radians(1.0);light.color=(1,.947,.867)
     lamp = bpy.data.objects.new('Site sun',light); scene.collection.objects.link(lamp)
     lamp.rotation_euler = (-direction).to_track_quat('-Z','Y').to_euler()
     world = bpy.data.worlds.new('Daylight'); scene.world = world;world.use_nodes=True

@@ -142,6 +142,7 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
    const Z=rows===lower&&i===rows.length-2?Math.min(next.ends[0][1],landing[1]):next.ends[0][1],top=(level+i)*rise;
    const tread=put(ST,label,X-x,rise,Math.abs(Z-z),(x+X)/2,top-rise/2,-(z+Z)/2,MAT.tread,`fpg:${source}/${next.source}`);
    tread.userData.stairTread=true;
+   tread.userData.renderNosingSide=Math.sign(Z-z);
   });
  }
  flight(lower,1,'Lower flight tread');

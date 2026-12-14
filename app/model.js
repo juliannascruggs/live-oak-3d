@@ -219,6 +219,8 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
  const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz), angle=-Math.atan2(dz,dx);
  const g=group(p,name);g.userData.editObject=true;g.position.set(a[0],y,a[1]);g.rotation.y=angle;
  const off=outside?-thick/2:0;
+ g.userData.renderWall={len, faces:outside?[-thick-1/48]:[-thick/2,thick/2],
+  ends:treatment.cornerMiters?[treatment.cornerMiters[0],len+treatment.cornerMiters[1]]:[0,len]};
  const solid=(s,e,lo,hi)=>{
   const split=treatment.finishBreaks?.find(x=>x>s+.001&&x<e-.001);
   if(split!==undefined){solid(s,split,lo,hi);solid(split,e,lo,hi);return;}
@@ -239,6 +241,7 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
    m.geometry.computeVertexNormals();
   }
   m.userData.wallSolid=true;m.userData.editableWall=!outside&&category==='interior';
+  if(lo===0)m.userData.renderWallBase=[s,e,hi];
   if(category==='exterior'){originalExterior.set(m,material);const module=exteriorUV.get(material);if(module)setUV(m,...module,true);}
   if(outside){
    // The finish face is 1/4 in inside the wall; it does not compete with the substrate.
@@ -269,7 +272,12 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
    const bay=group(g,`Blind bay · ${o.id}`);bay.userData={openingId:o.id,facade:o.facade,blind:true,deniedBy:treatment.deniedBy};
    continue;
   }
-  solid(cursor,s,0,h);solid(s,e,0,sill);solid(s,e,head,h);cursor=e;
+  solid(cursor,s,0,h);solid(s,e,0,sill);cursor=e;
+  const before=g.children.length;
+  solid(s,e,head,h);
+  const lintel=g.children.slice(before).find(m=>m.userData.wallSolid);
+  if(lintel){lintel.userData.renderAperture=[s,e,sill,head,o.kind??'door'];}
+
   if(outside){
    const opening=group(g,`${o.kind} · ${o.id}`);
    opening.userData={openingId:o.id,facade:o.facade,openingKind:openingKind(o.kind),factId:o.factId,
