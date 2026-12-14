@@ -58,6 +58,40 @@ def merged(objects, name):
     return obj
 
 
+def denoise_atlas(image, path, resolution):
+    # Cycles render denoising does not run for object.bake. Run OIDN explicitly
+    # over the float, scene-linear atlas before AgX or JPEG encoding.
+    scene = bpy.data.scenes.new('Atlas denoise')
+    try:
+        scene.render.engine = 'BLENDER_EEVEE_NEXT'
+        scene.render.resolution_x = scene.render.resolution_y = resolution
+        scene.render.resolution_percentage = 100
+        scene.render.image_settings.file_format = 'JPEG'
+        scene.render.image_settings.quality = 95
+        current = bpy.context.scene.view_settings
+        scene.view_settings.view_transform = current.view_transform
+        scene.view_settings.exposure = current.exposure
+        scene.use_nodes = True
+        tree = scene.node_tree
+        tree.nodes.clear()
+        source = tree.nodes.new('CompositorNodeImage'); source.image = image
+        smooth = tree.nodes.new('CompositorNodeDenoise'); smooth.prefilter = 'ACCURATE'
+        output = tree.nodes.new('CompositorNodeComposite')
+        tree.links.new(source.outputs['Image'], smooth.inputs['Image'])
+        tree.links.new(smooth.outputs['Image'], output.inputs['Image'])
+        data = bpy.data.cameras.new('Atlas camera')
+        cam = bpy.data.objects.new('Atlas camera', data)
+        scene.collection.objects.link(cam); scene.camera = cam
+        try:
+            scene.render.filepath = str(path)
+            bpy.ops.render.render(write_still=True, scene=scene.name)
+        finally:
+            bpy.data.objects.remove(cam, do_unlink=True)
+            bpy.data.cameras.remove(data)
+    finally:
+        bpy.data.scenes.remove(scene)
+
+
 def bake(obj, resolution, folder):
     select([obj])
     uv = obj.data.uv_layers.new(name='DaylightAtlas')
@@ -84,11 +118,25 @@ def bake(obj, resolution, folder):
     for mat,node in made:
         mat.node_tree.nodes.remove(node)
     path = folder/f'{obj.name}.jpg'
-    image.file_format = 'JPEG'
-    # Tone-map once, in the engine. Viewer must not re-expose these textures.
-    image.save_render(str(path), scene=bpy.context.scene)
+    if os.environ.get('BAKE_DEBUG'):
+        image.save_render(str(folder/f'{obj.name}-raw.jpg'), scene=bpy.context.scene)
+    denoise_atlas(image, path, resolution)
     bpy.data.images.remove(image)
+    print(f'BAKED {obj.name} {resolution}x{resolution}, {path.stat().st_size} bytes', flush=True)
+    return path
+
+
+def install_atlas(obj, path):
+    uv_name = 'DaylightAtlas'
     img = bpy.data.images.load(str(path), check_existing=False)
+    # Sparse coverage check catches empty/black atlases before returning a GLB.
+    width, height = img.size
+    from array import array
+    pixels = array('f', [0]) * len(img.pixels)
+    img.pixels.foreach_get(pixels)
+    sample = [pixels[4*(y*width+x)] for y in range(3,height,23) for x in range(3,width,19)]
+    if sum(v > .04 for v in sample) < max(1,len(sample)*.01):
+        raise RuntimeError(f'{obj.name} atlas has no usable light coverage')
     img.pack()
     atlas = [(v.uv.x,v.uv.y) for v in obj.data.uv_layers[uv_name].data]
     while obj.data.uv_layers:
@@ -109,7 +157,6 @@ def bake(obj, resolution, folder):
         slot.material = mat
     obj.data.materials.clear()
     obj.data.materials.append(mat)
-    print(f'BAKED {obj.name} {resolution}x{resolution}, {path.stat().st_size} bytes', flush=True)
 
 
 def mark_unlit(path):
@@ -146,9 +193,9 @@ def run(source, design_path, output):
         raise ValueError('Design and GLB refer to different houses')
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
-    scene.cycles.samples = int(os.environ.get('BAKE_SAMPLES','10'))
-    scene.cycles.max_bounces = 5
-    scene.cycles.diffuse_bounces = 4
+    scene.cycles.samples = int(os.environ.get('BAKE_SAMPLES','96'))
+    scene.cycles.max_bounces = 8
+    scene.cycles.diffuse_bounces = 6
     scene.cycles.use_denoising = False
     if os.environ.get('BAKE_METAL') == '1':
         prefs = bpy.context.preferences.addons['cycles'].preferences
@@ -166,8 +213,21 @@ def run(source, design_path, output):
     lamp = bpy.data.objects.new('Site sun',light); scene.collection.objects.link(lamp)
     lamp.rotation_euler = (-direction).to_track_quat('-Z','Y').to_euler()
     world = bpy.data.worlds.new('Daylight'); scene.world = world;world.use_nodes=True
-    bg = world.node_tree.nodes.get('Background');bg.inputs[0].default_value=(.56,.69,1,1);bg.inputs[1].default_value=.58
-    scene.view_settings.view_transform = 'AgX'; scene.view_settings.exposure = .6
+    bg = world.node_tree.nodes.get('Background');bg.inputs[0].default_value=(.82,.90,1,1);bg.inputs[1].default_value=.82
+    scene.view_settings.view_transform = 'AgX'; scene.view_settings.exposure = .85
+    # Invisible photographic fill, not invented physical fixtures in the model.
+    for name, anchor, offset, watts, size in (
+        ('Kitchen fill', 'Island counter', (0,0,1.63), 135, 2.2),
+        ('Living fill', 'Dark fireplace wall', (0,1.55,1.05), 100, 1.8),
+        ('Primary fill', 'Desk top', (0,1.05,1.5), 110, 1.65),
+    ):
+        mesh = scene.objects.get(anchor)
+        if not mesh:
+            continue
+        data = bpy.data.lights.new(name, 'AREA'); data.energy = watts; data.size = size
+        data.color = (1,.95,.88)
+        fill = bpy.data.objects.new(name,data); scene.collection.objects.link(fill)
+        fill.location = mesh.matrix_world.translation + Vector(offset)
     scene.render.image_settings.file_format='JPEG';scene.render.image_settings.quality=90
     bins = {}
     for obj in list(scene.objects):
@@ -185,12 +245,15 @@ def run(source, design_path, output):
     models={layer:merged(objects,layer) for layer,objects in bins.items()}
     divisor = max(1,int(os.environ.get('BAKE_DIVISOR','1')))
     sizes = {'ground':2048,'upper':2048,'roof':1024,'site':2048}
+    atlases = {}
     for layer,obj in models.items():
         obj['bakedLayer'] = layer.split('-')[0]
-        # Keep the context PBR for now: a single UV atlas for roads, terrain,
-        # and dense vegetation came back entirely black in the pilot.
+        # Site retains PBR; defer atlas installation so all bounces see the
+        # source materials, not previously baked light turned into emitters.
         if layer in ('ground','upper','roof'):
-            bake(obj,sizes[layer]//divisor,output.parent)
+            atlases[layer] = bake(obj,sizes[layer]//divisor,output.parent)
+    for layer,path in atlases.items():
+        install_atlas(models[layer],path)
     for layer,obj in models.items():
         if layer.endswith('-glass'): obj.hide_render=False
     root = bpy.data.objects.new('Baked daylight',None);scene.collection.objects.link(root)

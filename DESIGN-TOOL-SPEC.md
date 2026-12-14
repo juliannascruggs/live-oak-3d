@@ -69,3 +69,5 @@ Standing rules that apply: one feature at a time shown to her (R64); edits never
 
 - D33a (owner): A click/tap selects one modeled cabinet module; deleting it removes its own worktop segment, not the rest of the run. Add one standard cabinet per click. Test with real desktop and touch inputs; camera unchanged.
 - D35a (owner): Changes, not untouched fixtures, drive the running labor and materials sheet. Unknown prices stay unpriced. Test removal, two replacements, an edited unit price, History and spreadsheet readback.
+- D38a: Bright, clean daylight in both engines, checked against fixed interior views. Smooth untextured patches must be bright without speckle; reject black atlases, and check glazing crops separately from whole-image clipping.
+- D39a: Render snapshots carry photographed material maps and textured tree geometry without changing the editable scene or substituting for a chosen product. Verify texture channels and unchanged tree anchors in exported geometry. Label species and distant views unverified until confirmed from site evidence.

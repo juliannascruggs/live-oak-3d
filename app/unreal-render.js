@@ -18,7 +18,7 @@ export function wireUnrealRender({$, T, root, design, prune, camera, baked}) {
     try {
       const model=structuredClone(design()); model.requests=[];
       const view={eye:camera.position.toArray(),target:camera.getWorldDirection(new T.Vector3()).add(camera.position).toArray(),fov:camera.fov,aspect:camera.aspect};
-      const glb=await exportGLB(root,model,prune);
+      const glb=await exportGLB(root,model,prune,{realistic:true});
       const meta=JSON.stringify({design:model,camera:view,quality});
       const body=new FormData();body.append('snapshot',new Blob([meta]),'snapshot.json');body.append('model',new Blob([glb]),'design.glb');
       status.textContent='Sending your design to the MacBook…';

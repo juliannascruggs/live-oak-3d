@@ -1,8 +1,9 @@
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {strToU8, zipSync} from 'three/addons/libs/fflate.module.js';
 import {unrealFiles} from './unreal-files.js';
+import {prepareRenderAssets} from './render-assets.js';
 
-export async function exportGLB(root, design, prune) {
+export async function exportGLB(root, design, prune, {realistic=false}={}) {
   const model=root.clone(true);
   prune?.(root,model);
   model.scale.multiplyScalar(.3048);
@@ -37,8 +38,11 @@ export async function exportGLB(root, design, prune) {
     };
     node.material=Array.isArray(node.material)?node.material.map(rename):rename(node.material,0);
   });
-  try{return await new GLTFExporter().parseAsync(model,{binary:true,onlyVisible:false,trs:true});}
-  finally{for(const group of materials.values())for(const mat of group.values())mat.dispose();}
+  let release;
+  try{
+    if(realistic)release=await prepareRenderAssets(model);
+    return await new GLTFExporter().parseAsync(model,{binary:true,onlyVisible:false,trs:true});
+  }finally{release?.();for(const group of materials.values())for(const mat of group.values())mat.dispose();}
 }
 
 export async function unrealZip(root, design, prune, playerStartFeet, labels=[]) {

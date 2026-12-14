@@ -18,6 +18,6 @@ def bake(design, glb):
         for name, data in [('design.glb', glb), ('design.json', json.dumps(design).encode()),
                            ('bake.py', (ROOT/'unreal/remote/bake_cycles.py').read_bytes())]:
             ssh(f'umask 077; cat > {folder}/{name}', data)
-        return ssh(f'cd {folder} && BAKE_METAL=1 BAKE_SAMPLES=36 ../Blender.app/Contents/MacOS/Blender -b -t 10 --python-exit-code 1 --python bake.py -- design.glb design.json baked.glb > bake.log && test -s baked.glb && test $(wc -c < baked.glb) -lt 150000000 && cat baked.glb')
+        return ssh(f'cd {folder} && BAKE_METAL=1 ../Blender.app/Contents/MacOS/Blender -b -t 10 --python-exit-code 1 --python bake.py -- design.glb design.json baked.glb > bake.log && test -s baked.glb && test $(wc -c < baked.glb) -lt 150000000 && cat baked.glb')
     finally:
         ssh(f'rm -rf -- {folder}')

@@ -1,4 +1,5 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {skyPhoto} from './render-assets.js';
 import {MeshBasicMaterial, Color, Fog, CanvasTexture, SRGBColorSpace, EquirectangularReflectionMapping} from 'three';
 
 const layers=new Set(['ground','upper','roof','site']);
@@ -44,6 +45,7 @@ export function wireBakedModel({$,scene,root,renderer,snapshot,floor,status,onEn
       if(source!==canonical(snapshot())){status('This baked model belongs to a different design revision.');return;}
       onEnter();({background,fog}=scene);shadows=renderer.shadowMap.enabled;
       renderer.shadowMap.enabled=false;scene.background=sky??=daylight();scene.fog=new Fog(new Color('#c6d4db'),125,280);root.visible=false;scene.add(model);
+      void skyPhoto().then(photo=>{photo.colorSpace=SRGBColorSpace;photo.mapping=EquirectangularReflectionMapping;sky=photo;if(enabled)scene.background=sky;}).catch(()=>{});
     }else{
       model.removeFromParent();scene.background=background;scene.fog=fog;root.visible=true;
       renderer.shadowMap.enabled=shadows;renderer.shadowMap.needsUpdate=true;

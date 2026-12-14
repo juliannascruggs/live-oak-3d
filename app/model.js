@@ -314,6 +314,7 @@ function rod(p,name,a,b,r0,r1,mat,sides=6){
 }
 function canopyTree(site,name,x,z,height,spread,seed,dormant=false){
  const p=group(site,name),r=rng(seed);p.position.set(x,terrainY(x),z);
+ p.userData.renderTree={height,diameter:spread*2,seed,dormant};
  const fork=[.37,height*.48,-.22];
  rod(p,'Tree trunk',[0,0,0],[.1,height*.19,-.17],height*.027,height*.022,bark,9);
  rod(p,'Tree trunk',[.1,height*.19,-.17],fork,height*.022,height*.016,bark,8);
