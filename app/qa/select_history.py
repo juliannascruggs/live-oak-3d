@@ -83,8 +83,17 @@ def desktop(page, demo=False):
     assert mesh(page,wall)['max']==w['max']
     step(page, f'Pushed {face} 1 in'); pause()
     before = rows.all_text_contents()
+    eye = page.evaluate('designView().camera')
     page.mouse.move(*xy); page.mouse.down();page.mouse.move(xy[0]+55,xy[1]+15,steps=8);page.mouse.up()
+    page.wait_for_function('eye=>JSON.stringify(eye)!==JSON.stringify(designView().camera)', arg=eye)
     assert rows.all_text_contents()==before
+    if not demo:
+        page.keyboard.press('ArrowDown')
+        step(page, f'Pulled {face} 1 in')
+        pulled = mesh(page,wall)
+        assert pulled['max']==w['max'] and all(abs(a-b)<1e-6 for a,b in zip(pulled['min'],w['min'])), (pulled,w)
+        page.keyboard.press('Control+z')
+        step(page, f'Pushed {face} 1 in')
     page.keyboard.press('Escape')
     expect(page.locator('#selection-tools')).to_have_attribute('data-face','false')
     page.keyboard.press('Escape');step(page,'Cleared selection')
