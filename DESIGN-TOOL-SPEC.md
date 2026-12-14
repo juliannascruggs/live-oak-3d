@@ -66,3 +66,6 @@ Standing rules that apply: one feature at a time shown to her (R64); edits never
 - D38 Great lighting: daylight from the real sun angle for the address and chosen date/time, interior fill, lamp/fixture lights, exposure balanced so windows aren't blown out and no black horizon. Test: render histogram not clipped >2% at either end; horizon has sky.
 - D39 Yard, trees and views: real trees from aerial/site data (species-appropriate models, correct positions/heights), neighbors' massing, street, and the view out each window (skyline/neighbors). Test: each site tree within 2 ft of its aerial position; window views not empty.
 - D40 Save/share: the design with its estimate and the realistic model opens on her iPad from one stable link.
+
+- D33a (owner): A click/tap selects one modeled cabinet module; deleting it removes its own worktop segment, not the rest of the run. Add one standard cabinet per click. Test with real desktop and touch inputs; camera unchanged.
+- D35a (owner): Changes, not untouched fixtures, drive the running labor and materials sheet. Unknown prices stay unpriced. Test removal, two replacements, an edited unit price, History and spreadsheet readback.

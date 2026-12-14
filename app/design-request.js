@@ -58,7 +58,15 @@ export async function productDetails(url){
  const rows=[...doc.querySelectorAll('tr,dt')].map(el=>el.tagName==='DT'?`${el.textContent}: ${el.nextElementSibling?.textContent||''}`:[...el.cells].map(c=>c.textContent).join(': '));
  doc.querySelectorAll('script,style,noscript').forEach(el=>el.remove());
  const visibleText=[...doc.querySelectorAll('p,li,dd,section,main')].map(el=>el.textContent).join('\n');
- return {url,title,image:webURL((typeof image==='string'?image:image?.url||image?.contentUrl)||meta('og:image')||'',base),...readDimensions([rows.join('\n'),visibleText,doc.textContent].join('\n'),p)};
+ const offer=Array.isArray(p.offers)?p.offers.length===1?p.offers[0]:null:p.offers;
+ const currency=offer?.priceCurrency??meta('product:price:currency');
+ const rawPrice=offer?.price??meta('product:price:amount');
+ const price=typeof rawPrice==='number'||typeof rawPrice==='string'&&/^\d+(?:\.\d{1,2})?$/.test(rawPrice)?Number(rawPrice):NaN;
+ const unitLabel=offer?.priceSpecification?.unitText||offer?.priceSpecification?.referenceQuantity?.unitText||'';
+ const priceUnit=/sq(?:uare)?\.?[ -]*f(?:ee|oo)?t|ft²/i.test(unitLabel)?'sq ft':/box|case|carton/i.test(unitLabel)?'box':!/floor|plank|tile/i.test(`${title} ${url}`)?'ea':null;
+ const coverage=Number(visibleText.match(/(\d+(?:\.\d+)?)\s*(?:sq\.?\s*ft\.?|square feet)\s*(?:per|\/)\s*(?:box|case|carton)/i)?.[1])||undefined;
+ const quote=currency==='USD'&&priceUnit&&Number.isFinite(price)&&price>=0?{price,priceUnit,priceDate:new Date().toISOString().slice(0,10),...(coverage?{coverage}:{})}:{};
+ return {url,title,...quote,image:webURL((typeof image==='string'?image:image?.url||image?.contentUrl)||meta('og:image')||'',base),...readDimensions([rows.join('\n'),visibleText,doc.textContent].join('\n'),p)};
 }
 const unit='(?:inches|inch|in\\.?|["″]|mm|cm|ft|feet|[\'′])';
 const n='(\\d+(?:\\.\\d+)?)';

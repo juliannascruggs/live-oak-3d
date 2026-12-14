@@ -17,9 +17,14 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
    if(n.userData.editObject){owner=n;ownerId=path;}
    if(n.isMesh){
     const opening=n.parent.userData.openingId, cabinet=n.userData.cabinet??n.userData.editAssembly, wall=n.userData.wall;
-    const idOwner=opening?`${i}:opening:${opening}`:cabinet?`${i}:cabinet:${cabinet.id}`:wall?`${i}:wall:${wall}`:ownerId??path;
+    const idOwner=opening?`${i}:opening:${opening}`:cabinet?.module?cabinet.module.replace(/^(\d+):/,'$1:cabinet-module:'):cabinet?`${i}:cabinet:${cabinet.id}`:wall?`${i}:wall:${wall}`:ownerId??path;
     const fallback=n.userData.room?`${n.userData.room} floor`:n.userData.kind==='glass'?'Window':n.userData.fixture||n.userData.kind||'House part';
-    register(n,path,opening?n.parent:owner??n,idOwner,opening?n.parent.name.replace(/ · .*$/,''):cabinet?.label??owner?.name??(n.name||fallback));
+    register(n,path,opening?n.parent:owner??n,idOwner,opening?n.parent.name.replace(/ · .*$/,''):cabinet?.moduleLabel??cabinet?.label??owner?.name??(n.name||fallback));
+    if(cabinet?.module){ // Replay older whole-run edits without exposing that alias for picking.
+     const key=`${i}:cabinet:${cabinet.id}`;
+     if(!sources.has(key))sources.set(key,{name:cabinet.label,owner:n,parts:new Map(),alias:true});
+     sources.get(key).parts.set(path,n);
+    }
    }
    n.children.forEach((c,j)=>visit(c,`${path}.${j}`,owner,ownerId));
   }
@@ -175,7 +180,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   else if(edit(e.key,e.shiftKey?12:1)){e.preventDefault();e.stopImmediatePropagation();}
  },true);
  toolbar.addEventListener('click',e=>{const key=e.target.closest('[data-key]')?.dataset.key;if(key)edit(key,1);});
- function editableRows(){return [...sources,...dynamic].map(([id,r])=>{
+ function editableRows(){return [...sources,...dynamic].filter(([,r])=>!r.alias).map(([id,r])=>{
   const parts=[...members(r).values()].filter(m=>m.visible&&!surface().prunes(m));
   const box=new T.Box3();for(const m of parts)box.union(new T.Box3().setFromObject(m,true));
   return {id,name:r.name,parts,box};

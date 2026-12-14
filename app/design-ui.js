@@ -48,6 +48,8 @@ export function wireDesignTools(ctx){
   return {source:options[0],placed:placed[0]};
  }
  async function applyProduct(c,p,image){
+  const prev=design().productDetails?.[c.url]??{};
+  (design().productDetails??={})[c.url]={...prev,...Object.fromEntries(['title','w','d','h','l','image','price','priceUnit','priceDate','coverage'].filter(k=>p[k]!=null).map(k=>[k,p[k]]))};
   if(c.kind==='object'){
    const {source,placed}=c.replace?replacement(c):{};
    const type=['sofa','chair','table','furniture'].includes(c.item)?'furniture':'appliance';
@@ -94,7 +96,7 @@ export function wireDesignTools(ctx){
    if(needsImage)p.image=webURL($('product-image').value.trim());
    const img=c.kind==='object'?null:await productImage(p.image);
    await applyProduct(c,p,img);
-   const details=Object.fromEntries(['w','l','d','h','image','title'].filter(k=>p[k]!=null).map(k=>[k,k==='title'?String(p[k]).slice(0,150):p[k]]));
+   const details=Object.fromEntries(['w','l','d','h','image','title','price','priceUnit','priceDate','coverage'].filter(k=>p[k]!=null).map(k=>[k,k==='title'?String(p[k]).slice(0,150):p[k]]));
    (design().productDetails??={})[c.url]=details;ctx.saveDesign();closePending();$('ace-request').value='';
   }catch{closePending();queue(text,'Could not use the product details provided.');}
   finally{busy=false;e.submitter.disabled=false;}

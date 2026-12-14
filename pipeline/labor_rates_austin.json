@@ -1,0 +1,7 @@
+{
+  "cabinet": {"label":"RTA cabinet install", "unit":"ea", "low":150,"typical":187.5,"high":225,"source":"https://handymaninstall.com/cabinet-installation/cost-guide-austin-tx","date":"2026-12-14","note":"Austin labor only; minimum $500 excluded."},
+  "cabinetDemo": {"label":"Cabinet removal", "unit":"lf", "low":15,"typical":17.5,"high":20,"source":"https://www.angi.com/articles/cabinet-removal-cost.htm","date":"2026-12-14","note":"National benchmark pending local quote; excludes trade disconnects and haul-off."},
+  "floor": {"label":"Hardwood install", "unit":"sq ft", "low":4.5,"typical":5,"high":5.5,"source":"https://ccfaustin.com/blog/hardwood-floor-installation-cost-austin-tx-2026","date":"2026-12-14","note":"Austin glue-down benchmark. No substrate repairs or trim."},
+  "floorDemo": {"label":"Floor removal", "unit":"sq ft", "low":2,"typical":2,"high":2,"source":"https://ccfaustin.com/blog/hardwood-floor-installation-cost-austin-tx-2026","date":"2026-12-14","note":"Austin published $2/sq ft; excludes $225 dump fee."},
+  "range": {"label":"Range installation", "unit":"ea", "low":250,"typical":250,"high":250,"source":"https://www.theappliancefamily.com/installation/range-oven","date":"2026-12-14","note":"Austin freestanding range; assumes existing connections."}
+}

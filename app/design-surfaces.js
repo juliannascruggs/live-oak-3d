@@ -53,7 +53,7 @@ export function catalog(root,levels,rooms){
 
 export function cabinetGeometry(run,spec){
  const dr=(spec?.d??run.d)/run.d,hr=(spec?.h??run.h)/run.h;
- const primary=run.parts.find(p=>p.role==='body')||run.parts[0];
+ const primary=run.origin||run.parts.find(p=>p.role==='body')||run.parts[0];
  const vertical=primary.vertical,base=primary.pos[vertical]-primary.size[vertical]/2;
  for(const {m,axis,role,size,pos,scale} of run.parts){
   m.position.copy(pos);m.scale.copy(scale);

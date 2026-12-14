@@ -712,6 +712,21 @@ function labelPlaque(g,text,w,h,d,offset=.009){
 export function renderObject(parent,o,deckY,context){
  const g=group(parent,o.label||o.type);g.userData.objectId=o.id;g.userData.src='User design concept';if(o.type==='tub')g.userData.warning='Needs an engineer to check';
  const w=o.w/12,d=o.d/12,h=o.h/12,mat=fixed(o.color);
+ if(o.module){
+  const cap=o.module.kind==='base'?1.5/12:0,bh=h-cap;
+  box(g,'Cabinet box',w,bh,d,0,bh/2,0,mat,o.finish?'cabinets':undefined);
+  const drawers=o.module.style==='drawers'?3:1;
+  for(let i=0;i<drawers;i++){
+   const cy=(i+.5)*bh/drawers,fh=bh/drawers-.035;
+   box(g,o.module.style==='drawers'?'Drawer front':'Door front',w-.032,fh,.047,0,cy,d/2-.022,mat,o.finish?'cabinets':undefined);
+   if(o.module.style==='shaker')box(g,'Inset panel',w-.34,fh-.34,.009,0,cy,d/2+.004,mat,o.finish?'cabinets':undefined);
+   box(g,'Pull',.29,.041,.072,0,cy+Math.min(.44,fh*.28),d/2+.041,frame);
+  }
+  if(cap)box(g,'Worktop',w,cap,d,0,h-cap/2,0,stone,'counters');
+  if(o.productUrl)g.userData.productUrl=o.productUrl;
+  return g;
+ }
+
  if(o.type==='deck')buildDeck(g,context.roof,o,mat,poly,box,frame,glass,context.access);
  else if(o.shopId&&o.type==='appliance'&&context.shopRangeMesh){context.shopRangeMesh(g,o,box);Object.assign(g.userData,{productUrl:o.productUrl,dimensionsIn:[o.w,o.d,o.h],replaces:o.replaces||null});}
  else if(o.type==='lounge'){
