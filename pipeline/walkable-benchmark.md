@@ -55,3 +55,14 @@ The first W moved 5.88 ft and 5.87 ft respectively. `walk-source` runs against t
 Follow-up: cased-opening inference now requires two drawn jambs, and room faces use the actual carrier rather than extending barriers past the opening. A door annotation is no longer counted as a room label. No new cased gaps met the two-jamb rule on these PDFs. Chromium retest (no new exterior or bake): Hank parsed in 4.22 s, walked in 18.80 s, reached 9/32 with 15/18 matched labels; Banister parsed in 2.27 s, walked in 5.51 s, reached 1/19 with 12/18 matched labels. Validation was 4/5/3 for both. Room counts changed with corrected segmentation, so these are not fixed-denominator gains. Banister's inferred outline excludes the living, dining, and garage labels; fixing just the interior portals cannot recover those rooms. Both still failed acceptance.
 
 The low-resolution baseline lost all UV texel centers on the Live Oak ground atlas (14,235/14,235 faces). The bounded margin retry reduced that to 9,104/14,235 in the benchmark and allowed the GLB to export, but did not clear the chart audit. Hank's retry changed upper-finish uncovered faces from 2,548 to 782; Banister already returned a GLB on the original run. These are geometric chart counts, not visible coverage percentages. Plan-sourced door staging/toggle and per-chart repair remain incomplete; the old optional door poses were not enabled.
+
+## Room-face and shell retest (cached vector plans)
+
+| House | Fresh parse | Physical room polygons | Labels in a face / extracted | Chromium reach (upper) | First W | Validation P/F/S |
+|---|---:|---:|---:|---:|---:|---:|
+| Hank | 3.1 s | 23 | 15/18 | 3/23 (0/14) | 5.87 ft | 4/5/3 |
+| Banister | 1.0 s | 10 | 21/25 | 2/10 (0/5) | 5.87 ft | 5/4/3 |
+| Live Oak | fresh DXF, separate editor walk | 27 editor spaces | — | 27/27 (17/17) | 5.85 ft | 24/3/7 (owner 16/1/6) |
+
+This is not a connectivity pass for the permit-generated homes. Wall and opening geometry now defines a physical face instead of dividing space at label bisectors. This recovers Banister's garage and the living/dining/kitchen space (its expanded shell is marked provisional), but it also exposes private-room labels sharing a leaked face. A label inside a face is not proof that its room is correctly bounded or that the walker reached that part of the face. Hank has 13 extracted labels still failing route acceptance; Banister has 16. Neither house has a complete registered stair assembly; both upper sheets show return flights, so extending a single visible tread bank is wrong. Live Oak retest used the default editor for walking and fresh DXF with cached facade/site inputs for validation. No release or independent wall-overlap pass claimed.
+
