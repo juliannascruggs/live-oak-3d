@@ -271,6 +271,46 @@ def garage_portals(page, H, V, ppf, schedule):
                f"tag-{bay['tag']}+jambs;{bay['src']}", bay['head'])
 
 
+def swing_jambs(rect, H, V, ppf):
+    """Find wall-thickness jambs on one side of a drawn swing.
+
+    A valid pair bounds the same cross-wall interval and has a parallel
+    wall return continuing outward at each end. Short returns can disappear
+    during wall pairing, so look at the original vector strokes here.
+    """
+    matches = []
+    eps = .045 * ppf
+    for axis, jambs, faces in ((0, V, H), (1, H, V)):
+        lo, hi, near, far = ((rect.x0, rect.x1, rect.y0, rect.y1) if axis == 0 else
+                             (rect.y0, rect.y1, rect.x0, rect.x1))
+        if not 1.5 * ppf <= hi - lo <= 4.2 * ppf:
+            continue
+        for u in (near, far):
+            def candidates(at):
+                return {(c, a, b) for c, a, b, ink in jambs if ink > 0 and
+                        abs(c-at) <= eps and .25*ppf <= b-a <= .95*ppf and
+                        min(abs(a-u), abs(b-u)) <= eps}
+            for l, a, b in candidates(lo):
+                for r, c, d in candidates(hi):
+                    if max(abs(a-c), abs(b-d)) > eps:
+                        continue
+                    def outward(at, sign):
+                        return any(min(abs(n-a), abs(n-b)) <= eps and
+                                   x-eps <= at <= y+eps and
+                                   (at-x if sign < 0 else y-at) >= .20*ppf
+                                   for n, x, y, ink in faces if ink > 0)
+                    if outward(l, -1) and outward(r, 1):
+                        err = abs(l-lo)+abs(r-hi)+abs(a-c)+abs(b-d)+min(abs(a-u),abs(b-u))
+                        matches.append((err, axis, l, r, (a+c)/2, (b+d)/2))
+    if not matches:
+        return None
+    best = min(matches)
+    if any(m[0] <= best[0]+eps and (m[1]!=best[1] or max(abs(x-y) for x,y in zip(m[2:],best[2:])) > eps)
+           for m in matches):
+        return None
+    return best[1:]
+
+
 def parse_sheet(page, pno, ppf, level, garage_bays):
     t0 = time.time()
     H, V, FILLW, ARCS = segments(page, ppf)
@@ -337,6 +377,41 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
         cx, cy = P((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2)
         # The arc's projection must span the jambs, not start at its center.
         # A split wall gets a short portal carrier, leaving its real wall runs intact.
+        measured = swing_jambs(r, H, V, ppf)
+        if measured is not None:
+            axis, lo, hi, side1, side2 = measured
+            c = (side1 + side2) / 2
+            a, b = (P(lo,c), P(hi,c)) if axis == 0 else (P(c,lo), P(c,hi))
+            src = f'pdf:p{pno+1}:swing+jambs'
+            if any(w['src'] == src and math.dist(w['a'],a) < .08 and math.dist(w['b'],b) < .08 for w in W):
+                continue
+            # Keep the drawn wall returns, but do not leave a competing wall
+            # pair through the same evidenced aperture.
+            station = a[1-axis]
+            low, high = sorted((a[axis],b[axis]))
+            clipped = []
+            for w in W:
+                if (abs(w['a'][1-axis]-w['b'][1-axis])>.001 or
+                        abs(w['a'][1-axis]-station) > (w['t']+(side2-side1)/ppf)/2 or
+                        any(o['wall']==w['id'] for o in ops)):
+                    clipped.append(w)
+                    continue
+                first,last=sorted((w['a'][axis],w['b'][axis]))
+                if min(high,last)-max(low,first)<.025:
+                    clipped.append(w)
+                    continue
+                for j,(start,end) in enumerate(((first,min(low,last)),(max(high,first),last))):
+                    if end-start<.025: continue
+                    u,v=w['a'].copy(),w['b'].copy()
+                    u[axis],v[axis]=(start,end) if w['a'][axis]<w['b'][axis] else (end,start)
+                    clipped.append(dict(w,id=f"{w['id']}.j{len(ops)}.{j}",a=u,b=v))
+            W = clipped
+            w = dict(id=f'portal{level}_{len(ops)}',a=list(a),b=list(b),t=(side2-side1)/ppf,exterior=False,src=src)
+            W.append(w)
+            side = (b[0]-a[0])*(cy-a[1])-(b[1]-a[1])*(cx-a[0])
+            ops.append(dict(wall=w['id'],kind='door',at=0,width=round(math.dist(a,b),4),hinge=None,
+                            swing='left' if side>0 else 'right',sill=0,head=6.67,src=src))
+            continue
         candidates = []
         for axis in (0, 1):
             low, high = sorted((P(r.x0, r.y0)[axis], P(r.x1, r.y1)[axis]))
@@ -759,6 +834,7 @@ def main(pdf, outdir, pages=None, datum_pages=()):
             floors[i-1].pop('stair_unresolved',None)
             f.pop('stair_unresolved',None)
         shift_floor(f, sx, sy)
+        f['_org'] = (-sx, -sy)
         if i in returns:
             assembly = floors[i-1]['stairs'][-1]
             for side, upper in ((floors[i-1], False), (f, True)):
@@ -768,7 +844,6 @@ def main(pdf, outdir, pages=None, datum_pages=()):
                     side['rooms'] = room_faces(Polygon(side['outline']), side['walls'], side['labels'],
                                                side['dims_key'], side['_page'], side['level'])
             cut_room_void(f,Polygon(assembly['poly']))
-        f['_org'] = (-sx, -sy)
     for f in floors:
         for lst in (f['walls'], f['openings'], f['rooms']):
             for o in lst:

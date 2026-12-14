@@ -4,6 +4,20 @@ from parse_plan_pdf import classify_room, parse_sheet
 
 
 class PortalTest(unittest.TestCase):
+    def test_swing_with_short_wall_returns_uses_raw_jambs(self):
+        with pymupdf.open() as pdf:
+            page = pdf.new_page(width=480, height=400)
+            for r in [(60,60,300,69),(60,240,300,249),(60,69,69,240),(291,69,300,240),
+                      (69,150,83,157),(137,150,151,157)]:
+                page.draw_rect(r, color=(0,0,0), width=.8)
+            page.draw_bezier((83,211),(113,211),(137,187),(137,157),color=(0,0,0),width=.5)
+            result = parse_sheet(page, 0, 18, 0, None)
+            door, = [o for o in result['openings'] if o['kind'] == 'door']
+            wall = next(w for w in result['walls'] if w['id'] == door['wall'])
+            self.assertAlmostEqual(wall['a'][0], 83/18)
+            self.assertAlmostEqual(wall['a'][1], -153.5/18)
+            self.assertAlmostEqual(door['width'], 3)
+
     def test_entry_door_annotation_is_not_a_room(self):
         self.assertIsNone(classify_room('4\'6" ENTRY DOOR'))
         self.assertEqual(classify_room('ENTRY'), 'hall')

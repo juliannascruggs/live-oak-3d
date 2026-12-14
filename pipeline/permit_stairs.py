@@ -157,6 +157,55 @@ def reconcile_stair_ink(floor, stair, upper):
     pitch=(end-start)/(return_flight['steps']-1)
     protected = {o['wall'] for o in floor['openings'] if o['kind'] != 'window'}
     bad = set()
+    replacements = {}
+    if upper and floor.get('_stair_ink'):
+        # A top riser is drawn across the flight at its terminal station.
+        # Pairing it with parallel ink on the landing can extrude a wall
+        # across the exit. The two raw strokes must explain the wall faces:
+        # one ends at the flight edges, the other continues beside the exit.
+        perpendicular, _ = floor['_stair_ink']['axes']['v' if rx else 'h']
+        ppf = floor['_ppf']
+        ox, oy = floor['_org']
+        cross = 1 if rx else 0
+        axis = 1-cross
+        lo, hi = sorted({p[cross] for p in return_flight['poly']})
+        terminal = max(p[axis] for p in return_flight['poly']) if rx+ry>0 else min(p[axis] for p in return_flight['poly'])
+        direction = rx+ry
+        def model(c, a, b):
+            if rx:
+                return c/ppf-ox, -b/ppf-oy, -a/ppf-oy
+            return -c/ppf-oy, a/ppf-ox, b/ppf-ox
+        ink = [model(c,a,b) for c,a,b,w in perpendicular if w>0]
+        for w in floor['walls']:
+            if w['id'] in protected or w.get('exterior'):
+                continue
+            t = w['t']
+            n = w['a'][axis]
+            if abs(n-w['b'][axis])>.002 or not .1 < direction*(n-terminal) < .7:
+                continue
+            a,b = sorted((w['a'][cross],w['b'][cross]))
+            if a > lo+.04 or b < hi-.04:
+                continue
+            close = lambda n1,n2: abs(n1-n2)<.045
+            if not any(close(c,terminal) and close(l,lo) and close(h,hi) for c,l,h in ink):
+                continue
+            edge = n+direction*t/2
+            # Merge may retain thickness from a narrower neighboring pair.
+            # Reject the repair if both reported faces actually span the exit.
+            inner = n-direction*t/2
+            if any(close(c,inner) and l<=lo+.04 and h>=hi-.04 for c,l,h in ink):
+                continue
+            if not any(close(c,edge) and (l<lo-.3 or h>hi+.3) for c,l,h in ink):
+                continue
+            bad.add(w['id'])
+            pieces=[]
+            for idx,(s,e) in enumerate(((a,lo),(hi,b))):
+                if e-s<.08:
+                    continue
+                p,q=w['a'].copy(),w['b'].copy()
+                p[cross],q[cross]=(s,e) if w['a'][cross]<w['b'][cross] else (e,s)
+                pieces.append(dict(w,a=p,b=q,id=f"{w['id']}.exit{idx}"))
+            replacements[w['id']]=pieces
     for wall in floor['walls']:
         if wall['id'] in protected:
             continue
@@ -171,7 +220,8 @@ def reconcile_stair_ink(floor, stair, upper):
         if overhead or (line.intersection(core).length > .65*line.length and
                         line.intersection(clear).length > .92*line.length):
             bad.add(wall['id'])
-    floor['walls'] = [w for w in floor['walls'] if w['id'] not in bad]
+    floor['walls'] = [piece for w in floor['walls']
+                      for piece in replacements.get(w['id'], [] if w['id'] in bad else [w])]
     floor['openings'] = [o for o in floor['openings'] if o['wall'] not in bad]
     return bad
 

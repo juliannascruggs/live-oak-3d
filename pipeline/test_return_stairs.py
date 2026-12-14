@@ -4,7 +4,28 @@ import pytest
 from shapely.geometry import Polygon
 
 from parse_plan_pdf import main
-from permit_stairs import upper_return
+from permit_stairs import upper_return, reconcile_stair_ink
+
+
+def test_return_terminal_ink_does_not_extend_neighboring_wall_across_exit():
+    stair = dict(poly=[[0,0],[8,0],[8,7],[0,7]], flights=[{},
+        dict(poly=[[0,0],[8,0],[8,3.5],[0,3.5]], run_dir=[-1,0], steps=10)])
+    wall = dict(id='w', a=[-.495,7], b=[-.495,0], t=.409, src='pdf:p4:pairs')
+    floor = dict(walls=[wall], openings=[], _ppf=18, _org=(0,0),
+                 _stair_ink={'axes':{'v': ([(0,-63,0,.26),(-12.6,-126,-37,.26),
+                                            (-12.6,-33,30,.26)], [])}})
+    assert reconcile_stair_ink(floor, stair, True) == {'w'}
+    assert [w['b'][1] for w in floor['walls']] == [3.5]
+
+
+def test_real_upper_stair_wall_is_not_cut_without_terminal_ink():
+    stair = dict(poly=[[0,0],[8,0],[8,7],[0,7]], flights=[{},
+        dict(poly=[[0,0],[8,0],[8,3.5],[0,3.5]], run_dir=[-1,0], steps=10)])
+    wall = dict(id='w', a=[-.495,7], b=[-.495,0], t=.409, src='pdf:p4:pairs')
+    floor = dict(walls=[wall], openings=[], _ppf=18, _org=(0,0),
+                 _stair_ink={'axes':{'v': ([(-5,-126,0,.51),(-13,-126,0,.51)], [])}})
+    assert not reconcile_stair_ink(floor, stair, True)
+    assert floor['walls'] == [wall]
 
 
 def test_missing_landing_or_down_mark_does_not_make_a_full_stair():
