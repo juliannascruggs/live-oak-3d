@@ -312,15 +312,42 @@ def parse_sheet(page, pno, ppf, level, fx):
         return best
     for r in ARCS:
         cx, cy = P((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2)
-        wd = max(r.width, r.height) / ppf
-        bw = locate(cx, cy)
-        if bw is None: continue
-        d, w, at = bw
-        # hinge/swing: which side of wall the arc centre lies on
-        ax, ay = w['a']; bx, by = w['b']
-        side = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
-        ops.append(dict(wall=w['id'], kind='door', at=round(at, 2), width=round(wd, 2), hinge=None, swing='left' if side > 0 else 'right', sill=None, head=6.67,
-                        src=f"pdf:p{pno + 1}:arc"))
+        # The arc's projection must span the jambs, not start at its center.
+        # A split wall gets a short portal carrier, leaving its real wall runs intact.
+        candidates = []
+        for axis in (0, 1):
+            low, high = sorted((P(r.x0, r.y0)[axis], P(r.x1, r.y1)[axis]))
+            normal = 1 - axis
+            edges = (P(r.x0, r.y0)[normal], P(r.x1, r.y1)[normal])
+            aligned = [w for w in W if abs(w['a'][normal]-w['b'][normal]) < .001]
+            for w in aligned:
+                station = w['a'][normal]
+                err = min(abs(station-e) for e in edges)
+                if err > w['t']/2 + .15: continue
+                a, b = sorted((w['a'][axis], w['b'][axis]))
+                if abs(b-low) <= .18:
+                    for right in aligned:
+                        if abs(station-right['a'][normal]) > .15 or abs(w['t']-right['t']) > .15: continue
+                        if abs(min(right['a'][axis], right['b'][axis])-high) <= .18:
+                            candidates.append((err, axis, b, min(right['a'][axis], right['b'][axis]), w, right))
+                if a <= low + .03 and b >= high - .03:
+                    candidates.append((err+.3, axis, max(low,a), min(high,b), w, None))
+        candidates.sort(key=lambda row: row[0])
+        if not candidates or (len(candidates)>1 and candidates[1][0]-candidates[0][0]<.05): continue
+        _, axis, low, high, w, right = candidates[0]
+        if high-low < 1.5: continue
+        if right is not None:
+            def jamb(u):
+                q = w['a'].copy(); q[axis] = u; return q
+            w = dict(w, id=f"portal{level}_{len(ops)}", a=jamb(low), b=jamb(high),
+                     src=f"pdf:p{pno + 1}:arc+jambs")
+            W.append(w)
+        # Vertical PDF vectors run toward negative plan y.
+        at = low-w['a'][axis] if w['b'][axis]>w['a'][axis] else w['a'][axis]-high
+        side = (w['b'][0]-w['a'][0])*(cy-w['a'][1])-(w['b'][1]-w['a'][1])*(cx-w['a'][0])
+        if any(x['wall']==w['id'] and abs(x['at']-at)<.1 for x in ops): continue
+        ops.append(dict(wall=w['id'], kind='door', at=round(at, 4), width=round(high-low, 4), hinge=None,
+                        swing='left' if side>0 else 'right', sill=None, head=6.67, src=f"pdf:p{pno + 1}:arc"))
     arcs_at = [(o['wall'], o['at']) for o in ops]
     # window-ish: a 3rd centerline segment inside a wall; gaps between collinear walls
     for o, L in (('h', H), ('v', V)):
