@@ -97,9 +97,10 @@ def grab(canvas):
     return Image.open(BytesIO(canvas.screenshot())).convert('RGB')
 
 
-def scan(p, url, glb, folder):
+def scan(p, url, glb, folder, engine='webkit'):
     folder.mkdir(parents=True,exist_ok=True)
-    with p.webkit.launch() as browser:
+    options = {'args': ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']} if engine == 'chromium' else {}
+    with getattr(p, engine).launch(**options) as browser:
         _, page, errors = open_editor(browser, url, touch=True)
         page.locator('#baked-file').set_input_files(glb)
         page.locator('#baked-view[aria-pressed=true]').wait_for(timeout=30000)
@@ -137,9 +138,10 @@ def selftest():
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('before','after','output'):parser.add_argument(name,type=Path)
+    parser.add_argument('--engine', choices=('webkit','chromium'), default='webkit')
     args=parser.parse_args();selftest()
     with sync_playwright() as p, serve(APP) as url:
         for label in ('before','after'):
-            scores=scan(p,url,getattr(args,label),args.output/label)
+            scores=scan(p,url,getattr(args,label),args.output/label,args.engine)
             print(label,len({v['id'] for v in scores if v['id'].startswith('r')}),'rooms',len(scores),'views',
                   {k:sum(b['class']==k for v in scores for b in v['bands']) for k in ('geometry_edge','unexplained')},flush=True)

@@ -9,4 +9,5 @@ build/
 *.jpg
 *.pdf
 node_modules/
+__pycache__/
 site/
