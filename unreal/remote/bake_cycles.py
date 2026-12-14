@@ -13,6 +13,8 @@ import struct
 
 import bpy
 from mathutils import Vector
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bake_rules import atlas_layer, missing_triangles
 
 
 def sun_angles(dt, lat, lon):
@@ -248,15 +250,28 @@ def tessellate_large_surfaces(obj, max_edge=1.5):
 def bake(obj, resolution, folder):
     tessellate_large_surfaces(obj)
     select([obj])
-    uv = obj.data.uv_layers.new(name='DaylightAtlas')
-    obj.data.uv_layers.active = uv
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(72), island_margin=12/resolution,
-                             margin_method='FRACTION', area_weight=.15, correct_aspect=False)
-    bpy.ops.object.mode_set(mode='OBJECT')
-    # Edit mode and bake can invalidate RNA UV-layer pointers.
     uv_name = 'DaylightAtlas'
+    obj.data.uv_layers.active = obj.data.uv_layers.new(name=uv_name)
+    for padding in (12, 8, 4, 2, 1):
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.uv.smart_project(angle_limit=math.radians(72), island_margin=padding/resolution,
+                                 margin_method='FRACTION', area_weight=.15, correct_aspect=False)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        # Count on the exact target atlas; genuinely dark texels are not holes.
+        obj.data.calc_loop_triangles()
+        uv = obj.data.uv_layers[uv_name].data
+        triangles = [(t.polygon_index, tuple(tuple(uv[i].uv) for i in t.loops))
+                     for t in obj.data.loop_triangles if t.area > 1e-10]
+        missing = missing_triangles(list(enumerate(p for _,p in triangles)), resolution)
+        covered = {f for i,(f,_) in enumerate(triangles) if i not in missing}
+        holes = {f for f,_ in triangles} - covered
+        # An oversized margin can collapse nearly every chart. Retry only that
+        # atlas, leaving ordinary small-chart misses visible in the report.
+        if len(holes) <= len(covered):
+            break
+    print(json.dumps({'coverage_layer':obj.name,'faces':len(covered|holes),
+                      'zero_coverage_faces':len(holes),'zero_coverage_triangles':len(missing)}),flush=True)
     image = bpy.data.images.new(obj.name, resolution, resolution, alpha=False, float_buffer=True)
     made = []
     for mat in set(obj.data.materials):
@@ -439,9 +454,7 @@ def run(source, design_path, output):
         chain=[]; p=obj
         while p and p != extras:
             chain.append(p.name);p=p.parent
-        layer = 'roof' if any('Sloped roof and parapet' in n or n=='roof' for n in chain) else (
-            'upper' if any(n=='Upper floor' or n=='floor2' for n in chain) else (
-            'ground' if any(n=='Ground floor' or n=='floor1' for n in chain) else 'site'))
+        layer = atlas_layer(chain)
         glass = all((m and ('glaz' in m.name.lower() or 'glass' in m.name.lower() or 'clear entry leaf' in m.name.lower())) for m in obj.data.materials)
         floor = not glass and layer in ('ground','upper') and (obj.get('surface') == 'floors' or obj.get('kind') == 'floor')
         trim = layer in ('ground','upper') and obj.get('renderTrim') == 'baseboard'

@@ -64,16 +64,19 @@ def shrink(path, cache_dir, h):
     return out
 
 
-def read_one(path, cache_dir):
+def read_one(path, cache_dir, generic=False):
     h = sha1(path)
-    cf_ = os.path.join(cache_dir, f'{h}.{PROMPT_VERSION}.json')
+    version = 'generic-v1' if generic else PROMPT_VERSION
+    prompt = PROMPT if not generic else PROMPT.replace(PROMPT.splitlines()[1],
+        'Only identify compass direction if actually supported; use null otherwise. Do not assume any address or lot orientation.').replace('live_oak|bouldin|none|unknown','none|unknown')
+    cf_ = os.path.join(cache_dir, f'{h}.{version}.json')
     if os.path.exists(cf_):
         return json.load(open(cf_)), True
     small = shrink(path, cache_dir, h)
     err = None
     for _ in range(3):
         try:
-            txt = json.loads(asyncio.run(vision_analyze_tool(small, PROMPT)))['analysis']
+            txt = json.loads(asyncio.run(vision_analyze_tool(small, prompt)))['analysis']
             d = parse_json(txt)
             d['_photo'] = os.path.relpath(path)
             json.dump(d, open(cf_, 'w'))
@@ -223,6 +226,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('house_dir', nargs='?', default=os.path.dirname(HERE))
     ap.add_argument('--out', default=None)
+    ap.add_argument('--generic', action='store_true')
     a = ap.parse_args()
     t0 = time.time()
     root = a.house_dir
@@ -231,10 +235,14 @@ def main():
     os.makedirs(out, exist_ok=True)
     os.makedirs(cache, exist_ok=True)
     photos = sorted(glob.glob(f'{root}/photos/site/*.jpg')) + sorted(glob.glob(f'{root}/photos/mls/*.jpg'))
+    if a.generic:
+        photos += sorted(glob.glob(f'{root}/photos/*.jpg'))
+    if not photos:
+        ap.error(f'No source photos under {root}/photos')
     print(f'{len(photos)} photos', flush=True)
     reads, hits = [], 0
     with cf.ThreadPoolExecutor(4) as ex:
-        futs = {ex.submit(read_one, p, cache): p for p in photos}
+        futs = {ex.submit(read_one, p, cache, a.generic): p for p in photos}
         for f in cf.as_completed(futs):
             d, hit = f.result()
             d['_name'] = short(futs[f])
@@ -255,8 +263,9 @@ def main():
                     st[v['street_in_view']].append(v.get('side'))
     orient = {'street_front': None,
               'streets_seen_from_sides': {k: sorted(set(x for x in v if x)) for k, v in st.items()},
-              'notes': 'TCAD lot 834380: W Live Oak St along the lot short (south) edge, Bouldin Ave along the long east edge. '
-                       'Per-photo side = compass side the visible wall faces.',
+              'notes': ('Facade compass registration unverified; photo reads are appearance evidence only.' if a.generic else
+                        'TCAD lot 834380: W Live Oak St along the lot short (south) edge, Bouldin Ave along the long east edge. '
+                        'Per-photo side = compass side the visible wall faces.'),
               'per_photo': {d['_name']: [{'side': v.get('side'), 'evidence': v.get('side_evidence'), 'street': v.get('street_in_view')}
                                          for v in d.get('views') or []] for d in reads if d.get('kind') == 'exterior'}}
     if st.get('live_oak'):

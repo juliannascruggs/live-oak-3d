@@ -159,3 +159,6 @@ Two lighting rounds failed on a kitchen line with a 112–114/255 dip; it was an
 
 ## R71 (Dec 14 2026) — Owner pictures are views of the house, never debug artifacts
 Sent a 33-crop false-color surface-normal sheet as progress; owner: "WTF is this?". Rule: diagnostic crops/ID/normal passes/detector boards stay in build/ for workers. Owner-facing images = full-room or exterior views (before/after allowed), plain labels. Check: before attaching an image, confirm it shows a recognizable room or exterior at normal colors.
+
+## R72 — Check lightmap chart coverage independently of brightness
+Generated floor groups start at `floor0`; classify source story groups before merging, rather than treating the first floor as PBR site. At the actual atlas resolution, check for covered texel centers after packing. Retry only a collapsed atlas, with smaller padding, and report residual uncovered faces. This measures chart placement, not Cycles emission coverage, final irradiance, or visual fidelity. A previous scoped join/door trial increased unexplained dark tracks and is not a production default.
