@@ -153,14 +153,17 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
  },true);
  canvas.addEventListener('pointermove',e=>{if(gesture?.id===e.pointerId&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>6){gesture.drag=true;tap=null;}},true);
  canvas.addEventListener('pointercancel',()=>{gesture=null;tap=null;});
- canvas.addEventListener('pointerup',e=>{
-  const g=gesture;if(g?.id!==e.pointerId)return;gesture=null;
-  if(g.drag||Math.hypot(e.clientX-g.x,e.clientY-g.y)>6||e.timeStamp-g.time>300){tap=null;return;}
+ function selectAt(e){
   const rect=canvas.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>=rect.right||e.clientY<rect.top||e.clientY>=rect.bottom)return;
   const now=e.timeStamp,point=[e.clientX,e.clientY];
   const twice=tap&&tap.type===e.pointerType&&now-tap.time<450&&Math.hypot(point[0]-tap.x,point[1]-tap.y)<9;
   tap=twice?null:{type:e.pointerType,time:now,x:point[0],y:point[1]};
   canvas.focus({preventScroll:true});select(pick(e,twice));
+ }
+ canvas.addEventListener('pointerup',e=>{
+  const g=gesture;if(g?.id!==e.pointerId)return;gesture=null;
+  if(g.drag||Math.hypot(e.clientX-g.x,e.clientY-g.y)>6||e.timeStamp-g.time>300){tap=null;return;}
+  selectAt(e);
  },true);
  function edit(key,step){
   const r=row(selection?.id);if(!enabled()||legacy()||!r||toolbar.hidden)return false;
@@ -208,7 +211,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   if(/^delete (this|selection)[.!]?$/i.test(text)){if(edit('Delete',1)){status(`Selection deleted.`);document.getElementById('surface-result').textContent='Selection deleted.';return true;}}
   return false;
  }
- return {editableRows,commitTarget,reset,sync,view,frame,select,edit,command,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
+ return {editableRows,commitTarget,reset,sync,view,frame,select,selectAt,edit,command,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
 }
 
 export function cleanDirectEdits(ops=[]){

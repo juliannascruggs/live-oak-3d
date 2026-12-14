@@ -40,7 +40,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         page.on('requestfailed', lambda r: print('Request failed:', r.url, r.failure, flush=True))
         page.set_default_timeout(12000)
         url = f'http://127.0.0.1:{server.server_port}/index.html'
-        response = page.goto(url)
+        response = page.goto(url+'?qa')
         assert response.status == 200, f'Static editor missing (HTTP {response.status})'
         page.locator('[data-ready="true"]').wait_for()
         print('PASS load — HTTP 200, 1 initialized viewport', flush=True)

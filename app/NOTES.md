@@ -4,6 +4,12 @@
 
 From the project folder, run `python3 -m http.server --bind 127.0.0.1 --directory app 8765` and open `http://127.0.0.1:8765/index.html`. The editor itself is static (no build, backend or account). It uses Three.js 0.169.0 from jsDelivr and WebGL 2. Relative asset URLs support static subdirectory hosting; nothing was published.
 
+## Scenes and walking
+
+Run `uv run pipeline/scene_service.py` from the project folder to open or create scenes at `http://127.0.0.1:8765/`. A static checkout also opens the built-in scenes; additional addresses need the local service. Address jobs save source evidence and permit previews under `build/scene-library/`. The preview does not claim terrain or site alignment, listing-photo finishes, or camera verification that did not pass. Edits, History and camera bookmarks stay in this browser by address; deleting an entry removes those local saves, not the source files.
+
+In **Walk around**, desktop trackpad scroll looks, pinch steps, and clicking reachable floor walks to it; WASD and arrows still work. On touch, the left joystick moves and the right pad looks. Tapping the model selects rather than moving. Use **Orbit** for the existing touch Orbit gestures.
+
 ## Shop (D31/D32/D34)
 
 Run `python3 pipeline/shop_service.py` on the same machine as the browser, alongside the editor's static server. Shop includes three Wolf dual-fuel ranges and two MSI oak floors with dated product-page data. Live search and product URL lookup use the local service and return reference cards only if placement specs are not verified. The service also fetches the floor swatch so canvas/GLB can use it without cross-origin image restrictions. No ordering or accounts are involved.

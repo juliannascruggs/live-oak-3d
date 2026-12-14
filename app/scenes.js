@@ -1,0 +1,107 @@
+import defaults from './scene-index.js';
+
+const registry='design-studio-scenes-v1';
+const idPattern=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const sceneKey=id=>id==='900-w-live-oak-st'?'live-oak-design-v1':`design-scene:${id}`;
+const longWords='north south east west street avenue road drive lane court circle place terrace boulevard trail parkway apartment unit building'.split(' ');
+const shortWords='n s e w st ave rd dr ln ct cir pl ter blvd trl pkwy apt apt bldg'.split(' ');
+const aliases=new Map(longWords.map((word,i)=>[word,shortWords[i]]));
+export function addressId(value){
+ const street=value.trim().replace(/[, ]+austin(?:[, ]+(?:tx|texas))?(?:\s+\d{5}(?:-\d{4})?)?$/i,'').replace(/[.,]/g,'').replace(/#/g,' apt ');
+ return (street.toLowerCase().match(/[a-z0-9]+(?:-[a-z0-9]+)*/g)||[]).map(w=>aliases.get(w)??w).join('-');
+}
+export function sceneURL(id){const u=new URL(location.href);u.search='';u.hash='';if(id)u.searchParams.set('scene',id);return u.href;}
+function read(){try{return JSON.parse(localStorage.getItem(registry))??{};}catch{return {};}}
+function save(id,patch){const all=read();all[id]={...all[id],...patch};localStorage.setItem(registry,JSON.stringify(all));}
+const defaultScene=id=>defaults.find(s=>s.id===id);
+export function findScene(id){
+ if(!idPattern.test(id??''))return null;
+ const local=read()[id], scene=defaultScene(id)??(typeof local?.address==='string'?{id,address:local.address,generated:true,job:true}:null);
+ return scene&&!local?.deleted?{...scene,name:local?.name}:null;
+}
+export async function sceneParts(scene){
+ const base=scene?.job?`./api/scene/${scene.id}/`:scene?`./data/scenes/${scene.id}/`:'./data/';
+ return Promise.all(['house','facades','site'].map(n=>fetch(`${base}${n}.json`).then(r=>{if(!r.ok)throw Error(n);return r.json();})));
+}
+
+export function showScenes($, notice=''){
+ const form=$('scene-form'), input=$('scene-address'), status=$('scene-status'), list=$('scene-list'), stages=$('scene-stages'), dialog=$('scene-manage');
+ const pendingKey='design-studio-pending-scene';
+ document.querySelector('main').hidden=true;$('scene-selector').hidden=false;
+ document.querySelector('h1').textContent='Scenes';document.title='Scenes · Design Studio';
+ document.querySelector('.edition').textContent='AUSTIN, TX';status.textContent=notice;
+ const tag=(type,text)=>{const el=document.createElement(type);el.textContent=text;return el;};
+ function render(){
+  const rows=[...new Set([...defaults.map(s=>s.id),...Object.keys(read())])].map(findScene).filter(Boolean);
+  list.replaceChildren(...rows.map(row=>{
+   const li=tag('li',''), text=tag('div',''), open=tag('a',row.name||row.address);
+   open.href=sceneURL(row.id);text.append(open);
+   if(row.name)text.append(tag('small',row.address));
+   if(row.generated)text.append(tag('small','Permit-based preview'));
+   const actions=tag('div','');actions.className='scene-actions';
+   for(const action of ['Rename','Delete']){
+    const b=tag('button',action);b.type='button';b.onclick=()=>manage(row,action);actions.append(b);
+   }
+   li.append(text,actions);return li;
+  }));
+  if(!rows.length)list.append(tag('li','No saved scenes yet.'));
+ }
+ function manage(row,action){
+  const removing=action==='Delete', name=$('scene-name');
+  $('scene-action-title').textContent=`${action} scene`;
+  $('scene-action-note').textContent=removing?`Remove ${row.name||row.address} and its local design edits and History from this browser?`:row.address;
+  $('scene-name-label').hidden=removing;name.required=!removing;name.value=row.name||'';
+  $('scene-confirm').textContent=removing?'Delete scene':'Save name';
+  $('scene-cancel').onclick=()=>dialog.close();
+  $('scene-manage-form').onsubmit=e=>{e.preventDefault();try{
+   save(row.id,removing?{deleted:true,name:''}:{name:name.value.trim()});
+   if(removing){const key=sceneKey(row.id);localStorage.removeItem(key);localStorage.removeItem(`${key}:views`);}dialog.close();render();
+  }catch{dialog.close();status.textContent='This browser could not update the scene.';}};
+  dialog.showModal();
+ }
+ const suggestions=$('scene-addresses');let timer, query;
+ function options(values){suggestions.replaceChildren(...[...new Set(values)].map(s=>new Option(s,s)));}
+ input.addEventListener('input',()=>{
+  clearTimeout(timer);query?.abort();const value=input.value.trim(), id=addressId(value);
+  const matches=defaults.filter(s=>s.id.startsWith(id)).map(s=>s.address);options(matches);
+  const parsed=id.match(/^(\d+)-([a-z][a-z0-9-]{1,})$/);if(!parsed)return;
+  timer=setTimeout(async()=>{
+   query=new AbortController();const [_,number,street]=parsed;
+   const params=new URLSearchParams({$select:'distinct full_street_name',$where:`address=${number} AND starts_with(full_street_name,'${number} ${street.replaceAll('-',' ').toUpperCase()}')`,$limit:'7'});
+   try{const r=await fetch(`https://data.austintexas.gov/resource/9s7j-tygf.json?${params}`,{signal:query.signal});if(!r.ok)return;
+    const rows=await r.json();if(input.value.trim()===value)options([...matches,...rows.filter(r=>r.full_street_name).map(r=>`${r.full_street_name}, Austin, TX`)]);
+   }catch{/* Suggestions are optional; the entered address remains usable. */}
+  },350);
+ });
+ const busy=on=>{form.querySelector('button').disabled=on;input.readOnly=on;};
+ const showStages=items=>{stages.hidden=false;stages.replaceChildren(...items.map(s=>tag('li',`${s.label}: ${s.status}`)));};
+ const session=(value)=>{try{if(value===null)sessionStorage.removeItem(pendingKey);else if(value)sessionStorage.setItem(pendingKey,value);return sessionStorage.getItem(pendingKey);}catch{return null;}};
+ async function watch(id){
+  if(!idPattern.test(id))return;busy(true);
+  try{while(true){
+   const r=await fetch(`./api/scene/${id}`,{cache:'no-store'});if(!r.ok)throw Error();
+   const job=await r.json();showStages(job.stages);
+   if(job.state==='ready'){
+    try{save(id,{address:job.address,deleted:false});}catch{status.textContent='The preview is built, but this browser could not save it.';break;}
+    input.value='';render();status.textContent='Preview saved. Open it from Saved scenes.';break;
+   }
+   if(job.state==='failed'){status.textContent=job.message;break;}
+   status.textContent='Looking up permit plans…';await new Promise(resolve=>setTimeout(resolve,1500));
+  }session(null);}catch{status.textContent='Scene service unavailable. Existing saved scenes are still listed.';}
+  finally{busy(false);}
+ }
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();const address=input.value.trim(), id=addressId(address);
+  if(!/^\d+[a-z]?-[a-z0-9]/.test(id)){status.textContent='Enter an Austin street number and name.';return;}
+  const existing=findScene(id);
+  if(existing){location.assign(sceneURL(id));return;}
+  if(defaultScene(id)){try{save(id,{deleted:false});location.assign(sceneURL(id));}catch{status.textContent='This browser could not restore the scene.';}return;}
+  busy(true);status.textContent='Starting scene…';stages.hidden=true;
+  try{
+   const r=await fetch('./api/scene',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address})});
+   const job=await r.json();if(!r.ok){status.textContent=job.error;busy(false);return;}
+   session(job.id);await watch(job.id);
+  }catch{status.textContent='New addresses need the scene service. You can still open saved scenes.';busy(false);}
+ });
+ render();const pending=session();if(pending)watch(pending);
+}
