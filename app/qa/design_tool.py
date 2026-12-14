@@ -115,6 +115,17 @@ def edit_placed(browser, url, touch):
 def editor_journey(browser, url):
     ctx,page,errors=open_editor(browser,url)
     stairs=page.evaluate('''() => {const o=qaScene.getObjectByName('Lower flight tread');return [o.material.color.getHex(),o.material.map?.uuid];}''')
+    tell(page,'all floors in walnut','Applied Walnut')
+    assert page.evaluate('qaDesign().finishes.floors.key')=='walnut'
+    tell(page,'walls in the kitchen in terrazzo','Applied Terrazzo')
+    assert page.evaluate("Object.entries(qaDesign().scoped).some(([k,v])=>k.startsWith('interior/room:')&&v.key==='terrazzo')")
+    tell(page,'all floors except stairs in white oak','Applied White oak')
+    assert page.evaluate('qaDesign().finishes.floors.key')=='white'
+    tell(page,'Remove the desk in the primary bedroom','Removed Primary bedroom · desk')
+    assert not page.evaluate("qaScene.getObjectByName('Desk top').visible")
+    click(page,'#ace-undo')
+    assert page.evaluate("qaScene.getObjectByName('Desk top').visible")
+    assert not page.evaluate('qaDesign().directEdits')
     source=page.evaluate("qaAppliances().find(o=>o.kind==='range')")
     tell(page,f'entire flooring except the staircase in this material {PRODUCT}/tile.html','Applied')
     assert page.evaluate('designView().floorTexture')==[12,24]

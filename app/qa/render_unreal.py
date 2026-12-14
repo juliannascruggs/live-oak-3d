@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 
 from PIL import Image, ImageStat
 from playwright.sync_api import expect, sync_playwright
-from design_tool import ROOT, open_editor
+from design_tool import ROOT, open_editor, tell
 
 sys.path.insert(0, str(ROOT / 'pipeline'))
 
@@ -44,10 +44,10 @@ def main():
                 raise AssertionError('Unauthenticated request accepted')
             ctx,page,errors = open_editor(browser,url+'/?qa=1')
             try:
-                page.locator('#surface').select_option('floors')
-                page.locator('#finish').select_option('walnut')
-                page.locator('#material-form button').click()
+                tell(page,'all floors in walnut','Applied Walnut')
                 assert page.evaluate('qaDesign().finishes.floors.key') == 'walnut'
+                assert page.evaluate('qaDesign().directEdits.length') == 0
+                print('PASS Tell Ace walnut finish in render editor', flush=True)
                 page.locator('[data-tab=add]').click()
                 page.locator('#object-type').select_option('island')
                 page.locator('#object-label').fill('QA Render Island')

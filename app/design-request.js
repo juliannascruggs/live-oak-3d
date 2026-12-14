@@ -2,14 +2,34 @@
 const COLORS={white:'#ffffff',black:'#000000',navy:'#000080',blue:'#0000ff',green:'#008000',red:'#ff0000',cream:'#fffdd0',gray:'#808080',grey:'#808080',beige:'#f5f5dc',brown:'#a52a2a',sage:'#9caf88',walnut:'#674736'};
 export const colorValue=s=>/^#[\da-f]{6}$/i.test(s)?s:COLORS[s.toLowerCase()];
 export function webURL(value,base){if(typeof value!=='string'||!value.trim())return null;try{const u=new URL(value,base);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password&&u.href.length<=4096?u.href:null;}catch{return null;}}
-export function parseRequest(raw){
+export function parseRequest(raw,palette={}){
+ if(/\b(?:don['’]t|do not|never)\b/i.test(raw))return null;
  const urls=raw.match(/https?:\/\/[^\s<>"']+/gi)||[];
  if(urls.length>1)return null;
  const url=urls.length?webURL(urls[0].replace(/[.,;!?]+$/,'')):null;
  const s=raw.replace(urls[0]||'\0','').trim().toLowerCase().replace(/[.!?]+$/,'').trim();
  const cabinet=s.match(/^(?:make |set )?(?:all )?(?:my )?cabinet(?:s| runs)\s+(?:to be )?(?:(\d+(?:\.\d+)?)\s*(?:inches|in\.?|["″])?\s*deep)?(?:\s*(?:,|and)?\s*(\d+(?:\.\d+)?)\s*(?:inches|in\.?|["″])?\s*(?:high|tall))?(?:\s*(?:,|and|in)?\s*(#[\da-f]{6}|[a-z]+))?$/i);
  if(cabinet){const [,d,h,c]=cabinet;const color=c?colorValue(c):null;if((c&&!color)||(d&&(+d<1||+d>600))||(h&&(+h<1||+h>600)))return null;if(d||h||color||url)return {kind:'cabinet',d:d?+d:null,h:h?+h:null,color,url};}
- if(!url)return null;
+ if(!url){
+  const plain=s.replace(/^(?:(?:could|can|would) you )?(?:please )?/,'');
+  const finishes=Object.entries(palette).filter(([k])=>k!=='custom');
+  const bulk=plain.match(/^(?:(?:apply|replace|change|redo|cover|paint|make|set) )?(?:(?:all|entire|the entire|the|my|all the|all my) )?(flooring|floors?|countertops?|counters?|(?:interior )?walls?|cabinets|cabinet runs)(.*)$/);
+  if(!bulk)return null;
+  const [,subject,rest]=bulk;
+  const withoutStairs=v=>v.replace(/(?:^|\s+)except (?:for )?(?:the )?(?:stairs|staircase|stairway)(?=\s|$)/g,'').trim();
+  const match=withoutStairs(rest).match(/^(?:(?:in|on|for) (?:the )?(.+?) )?(?:in|with|to|using) (.+)$/)||rest.match(/^\s+()(.+)$/);
+  if(!match)return null;
+  const [,where='',material]=match;
+  const name=withoutStairs(material);
+  const scope=withoutStairs(where).replace(/^(?:in|on|for) (?:the )?/,'');
+  const finish=finishes.find(([key,[label]])=>name===key||name===label.toLowerCase());
+  if(subject.startsWith('cabinet')){
+   if(scope)return null;
+   const color=colorValue(name);
+   return color?{kind:'cabinet',color}:finish?{kind:'cabinet',finish:finish[0]}:null;
+  }
+  return finish?{kind:'surface',surface:subject.startsWith('floor')?'floors':subject.includes('wall')?'interior':'counters',where:scope,finish:finish[0]}:null;
+ }
  const m=s.match(/^(?:i (?:want|would like) )?(?:apply |replace |change |redo |cover |new )?(?:(?:all (?:my |the )?|the entire |entire |the )?)(flooring|floors?|countertops?|counters?|(?:interior )?walls?)(?:\s+(?:in|on|for)\s+(?:the )?([a-z][a-z0-9 -]*?)(?=\s+(?:except|with|in|to be)\b|$))?(?:\s+except\s+(?:for\s+)?(?:the\s+)?(?:staircase|stairs|stairway))?(?:\s+(?:to be covered in|in|with|using))?(?:\s+this material)?$/);
  if(m)return {kind:'surface',surface:m[1].startsWith('floor')?'floors':m[1].includes('wall')?'interior':'counters',where:m[2]||'',url};
  const object=s.match(/^(?:i want |add |place |replace (?:my |the )?)?(?:this |a |an )?(oven|range|refrigerator|fridge|appliance|fixture|furniture|sofa|chair|table)(?:\s+(?:instead of the one i have|instead of my existing one|with))?$/);

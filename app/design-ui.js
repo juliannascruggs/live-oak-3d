@@ -103,8 +103,9 @@ export function wireDesignTools(ctx){
  async function applyRequest(text){
   if(!text||pending||busy)return false;
   const choices=$('ace-choices'),undo=$('ace-undo');choices.hidden=true;choices.replaceChildren();undo.hidden=true;
-  const local=await ctx.surfaceCommand(text);if(local!==false){result($('surface-result').textContent);return local===true;}
-  const c=parseRequest(text);
+  const c=parseRequest(text,palette);
+  if(!c&&ctx.shopText?.(text)){result('Choose a product in Shop.');return true;}
+  const local=c?false:await ctx.surfaceCommand(text);if(local!==false){result($('surface-result').textContent);return local===true;}
   if(!c){
    const edit=ctx.aceTargets(text);
    if(!edit){result('Try naming one object and what to do with it, for example “remove the cabinet in the primary bedroom.”');return false;}
@@ -127,7 +128,13 @@ export function wireDesignTools(ctx){
    return false;
   }
   if(c.url)return resolveProduct(c,text);
-  try{updateCabinets(cabinetIds(),{...(c.d?{d:c.d}:{}),...(c.h?{h:c.h}:{}),...(c.color?{color:c.color}:{})});return true;}
+  const finish=c.finish&&{key:c.finish,w:palette[c.finish][1],l:palette[c.finish][2]};
+  if(c.kind==='surface'){
+   const scope=scopeFor(c.where);
+   if(scope===null||scope&&!['floors','interior'].includes(c.surface)){result('I could not identify one matching room or floor for that finish.');return false;}
+   installMaterial(c.surface,scope,finish);result(`Applied ${palette[c.finish][0]}.`);return true;
+  }
+  try{updateCabinets(cabinetIds(),{...(c.d?{d:c.d}:{}),...(c.h?{h:c.h}:{}),...(c.color?{color:c.color}:{}),...(finish?{finish}:{})});return true;}
   catch(e){return queue(text,e.message);}
  }
  $('ace-form').onsubmit=async e=>{e.preventDefault();const input=$('ace-request'),text=input.value.trim();if(await applyRequest(text)&&input.value.trim()===text)input.value='';};
