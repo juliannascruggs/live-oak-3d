@@ -40,7 +40,7 @@ def run(glb, engine, output):
         assert not errors, errors
         if engine == 'webkit':
             page.locator('#baked-view').tap()
-            for room, eye, target in [('front',[48,15,74],[42,8,-6]),('kitchen',[4,5.5,-4],[25,4,-8]),('primary',[5,17.6,-10],[0,16,0]),('living',[5,5.5,-16],[9,4,-1])]:
+            for room, eye, target in [('front',[48,15,74],[42,8,-6]),('kitchen',[4,5.5,-4],[25,4,-8]),('primary',[5,17.6,-10],[0,16,0]),('living',[5,5.5,-16],[9,4,-1]),('bath',[12.4,17.1,-11.2],[10.4,14,-13.1])]:
                 page.evaluate('([e,t])=>qaEditView(e,t)',[eye,target])
                 page.locator('#viewport canvas').screenshot(path=output/f'{room}-baked.png')
                 page.locator('#baked-view').tap()

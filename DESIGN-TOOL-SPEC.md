@@ -74,3 +74,5 @@ Standing rules that apply: one feature at a time shown to her (R64); edits never
 
 - D38b: Verify warm-neutral nominal whites, glazing detail, and no artificial wall seams in the kitchen, primary bedroom, and living room in both engines. Compare fixed camera views; a smooth-patch noise pass does not clear a seam elsewhere or a blown window.
 - D39b: Use appropriately scaled photographed materials and trees with believable close silhouettes and ground contact without changing the editable model. Verify actual rendered assets, not just that texture files exist. Keep selected product finishes intact.
+- D38c: Rebuild flat-wall bake charts without diagonal splits. Check fixed room views for the former diagonal luminance steps, a readable powered-off living-room screen, a lit primary bath, and less than 2% of Unreal interior pixels with a channel pinned at 255.
+- D39c: Match the road's weathered gray without removing aggregate texture; retain the existing facade panel and siding layout. Compare the same street camera before and after, and report residual flatness separately from the geometry.

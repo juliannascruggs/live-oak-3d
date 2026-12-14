@@ -53,3 +53,4 @@ Julianna's own words, kept and added to and never rewritten away. Newest clarifi
 - 2026-12-14: “Make the baked walkable model and Unreal renders actually look realistic: bright clean interiors, no speckle, real materials, real trees and views.” → D38a/D39a.
 
 - 2026-12-14: “Push the realistic walk-around model and Unreal renders from ‘bright preview’ to believable photo quality: warm white balance, no seams, real materials, real-looking trees.” → D38b/D39b.
+- 2026-12-14: “Remove the diagonal wall seams from the walk-around realistic model, fix the dark recess, and improve Unreal interior contrast and road/facade realism.” → D38c/D39c.

@@ -1,4 +1,4 @@
-import {Box3, Color, SRGBColorSpace, RepeatWrapping, TextureLoader, Vector3, Matrix3, BufferAttribute} from 'three';
+import {Box3, CanvasTexture, Color, SRGBColorSpace, RepeatWrapping, TextureLoader, Vector3, Matrix3, BufferAttribute} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 const cache=new Map();
@@ -16,9 +16,39 @@ const photo={
   'white stucco': ['white_plaster_02', [1,1], .15, 3],
   'Concrete': ['concrete_floor_02', [1,1], .28],
 };
+function asphaltAlbedo(source){
+  // The track scan is near-black and reddish. Match weathered street asphalt
+  // while retaining the scan's aggregate and larger-scale patch variation.
+  const c=document.createElement('canvas');c.width=source.image.width;c.height=source.image.height;
+  const ctx=c.getContext('2d');ctx.drawImage(source.image,0,0);
+  const image=ctx.getImageData(0,0,c.width,c.height), pixels=image.data;
+  for(let i=0;i<pixels.length;i+=4){
+    const l=.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2];
+    const value=64+(l-30)*.85;
+    pixels[i]=value;pixels[i+1]=value+1;pixels[i+2]=value+2;
+  }
+  ctx.putImageData(image,0,0);
+  return new CanvasTexture(c);
+}
+function facadeAlbedo(map){
+  // Leave panel/siding joints in place and add restrained mottling to the finish.
+  const c=document.createElement('canvas');c.width=512;c.height=256;
+  const ctx=c.getContext('2d');ctx.drawImage(map.image,0,0,c.width,c.height);
+  const image=ctx.getImageData(0,0,c.width,c.height), pixels=image.data;
+  for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
+    const u=2*Math.PI*x/c.width,v=2*Math.PI*y/c.height;
+    const delta=2*Math.sin(u+v)+1.2*Math.cos(3*u-2*v)+.8*Math.sin(17*u+13*v);
+    const i=4*(c.width*y+x);for(let ch=0;ch<3;ch++)pixels[i+ch]+=delta;
+  }
+  ctx.putImageData(image,0,0);
+  const tex=new CanvasTexture(c);tex.colorSpace=SRGBColorSpace;tex.wrapS=map.wrapS;tex.wrapT=map.wrapT;
+  tex.repeat.copy(map.repeat);tex.offset.copy(map.offset);tex.rotation=map.rotation;tex.center.copy(map.center);
+  return tex;
+}
 function texture(name,kind){
+  const road=name==='asphalt_track'&&kind==='diff';
   return load(name+'_'+kind+'.jpg',u=>new TextureLoader().loadAsync(u)).then(source=>{
-    const tex=source.clone();tex.wrapS=tex.wrapT=RepeatWrapping;tex.anisotropy=8;
+    const tex=road?asphaltAlbedo(source):source.clone();tex.wrapS=tex.wrapT=RepeatWrapping;tex.anisotropy=8;
     if(kind==='diff')tex.colorSpace=SRGBColorSpace;
     tex.needsUpdate=true;return tex;
   });
@@ -34,7 +64,7 @@ export async function prepareRenderAssets(model){
   });
   const releases=[];
   const authored=new Map();
-  const glazing=new Map();
+  const glazing=new Map(), facades=new Map();
   try {
     for(const node of trees){
       const {height,diameter,dormant,seed}=node.userData.renderTree;
@@ -77,6 +107,15 @@ export async function prepareRenderAssets(model){
       }
       const finish=mat.name.replace(/ \d+$/,'');
       if(mat.userData.productUrl)return mat;
+      if(mat.map&&['black wood','muted blue-green exterior panel','gray block'].includes(finish)){
+        if(!facades.has(mat)){
+          const material=mat.clone(), map=facadeAlbedo(mat.map);
+          material.map=map;material.roughness=.84;
+          material.userData={...material.userData,renderFinish:'weathered '+finish};
+          releases.push(material,map);facades.set(mat,material);
+        }
+        return facades.get(mat);
+      }
       const road=node.userData.driveSurface==='street'||node.name==='W Live Oak Street';
       const actual=road?['asphalt_track',[1,1],.24,8]:photo[finish]??
         (finish==='counters · #f0e8db'?photo.Marble:

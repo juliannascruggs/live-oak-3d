@@ -37,7 +37,28 @@ def select(objects):
     bpy.context.view_layer.objects.active = objects[0]
 
 
-def merged(objects, name):
+def prepare_planar_faces(obj):
+    """Reconnect imported glTF triangles before creating lightmap charts.
+
+    Work on one source wall at a time. Never weld adjacent solids, and never
+    dissolve a material edge, a corner, or a discontinuity in the albedo UVs.
+    """
+    import bmesh
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(obj.data)
+        bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-6)
+        bmesh.ops.join_triangles(bm, faces=list(bm.faces), cmp_uvs=True,
+                                 cmp_materials=True, angle_face_threshold=math.radians(.01),
+                                 angle_shape_threshold=math.radians(.01))
+        bm.normal_update()
+        bm.to_mesh(obj.data)
+    finally:
+        bm.free()
+    obj.data.update()
+
+
+def merged(objects, name, *, planar=False):
     for obj in objects:
         world = obj.matrix_world.copy()
         obj.parent = None
@@ -49,6 +70,8 @@ def merged(objects, name):
                 obj.data.uv_layers[0].name = 'UVMap'
             else:
                 obj.data.uv_layers.new(name='UVMap')
+        if planar and obj.name.startswith(('Inside finish', 'Partition ', 'Facade ')):
+            prepare_planar_faces(obj)
     select(objects)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     if len(objects) > 1:
@@ -240,8 +263,9 @@ def run(source, design_path, output):
     # Invisible photographic fill, not invented physical fixtures in the model.
     for name, anchor, offset, watts, size in (
         ('Kitchen fill', 'Island counter', (0,0,1.63), 135, 2.2),
-        ('Living fill', 'Dark fireplace wall', (0,1.55,1.05), 100, 1.8),
+        ('Living fill', 'TV above fireplace', (-.55,2.7,.48), 100, 1.8),
         ('Primary fill', 'Desk top', (0,1.05,1.5), 110, 1.65),
+        ('Bath bounce', 'Freestanding tub', (.57,-.24,1.42), 52, .85),
     ):
         mesh = scene.objects.get(anchor)
         if not mesh:
@@ -249,7 +273,18 @@ def run(source, design_path, output):
         data = bpy.data.lights.new(name, 'AREA'); data.energy = watts; data.size = size
         data.color = (1,.95,.88)
         fill = bpy.data.objects.new(name,data); scene.collection.objects.link(fill)
-        fill.location = mesh.matrix_world.translation + Vector(offset)
+        anchor_point = mesh.matrix_world.translation
+        fill.location = anchor_point + Vector(offset)
+        if name == 'Living fill':
+            fill.rotation_euler = (anchor_point - fill.location).to_track_quat('-Z', 'Y').to_euler()
+    # A diffuse-only atlas misses the subtle daylight reflection on a dark screen.
+    # Keep the preview screen off, but retain a dark-gray minimum reflectance.
+    screen = scene.objects.get('TV above fireplace')
+    if screen is not None and screen.type == 'MESH':
+        for mat in screen.data.materials:
+            bsdf = next((node for node in mat.node_tree.nodes if node.type == 'BSDF_PRINCIPLED'), None) if mat and mat.use_nodes else None
+            if bsdf and not bsdf.inputs['Base Color'].is_linked:
+                bsdf.inputs['Base Color'].default_value = (.022, .024, .026, 1)
     scene.render.image_settings.file_format='JPEG';scene.render.image_settings.quality=90
     bins = {}
     for obj in list(scene.objects):
@@ -264,7 +299,7 @@ def run(source, design_path, output):
         layer += '-glass' if glass else ''
         bins.setdefault(layer,[]).append(obj)
         if glass: obj.hide_render = True
-    models={layer:merged(objects,layer) for layer,objects in bins.items()}
+    models={layer:merged(objects,layer,planar=layer in ('ground','upper','roof')) for layer,objects in bins.items()}
     divisor = max(1,int(os.environ.get('BAKE_DIVISOR','1')))
     sizes = {'ground':4096,'upper':4096,'roof':2048}
     atlases = {}

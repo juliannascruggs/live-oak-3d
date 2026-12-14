@@ -23,11 +23,12 @@ def render(filename, eye, target, horizontal_fov, width, height):
         # Keep exposure adjustments local to the still, not the owner's editor viewport.
         settings = view.get_editor_property('post_process_settings')
         for name, value in {
-            'local_exposure_highlight_contrast_scale': 0.70,
-            'local_exposure_shadow_contrast_scale': 0.50,
-            'auto_exposure_bias': 0.20,
-            # Apply subtle warmth in the camera, without tinting the sun or the sky.
-            'color_gain': unreal.Vector4(1.25, 1.025, .72, 1.0),
+            'local_exposure_highlight_contrast_scale': 0.62,
+            'local_exposure_shadow_contrast_scale': 0.90,
+            'auto_exposure_bias': -0.35,
+            # Add midtone separation without crushing the shadows or tinting whites.
+            'color_contrast_midtones': unreal.Vector4(1.12, 1.12, 1.12, 1.0),
+            'color_gain': unreal.Vector4(1.06, 1.015, .94, 1.0),
             'dynamic_global_illumination_method': unreal.DynamicGlobalIlluminationMethod.LUMEN,
             'reflection_method': unreal.ReflectionMethod.LUMEN,
             'lumen_final_gather_quality': 2.0,
