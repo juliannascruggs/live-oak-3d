@@ -15,9 +15,10 @@ def check(path):
             found[kind] = found.get(kind, 0)+1
             assert 'mesh' in n and extra.get('src'), n
             assert max(abs(x) for x in n.get('translation', [0])) < 250
-    for key in ('baseboard','door casing','window casing','window stool','stair nosing'):
+    for key in ('baseboard','stair nosing'):
         assert found.get(key), f'Missing {key} in render GLB'
-    for name in ('Island counter','Tall pantry cabinet'):
+    assert not set(found) & {'door casing', 'window casing', 'window stool'}, 'Artificial trim outlines'
+    for name in ('Tall pantry cabinet',):
         candidates = [n for n in doc['nodes'] if name in n.get('name','') and 'mesh' in n and n.get('extras',{}).get('renderBevelIn')]
         assert candidates, f'Missing physical bevel on {name}'
         for n in candidates:

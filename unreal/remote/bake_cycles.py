@@ -277,6 +277,20 @@ def run(source, design_path, output):
         fill.location = anchor_point + Vector(offset)
         if name == 'Living fill':
             fill.rotation_euler = (anchor_point - fill.location).to_track_quat('-Z', 'Y').to_euler()
+    # Warm downward emitters follow the source-mounted diffuser meshes.
+    for obj in list(scene.objects):
+        lumens = obj.get('renderLamp', 0)
+        if not isinstance(lumens, (int, float)) or not 0 < lumens <= 3000:
+            continue
+        data = bpy.data.lights.new('Fixture downlight', 'SPOT')
+        data.energy = lumens / 44
+        data.color = (1, .85, .68)
+        data.spot_size = math.radians(95)
+        data.spot_blend = .68
+        data.shadow_soft_size = .04
+        lamp = bpy.data.objects.new('Fixture downlight', data)
+        scene.collection.objects.link(lamp)
+        lamp.location = obj.matrix_world.translation - Vector((0, 0, .009))
     # A diffuse-only atlas misses the subtle daylight reflection on a dark screen.
     # Keep the preview screen off, but retain a dark-gray minimum reflectance.
     screen = scene.objects.get('TV above fireplace')

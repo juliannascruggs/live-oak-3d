@@ -23,8 +23,14 @@ def check(glb):
         assert nodes, name
         return [doc['materials'][p['material']].get('extras',{}).get('renderFinish')
                 for n in nodes for p in doc['meshes'][n['mesh']]['primitives']]
-    assert set(node_finish('Island counter')) == {'marble_01'}, 'Island retained flat preview material'
+    assert set(node_finish('Worktop around sink')) == {'marble_01'}, 'Island retained flat preview material'
     assert set(node_finish('Bouldin Avenue')) == {'asphalt_track'}, 'Street retained flat preview material'
+    assert set(node_finish('Neighbor lawn')) == {'grass_medium_01'}, 'Lawn retained flat preview material'
+    assert set(node_finish('Front curb')) == {'concrete_floor_02'}, 'Curb retained flat preview material'
+    assert all(n.get('extras', {}).get('renderLamp', 0) > 0 for n in doc['nodes'] if n.get('name') == 'Warm diffuser')
+    assert sum(n.get('extras', {}).get('renderLamp', 0) > 0 for n in doc['nodes']) >= 2, 'Missing kitchen light emitters'
+    for name in ('Ceramic bath shell', 'Stainless sink basin', 'Rain shower head', 'Gooseneck spout'):
+        assert node_finish(name), f'Missing {name}'
     assert all('uri' not in im for im in doc['images']), 'Missing embedded asset'
 
 

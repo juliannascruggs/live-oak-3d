@@ -34,7 +34,7 @@ function buildIsland(g,put,{x,d,width,depth,top,thickness},{waterfallEnds,seatin
   underside/2,front+skin/2,face,panelSource,'cabinets').userData.islandRole='seating-face';
 }
 
-export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
+export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2,upperCeiling=9+4/12}){
  const out=[];
  const put=(g,name,w,h,dd,x,y,d,mat,src,finish)=>{const b=box(g,name,w,h,dd,x,y,-d,mat,finish);b.userData.src=src;if(finish==='cabinets')b.userData.cabinet={id:`${g.name}/${name}`,label:`${g.name} · ${name}`,axis:dd>w?'x':'z'};out.push(b);return b;};
  const sourced=(...args)=>{const mesh=put(...args);preserveFinish(mesh);return mesh;};
@@ -62,6 +62,7 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
   return put(g,name,X-x,h,Z-z,(x+X)/2,bottom+h/2,-(z+Z)/2,mat,`fpg:${source.join('/')}`,finish);
  };
  const bounds=key=>plan.fixtures[key].bounds;
+ const detail=(mesh,kind,extra={})=>{mesh.userData.renderFixture={kind,...extra};return mesh;};
  // ---- Ground floor -------------------------------------------------------
  // Kitchen: FPG back run (fridge "R", range), island with sink; photo 011 confirms island parallel to the back run.
  const K=group(G0,'Kitchen');
@@ -85,7 +86,10 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  buildIsland(K,sourced,{x:19.2,d:14,width:9.8,depth:3.8,top:3.045,thickness:.15},
   {waterfallEnds:[-1],seatingSetback:.72,face:m('#252b36'),
    panelSource:'P10/P17/P21/P23/P26',counterSource:'FPG island + P10/P26'});
- put(K,'Island sink',2.4,.05,1.5,20.1,3.06,14.4,MAT.steel,'fpg:island sink (20.1,14.6)').userData.editAssembly={id:'island',label:'Kitchen island'};
+ detail(put(K,'Island sink',2.4,.05,1.5,20.1,3.06,14.4,MAT.steel,'fpg:island sink (20.1,14.6)'), 'sink',{counter:'island',photo:'P10/P26'}).userData.editAssembly={id:'island',label:'Kitchen island'};
+ // Owner-requested lighting preview; exact can positions are not surveyed.
+ const island=K.children.find(m=>m.userData.cabinet?.id==='island'&&m.userData.cabinet.role==='top');
+ island.userData.renderFixture={kind:'ceilingLights',ceiling:10};
  modules(cabinetSide(K,'Counter return',26.6,2.9,9.4,1.45,14.5,MAT.cabinet,'fpg:481 line = cabinet face x26.6-29.2','cabinets'),'base','x',3);
  cabinetSide(K,'Counter return top',26.525,.15,9.5,2.97,14.5,MAT.counter,'fpg:counter return','counters').userData.cabinet={id:'Kitchen/Counter return',axis:'x',role:'top'};
  // Desk alcove + skylight: photos 006/018 show a built-in desk right of the slider, opposite the fireplace, under a skylight.
@@ -111,23 +115,23 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  put(F,'TV above fireplace',4.6,2.6,.12,center,5.0,face+.07,MAT.screen,evidence);
  // Powder bath (FPG toilet + vanity between partitions 4C and BA).
  const P=group(G0,'Powder bath');
- put(P,'Toilet bowl',1.4,1.3,2.0,31.2,.65,7.6,MAT.porcelain,'fpg:toilet (31.2,7.4)');
+ detail(put(P,'Toilet bowl',1.4,1.3,2.0,31.2,.65,7.6,MAT.porcelain,'fpg:toilet (31.2,7.4)'),'toilet');
  put(P,'Toilet tank',1.6,1.2,.7,31.2,1.8,6.55,MAT.porcelain,'fpg:toilet');
  put(P,'Vanity',3.0,2.8,1.8,31.2,1.4,13.8,MAT.cabinet,'fpg:vanity (31.2,13.8)','cabinets');
- put(P,'Basin',1.5,.35,1.1,31.2,2.95,13.7,MAT.porcelain,'fpg:basin');
+ detail(put(P,'Basin',1.5,.35,1.1,31.2,2.95,13.7,MAT.porcelain,'fpg:basin'),'basin');
  // Coat closet (owner #16) = the FPG nook x33.3-35.9, d5.2-9.0.
  const C=group(G0,'Coat closet');
  put(C,'Closet shelf',1.2,.08,3.4,34.0,5.6,7.1,MAT.cabinet,'owner:BRIEF-v4#16 + fpg nook');
  put(C,'Closet rod',.08,.08,3.4,34.3,5.3,7.1,MAT.steel,'owner:BRIEF-v4#16');
  // Ground bedroom bath (FPG: shower, toilet, vanity) + closet in the bath (owner #15).
  const B=group(G0,'Ground bedroom bath');
- fixture(B,'groundShower','Shower pan',.25,0,MAT.porcelain);
+ detail(fixture(B,'groundShower','Shower pan',.25,0,MAT.porcelain),'shower',{drop:10,square:true,photo:'P07'});
  put(B,'Shower glass',4.9,7,.06,56.7,3.5,12.45,MAT.glass,'fpg:jamb line d12.25-12.67');
  const bathToiletShift=Math.max(0,59.3-(plan.floors[0].outline[5][0]-plan.floors[0].facadeDepths[5]-1/12));
- put(B,'Toilet bowl',2.0,1.3,1.4,58.2-bathToiletShift,.65,11.1,MAT.porcelain,'fpg:toilet (57.9,11.1)');
+ detail(put(B,'Toilet bowl',2.0,1.3,1.4,58.2-bathToiletShift,.65,11.1,MAT.porcelain,'fpg:toilet (57.9,11.1)'),'toilet');
  put(B,'Toilet tank',.7,1.2,1.6,58.95-bathToiletShift,1.8,11.1,MAT.porcelain,'fpg:toilet');
  put(B,'Vanity',1.9,2.8,3.8,58.2,1.4,7.8,MAT.cabinet,'fpg:vanity (58.2,7.8)','cabinets');
- put(B,'Basin',1.1,.35,1.4,58.2,2.95,8.4,MAT.porcelain,'fpg:basin');
+ detail(put(B,'Basin',1.1,.35,1.4,58.2,2.95,8.4,MAT.porcelain,'fpg:basin'),'basin',{axis:'x',side:1});
  put(B,'Bath closet shelving',4.4,7,1.8,56.8,3.5,1.7,MAT.cabinet,'owner:BRIEF-v4#15','cabinets');
 
  // Each pair of consecutive measured nosings bounds one tread.
@@ -155,24 +159,24 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  const [dx,dz]=plan.registration.applied.shiftIn.map(v=>v*plan.feetPerUnit);
  const upperFixtures=group(G1,'Upper fixtures');upperFixtures.position.set(dx,0,dz);
  const WB=group(G1,'West bath (primary)');
- fixture(WB,'primaryTub','Freestanding tub',1.9,y,MAT.porcelain);
- fixture(WB,'primaryShower','Shower pan',.25,y,MAT.porcelain);
+ detail(fixture(WB,'primaryTub','Freestanding tub',1.9,y,MAT.porcelain),'tub');
+ detail(fixture(WB,'primaryShower','Shower pan',.25,y,MAT.porcelain),'shower',{drop:upperCeiling,photo:'P08'});
  const [sx,sz,,sZ]=bounds('primaryShower');
  put(WB,'Shower glass',.06,7,sZ-sz,sx,y+3.5,-(sz+sZ)/2,MAT.glass,'fpg:8B9');
- fixture(WB,'primaryToilet','Toilet bowl',1.3,y,MAT.porcelain);
+ detail(fixture(WB,'primaryToilet','Toilet bowl',1.3,y,MAT.porcelain),'toilet');
  const [tx,tz,tX]=bounds('primaryToilet');
  put(WB,'Toilet tank',tX-tx,1.2,.7,(tx+tX)/2,y+1.8,-tz-.35,MAT.porcelain,'fpg:81A/81B');
  fixture(WB,'primaryVanity','Vanity',2.8,y,MAT.cabinet,'cabinets');
- put(WB,'Basin',1.08,.35,1.5,16.46,y+2.95,6.26,MAT.porcelain,'fpg:86B/86C/86D');
+ detail(put(WB,'Basin',1.08,.35,1.5,16.46,y+2.95,6.26,MAT.porcelain,'fpg:86B/86C/86D'),'basin',{axis:'x',side:1});
  const EB=group(G1,'East bath');
- fixture(EB,'eastTub','Tub',1.8,y,MAT.porcelain);
+ detail(fixture(EB,'eastTub','Tub',1.8,y,MAT.porcelain),'tub',{alcove:true});
  const [ex,,eX,eZ]=bounds('eastTub');
  put(EB,'Shower glass over tub',eX-ex,6,.06,(ex+eX)/2,y+4.8,-eZ,MAT.glass,'fpg:A70 + owner:BRIEF-v4#23');
- fixture(EB,'eastToilet','Toilet bowl',1.3,y,MAT.porcelain);
+ detail(fixture(EB,'eastToilet','Toilet bowl',1.3,y,MAT.porcelain),'toilet');
  const [,etz,etX,etZ]=bounds('eastToilet');
  put(EB,'Toilet tank',.7,1.2,etZ-etz,etX-.35,y+1.8,-(etz+etZ)/2,MAT.porcelain,'fpg:B21/B22');
  fixture(EB,'eastVanity','Vanity',2.8,y,MAT.cabinet,'cabinets');
- put(EB,'Basin',1.1,.35,1.5,58,y+2.95,8.7,MAT.porcelain,'fpg:AA9/AAD');
+ detail(put(EB,'Basin',1.1,.35,1.5,58,y+2.95,8.7,MAT.porcelain,'fpg:AA9/AAD'),'basin',{axis:'x',side:1});
  const L=group(G1,'Laundry closet');
  fixture(L,'laundry','Washer',3.2,y,MAT.porcelain);
  fixture(L,'laundry','Dryer',3.2,y+3.2,MAT.porcelain);

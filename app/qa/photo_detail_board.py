@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw, ImageOps
 before, after, output = map(Path, sys.argv[1:])
 views = ['kitchen', 'primary', 'living', 'bath', 'front']
 rows = [(before, 'ue-{}.png', 'Unreal before'), (after, 'ue-{}.png', 'Unreal after'),
-        (before/'final', '{}-baked.png', 'Walk-through before'), (after, '{}-baked.png', 'Walk-through after')]
+        (before if (before/'kitchen-baked.png').is_file() else before/'final', '{}-baked.png', 'Walk-through before'), (after, '{}-baked.png', 'Walk-through after')]
 width, height, label = 378, 336, 26
 board = Image.new('RGB', (len(views)*(width+4), len(rows)*(height+label+4)), '#212121')
 draw = ImageDraw.Draw(board)

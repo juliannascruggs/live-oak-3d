@@ -13,7 +13,7 @@ const tree=dormant=>load(`tree-${dormant?'bare':'leafy'}.glb`,u=>new GLTFLoader(
 const photo={
   'White oak': ['white_oak_veneer', [1,1]],
   'Marble': ['marble_01', [.5,.75]],
-  'Warm plaster': ['white_plaster_02', [1,1], .21, 2.5],
+  'Warm plaster': ['white_plaster_02', [1,1], .31, 2.5],
   'white stucco': ['white_plaster_02', [1,1], .15, 3],
   'Concrete': ['concrete_floor_02', [1,1], .28],
 };
@@ -117,10 +117,11 @@ export async function prepareRenderAssets(model){
         }
         return facades.get(mat);
       }
-      const road=node.userData.driveSurface==='street'||node.name==='W Live Oak Street';
-      const actual=road?['asphalt_track',[1,1],.29,8]:node.userData.stairTread?['white_oak_veneer',[1,.45],.28]:photo[finish]??
+      const road=node.userData.driveSurface==='street'||node.userData.kind==='street'||node.name==='W Live Oak Street';
+      const lawn=node.name==='Neighbor lawn'||node.name==='Context ground'||node.userData.renderSurface==='lawn';
+      const actual=lawn?['grass_medium_01',[1,1],.24,4]:road?['asphalt_track',[1,1],.43,11]:node.userData.stairTread?['white_oak_veneer',[1,.45],.28]:photo[finish]??
         (finish==='counters · #f0e8db'?photo.Marble:
-        /concrete (patio|sidewalk|curb apron)/i.test(node.name)?['concrete_floor_02',[1,1],.22,6]:null);
+        /concrete (patio|sidewalk|curb apron)|front curb|far curb|curving corner concrete/i.test(node.name)?['concrete_floor_02',[1,1],.22,6]:null);
       if(!actual)return mat;
       const [name,scale,strength,feet]=actual;
       if(feet&&!Array.isArray(node.material))worldUV(node,feet);
@@ -131,7 +132,7 @@ export async function prepareRenderAssets(model){
         const material=mat.clone();releases.push(material);
         material.map=maps[0];material.normalMap=maps[1];material.roughnessMap=maps[2];
         material.color=new Color('#ffffff'); material.normalScale.setScalar(strength??(name==='marble_01'?.12:.35));
-        material.roughness=name==='marble_01'?.65:.90;
+        material.roughness={marble_01:.42,white_oak_veneer:.64,white_plaster_02:.86}[name]??.90;
         material.userData={...material.userData,renderFinish:name};
         return material;
       })());

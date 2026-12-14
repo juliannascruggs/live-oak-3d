@@ -10,3 +10,4 @@ These CC0 assets from [Poly Haven](https://polyhaven.com/license) are not eviden
 - `white_plaster_02_*`: [White Plaster 02](https://polyhaven.com/a/white_plaster_02); diffuse normalized to the scene’s pale painted finish, normal/roughness from the original 1K maps.
 - `concrete_floor_02_*` and `asphalt_track_*`: [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02) and [Asphalt Track](https://polyhaven.com/a/asphalt_track), 1K maps used as visual substitutes, not product identifications.
 - `prepare_bare_tree.py` removes foliage before simplifying bark and branches; this preserves more twig detail than reusing the leaf-heavy simplification.
+- `grass_medium_01_*`: [Grass Medium 01](https://polyhaven.com/a/grass_medium_01), 1K diffuse, GL normal and roughness for context turf; does not replace the mapped gravel lot.

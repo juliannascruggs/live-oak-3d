@@ -78,3 +78,5 @@ Standing rules that apply: one feature at a time shown to her (R64); edits never
 - D39c: Match the road's weathered gray without removing aggregate texture; retain the existing facade panel and siding layout. Compare the same street camera before and after, and report residual flatness separately from the geometry.
 - D38d: Derive render-only trim from wall runs and openings; add small bevels and real-scale material microdetail without changing the editor or chosen finish. Check actual render exports, bake playback and neutral wall patches from fixed Unreal cameras.
 - D39d: Soften direct daylight shadows without moving the sun or changing facade geometry. Compare fixed cameras and measure shadow edges separately from surface texture.
+- D38e: No artificial door/window casing bands; verify hollow sink and tub, visible fittings and modeled light output in opt-in snapshots. Check mounting and keep fixture products/unsurveyed light locations provisional.
+- D39e: Use scaled asphalt, curb concrete and grass detail on their existing surfaces; retain gravel on the documented lot and preserve the default editor.

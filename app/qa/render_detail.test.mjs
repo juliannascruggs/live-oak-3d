@@ -12,7 +12,7 @@ addRenderDetail(model,releases);
 const frame=model.getObjectByName('Interior finish trim');
 assert(frame,'generated house must use the common trim recipe');
 const trim=frame.children;
-assert.equal(trim.filter(m=>m.name==='door casing').length,3);
+assert.equal(trim.filter(m=>/casing|stool/.test(m.name)).length,0,'No artificial outline framing the opening');
 const bases=trim.filter(m=>m.name==='baseboard');
 assert.equal(bases.length,2);
 model.updateMatrixWorld(true);

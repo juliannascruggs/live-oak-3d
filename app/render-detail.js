@@ -1,7 +1,9 @@
 import {Group, Mesh, MeshStandardMaterial} from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-const inch=1/12, casing=3.5*inch, base=5.25*inch;
+import {finishFixtures} from './render-fixtures.js';
+
+const inch=1/12, base=3.5*inch;
 const radius=.25*inch;
 
 // All distances are in the source scene's feet. No floor plan dimensions or
@@ -38,7 +40,7 @@ export function addRenderDetail(model, releases) {
     const geometry=new RoundedBoxGeometry(w,h,d,1,Math.min(radius,d/4,h/4,w/4));
     releases.push(geometry);
     const m=new Mesh(geometry,material);m.name=kind;m.position.set(x,y,z);
-    m.userData={renderTrim:kind,src};m.castShadow=m.receiveShadow=true;parent.add(m);
+    m.userData={renderTrim:kind,src};m.castShadow=kind==='stair nosing';m.receiveShadow=true;parent.add(m);
   };
   for(const [wall,{len,faces,ends},parts] of walls){
     // The export prunes deleted pieces before this pass. View-only visibility
@@ -51,27 +53,17 @@ export function addRenderDetail(model, releases) {
       const last=runs.at(-1);
       if(last&&a<=last[1]+1e-6)last[1]=Math.max(last[1],b);else runs.push([a,b]);
     }
-    const openings=children.map(n=>n.userData.renderAperture).filter(Boolean);
     for(const face of faces){
-      const sign=Math.sign(face), z=face+sign*.25*inch;
+      const sign=Math.sign(face), z=face+sign*.035*inch;
       for(const [s,e] of runs){
         // Relieve end grain at returns and never bridge a threshold.
         const a=(s<.001?ends[0]:s)+.55*inch;
         const b=(e>len-.001?ends[1]:e)-.55*inch;
-        joinery(wall,'baseboard',(a+b)/2,base/2,z,b-a,base,.56*inch);
-      }
-      for(const [s,e,sill,head,type] of openings){
-        const window=sill>base&&type!=='slider'&&type!=='entry';
-        const kind=window?'window casing':'door casing';
-        const lo=window?sill:0;
-        const a=Math.max(ends[0],s-casing), b=Math.min(ends[1],e+casing);
-        joinery(wall,kind,(a+s)/2,(head+lo)/2,z,s-a,head-lo,.72*inch);
-        joinery(wall,kind,(e+b)/2,(head+lo)/2,z,b-e,head-lo,.72*inch);
-        joinery(wall,kind,(a+b)/2,head+casing/2,z,b-a,casing,.72*inch);
-        if(window)joinery(wall,'window stool',(a+b)/2,sill-.39*inch,face+sign*.6*inch,b-a,.78*inch,1.4*inch);
+        joinery(wall,'baseboard',(a+b)/2,base/2,z,b-a,base,.1*inch);
       }
     }
   }
+  finishFixtures(pieces,releases);
   for(const n of pieces){
     const u=n.userData;
     const p=n.geometry.parameters;
