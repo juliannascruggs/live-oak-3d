@@ -30,7 +30,8 @@ export function navigation({supports,solids,rooms,entries,datum}){
  const blocks=(x,z,y)=>solids.filter(b=>b.low<y+4.9&&b.high>y+.18&&margin(b,x,z)<radius);
  function spawn(){
   const good=(x,z)=>Math.abs((support(x,z,datum)??Infinity)-datum)<.02&&!blocks(x,z,datum).length;
-  const circulation=rooms.filter(r=>!/bed|bath|closet|laundry|stair|powder|garage|carport|utility/i.test(`${r.name} ${r.labels??''}`));
+  const privateRoom=/bed|bath|closet|laundry|stair|powder|garage|carport|utility/i;
+  const circulation=rooms.filter(r=>!privateRoom.test(r.name==='other'?`${r.labels??''}`:r.name));
   let fallback=null;
   for(const {x,z,nx,nz} of entries){
    for(const d of [3,4,2,5,1,6,8]){

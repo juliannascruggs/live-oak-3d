@@ -12,6 +12,14 @@ const {navigation,obstacle}=await import('../walk-mode.js');
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
 const rooms=[{id:'living',name:'living',level:0,y:0,poly:rect(0,-5,5,5)},
  {id:'bedroom',name:'bedroom',level:0,y:0,poly:rect(6,-5,11,5)}];
+test('an open-plan living room with a stray closet label is eligible for entry spawn',()=>{
+ const living={...rooms[0],labels:['LIVING','KITCHEN','CLOSET']};
+ const floors=[{level:0,z:0,ceiling:8,outline:living.poly,outline_src:'plan',walls:[],rooms:[{...living,src:'plan'}]}];
+ const mesh=buildPipeline(T,{house:{floors}});mesh.updateMatrixWorld(true);
+ const supports=mesh.getObjectByName('floor0').children;
+ const nav=navigation({supports,solids:[],rooms:[living],datum:0,entries:[{x:0,z:0,nx:1,nz:0}]});
+ assert.ok(nav.spawn(), 'entry spawn should use the primary room classification');
+});
 function fixture(build,portal,brokenThreshold=false){
  const planRooms=rooms.map(r=>({...r,src:r.id,poly:r.poly.map(([x,z])=>[x,-z])}));
  const mesh=build(T,{house:{floors:[{level:0,z:0,ceiling:8,outline:rect(0,-5,11,5),rooms:planRooms,

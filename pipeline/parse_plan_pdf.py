@@ -7,8 +7,8 @@ mid-wall glass lines; rooms = faces of gap-closed wall union, named from label t
 Limits: only axis-aligned walls; rooms bounded by gap closing (open plans merge)."""
 import sys, os, re, json, time, math, collections, statistics
 import pymupdf
-from shapely.geometry import Polygon, box, LineString, Point, MultiPolygon
-from shapely.ops import unary_union, polygonize
+from shapely.geometry import Polygon, box, LineString, Point
+from shapely.ops import unary_union
 
 EXCL = re.compile(r'ELECTRIC|FRAMING|ROOF|REFLECT|SLAB|FOUNDATION|DEMO|SITE|LIGHTING|HVAC|PLUMB|POWER|LEGEND|NOTES|SCHEDULE|VISITAB|BRAC|SHEAR|DIAGRAM', re.I)
 FLOORT = re.compile(r'(FLOOR|LEVEL|ENTRY|LOWER|UPPER|MAIN|FIRST|SECOND|1ST|2ND)[^\n]{0,14}PLAN|PLAN[^\n]{0,6}LEVEL', re.I)
@@ -156,7 +156,7 @@ def tread_lines(H, V, ppf):
     S['_runs'] = runs
     return S
 
-def find_stairs(TREAD, ppf, P, pno, level, outline):
+def find_stairs(TREAD, ppf, P, pno, level, outline, up_markers=()):
     out = []; seen = []
     for o, run in TREAD.get('_runs', []):
         c0, c1 = run[0][0], run[-1][0]; lo = min(x[1] for x in run); hi = max(x[2] for x in run)
@@ -164,8 +164,22 @@ def find_stairs(TREAD, ppf, P, pno, level, outline):
         g = Polygon(pts)
         if not g.centroid.within(outline) or any(g.intersection(x).area > 0.5 * g.area for x in seen): continue
         seen.append(g)
+        # An UP annotation at a tread-bank end marks the lower approach.
+        # Do not infer direction from a note at mid-run or on another bank.
+        axis = 1 if o == 'h' else 0
+        ends = set()
+        for x, y in up_markers:
+            along, across = (y,x) if axis else (x,y)
+            if lo <= across <= hi:
+                ends.update(i for i, end in enumerate((c0,c1)) if abs(along-end) <= .85*ppf)
+        src = f"pdf:p{pno + 1}:treads"
+        direction = None
+        if len(ends) == 1:
+            sign = 1 if ends == {0} else -1
+            direction = [0,-sign] if axis else [sign,0]
+            src += '+UP'
         out.append(dict(id=f"s{level}_{len(out)}", poly=[[round(x, 3), round(y, 3)] for x, y in pts],
-                        run_dir=[0, 1] if o == 'h' else [1, 0], treads=len(run), up_to=level + 1, src=f"pdf:p{pno + 1}:treads"))
+                        run_dir=direction, treads=len(run), up_to=level + 1, src=src))
     return out
 
 def reject_incomplete_stairs(floors):
@@ -177,7 +191,8 @@ def reject_incomplete_stairs(floors):
             target = datums.get(stair['up_to'])
             rise = None if target is None else target-fl['z']
             reason = ('destination level missing' if rise is None else
-                      'partial or misread flight: riser outside 6–8 in' if not 6 <= 12*rise/stair['treads'] <= 8 else None)
+                      'partial or misread flight: riser outside 6–8 in' if not 6 <= 12*rise/stair['treads'] <= 8 else
+                      'stair direction unverified' if not stair.get('run_dir') else None)
             if reason:
                 unresolved.append(dict(stair, reason=reason))
             else:
@@ -400,11 +415,12 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
     polys = [LineString([w['a'], w['b']]).buffer(w['t']/2, cap_style='square') for w in W]
     clusters = unary_union([p.buffer(1.2) for p in polys])
     best = max(getattr(clusters, 'geoms', [clusters]), key=lambda c: sum(
-        math.dist(*[w[k] for k in ('a','b')]) for w, p in zip(W, polys) if c.covers(p.centroid)))
-    W = [w for w, p in zip(W, polys) if best.covers(p.centroid)]
+        math.dist(w['a'], w['b']) for w, p in zip(W, polys) if c.covers(p.centroid)))
+    members = [(w, p) for w, p in zip(W, polys) if best.covers(p.centroid)]
+    W = [w for w, _ in members]
     kept = {w['id'] for w in W}
     ops = [o for o in ops if o['wall'] in kept]
-    solids = unary_union([p for p in polys if best.covers(p.centroid)])
+    solids = unary_union([p for _, p in members])
     def shell(radius):
         closed = solids.buffer(radius).buffer(-radius)
         return Polygon(max(getattr(closed, 'geoms', [closed]), key=lambda g: g.area).exterior)
@@ -413,15 +429,17 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
     # shell has leaked if the inside at the bay is missing. Retry only the
     # envelope mask (not wall solids or door cuts), with a bounded tolerance.
     garage_walls = [w for w in W if w['exterior']]
+    shell_provisional = False
     if garage_walls:
-        candidate = shell(2.4)
         garage_points = [Point(P((x0+x1)/2, (y0+y1)/2)) for x0,y0,x1,y1,text,*_ in page.get_text('words')
                          if text.upper() == 'GARAGE']
-        if (len(garage_points) == 1 and not outline.covers(garage_points[0])
-                and candidate.covers(garage_points[0]) and candidate.intersection(outline).area >= .95*outline.area
-                and any(candidate.exterior.distance(LineString([w['a'], w['b']]).centroid) < w['t']+.3
-                        for w in garage_walls)):
-            outline = candidate
+        if len(garage_points) == 1 and not outline.covers(garage_points[0]):
+            candidate = shell(2.4)
+            if (candidate.covers(garage_points[0]) and candidate.intersection(outline).area >= .95*outline.area
+                    and any(candidate.exterior.distance(LineString([w['a'], w['b']]).centroid) < w['t']+.3
+                            for w in garage_walls)):
+                outline = candidate
+                shell_provisional = True
     outline = outline.simplify(0.05)
     for w in W:
         line = LineString([w['a'], w['b']])
@@ -516,11 +534,11 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
     faces = outline.difference(barrier)
     fl_ = list(faces.geoms) if hasattr(faces, 'geoms') else [faces]
     rooms = []
-    for f in sorted(fl_, key=lambda g: -g.area):
+    for f in sorted((g for g in fl_ if isinstance(g, Polygon)), key=lambda g: -g.area):
         ls = [l for l in lab if f.covers(Point(l['at']))]
         if f.area < 12 and not ls: continue
         simplified = f.simplify(0.05)
-        if all(simplified.covers(Point(l['at'])) for l in ls):
+        if isinstance(simplified, Polygon) and all(simplified.covers(Point(l['at'])) for l in ls):
             f = simplified
         ds = [d for d in dims if f.contains(Point(d['at']))]
         pri = ['kitchen', 'bedroom', 'bath', 'powder', 'closet', 'laundry', 'living', 'hall', 'stair', 'carport', 'other']
@@ -529,9 +547,12 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
                           key_area_sf=ds[0]['area'] if ds else None, poly=[[round(x, 3), round(y, 3)] for x, y in f.exterior.coords[:-1]],
                           src=f"pdf:p{pno + 1}:face" + (":label" if ls else "")))
     for i, r in enumerate(rooms): r['id'] = f"r{level}_{i}"
-    stairs = find_stairs(TREAD, ppf, P, pno, level, outline)
+    up_markers = [(x,y) for txt,x,y in words if txt.upper() == 'UP']
+    stairs = find_stairs(TREAD, ppf, P, pno, level, outline, up_markers)
     return dict(level=level, z=0.0, ceiling=9.0, outline=[[round(x, 3), round(y, 3)] for x, y in outline.exterior.coords[:-1]], walls=W, openings=ops,
-                stairs=stairs, fixtures=[], rooms=rooms, labels=lab, dims_key=dims, _page=pno, _ppf=ppf, _secs=round(time.time() - t0, 1))
+                stairs=stairs, fixtures=[], rooms=rooms, labels=lab, dims_key=dims,
+                outline_src=f"pdf:p{pno+1}:wall-envelope" + (":provisional-gap-closure" if shell_provisional else ""),
+                _page=pno, _ppf=ppf, _secs=round(time.time() - t0, 1))
 
 def shift_floor(fl, dx, dy):
     def S(p): return [round(p[0] + dx, 3), round(p[1] + dy, 3)]
@@ -649,7 +670,7 @@ def main(pdf, outdir, pages=None, datum_pages=()):
         inf = sheet_info(p)
         if (inf['plan'] if pages is None else i + 1 in pages): sheets.append((i, inf))
     floors, log = [], []
-    garage_bays = garage_schedule(doc) if datum_pages else []
+    garage_bays = garage_schedule(doc) if sheets else []
     for order, (i, inf) in enumerate(sheets):
         ppf = inf['scale'] or 18.0
         if ppf < 5 or ppf > 80: ppf = 18.0
@@ -674,8 +695,7 @@ def main(pdf, outdir, pages=None, datum_pages=()):
         shift_floor(f, sx, sy)
         f['_org'] = (-sx + 0, -sy + 0)
     apply_story_datums(doc, floors, datum_pages)
-    if datum_pages:
-        reject_incomplete_stairs(floors)
+    reject_incomplete_stairs(floors)
     for f in floors:
         for lst in (f['walls'], f['openings'], f['rooms']):
             for o in lst:
