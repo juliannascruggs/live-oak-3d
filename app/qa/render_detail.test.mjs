@@ -19,8 +19,9 @@ model.updateMatrixWorld(true);
 for(const mesh of bases){
   const b=new T.Box3().setFromObject(mesh,true);
   // Wall runs parallel to world Z; trim projects onto the inward (+X) side.
-  assert(b.min.x>.24 && b.max.x<.31, String(b.min.x));
-  assert(b.min.y>=-1e-6 && b.max.y<.44);
+  assert(b.min.x>.235 && b.max.x<.31, String(b.min.x));
+  assert(b.min.y<-.008 && b.max.y<.44,'trim bottom must embed below the finished floor, not sit coplanar');
+  assert(b.min.x<.249 && b.max.x>.251,'trim back must embed in wall, with visible face clear');
   assert(b.min.z>=-3 || b.max.z<=-6,'baseboard must not cross the door opening');
 }
 assert.equal(root.getObjectByName('baseboard'),undefined);

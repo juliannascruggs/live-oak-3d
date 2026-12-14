@@ -1,5 +1,6 @@
 import {Box3, CanvasTexture, Color, SRGBColorSpace, RepeatWrapping, TextureLoader, Vector3, Matrix3, BufferAttribute} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {addRenderDetail} from './render-detail.js';
 
 const cache=new Map();
@@ -23,9 +24,18 @@ function asphaltAlbedo(source){
   const c=document.createElement('canvas');c.width=source.image.width;c.height=source.image.height;
   const ctx=c.getContext('2d');ctx.drawImage(source.image,0,0);
   const image=ctx.getImageData(0,0,c.width,c.height), pixels=image.data;
-  for(let i=0;i<pixels.length;i+=4){
+  for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
+    const i=4*(y*c.width+x), u=x/c.width, v=y/c.height, t=2*Math.PI;
     const l=.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2];
-    const value=64+(l-30)*.85;
+    // Seamless low-frequency repairs and variation behind the photographed aggregate.
+    const weather=6*Math.sin(t*(u+v))+4*Math.cos(t*(2*u-v))+2.5*Math.sin(t*(3*u+2*v));
+    const seam=Math.abs(Math.sin(t*(2*u+v+.039*Math.sin(t*3*v)+.017*Math.sin(t*13*v))));
+    const crack=seam<.017 && Math.cos(t*(v-u))>.25 ? 14*(1-seam/.017) : 0;
+    const feather=d=>Math.min(1,Math.max(0,d/.045));
+    const edge=.019*Math.sin(t*(3*v+u))+.008*Math.cos(t*13*u);
+    const patch=8*feather(u-.42+edge)*feather(.71-u-edge)*feather(v-.2-edge)*feather(.58-v+edge);
+    const tire=4*Math.pow(.5+.5*Math.cos(t*(2*v+.09*Math.sin(t*u))),12);
+    const value=78+(l-30)*1.08+weather-crack-patch-tire;
     pixels[i]=value;pixels[i+1]=value+1;pixels[i+2]=value+2;
   }
   ctx.putImageData(image,0,0);
@@ -119,7 +129,13 @@ export async function prepareRenderAssets(model){
       }
       const road=node.userData.driveSurface==='street'||node.userData.kind==='street'||node.name==='W Live Oak Street';
       const lawn=node.name==='Neighbor lawn'||node.name==='Context ground'||node.userData.renderSurface==='lawn';
-      const actual=lawn?['grass_medium_01',[1,1],.24,4]:road?['asphalt_track',[1,1],.43,11]:node.userData.stairTread?['white_oak_veneer',[1,.45],.28]:photo[finish]??
+      const curb=node.userData.renderSurface==='curb'||/^(Front|Far) curb$/.test(node.name);
+      if(curb && node.geometry.type==='BoxGeometry' && !Array.isArray(node.material)){
+        const {width,height,depth}=node.geometry.parameters;
+        const g=new RoundedBoxGeometry(width,height,depth,2,Math.min(1/12,height/3,depth/3));
+        releases.push(g);node.geometry=g;
+      }
+      const actual=lawn?['grass_medium_01',[1,1],.24,4]:road?['asphalt_track',[1,1],.6,36]:node.userData.stairTread?['white_oak_veneer',[1,.45],.28]:photo[finish]??
         (finish==='counters · #f0e8db'?photo.Marble:
         /concrete (patio|sidewalk|curb apron)|front curb|far curb|curving corner concrete/i.test(node.name)?['concrete_floor_02',[1,1],.22,6]:null);
       if(!actual)return mat;

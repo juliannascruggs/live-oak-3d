@@ -27,6 +27,8 @@ def check(glb):
     assert set(node_finish('Bouldin Avenue')) == {'asphalt_track'}, 'Street retained flat preview material'
     assert set(node_finish('Neighbor lawn')) == {'grass_medium_01'}, 'Lawn retained flat preview material'
     assert set(node_finish('Front curb')) == {'concrete_floor_02'}, 'Curb retained flat preview material'
+    curb = next(n for n in doc['nodes'] if n.get('name') == 'Front curb')
+    assert doc['accessors'][doc['meshes'][curb['mesh']]['primitives'][0]['attributes']['POSITION']]['count'] > 24, 'Curb top is still a knife edge'
     assert all(n.get('extras', {}).get('renderLamp', 0) > 0 for n in doc['nodes'] if n.get('name') == 'Warm diffuser')
     assert sum(n.get('extras', {}).get('renderLamp', 0) > 0 for n in doc['nodes']) >= 2, 'Missing kitchen light emitters'
     for name in ('Ceramic bath shell', 'Stainless sink basin', 'Rain shower head', 'Gooseneck spout'):

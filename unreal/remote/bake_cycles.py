@@ -252,7 +252,7 @@ def run(source, design_path, output):
     a,e = (math.radians(x) for x in (az-site['bearing'],el))
     # Blender glTF import maps editor (x,y,z) -> (x,-z,y).
     direction = Vector((math.cos(a)*math.cos(e),-math.sin(a)*math.cos(e),math.sin(e)))
-    light = bpy.data.lights.new('Site sun','SUN'); light.energy=2.0;light.angle=math.radians(1.0);light.color=(1,.947,.867)
+    light = bpy.data.lights.new('Site sun','SUN'); light.energy=2.0;light.angle=math.radians(2.4);light.color=(1,.947,.867)
     lamp = bpy.data.objects.new('Site sun',light); scene.collection.objects.link(lamp)
     lamp.rotation_euler = (-direction).to_track_quat('-Z','Y').to_euler()
     world = bpy.data.worlds.new('Daylight'); scene.world = world;world.use_nodes=True
@@ -262,9 +262,9 @@ def run(source, design_path, output):
     scene.view_settings.exposure = .75
     # Invisible photographic fill, not invented physical fixtures in the model.
     for name, anchor, offset, watts, size in (
-        ('Kitchen fill', 'Island counter', (0,0,1.63), 135, 2.2),
-        ('Living fill', 'TV above fireplace', (-.55,2.7,.48), 100, 1.8),
-        ('Primary fill', 'Desk top', (0,1.05,1.5), 110, 1.65),
+        ('Kitchen fill', 'Island counter', (0,0,1.63), 67, 2.2),
+        ('Living fill', 'TV above fireplace', (-.55,2.7,.48), 65, 1.8),
+        ('Primary fill', 'Desk top', (0,1.05,1.5), 85, 2.0),
         ('Bath bounce', 'Freestanding tub', (.57,-.24,1.42), 52, .85),
     ):
         mesh = scene.objects.get(anchor)
@@ -310,18 +310,29 @@ def run(source, design_path, output):
             'upper' if any(n=='Upper floor' or n=='floor2' for n in chain) else (
             'ground' if any(n=='Ground floor' or n=='floor1' for n in chain) else 'site'))
         glass = all((m and ('glaz' in m.name.lower() or 'glass' in m.name.lower() or 'clear entry leaf' in m.name.lower())) for m in obj.data.materials)
-        layer += '-glass' if glass else ''
+        floor = not glass and layer in ('ground','upper') and (obj.get('surface') == 'floors' or obj.get('kind') == 'floor')
+        trim = layer in ('ground','upper') and obj.get('renderTrim') == 'baseboard'
+        layer += '-glass' if glass else '-finish' if floor else '-trim' if trim else ''
         bins.setdefault(layer,[]).append(obj)
         if glass: obj.hide_render = True
     models={layer:merged(objects,layer,planar=layer in ('ground','upper','roof')) for layer,objects in bins.items()}
     divisor = max(1,int(os.environ.get('BAKE_DIVISOR','1')))
-    sizes = {'ground':4096,'upper':4096,'roof':2048}
+    # Thin baseboard charts can become sub-pixel or entirely occluded. Keep
+    # source paint at playback. In the diffuse bake, omit micro-shadow rays
+    # from this sub-inch decorative trim only, not walls or furniture.
+    for layer, obj in models.items():
+        if layer.endswith('-trim'):
+            obj.visible_shadow = False
+            obj.visible_diffuse = False
+    sizes = {'ground':4096,'upper':4096,'roof':2048,'ground-finish':2048,'upper-finish':2048}
     atlases = {}
     for layer,obj in models.items():
         obj['bakedLayer'] = layer.split('-')[0]
         # Site retains PBR; defer atlas installation so all bounces see the
         # source materials, not previously baked light turned into emitters.
-        if layer in ('ground','upper','roof'):
+        if layer in sizes:
+            if layer.endswith('-finish'):
+                obj['bakedFloorFinish'] = True
             atlases[layer] = bake(obj,sizes[layer]//divisor,output.parent)
     for layer,path in atlases.items():
         install_atlas(models[layer],path)

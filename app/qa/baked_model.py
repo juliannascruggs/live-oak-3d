@@ -40,12 +40,20 @@ def run(glb, engine, output):
         assert not errors, errors
         if engine == 'webkit':
             page.locator('#baked-view').tap()
-            for room, eye, target in [('front',[48,15,74],[42,8,-6]),('kitchen',[4,5.5,-4],[25,4,-8]),('primary',[5,17.6,-10],[0,16,0]),('living',[5,5.5,-16],[9,4,-1]),('bath',[12.4,17.1,-11.2],[10.4,14,-13.1])]:
+            for room, eye, target in [('front',[48,15,74],[42,8,-6]),('kitchen',[4,5.5,-4],[25,4,-8]),('primary',[5,17.6,-10],[0,16,0]),('living',[5,5.5,-16],[9,4,-1]),('bath',[12.4,17.1,-11.2],[10.4,14,-13.1]),('street',[45,3.3,37],[40,-1,14.4])]:
                 page.evaluate('([e,t])=>qaEditView(e,t)',[eye,target])
-                page.locator('#viewport canvas').screenshot(path=output/f'{room}-baked.png')
+                canvas = page.locator('#viewport canvas')
+                canvas.screenshot(path=output/f'{room}-baked.png')
+                if room in ('kitchen','primary','living') and page.evaluate("qaScene.getObjectsByProperty('name','Baked floor sheen').length"):
+                    active = page.evaluate("qaScene.getObjectsByProperty('name','Baked floor sheen').filter(x=>x.visible).length")
+                    assert active == 1, (room, active)
+                    page.evaluate("qaScene.getObjectsByProperty('name','Baked floor sheen').forEach(x=>{x.material.colorWrite=false})")
+                    canvas.screenshot(path=output/f'{room}-no-sheen.png')
+                    page.evaluate("qaScene.getObjectsByProperty('name','Baked floor sheen').forEach(x=>{x.material.colorWrite=true})")
                 page.locator('#baked-view').tap()
                 page.locator('#viewport canvas').screenshot(path=output/f'{room}-editor.png')
                 page.locator('#baked-view').tap()
+        assert not errors, errors
         print(f'{engine}: median / p95 frame interval = {stats}; orbit and walk PASS')
 
 

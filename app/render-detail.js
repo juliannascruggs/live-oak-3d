@@ -54,12 +54,14 @@ export function addRenderDetail(model, releases) {
       if(last&&a<=last[1]+1e-6)last[1]=Math.max(last[1],b);else runs.push([a,b]);
     }
     for(const face of faces){
-      const sign=Math.sign(face), z=face+sign*.035*inch;
+      const z=face-Math.sign(face)*.046*inch, embed=.125*inch;
       for(const [s,e] of runs){
         // Relieve end grain at returns and never bridge a threshold.
         const a=(s<.001?ends[0]:s)+.55*inch;
         const b=(e>len-.001?ends[1]:e)-.55*inch;
-        joinery(wall,'baseboard',(a+b)/2,base/2,z,b-a,base,.1*inch);
+        // Bury the rounded underside below the floor rather than leaving
+        // exposed bevel texels at a grazing angle exactly at the floor plane.
+        joinery(wall,'baseboard',(a+b)/2,(base-embed)/2,z,b-a,base+embed,.17*inch);
       }
     }
   }

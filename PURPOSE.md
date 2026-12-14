@@ -56,3 +56,4 @@ Julianna's own words, kept and added to and never rewritten away. Newest clarifi
 - 2026-12-14: “Remove the diagonal wall seams from the walk-around realistic model, fix the dark recess, and improve Unreal interior contrast and road/facade realism.” → D38c/D39c.
 - 2026-12-14: “Make the interiors read as photos: add trim, soften edges, add surface detail, remove Unreal's blue cast, soften exterior shadows.” → D38d/D39d.
 - 2026-12-14: “Next realism round: remove dark trim outlines, add real bath/kitchen fixtures and lights, richer materials, real road/lawn outside.” → D38e/D39e.
+- 2026-12-14: “Next realism round on the walk-around model: remove dark wall-floor seams, add real-photo light variation and floor reflections, and make the street look real.” → D38f/D39f.

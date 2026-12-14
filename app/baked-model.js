@@ -1,5 +1,6 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {skyPhoto} from './render-assets.js';
+import {makeFloorReflections, showFloorReflections} from './baked-reflections.js';
 import {MeshBasicMaterial, Color, Fog, CanvasTexture, SRGBColorSpace, EquirectangularReflectionMapping} from 'three';
 
 const layers=new Set(['ground','upper','roof','site']);
@@ -31,13 +32,14 @@ function checkContainer(bytes){
   if([...j.images??[],...j.buffers??[]].some(row=>row.uri!==undefined))throw Error('The baked model must include all of its textures.');
   if(!j.extensionsUsed?.includes('KHR_materials_unlit'))throw Error('This file does not have baked lighting.');
 }
-export function wireBakedModel({$,scene,root,renderer,snapshot,floor,status,onEnter}){
+export function wireBakedModel({$,scene,root,renderer,camera,snapshot,floor,status,onEnter}){
   const button=$('baked-view'), input=$('baked-file'), open=$('open-baked');
-  let model,source,enabled=false,sky,background,fog,shadows,busy=false;
+  let model,source,enabled=false,sky,background,fog,shadows,busy=false,planes=[];
   function visibility(){
     if(!enabled)return;
     if(source!==canonical(snapshot())){toggle(false);status('Design changed. Bake this design again to update the daylight view.');return;}
-    for(const n of model.children){const l=n.userData.bakedLayer;n.visible=l==='roof'?floor()==='both':l==='upper'?floor()!=='ground':true;}
+    for(const n of model.children){const l=n.userData.bakedLayer;if(l)n.visible=l==='roof'?floor()==='both':l==='upper'?floor()!=='ground':true;}
+    if(planes.length)showFloorReflections(planes,camera);
   }
   function toggle(on){
     if(on===enabled)return;
@@ -66,14 +68,18 @@ export function wireBakedModel({$,scene,root,renderer,snapshot,floor,status,onEn
       if(key!==canonical(snapshot()))throw Error('This baked model belongs to a different design revision.');
       // glTF mesh primitives with different materials (e.g. glass) load as a Group.
       if(!candidate.children.length||!candidate.children.every(n=>layers.has(n.userData.bakedLayer)&&(n.isMesh||n.isGroup&&n.children.length&&n.children.every(p=>p.isMesh)))||!candidate.children.some(n=>n.userData.bakedLayer==='ground'&&n.isMesh))throw Error('The baked model is missing its walkable house layers.');
-      candidate.scale.multiplyScalar(1/.3048);
       candidate.traverse(n=>{if(!n.isMesh)return;for(const mat of [].concat(n.material)){
         if(mat instanceof MeshBasicMaterial)mat.toneMapped=false;
         else if(mat.transparent){mat.depthWrite=false;mat.opacity=Math.min(mat.opacity,.13);}
       }});
       if(enabled)toggle(false);
+      for(const {ref} of planes){ref.removeFromParent();ref.geometry.dispose();ref.dispose();}
       if(model)dispose(model);
-      model=candidate;source=key;candidate=null;button.hidden=false;toggle(true);
+      model=candidate;source=key;candidate=null;
+      // Build against unscaled GLB coordinates; then scale both together.
+      planes=makeFloorReflections(model);
+      model.scale.multiplyScalar(1/.3048);
+      button.hidden=false;toggle(true);
       status('Baked daylight ready. Use Orbit or Walk around.');return true;
     }catch(e){if(candidate)dispose(candidate);status(e.message||'Could not open that baked model.');return false;}
     finally{busy=false;open.disabled=false;}

@@ -80,3 +80,5 @@ Standing rules that apply: one feature at a time shown to her (R64); edits never
 - D39d: Soften direct daylight shadows without moving the sun or changing facade geometry. Compare fixed cameras and measure shadow edges separately from surface texture.
 - D38e: No artificial door/window casing bands; verify hollow sink and tub, visible fittings and modeled light output in opt-in snapshots. Check mounting and keep fixture products/unsurveyed light locations provisional.
 - D39e: Use scaled asphalt, curb concrete and grass detail on their existing surfaces; retain gravel on the documented lot and preserve the default editor.
+- D38f: Seat render-only trim into adjoining solids without crossing openings. Compare wall/floor luminance on both stories; require soft daylight variation and view-dependent floor reflections restricted to the finished floor top.
+- D39f: Weather the existing streets and soften curb edges at real scale without moving the curb or adding unsurveyed markings. Verify at both approach and street eye heights.
