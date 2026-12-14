@@ -107,9 +107,28 @@ def solve(size, segments, fit_world, fit_uv, eye_hint, check_world, check_uv):
     # Distance is only a tie-breaker among similarly supported sign choices.
     best_fit = min(max(v[3]) for v in fits)
     _, eye, r, err = min((v for v in fits if max(v[3]) <= best_fit + 1), key=lambda v:v[0])
+    # Refine rotation, camera position and focal length together on the
+    # measured lines and fit anchors ONLY. Apply sign ambiguity to the
+    # starting rotation; line residuals are sign-invariant in the loss.
+    def joint(x):
+        f1 = np.exp(x[3])*w
+        k1 = np.array([[f1, 0, center[0]], [0, f1, center[1]], [0, 0, 1]])
+        xyz = (world-x[4:]) @ rotation(x[:3]).T
+        uv = xyz @ k1.T
+        return np.r_[residual(x), ((uv[:, :2] / np.maximum(xyz[:, 2:], 1e-4))-fit_uv).ravel()]
+
+    refined = least_squares(joint, np.r_[cv2.Rodrigues(r)[0].ravel(), np.log(f/w), eye],
+                            bounds=([-np.inf]*3+[np.log(.3)]+[-np.inf]*3,
+                                    [np.inf]*3+[np.log(2.5)]+[np.inf]*3),
+                            loss='soft_l1', f_scale=1., max_nfev=250)
+    if not refined.success or refined.active_mask[3]:
+        raise ValueError('Joint camera refinement did not converge inside the focal range')
+    r, f, eye = rotation(refined.x[:3]), float(np.exp(refined.x[3])*w), refined.x[4:]
+    k[0, 0] = k[1, 1] = f
+    err = np.linalg.norm(project(k, r, eye, world)-fit_uv, axis=1)
     prediction = project(k, r, eye, check_world)
     check_err = np.linalg.norm(prediction-check_uv, axis=1)
-    line_rms = float(np.sqrt(np.mean(best.fun**2)))
+    line_rms = float(np.sqrt(np.mean(residual(refined.x)**2)))
     verified = bool(max(check_err) <= 5 and max(err) <= 5 and line_rms <= 2)
     return {'method':'manhattan-two-anchor', 'validated':verified, 'size_px':list(size),
             'intrinsics':k.tolist(), 'rotation':cv2.Rodrigues(r)[0].ravel().tolist(), 'eye_ft':eye.tolist(),

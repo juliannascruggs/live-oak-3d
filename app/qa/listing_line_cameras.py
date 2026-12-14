@@ -34,13 +34,13 @@ def solve_listing(root, photos, recipes, only=None):
                         got = measure(gray, feature['seed'], feature['angles'], feature.get('radius', 12))
                     except ValueError as exc:
                         raise ValueError(f"{role}: {feature['id']}: {exc}") from exc
-                    picks.append(dict(id=feature['id'], role=role, world=feature['world'], **got))
+                    picks.append(dict(id=feature['id'], role=role, world=feature['world'], angles=feature['angles'], **got))
             a = [p for p in picks if p['role'] == 'anchors']
             b = [p for p in picks if p['role'] == 'holdouts']
             row.update(solve(gray.shape[::-1], segments, [p['world'] for p in a], [p['pixel'] for p in a],
                              recipe['eye_hint'], [p['world'] for p in b], [p['pixel'] for p in b]))
             for control, p in zip(row['controls'], b):
-                control.update(id=p['id'], observed_px=p['pixel'])
+                control.update(id=p['id'], observed_px=p['pixel'], angles=p['angles'])
             if not row['validated']:
                 row['reason'] = 'Line, anchor or held-out reprojection exceeds the pixel limits'
         except ValueError as exc:

@@ -97,6 +97,24 @@ def approved_exteriors():
 
 def render(args):
     from PIL import Image, ImageDraw, ImageFont
+    from base64 import b64decode
+    import numpy as np
+    from photo_lineup import assess, edge_map, rendered_landmarks
+
+    masks = json.loads(args.masks.read_text()) if args.masks else {}
+
+    def source_mask(photo, size):
+        entry = masks.get(photo['id'])
+        if not entry or entry.get('photo_sha256') != photo['sha256']:
+            return None
+        path = args.masks.parent / entry['file']
+        if not path.is_file() or digest(path) != entry.get('mask_sha256'):
+            return None
+        with Image.open(path) as im:
+            a = np.asarray(im.convert('L'))
+            if im.size != size or not np.isin(a, [0, 255]).all():
+                return None
+            return a > 0
     from playwright.sync_api import sync_playwright
     from design_tool_outdoor import serve, editor
     from photo_views import capture, capture_calibrated
@@ -139,7 +157,7 @@ def render(args):
     if not pending:
         save_manifest()
         print(f"Verified comparisons: 0/{len(manifest['unmatched'])}")
-        return
+        return int(args.gate)
     with sync_playwright() as pw, serve(ROOT/'app') as url:
         browser = pw.chromium.launch(executable_path=os.getenv('QA_CHROMIUM'), args=['--use-angle=swiftshader','--enable-unsafe-swiftshader'])
         with editor(browser, url) as page:
@@ -153,9 +171,8 @@ def render(args):
             for p, calibration, reference in pending:
                 num = listing_number(p['file'])
                 with Image.open(ROOT/p['file']) as raw:
-                    h = args.height
-                    w = round(raw.width/raw.height*h)
-                    source = raw.convert('RGB').resize((w,h), Image.Resampling.LANCZOS)
+                    w, h = raw.size
+                    source = raw.convert('RGB')
                 page.set_viewport_size({'width':w,'height':h})
                 page.evaluate('f=>qaFloor(f)', photo_floor(p))
                 data = capture_calibrated(page, calibration) if calibration else capture(page, *reference)
@@ -163,17 +180,31 @@ def render(args):
                 if model.size != source.size:
                     raise RuntimeError(f'{p["id"]}: expected {source.size}, got {model.size}; do not stretch a camera image')
                 page.locator('#baked-view[aria-pressed=true]').wait_for(timeout=1000)
-                distance, overlay = edge_overlay(source, model)
+                photo_mask = source_mask(p, (w, h))
+                encoded = page.evaluate('qaListingMask()')
+                model_mask = None
+                if encoded:
+                    with Image.open(BytesIO(b64decode(encoded.split(',', 1)[1]))) as mask:
+                        model_mask = np.asarray(mask.convert('L')) >= 128
+                a = edge_map(model, model_mask if photo_mask is not None else None)
+                b = edge_map(source, photo_mask)
+                row = manifest['camera_checks'][p['id']]
+                # Bad poses can still supply diagnostic landmarks but cannot certify anything.
+                landmarks = rendered_landmarks(model, row.get('controls', []))
+                score = assess(a, b, model_mask, photo_mask, landmarks)
+                pixels = np.asarray(source).copy()
+                pixels[a] = (0, 255, 235)
                 overlay_path = overlays/f'{num:02d}-{p["id"]}.png'
-                overlay.save(overlay_path)
-                manifest['edge_checks'][p['id']] = {'median_width_fraction': distance if math.isfinite(distance) else None,
-                    'passed': distance < .02, 'overlay': str(overlay_path.relative_to(args.out))}
-                if not distance < .02:
-                    if calibration:
-                        manifest['unmatched_reasons'][p['id']] = 'Rendered edge distance did not pass the 2% width limit'
+                Image.fromarray(pixels).save(overlay_path)
+                manifest['edge_checks'][p['id']] = {**score, 'passed': bool(calibration and score['passed']),
+                    'pose_kind': 'calibrated' if calibration else 'reference',
+                    'overlay': str(overlay_path.relative_to(args.out))}
+                if calibration and not score['passed']:
+                    manifest['unmatched_reasons'][p['id']] = 'Line-up failed: ' + ', '.join(
+                        key for key, passed in score['checks'].items() if not passed)
                     manifest['unmatched'].append(p['id'])
                     continue
-                quality = 'Verified angle' if calibration else 'Reference angle · edge check passed'
+                quality = 'Verified angle' if calibration else 'Unverified reference angle'
                 title = f'{num:02d} / {p["id"]}   {p["view"]}  ·  {quality}'
                 pair = Image.new('RGB',(2*w+8,h+66),'#202422')
                 draw = ImageDraw.Draw(pair)
@@ -203,7 +234,8 @@ def render(args):
     (args.out/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
     print(f"Independently verified cameras: {len(manifest['photos'])}/{len(expected)}")
     if references:
-        print(f"Approved reference angles passing rendered-edge check: {len(manifest['reference_pairs'])}/{len(references.keys() & expected)}")
+        print(f"Unverified reference angles rendered for diagnostics: {len(manifest['reference_pairs'])}/{len(references.keys() & expected)}")
+    return int(args.gate and bool(manifest['unmatched']))
 
 
 if __name__ == '__main__':
@@ -211,8 +243,9 @@ if __name__ == '__main__':
     parser.add_argument('glb',type=Path)
     parser.add_argument('out',type=Path)
     parser.add_argument('--only',nargs='+')
-    parser.add_argument('--height',type=int,default=560)
+    parser.add_argument('--masks',type=Path,help='JSON index of independently annotated native photo masks')
     parser.add_argument('--cameras',type=Path,help='Optional legacy camera report (not used for line-controlled photos)')
     parser.add_argument('--line-controls',type=Path,default=ROOT/'pipeline/cameras/liveoak-lines.json')
     parser.add_argument('--approved-exteriors',action='store_true',help='Render reference poses for internal comparison; never count them as solved')
-    render(parser.parse_args())
+    parser.add_argument('--gate', action='store_true', help='Exit nonzero if any selected comparison is unverified')
+    raise SystemExit(render(parser.parse_args()))

@@ -614,6 +614,24 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   orbit.enabled=false;mode='photo';renderer.render(scene,camera);
  };
+ // Render the house layers as a binary mask using the exact frozen camera.
+ // Site geometry, sky, reflections and editor helpers are not house pixels.
+ window.qaListingMask=()=>{
+  const model=scene.children.find(o=>o.visible&&o.userData.bakedSnapshot);
+  if(!baked.enabled||!model)return null;
+  const maskScene=new T.Scene();maskScene.background=new T.Color(0x000000);
+  const material=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide,toneMapped:false});
+  model.updateMatrixWorld(true);
+  for(const layer of model.children){
+   if(!layer.visible||!['ground','upper','roof'].includes(layer.userData.bakedLayer))continue;
+   layer.traverseVisible(m=>{
+    if(!m.isMesh||m.isReflector)return;
+    const copy=new T.Mesh(m.geometry,material);copy.matrixAutoUpdate=false;copy.matrix.copy(m.matrixWorld);maskScene.add(copy);
+   });
+  }
+  try{renderer.render(maskScene,camera);return renderer.domElement.toDataURL('image/png');}
+  finally{material.dispose();renderer.render(scene,camera);}
+ };
  window.qaScene=scene;
  window.qaShopView=()=>{const a=built.appliances.find(a=>a.kind==='range');if(!a)return;setFloor('ground');window.qaExteriorView([a.x+2.3,5,a.z+4.3],[a.x,2.0,a.z],56);};
  window.qaShop=()=>{
