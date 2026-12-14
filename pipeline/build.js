@@ -79,7 +79,9 @@ export function buildHouse(THREE, data, opts = {}) {
         const cuts = cutsFor(u0, u1);
         for (let i = 0; i < cuts.length - 1; i++) {
           const a = cuts[i], b = cuts[i + 1], um = (a + b) / 2, zn = side ? zoneAt(um) : null;
-          const outer = zn ? mat(col(zn.material)) : mat(PALETTE.interior), inner = mat(PALETTE.interior);
+          const exterior = side && (facades?.generated?.wallZones?.[fl.level]?.find(z => z.wall === w.id) || facades?.generated?.walls?.[fl.level]);
+          const finish = zn || exterior;
+          const outer = finish ? mat(col(finish.material)) : mat(PALETTE.interior), inner = mat(PALETTE.interior);
           // BoxGeometry face order: +x,-x,+y,-y,+z,-z ; local +y = left normal
           const m6 = [inner, inner, outSign > 0 ? outer : inner, outSign > 0 ? inner : outer, inner, inner];
           const cx = w.a[0] + ux * um, cy = w.a[1] + uy * um;
@@ -88,7 +90,7 @@ export function buildHouse(THREE, data, opts = {}) {
             mesh.userData.renderWallId=w.id;
             if(z0===fl.z)mesh.userData.renderWallBase=[a,b,z1-z0];
             if(aperture&&i===0)mesh.userData.renderAperture=aperture;
-            mesh.userData.wall = w.id; mesh.userData.outerFace=outSign>0?2:3; mesh.userData.part = tag; if (zn) mesh.userData.zone = zn.src; }
+            mesh.userData.wall = w.id; mesh.userData.outerFace=outSign>0?2:3; mesh.userData.part = tag; if (finish) mesh.userData.zone = finish.src; }
         }
       };
       const ops = (fl.openings || []).filter(o => o.wall === w.id).sort((a, b) => a.at - b.at);
@@ -110,6 +112,15 @@ export function buildHouse(THREE, data, opts = {}) {
         if (o.kind === 'window' || o.kind === 'slider') {
           const sash=add(g, box(cx, cy, fl.z + (sill + head) / 2, o.width, 0.08, head - sill, ang, mat(PALETTE.glass, { transparent: true, opacity: .35, roughness: .1 })), o.src, 'glass');
           if(sash)sash.userData.compassSide=compassSide;
+          const frame = w.exterior && facades?.generated?.windowFrames?.[fl.level];
+          if (frame) {
+            const h = head-sill, t = Math.min(.15, o.width/4, h/4), mid = fl.z+(sill+head)/2;
+            for (const sign of [-1,1]) {
+              const du = sign*(o.width-t)/2;
+              add(g, box(cx+ux*du, cy+uy*du, mid, t,.13,h,ang,mat(col(frame.material))), frame.src,'sash-frame');
+              add(g, box(cx, cy, mid+sign*(h-t)/2, o.width-2*t,.13,t,ang,mat(col(frame.material))), frame.src,'sash-frame');
+            }
+          }
         } else if (o.kind === 'door') {
           // leaf swung 90deg about hinge
           const hingeA = o.hinge !== 'b', hu = hingeA ? o.at : o.at + o.width;
@@ -173,7 +184,20 @@ export function buildHouse(THREE, data, opts = {}) {
     const sg = grp('site');
     const gk = 'ground_' + (site.ground || '').replace(/_.*/, '') ; 
     const gc = PALETTE['ground_' + (site.ground || 'grass').split('_').pop()] || PALETTE.ground_grass;
-    if (site.lot) add(sg, slab(site.lot, -2.2, -2.0, mat(gc)), site.lot_src || 'site:lot', 'lot');
+    const grade = site.grade ?? -2;
+    if (site.lot?.length >= 3) {
+      const terrain = shapeOf(site.lot);
+      for (const pool of site.pools || []) terrain.holes.push(shapeOf(pool.poly));
+      const ground = new THREE.Mesh(new THREE.ExtrudeGeometry(terrain, {depth:.2,bevelEnabled:false}), mat(gc));
+      ground.position.z = grade-.2;
+      add(sg, ground, site.lot_src || 'site:lot', 'lot');
+    }
+    for (const item of site.paving || []) add(sg, slab(item.poly,grade,grade+.04,mat(PALETTE.driveway)),item.src,'driveway');
+    for (const pool of site.pools || []) add(sg, slab(pool.poly,grade-.16,grade-.12,mat('#4b9d9d',{roughness:.28})),pool.src,'pool');
+    if (site.grade_src) {
+      const fl = floors[0];
+      add(sg, slab(fl.outline,grade,fl.z-.001,mat('#9a9791')),site.grade_src,'foundation');
+    }
     if (site.driveway) add(sg, slab(site.driveway, -2.0, -1.9, mat(PALETTE.driveway)), site.driveway_src || 'site:driveway', 'driveway');
     (site.walks || []).forEach((w, i) => add(sg, slab(w, -2.0, -1.92, mat(PALETTE.driveway)), 'site:walk' + i, 'walk'));
     for (const road of site.streets || []) {

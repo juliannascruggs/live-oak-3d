@@ -30,4 +30,17 @@ Run `uv run --with playwright --with pillow python pipeline/walkable_browser.py 
 
 The remaining generated-model failures are not a speed issue. Banister has no ground-story stair run in the parsed input, while Hank's detected six-tread ground run spans a 9.5 ft rise in the builder (19 in per riser). Fix the plan extraction and stair registration rather than allowing an oversized step or bypassing collisions. Neither generated model passes the room-by-room test.
 
+## Generated exterior retest (warm inputs, local preview)
+
+| House | City + parse | Photos | Aerial | Register | Validate | Exterior capture | Export | Bake | Chromium QA | Stage sum |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Hank | 10.56 | 0.45 | 0.55 | 0.10 | 3.81 | 66.96 | 21.62 | 18.40 | 506.20 | 628.65 s |
+| Banister | 2.87 | 0.22 | 0.40 | 0.10 | 1.38 | 23.49 | 10.10 | 9.32 | 220.98 | 268.86 s |
+
+These are stage sums, not elapsed user wait times. City attachments and vision reads were cached; engineering and manual reference registration are not timed. The preview bake used CPU, 8 samples and a 4× atlas divisor. Jobs overlapped and browser QA contended for CPU; do not interpret this as a speedup over the prior run.
+
+Hank and Banister now render a photo-supported white stucco base coat and dark sash frames, a registered county parcel, and permit-and-photo-supported paving. Hank also renders the permit pool footprint. Parcel fit maximum residuals: Hank 2.16 ft, Banister 0.95 ft. Those are parcel-control residuals, not as-built accuracy. The aerial could not be tied to the completed construction, so its roofs, pavement and trees were not imported. Geometry and room labels are unchanged: Hank 15/18 labels, validation 5/4/3 pass/fail/skip; Banister 12/19 labels, validation 3/6/3. Both GLBs reopened in Chromium, orbited and cleared first movement (7.43 ft Hank, 5.90 ft Banister). Neither exterior passed visual review: roof geometry and major openings still differ from the listing photos.
+
+Live Oak regression: fresh DXF plan 3.44 s, photos 0.42 s, aerial 0.38 s, validation 0.45 s (owner checks 16 pass / 1 fail / 6 skip). Current editor export timed out after 131.34 s; a prior editor snapshot exported in 55.58 s and baked in 24.79 s. Chromium finished its 27-space diagnostic scan in 441.16 s (orbit and first movement passed). The successful-stage sum is 526.22 s, excluding the failed export attempt. That control is not a successful rerun of the current editor export path.
+
 The low-resolution baseline lost all UV texel centers on the Live Oak ground atlas (14,235/14,235 faces). The bounded margin retry reduced that to 9,104/14,235 in the benchmark and allowed the GLB to export, but did not clear the chart audit. Hank's retry changed upper-finish uncovered faces from 2,548 to 782; Banister already returned a GLB on the original run. These are geometric chart counts, not visible coverage percentages. Plan-sourced door staging/toggle and per-chart repair remain incomplete; the old optional door poses were not enabled.

@@ -1,0 +1,90 @@
+{
+  "name": "4700 Banister Ln",
+  "permit_sha256": "95c886591dbfb3accbe61a76f7fa1ab51885f6ebd21dcfd03d5470a6b8ee1324",
+  "bearing_deg": 117.45,
+  "front_vector": [
+    1,
+    0
+  ],
+  "registration": {
+    "controls": [
+      [
+        [
+          -77.78,
+          76.31
+        ],
+        [
+          -61.2376,
+          56.9928
+        ]
+      ],
+      [
+        [
+          54.09,
+          7.57
+        ],
+        [
+          87.5847,
+          56.9928
+        ]
+      ],
+      [
+        [
+          40.36,
+          -59.67
+        ],
+        [
+          105.718,
+          -8.9294
+        ]
+      ]
+    ],
+    "holdouts": [
+      [
+        [
+          -75.2,
+          1.27
+        ],
+        [
+          -23.8153,
+          -8.885
+        ]
+      ]
+    ],
+    "tolerance_ft": 5,
+    "src": "permit:2024-110348 PR:p3 parcel boundary vertices and TCAD boundary; building-run site/floor overlay provisional",
+    "aerial_epoch": "unconfirmed"
+  },
+  "grade": {
+    "ft": -0.5,
+    "src": "permit:2024-110348 PR:p3 6 in exposed slab minimum; flat preview, not surveyed"
+  },
+  "ground": {
+    "material": "grass",
+    "src": "photo:mls_02.jpg,mls_03.jpg"
+  },
+  "paving": [
+    {
+      "poly": [
+        [
+          58.4513,
+          48.7261
+        ],
+        [
+          99.0847,
+          48.7261
+        ],
+        [
+          105.9402,
+          30.0817
+        ],
+        [
+          58.4513,
+          30.0817
+        ]
+      ],
+      "src": "permit:2024-110348 PR:p3 + photo:mls_02.jpg,mls_03.jpg"
+    }
+  ],
+  "pools": []
+}

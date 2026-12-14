@@ -1,0 +1,133 @@
+{
+  "name": "4513 Hank Ave",
+  "permit_sha256": "f040cb15368a0e1e8647da3b4fc3f2b238038078a1b684b1cdf38a235f1d2893",
+  "bearing_deg": 300.27,
+  "front_vector": [
+    1,
+    0
+  ],
+  "registration": {
+    "controls": [
+      [
+        [
+          58.79,
+          -62.0
+        ],
+        [
+          -43.2312,
+          57.6066
+        ]
+      ],
+      [
+        [
+          -72.34,
+          15.75
+        ],
+        [
+          106.7688,
+          57.6066
+        ]
+      ],
+      [
+        [
+          -43.82,
+          67.87
+        ],
+        [
+          107.1354,
+          -1.8934
+        ]
+      ]
+    ],
+    "holdouts": [
+      [
+        [
+          86.92,
+          -10.42
+        ],
+        [
+          -42.9534,
+          -2.2046
+        ]
+      ]
+    ],
+    "tolerance_ft": 5,
+    "src": "permit:2024-138803 PR:p2 parcel boundary vertices and TCAD boundary; building-run site/floor overlay provisional",
+    "aerial_epoch": "unconfirmed"
+  },
+  "grade": {
+    "ft": -1,
+    "src": "permit:2024-138803 PR:p2 FFE 689 and AAG 688; flat preview"
+  },
+  "ground": {
+    "material": "grass",
+    "src": "photo:mls_02.jpg,mls_03.jpg"
+  },
+  "paving": [
+    {
+      "poly": [
+        [
+          81.2688,
+          49.0621
+        ],
+        [
+          106.8688,
+          49.0621
+        ],
+        [
+          106.8688,
+          45.8954
+        ],
+        [
+          81.2688,
+          45.8954
+        ]
+      ],
+      "src": "permit:2024-138803 PR:p2 + photo:mls_02.jpg,mls_05.jpg"
+    },
+    {
+      "poly": [
+        [
+          81.2688,
+          43.3954
+        ],
+        [
+          106.8688,
+          43.3954
+        ],
+        [
+          106.8688,
+          40.3399
+        ],
+        [
+          81.2688,
+          40.3399
+        ]
+      ],
+      "src": "permit:2024-138803 PR:p2 + photo:mls_02.jpg,mls_05.jpg"
+    }
+  ],
+  "pools": [
+    {
+      "poly": [
+        [
+          2.6354,
+          41.3843
+        ],
+        [
+          14.6354,
+          41.3843
+        ],
+        [
+          14.6354,
+          32.3843
+        ],
+        [
+          2.6354,
+          32.3843
+        ]
+      ],
+      "src": "permit:2024-138803 PR:p2 + photo:mls_03.jpg,mls_39.jpg"
+    }
+  ]
+}

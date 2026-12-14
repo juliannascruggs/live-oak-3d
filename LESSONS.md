@@ -165,3 +165,6 @@ Generated floor groups start at `floor0`; classify source story groups before me
 
 ## R73 — Separate walk-input timing from plan connectivity
 Integrate held input across slow render frames in bounded collision steps and settle the last interval before key or stick release. Validate the entry heading by actual movement, not isolated clearance samples. Generated room polygons can leave the doorway without a floor; provide physical threshold support only inside documented apertures. Load the bake, press W, and explore from one spawn through the same collision solver to every plan space; list unreachable IDs. A passing first step does not certify stairs or room connectivity. Fix missing or misregistered plan geometry rather than bypassing a blocker or increasing the allowed rise.
+
+## R74 — Separate parcel registration from imagery acceptance
+Register the GIS boundary to the permit site frame with a rigid fit and a held-out landmark. A good parcel fit does not verify an imagery date or the current building: do not import driveway or canopy traces until the aerial independently agrees with current architecture. Use corroborated photo appearances as provisional finishes, not as instructions to change openings or roof geometry. Time the applied-evidence stage as well as intake and confirm that sourced material and site meshes actually reach the exported scene.
