@@ -2,34 +2,43 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light"><title>900 W Live Oak · Design Studio</title><link rel="icon" href="data:,"><link rel="stylesheet" href="./style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script></head>
 <body><header><div class="brand"><div class="mark" aria-hidden="true">◈</div><div><div class="eyebrow">DESIGN STUDIO</div><h1>900 W Live Oak</h1></div></div><div class="edition">AUSTIN, TX <span> / </span> HOUSE STUDY 01</div></header>
-<main><section id="view" aria-label="3D house view"><div id="viewport"></div><div class="viewtop"><div class="seg" aria-label="Camera mode"><button id="orbit" aria-pressed="true">Orbit</button><button id="walk" aria-pressed="false">Walk around</button><button id="realistic" aria-pressed="false">Realistic view</button><button id="baked-view" aria-pressed="false" hidden>Baked daylight</button></div><div class="seg" aria-label="Visible floors"><button id="ground" aria-pressed="false">Ground only</button><button id="both" aria-pressed="true">Both floors</button><button id="cut" aria-pressed="false">Hide roof</button></div></div><div id="selection-tools" hidden role="group" aria-label="Edit selection"><strong id="selection-label" aria-live="polite"></strong><div class="object-arrows"><button type="button" data-key="ArrowLeft" aria-label="Move left">←</button><button type="button" data-key="ArrowUp" aria-label="Move forward">↑</button><button type="button" data-key="ArrowDown" aria-label="Move back">↓</button><button type="button" data-key="ArrowRight" aria-label="Move right">→</button></div><div class="face-arrows"><button type="button" data-key="ArrowDown">Pull in</button><button type="button" data-key="ArrowUp">Push out</button></div><button type="button" data-key="Delete">Delete</button></div><div id="corners"></div><div id="surface-box" hidden></div><output id="scale-label" hidden></output><div id="joystick" hidden aria-label="Touch movement joystick"><span></span></div><div class="viewbottom"><span id="view-hint">Drag to orbit · Scroll or pinch to zoom</span><button id="reset">Reset view</button></div><div id="startup" role="status">Opening the 3D house…</div></section>
-<aside><nav aria-label="Design tools"><button data-tab="ace" aria-pressed="false">Tell Ace</button><button data-tab="materials" aria-pressed="true">Materials</button><button data-tab="add" aria-pressed="false">Add</button><button data-tab="deck" aria-pressed="false">Roof deck</button><button data-tab="yard" aria-pressed="false">Yard</button><button id="measure" aria-pressed="false">Measure</button><button data-tab="files" aria-pressed="false">Files</button><button data-tab="history-panel" aria-pressed="false">History</button><button data-tab="anthesis" aria-pressed="false">Anthesis</button><button data-tab="estimate" aria-pressed="false">Estimate</button><button data-tab="shop" aria-pressed="false">Shop</button><button hidden data-tab="edit-surfaces" aria-pressed="false">Edit surfaces</button></nav>
-<div class="panels"><section id="anthesis" class="panel" hidden><p class="eyebrow">06 / LIGHT SCULPTURE</p><h2>Anthesis</h2><p>Design a room-size flower sculpture in printed glowing plastic. Choose a wall, draw its size, set its depth, then cycle through ideas.</p>
-<p id="an-step" class="an-step" role="status">Step 1: choose a wall.</p>
-<div id="an-place"><button id="an-pick" type="button" class="primary" aria-pressed="false">Choose a wall</button><button id="an-imagine" type="button" class="primary" hidden>Imagine it</button></div>
-<div id="an-size" hidden><form id="an-size-form"><div class="fields three"><label>Wide (in)<input id="an-w" type="number" min="12" max="600" step="1"></label><label>Tall (in)<input id="an-h" type="number" min="12" max="600" step="1"></label><label>Deep (in)<input id="an-d" type="number" min="4" max="300" step="1"></label></div><div class="add-row"><button type="submit">Use these sizes</button><button type="button" id="an-wall-view">Face the wall</button></div></form></div>
-<div id="an-design" hidden>
- <div class="an-cycle"><button id="an-prev" type="button" aria-label="Previous idea">‹</button><strong id="an-idea">Idea 1</strong><button id="an-next" type="button" class="primary">Next idea ›</button></div>
- <div class="add-row"><button id="an-more-down" type="button">More cascading</button><button id="an-more-up" type="button">More upright</button></div>
- <label>Shape<input id="an-upright" type="range" min="0" max="100" step="1" aria-label="Cascading to upright"></label>
- <label>Style<select id="an-style"></select></label>
- <label>Colours<select id="an-palette"></select></label>
- <p class="eyebrow">CLEAR OR CLOUDY</p>
- <div class="fields three"><label>Petals<select id="an-pl-petals"></select></label><label>Stems<select id="an-pl-stems"></select></label><label>Leaves<select id="an-pl-leaves"></select></label></div>
- <p class="eyebrow">TAP A FLOWER TO</p>
- <div class="add-row"><button type="button" data-an-tap="plastic" aria-pressed="true">Swap clear / cloudy</button><button type="button" data-an-tap="light" aria-pressed="false">Turn its light on / off</button></div>
- <p class="eyebrow">LIGHTS</p>
- <label>How it lights up<select id="an-system"></select></label>
- <label class="an-check"><input id="an-lights" type="checkbox"> Show where the lights go</label>
- <p id="an-system-note" class="an-note"></p>
- <p id="an-sheet" class="an-sheet"></p>
- <p id="an-repair" class="an-note"></p>
- <div class="add-row"><button id="an-keep" type="button">Keep this idea</button><button id="an-sheet-dl" type="button">Build sheet</button></div>
- <button id="an-glb" type="button">Download sculpture (.glb)</button>
- <p class="eyebrow">KEPT IDEAS</p><ol id="an-kept" class="an-kept"></ol>
- <button id="an-clear" type="button">Start over</button>
- <small>Concept and planning estimate. Have an electrician review power and wiring before install.</small>
-</div></section>
+<main><section id="view" aria-label="3D house view"><div id="viewport"></div><div id="bl-tray" class="bl-tray" hidden role="toolbar" aria-label="Bloom selection"><span>Paint to</span><button type="button" data-bl-paint="new" aria-pressed="true">Select</button><button type="button" data-bl-paint="add" aria-pressed="false">Add</button><button type="button" data-bl-paint="remove" aria-pressed="false">Remove</button><button type="button" data-bl-paint="orbit" aria-pressed="false">Move view</button></div><div class="viewtop"><div class="seg" aria-label="Camera mode"><button id="orbit" aria-pressed="true">Orbit</button><button id="walk" aria-pressed="false">Walk around</button><button id="realistic" aria-pressed="false">Realistic view</button><button id="baked-view" aria-pressed="false" hidden>Baked daylight</button></div><div class="seg" aria-label="Visible floors"><button id="ground" aria-pressed="false">Ground only</button><button id="both" aria-pressed="true">Both floors</button><button id="cut" aria-pressed="false">Hide roof</button></div></div><div id="selection-tools" hidden role="group" aria-label="Edit selection"><strong id="selection-label" aria-live="polite"></strong><div class="object-arrows"><button type="button" data-key="ArrowLeft" aria-label="Move left">←</button><button type="button" data-key="ArrowUp" aria-label="Move forward">↑</button><button type="button" data-key="ArrowDown" aria-label="Move back">↓</button><button type="button" data-key="ArrowRight" aria-label="Move right">→</button></div><div class="face-arrows"><button type="button" data-key="ArrowDown">Pull in</button><button type="button" data-key="ArrowUp">Push out</button></div><button type="button" data-key="Delete">Delete</button></div><div id="corners"></div><div id="surface-box" hidden></div><output id="scale-label" hidden></output><div id="joystick" hidden aria-label="Touch movement joystick"><span></span></div><div class="viewbottom"><span id="view-hint">Drag to orbit · Scroll or pinch to zoom</span><button id="reset">Reset view</button></div><div id="startup" role="status">Opening the 3D house…</div></section>
+<aside><nav aria-label="Design tools"><button data-tab="ace" aria-pressed="false">Tell Ace</button><button data-tab="materials" aria-pressed="true">Materials</button><button data-tab="add" aria-pressed="false">Add</button><button data-tab="deck" aria-pressed="false">Roof deck</button><button data-tab="yard" aria-pressed="false">Yard</button><button id="measure" aria-pressed="false">Measure</button><button data-tab="files" aria-pressed="false">Files</button><button data-tab="history-panel" aria-pressed="false">History</button><button data-tab="bloom" aria-pressed="false">Bloom</button><button data-tab="estimate" aria-pressed="false">Estimate</button><button data-tab="shop" aria-pressed="false">Shop</button><button hidden data-tab="edit-surfaces" aria-pressed="false">Edit surfaces</button></nav>
+<div class="panels"><section id="bloom" class="panel" hidden><p class="eyebrow">06 / LIGHT SCULPTURE</p><h2>Bloom</h2>
+<p id="bl-step" class="bl-step" role="status">Draw a box anywhere in the house and a glowing printed bouquet grows to fill it.</p>
+<div id="bl-start"><button id="bl-draw" type="button" class="primary" aria-pressed="false">Draw bloom box</button><button id="bl-go" type="button" class="primary bl-go" hidden>Bloom it</button></div>
+<div id="bl-size" hidden><form id="bl-size-form"><div class="fields three"><label>Wide (in)<input id="bl-w" type="number" min="12" max="600" step="1"></label><label>Tall (in)<input id="bl-h" type="number" min="12" max="600" step="1"></label><label>Deep (in)<input id="bl-d" type="number" min="6" max="300" step="1"></label></div><div class="add-row"><button type="submit">Set size</button><button id="bl-frame" type="button">See whole box</button></div></form></div>
+<div id="bl-studio" hidden>
+ <div class="bl-strip-head"><p class="eyebrow">IDEAS</p><small id="bl-strip-count"></small></div>
+ <div id="bl-strip" class="bl-strip" role="listbox" aria-label="Bloom ideas"></div>
+ <div id="bl-dialog" hidden>
+  <div class="an-cycle"><button id="bl-prev" type="button" aria-label="Previous idea">‹</button><strong id="bl-title">Idea 1</strong><button id="bl-next" type="button" class="primary">Next idea ›</button></div>
+  <div class="add-row"><button id="bl-more-down" type="button">More cascading</button><button id="bl-more-up" type="button">More upright</button></div>
+  <label>Shape<input id="bl-upright" type="range" min="0" max="100" step="1" aria-label="Cascading to upright"></label>
+  <div class="fields two-col"><label>Style<select id="bl-style"></select></label><label>Flower colours<select id="bl-palette"></select></label></div>
+  <button id="bl-again" type="button">Grow this idea again</button>
+  <div class="bl-scope"><span id="bl-scope">Whole bloom</span><button id="bl-scope-clear" type="button" hidden>Select whole bloom</button></div>
+  <p class="bl-hint">Paint over flowers to select them. Shift adds, Command removes, Esc selects the whole bloom.</p>
+  <label id="bl-flower-color-row" hidden>Colour of selected flowers<input id="bl-flower-color" type="color"></label>
+  <p class="eyebrow">MILKY TO CLEAR</p>
+  <div id="bl-fade-bar" class="bl-fade-bar" aria-hidden="true"><span>milky</span><span>clear colour</span></div>
+  <label>Where the fade happens (planter → petal tips)<input id="bl-fade-at" type="range" min="0" max="100" step="1"></label>
+  <label>How long the fade is (sharp → gradual)<input id="bl-fade-len" type="range" min="2" max="100" step="1"></label>
+  <p class="eyebrow">LIGHTS</p>
+  <label>How many lights: <b id="bl-light-n">0</b><input id="bl-lights" type="range" min="0" max="90" step="1"></label>
+  <label>Light colour<input id="bl-light-color" type="color" value="#ffd9a0"></label>
+  <button id="bl-sel-lit" type="button" hidden>Turn their lights off</button>
+  <label class="an-check"><input id="bl-show-lights" type="checkbox"> Show where the lights go</label>
+  <p class="eyebrow">PLANTER</p>
+  <div class="fields two-col"><label>Shape<select id="bl-planter"></select></label><label>Colour<select id="bl-planter-color"></select></label></div>
+  <div class="fields two-col"><label>Height<input id="bl-planter-h" type="range" min="8" max="40" step="1"></label><label>Width<input id="bl-planter-w" type="range" min="60" max="140" step="1"></label></div>
+  <button id="bl-generate" type="button" class="primary bl-go">Generate model</button>
+  <div id="bl-made" class="bl-made" hidden></div>
+  <button id="bl-clear" type="button">Start over</button>
+  <small>Makes printable pieces, a build sheet and a parts list. Have an electrician look over power and wiring before install.</small>
+ </div>
+</div>
+</section>
 <section id="history-panel" class="panel" hidden><h2>History</h2><p>Choose a step to go back or forward.</p><ol id="history-list" aria-label="Design history"></ol></section>
 <section id="edit-surfaces" class="panel" hidden>
  <h2>Edit surfaces</h2><p>Tap to select. Shift-click or tap another surface to add it. Drag across surfaces, or turn on Select area to draw a box with your finger.</p>

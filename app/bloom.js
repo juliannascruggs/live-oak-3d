@@ -1,18 +1,25 @@
-// Anthesis generator: builds a printable, lit floral sculpture inside a box.
-// Local frame (feet): x along the wall (0..W), y up (0..H), z out from the wall (0..D).
+// Bloom generator: a printable, lit floral sculpture that fills a box.
+// Local frame (feet): x across (0..W), y up (0..H), z front-to-back (0..D);
+// z = 0 is the back face (against a wall when there is one).
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {STYLES, PALETTES, LIGHT_SYSTEMS, PRINT_BED_IN} from './anthesis-data.js';
+import {STYLES, STYLE_ORDER, PALETTES, PLANTERS, PLANTER_COLORS, BED_MM, FT_MM} from './bloom-data.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
   return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
 const lerp = (a, b, t) => a + (b - a) * t;
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const BED = PRINT_BED_IN / 12;
+export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = (a, b, x) => { const t = clamp((x - a) / Math.max(b - a, 1e-4), 0, 1); return t * t * (3 - 2 * t); };
+const BED = BED_MM * .9 / FT_MM; // stem pieces: arc length with room for the curve and wall thickness
+export const PURPLE = '#8b5cf6';
 
-// One petal lying along +X, width across Z, cupping toward +Y.
+// Settings for one idea. Flower-level edits live in `flowers[i]`.
+export const ideaDefaults = (i = 0) => ({seed: i + 1, style: STYLE_ORDER[i % STYLE_ORDER.length], palette: 'quartz', upright: .5,
+  fadeAt: .62, fadeLen: .35, lights: null, light: '#ffd9a0', planter: {shape: 'urn', color: 'bone', height: .16, width: 1}, flowers: {}});
+
+// One petal lying along +X, width across Z, cupping toward +Y. Indexed grid (solidify relies on it).
 function petal(len, wid, cup = .25, curl = .35, seg = 7) {
   const g = new T.PlaneGeometry(1, 1, 4, seg), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -23,63 +30,55 @@ function petal(len, wid, cup = .25, curl = .35, seg = 7) {
   g.computeVertexNormals();
   return g;
 }
-function place(g, {tilt = 0, turn = 0, lift = 0, out = 0}) {
-  g.translate(out, 0, 0); g.rotateZ(tilt); g.rotateY(turn); g.translate(0, lift, 0);
-  return g;
-}
+function place(g, {tilt = 0, turn = 0, lift = 0, out = 0}) { g.translate(out, 0, 0); g.rotateZ(tilt); g.rotateY(turn); g.translate(0, lift, 0); return g; }
 
-// Each bloom: {parts:[{geo, role, layer}], seat:[x,y,z] (LED position, bloom-local), petals}
-const BLOOMS = {
+export const BLOOMS = {
   cup(r, R) {
-    const parts = []; let petals = 0;
+    const parts = [];
     [[5, 1, .32, .35], [7, .78, .62, .55], [8, .55, .95, .8]].forEach(([n, s, tilt, cup], layer) => {
       const off = R() * 6;
-      for (let i = 0; i < n; i++) {
-        parts.push({geo: place(petal(r * s, r * s * .55, cup), {tilt, turn: (i + off) / n * Math.PI * 2, out: r * .06}), role: 'petal', layer});
-        petals++;
-      }
+      for (let i = 0; i < n; i++) parts.push({geo: place(petal(r * s, r * s * .55, cup), {tilt, turn: (i + off) / n * Math.PI * 2, out: r * .06}), role: 'petal', layer});
     });
-    parts.push({geo: new T.SphereGeometry(r * .16, 10, 8).translate(0, r * .14, 0), role: 'center', layer: 9});
-    return {parts, seat: [0, r * .14, 0], petals};
+    parts.push({geo: new T.SphereGeometry(r * .16, 12, 8).translate(0, r * .14, 0), role: 'center'});
+    return {parts, seat: [0, r * .14, 0]};
   },
   star(r, R) {
     const parts = [], n = 5 + Math.floor(R() * 2);
     for (let i = 0; i < n; i++) parts.push({geo: place(petal(r * 1.05, r * .3, -.18, .5), {tilt: .5, turn: i / n * Math.PI * 2}), role: 'petal', layer: 0});
     for (let i = 0; i < 6; i++) {
-      const a = i / 6 * Math.PI * 2, s = new T.CylinderGeometry(r * .012, r * .012, r * .5, 4).translate(0, r * .25, 0);
-      s.rotateZ(.35); s.rotateY(a); parts.push({geo: s, role: 'center', layer: 9});
-      parts.push({geo: new T.SphereGeometry(r * .035, 6, 4).translate(Math.sin(.35) * r * .5, Math.cos(.35) * r * .5, 0).rotateY(a), role: 'center', layer: 9});
+      const a = i / 6 * Math.PI * 2, s = new T.CylinderGeometry(r * .02, r * .02, r * .5, 6).translate(0, r * .25, 0);
+      s.rotateZ(.35); s.rotateY(a); parts.push({geo: s, role: 'center'});
+      parts.push({geo: new T.SphereGeometry(r * .045, 8, 6).translate(Math.sin(.35) * r * .5, Math.cos(.35) * r * .5, 0).rotateY(a), role: 'center'});
     }
-    return {parts, seat: [0, r * .08, 0], petals: n};
+    parts.push({geo: new T.SphereGeometry(r * .1, 10, 8).translate(0, r * .08, 0), role: 'center'});
+    return {parts, seat: [0, r * .08, 0]};
   },
-  orb(r, R) { // dahlia / pompon: a dome of many narrow cupped petals
-    const parts = []; let petals = 0;
+  orb(r, R) { // dahlia / pompon
+    const parts = [];
     for (let ring = 0; ring < 6; ring++) {
       const n = 8 + ring * 3, tilt = .15 + ring * .27, len = r * (.95 - ring * .1), off = R();
-      for (let i = 0; i < n; i++) { parts.push({geo: place(petal(len, len * .28, .55, .9, 5), {tilt, turn: (i + off) / n * Math.PI * 2}).translate(0, r * .25, 0), role: 'petal', layer: ring > 2 ? 1 : 0}); petals++; }
+      for (let i = 0; i < n; i++) parts.push({geo: place(petal(len, len * .28, .55, .9, 5), {tilt, turn: (i + off) / n * Math.PI * 2}).translate(0, r * .25, 0), role: 'petal', layer: ring > 2 ? 1 : 0});
     }
-    parts.push({geo: new T.SphereGeometry(r * .18, 10, 8).translate(0, r * .55, 0), role: 'center', layer: 9});
-    return {parts, seat: [0, r * .4, 0], petals};
+    parts.push({geo: new T.SphereGeometry(r * .18, 12, 8).translate(0, r * .55, 0), role: 'center'});
+    return {parts, seat: [0, r * .4, 0]};
   },
   calla(r) {
     const pts = [];
     for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(new T.Vector2(r * (.08 + .5 * Math.pow(t, 2.2)), r * 1.5 * t)); }
-    const spathe = new T.LatheGeometry(pts, 24, -.4, Math.PI * 1.75);
-    const spadix = new T.CylinderGeometry(r * .05, r * .07, r * .9, 8).translate(0, r * .55, 0);
-    return {parts: [{geo: spathe, role: 'petal', layer: 0}, {geo: spadix, role: 'center', layer: 9}], seat: [0, r * .4, 0], petals: 1};
+    return {parts: [{geo: new T.LatheGeometry(pts, 24, -.4, Math.PI * 1.75), role: 'petal', layer: 0},
+      {geo: new T.CylinderGeometry(r * .05, r * .07, r * .9, 10).translate(0, r * .55, 0), role: 'center'}], seat: [0, r * .4, 0]};
   },
   spray(r, R) {
-    const parts = []; let petals = 0;
+    const parts = [];
     for (let k = 0; k < 5; k++) {
       const a = k / 5 * Math.PI * 2 + R(), d = k ? r * .55 : 0, h = r * (k ? .2 + R() * .3 : .5), q = r * .38;
-      for (let i = 0; i < 5; i++) { parts.push({geo: place(petal(q, q * .55, .15), {tilt: .4, turn: i / 5 * Math.PI * 2}).translate(Math.cos(a) * d, h, Math.sin(a) * d), role: 'petal', layer: 0}); petals++; }
-      parts.push({geo: new T.SphereGeometry(q * .2, 6, 4).translate(Math.cos(a) * d, h + q * .05, Math.sin(a) * d), role: 'center', layer: 9});
+      for (let i = 0; i < 5; i++) parts.push({geo: place(petal(q, q * .55, .15), {tilt: .4, turn: i / 5 * Math.PI * 2}).translate(Math.cos(a) * d, h, Math.sin(a) * d), role: 'petal', layer: 0});
+      parts.push({geo: new T.SphereGeometry(q * .2, 8, 6).translate(Math.cos(a) * d, h + q * .05, Math.sin(a) * d), role: 'center'});
     }
-    return {parts, seat: [0, r * .3, 0], petals};
+    return {parts, seat: [0, r * .3, 0]};
   },
 };
 const TYPE_SCALE = {cup: 1, star: 1.1, orb: .85, calla: .85, spray: .9};
-
 function pick(mix, R) {
   const entries = Object.entries(mix), total = entries.reduce((s, [, w]) => s + w, 0);
   let x = R() * total;
@@ -87,32 +86,39 @@ function pick(mix, R) {
   return entries[0][0];
 }
 
-const materials = new Map();
-export function material(color, plastic, glow = 0) {
-  const key = `${color}|${plastic}|${glow.toFixed(2)}`;
-  if (materials.has(key)) return materials.get(key);
-  const clear = plastic === 'clear', c = new T.Color(color);
-  const m = new T.MeshPhysicalMaterial({
-    color: clear ? c : c.clone().lerp(new T.Color('#ffffff'), .12), side: T.DoubleSide,
-    transmission: clear ? .7 : .25, thickness: clear ? .12 : .3, roughness: clear ? .08 : .55, ior: 1.5,
-    attenuationColor: c, attenuationDistance: clear ? .25 : .15, clearcoat: clear ? .6 : 0, clearcoatRoughness: .15,
-    emissive: c, emissiveIntensity: glow, transparent: false,
-  });
-  m.name = `${clear ? 'Clear' : 'Cloudy'} printed ${color}${glow ? ' (lit)' : ''}`;
-  m.userData = {plastic, color};
-  materials.set(key, m);
+// Matte printed plastic whose milkiness comes from a per-vertex `milk` value (1 = milky white blend, 0 = clear colour).
+const mats = new Map();
+export function plastic(color, glow = 0, glowColor = color) {
+  const key = `${color}|${glow.toFixed(2)}|${glowColor}`;
+  if (mats.has(key)) return mats.get(key);
+  const c = new T.Color(color);
+  const m = new T.MeshPhysicalMaterial({color: c, side: T.DoubleSide, roughness: .82, metalness: 0, ior: 1.5,
+    transmission: .88, thickness: .1, attenuationColor: c, attenuationDistance: .35, emissive: new T.Color(glowColor), emissiveIntensity: glow, sheen: .15, sheenRoughness: .9, sheenColor: new T.Color('#ffffff')});
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float milk;\nvarying float vMilk;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMilk = milk;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vMilk;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(1.0), .6), vMilk);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= .3 + .9 * vMilk;')
+      .replace('#include <transmission_fragment>', '#include <transmission_fragment>\nmaterial.transmission *= 1.0 - .85 * vMilk;');
+  };
+  m.customProgramCacheKey = () => 'bloom-milk';
+  m.name = `Matte printed ${color}`; m.userData.color = color;
+  mats.set(key, m);
   return m;
 }
+const planterMats = new Map();
+function planterMaterial(color) {
+  if (!planterMats.has(color)) planterMats.set(color, new T.MeshStandardMaterial({color, roughness: .85, name: `Printed planter ${color}`}));
+  return planterMats.get(color);
+}
 
-export const defaults = () => ({seed: 1, style: 'abundant', palette: 'quartz', upright: .5,
-  plastic: {petals: 'mixed', stems: 'cloudy', leaves: 'clear'}, system: 'click', showLights: true, glow: true, overrides: {}});
-
-// Plan: deterministic positions only (no meshes), so it is testable and cheap.
-export function plan(box, params) {
-  const {W, H, D} = box, st = STYLES[params.style] ?? STYLES.abundant, R = rng(params.seed * 9973 + 17);
-  const up = clamp(params.upright, 0, 1);
-  const baseH = clamp(H * .16, .45, 2.4), baseR = clamp(Math.min(W * .24, D * .42), .3, 2.2);
-  const G = new T.Vector3(W / 2, baseH, clamp(D * .42, baseR, D - baseR * .6));
+// Plan: deterministic positions only, so it is testable and cheap (also feeds the fuzzy preview).
+export function plan(box, s, back = true) {
+  const {W, H, D} = box, st = STYLES[s.style] ?? STYLES.abundant, R = rng(s.seed * 9973 + 17);
+  const up = clamp(s.upright, 0, 1), pl = s.planter;
+  const baseH = clamp(H * pl.height, .3, Math.max(.3, H * .45)), baseR = clamp(Math.min(W * .24, D * .42) * pl.width, .22, Math.min(W, D) / 2 - .02);
+  const G = new T.Vector3(W / 2, baseH, back ? clamp(D * .42, baseR, D - baseR * .6) : D / 2);
   const r0 = clamp(Math.min(W, H * .8, D * 2.6) * .115, .2, 2.4);
   const n = Math.round(clamp(st.density * 22 * clamp(W * H / 30, .7, 3.4), 8, 90));
   const tMax = lerp(1.38, .42, up), side = R() < .5 ? -1 : 1;
@@ -120,16 +126,15 @@ export function plan(box, params) {
   for (let i = 0; i < n; i++) {
     const type = pick(st.mix, R), r = r0 * lerp(.7, 1.3, R()) * TYPE_SCALE[type];
     const th = tMax * Math.sqrt(R());
-    let ph = R() * Math.PI * 2; if (Math.sin(ph) < 0 && R() < .6) ph = -ph; // favour the room side
+    let ph = R() * Math.PI * 2; if (back && Math.sin(ph) < 0 && R() < .6) ph = -ph; // favour the open side
     const f = lerp(.5, 1, Math.pow(R(), .7)), hs = Math.sin(th) / Math.max(Math.sin(tMax), .4);
-    const az = (Math.sin(ph) > 0 ? D - G.z : G.z);
+    const az = Math.sin(ph) > 0 ? D - G.z : G.z;
     let x = G.x + Math.cos(ph) * hs * (W / 2) * f, z = G.z + Math.sin(ph) * hs * az * f;
     let y = G.y + Math.cos(th) * (H - G.y) * f;
-    y -= (1 - up) * Math.pow(Math.sin(th), 2) * (H - G.y) * .45 * f; // cascade droops the outer stems
+    y -= (1 - up) * Math.pow(Math.sin(th), 2) * (H - G.y) * .45 * f;
     x += side * st.lean * .22 * (W / 2) * ((y - G.y) / Math.max(H - G.y, .1));
     blooms.push({type, r, p: new T.Vector3(x, y, z), seed: Math.floor(R() * 1e9), leaf: R() < st.leaves});
   }
-  // Relax overlaps, then keep every bloom fully inside the box.
   const keep = b => { const m = b.r * 1.05; b.p.set(clamp(b.p.x, m, W - m), clamp(b.p.y, Math.max(m, G.y + m * .5), H - m), clamp(b.p.z, Math.min(m, D / 2), Math.max(D - m, D / 2))); };
   for (let k = 0; k < 40; k++) {
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
@@ -138,127 +143,173 @@ export function plan(box, params) {
     }
     blooms.forEach(keep);
   }
-  const stemR = clamp(r0 * .07, .045, .18);
-  return {box: {W, H, D}, G, baseH, baseR, r0, stemR, blooms};
+  return {box: {W, H, D}, back, G, baseH, baseR, r0, stemR: clamp(r0 * .07, .045, .18), blooms};
 }
 
-export function build(box, params) {
-  const P = plan(box, params), pal = PALETTES[params.palette] ?? PALETTES.quartz, sys = LIGHT_SYSTEMS[params.system] ?? LIGHT_SYSTEMS.click;
-  const g = new T.Group(); g.name = 'Anthesis sculpture';
-  const R = rng(params.seed * 31 + 7);
-  const joints = [], seats = [], counts = {blooms: 0, bloomPieces: 0, stemPieces: 0, joints: 0, leaves: 0, leafPieces: 0, leds: 0, lit: []};
-  const pl = params.plastic;
-  const plasticFor = (role, layer, i) => {
-    const o = params.overrides?.[i]?.plastic; if (o && role !== 'center') return o;
-    if (role === 'petal') return pl.petals === 'mixed' ? (layer === 0 ? 'clear' : 'cloudy') : pl.petals;
-    if (role === 'center') return 'cloudy';
-    return pl[role === 'leaf' ? 'leaves' : 'stems'];
-  };
-  // Base vessel (houses power supply and controller).
-  const prof = [];
-  for (let i = 0; i <= 10; i++) { const t = i / 10; prof.push(new T.Vector2(P.baseR * (.62 + .42 * Math.sin(t * Math.PI * .9) - .12 * t), P.baseH * t)); }
-  const vessel = new T.Mesh(new T.LatheGeometry(prof, 40), material(pal.stems, pl.stems, params.glow ? .05 : 0));
-  vessel.position.set(P.G.x, 0, P.G.z); vessel.name = 'Base vessel'; vessel.userData.anthesis = {role: 'base'}; g.add(vessel);
-  const up = new T.Vector3(0, 1, 0), room = new T.Vector3(0, 0, 1);
-  P.blooms.forEach((b, i) => {
-    const lit = params.overrides?.[i]?.lit ?? true;
-    const color = pal.petals[i % pal.petals.length];
-    const start = P.G.clone().add(new T.Vector3((R() - .5) * P.baseR, 0, (R() - .5) * P.baseR * .6));
-    const L = start.distanceTo(b.p);
-    const c1 = start.clone().add(up.clone().multiplyScalar(L * .45));
-    const c2 = b.p.clone().lerp(start, .25).add(up.clone().multiplyScalar(L * (.12 + (1 - params.upright) * .25)));
-    const curve = new T.CubicBezierCurve3(start, c1, c2, b.p);
-    const len = curve.getLength(), segs = Math.max(1, Math.ceil(len / BED));
-    const stemColor = '#' + new T.Color(pal.leaves).lerp(new T.Color(color), .25).getHexString();
-    const stem = new T.Mesh(new T.TubeGeometry(curve, 28, P.stemR * (b.type === 'spray' ? .7 : .85), 7), material(stemColor, plasticFor('stem', 0, i), lit && params.glow && params.system === 'piped' ? .45 : 0));
-    stem.name = `Stem ${i + 1}`; stem.userData.anthesis = {role: 'stem', bloom: i, pieces: segs}; g.add(stem);
-    for (let k = 1; k < segs; k++) joints.push({p: curve.getPointAt(k / segs), t: curve.getTangentAt(k / segs)});
-    counts.stemPieces += segs; counts.joints += segs; // segment joints + the bloom socket
-    if (b.leaf) {
-      const t = .3 + R() * .3, at = curve.getPointAt(t), tan = curve.getTangentAt(t);
-      const lg = petal(P.r0 * 1.4, P.r0 * .34, .2, .25);
-      const leaf = new T.Mesh(lg, material(pal.leaves, plasticFor('leaf', 0, i)));
-      leaf.position.copy(at); leaf.lookAt(at.clone().add(tan)); leaf.rotateX(R() * Math.PI * 2); leaf.rotateY(-Math.PI / 2 + .6);
-      leaf.name = `Leaf ${i + 1}`; leaf.userData.anthesis = {role: 'leaf', bloom: i}; g.add(leaf);
-      counts.leaves++; counts.leafPieces += Math.ceil(P.r0 * 1.4 / BED);
-    }
-    const spec = BLOOMS[b.type](b.r, rng(b.seed));
-    const head = new T.Group(); head.name = `Bloom ${i + 1} · ${b.type}`; head.userData.anthesis = {role: 'bloom', bloom: i, type: b.type};
-    const groups = new Map();
-    for (const part of spec.parts) {
-      const plastic = plasticFor(part.role, part.layer, i), col = part.role === 'center' ? pal.centers : color;
-      const glow = lit && params.glow && params.system !== 'piped' ? (part.role === 'center' ? 2.2 : plastic === 'cloudy' ? .75 : .4) : 0;
-      const key = `${col}|${plastic}|${glow}`;
-      if (!groups.has(key)) groups.set(key, {mat: material(col, plastic, glow), geos: []});
-      groups.get(key).geos.push(part.geo.index ? part.geo : part.geo);
-    }
-    for (const {mat, geos} of groups.values()) {
-      const m = new T.Mesh(mergeGeometries(geos.map(x => x.toNonIndexed ? x.toNonIndexed() : x)), mat);
-      m.userData.anthesis = {role: 'bloom', bloom: i}; m.name = `${head.name} · ${mat.userData.plastic}`; head.add(m);
-    }
-    const face = curve.getTangentAt(1).multiplyScalar(.55).add(room.clone().multiplyScalar(.45)).add(up.clone().multiplyScalar(.25)).normalize();
-    head.quaternion.setFromUnitVectors(up, face); head.position.copy(b.p); g.add(head);
-    const diaIn = b.r * 2 * 12;
-    counts.blooms++; counts.bloomPieces += diaIn <= PRINT_BED_IN ? 1 : 1 + spec.petals * Math.ceil(b.r * 12 / PRINT_BED_IN);
-    if (lit) { counts.lit.push(i); seats.push(new T.Vector3(...spec.seat).applyQuaternion(head.quaternion).add(b.p)); }
+// Which flowers carry a light: forced on/off per flower, then the biggest front-most up to the counter.
+export function litSet(P, s) {
+  const n = P.blooms.length, want = s.lights == null ? n : clamp(Math.round(s.lights), 0, n);
+  const forced = i => s.flowers[i]?.lit;
+  const on = new Set(), order = [...Array(n).keys()].filter(i => forced(i) !== false)
+    .sort((a, b) => (forced(b) === true) - (forced(a) === true) || (P.blooms[b].r + P.blooms[b].p.z * .05) - (P.blooms[a].r + P.blooms[a].p.z * .05));
+  for (const i of order) { if (on.size >= want && forced(i) !== true) break; on.add(i); }
+  return on;
+}
+const fadeFor = (s, i) => ({at: s.flowers[i]?.fadeAt ?? s.fadeAt, len: s.flowers[i]?.fadeLen ?? s.fadeLen});
+const milkAt = (f, x) => 1 - smooth(f.at - f.len / 2, f.at + f.len / 2, x);
+
+// Recompute milkiness in place (fade sliders stay instant).
+export function applyFade(piece, s) {
+  piece.traverse(o => {
+    const a = o.geometry?.attributes, b = o.userData.bloom;
+    if (!a?.milk || !a.path || b?.flower === undefined) return;
+    const f = fadeFor(s, b.flower);
+    for (let k = 0; k < a.milk.count; k++) a.milk.setX(k, a.path.getX(k) < 0 ? 1 : milkAt(f, a.path.getX(k)));
+    a.milk.needsUpdate = true;
   });
-  counts.leds = params.system === 'piped' ? Math.ceil(counts.lit.length / 3) : counts.lit.length;
-  // Joint collars (twist-lock / magnetic contact rings).
-  if (joints.length) {
-    const ring = new T.Mesh(new T.CylinderGeometry(P.stemR * 1.45, P.stemR * 1.45, P.stemR * 1.1, 12), material(pal.stems, 'cloudy'));
-    const inst = new T.InstancedMesh(ring.geometry, ring.material, joints.length), m4 = new T.Matrix4(), q = new T.Quaternion();
-    joints.forEach((j, k) => { q.setFromUnitVectors(up, j.t); m4.compose(j.p, q, new T.Vector3(1, 1, 1)); inst.setMatrixAt(k, m4); });
-    inst.name = 'Stem joints'; inst.userData.anthesis = {role: 'joints'}; g.add(inst);
-  }
-  // Light positions: LED seats in each lit head, or LEDs ringed in the base for piped light.
-  const markers = new T.Group(); markers.name = 'Light positions'; markers.userData.anthesis = {role: 'markers'};
-  const dot = new T.MeshBasicMaterial({color: '#fff3b0', toneMapped: false, depthTest: false, transparent: true, opacity: .95});
-  const halo = new T.MeshBasicMaterial({color: '#ffd36b', toneMapped: false, depthTest: false, transparent: true, opacity: .28});
-  const at = params.system === 'piped'
-    ? Array.from({length: counts.leds}, (_, k) => new T.Vector3(P.G.x + Math.cos(k / counts.leds * Math.PI * 2) * P.baseR * .55, P.baseH * .5, P.G.z + Math.sin(k / counts.leds * Math.PI * 2) * P.baseR * .55))
-    : seats;
-  const s = clamp(P.r0 * .12, .06, .22);
-  for (const p of at) {
-    const a = new T.Mesh(new T.SphereGeometry(s, 10, 8), dot), h = new T.Mesh(new T.SphereGeometry(s * 2.4, 12, 8), halo);
-    a.position.copy(p); h.position.copy(p); a.renderOrder = h.renderOrder = 20; markers.add(a, h);
-  }
-  markers.visible = params.showLights; g.add(markers);
-  // A few soft lights so the glow actually spills onto the room.
-  if (params.glow && counts.lit.length) {
-    const lit = counts.lit.map(i => P.blooms[i].p), k = Math.min(3, lit.length);
-    for (let c = 0; c < k; c++) {
-      const part = lit.filter((_, j) => j % k === c), mid = part.reduce((a, p) => a.add(p), new T.Vector3()).divideScalar(part.length);
-      const light = new T.PointLight(pal.centers, 6 * Math.max(1, P.box.H / 6), P.box.H * 2.2, 1.6);
-      light.position.copy(mid).add(new T.Vector3(0, 0, .3)); light.name = 'Sculpture glow'; g.add(light);
-    }
-  }
-  const watts = counts.leds * sys.ledWatts;
-  const sheet = {...counts, lit: counts.lit.length, watts, maxPieceIn: PRINT_BED_IN,
-    supplyAmps5V: Math.max(2, Math.ceil(watts * 1.25 / 5)), connectors: params.system === 'click' ? counts.joints : 0,
-    pieces: counts.bloomPieces + counts.stemPieces + counts.leafPieces + 1 + (joints.length ? 0 : 0), stems: P.blooms.length,
-    coreRod: P.box.H > 4};
-  g.userData.anthesis = {plan: P, sheet};
+}
+function withPath(g, fn) { // path = 0 at the planter .. .8 at the flower base .. 1 at the petal tips; -1 = always milky
+  const p = g.attributes.position, path = new Float32Array(p.count), v = new T.Vector3();
+  for (let k = 0; k < p.count; k++) path[k] = fn(v.fromBufferAttribute(p, k), k);
+  g.setAttribute('path', new T.BufferAttribute(path, 1)); g.setAttribute('milk', new T.BufferAttribute(new Float32Array(p.count).fill(1), 1));
   return g;
 }
 
-export function sheetText(box, params, sheet) {
-  const sys = LIGHT_SYSTEMS[params.system], ft = v => `${Math.round(v * 12)} in`;
-  return [
-    `ANTHESIS — build sheet`, ``,
-    `Size: ${ft(box.W)} wide × ${ft(box.H)} tall × ${ft(box.D)} deep`,
-    `Style: ${STYLES[params.style].label} · Colours: ${PALETTES[params.palette].label} · Idea ${params.seed}`, ``,
-    `Flowers: ${sheet.blooms} (${sheet.bloomPieces} printed pieces)`,
-    `Stems: ${sheet.stems} (${sheet.stemPieces} pieces, each no longer than ${sheet.maxPieceIn} in)`,
-    `Leaves: ${sheet.leaves} (${sheet.leafPieces} pieces)`,
-    `Base vessel: 1 (holds the power supply and controller)`,
-    `Total printed pieces: ${sheet.pieces}`, ``,
-    `Light: ${sys.label}`, sys.short,
-    `LEDs: ${sheet.leds}, about ${sheet.watts.toFixed(1)} W at full white`,
-    `Power: 5 V supply, at least ${sheet.supplyAmps5V} A`,
-    ...(sheet.connectors ? [`Magnetic contact pairs: ${sheet.connectors}`] : []),
-    ...sys.parts.map(p => `• ${p}`), ``,
-    `Repair: ${sys.repair}`, `Moving it: ${sys.transport}`,
-    ...(sheet.coreRod ? [`Main stems longer than about 4 ft need a hidden metal core rod; the printed pieces slide over it.`] : []), ``,
-    `Planning estimate only. Have an electrician review power and wiring before install.`,
-  ].join('\n');
+export function build(box, s, back = true) {
+  const P = plan(box, s, back), pal = PALETTES[s.palette] ?? PALETTES.quartz, lit = litSet(P, s);
+  const g = new T.Group(); g.name = 'Bloom sculpture';
+  const R = rng(s.seed * 31 + 7), up = new T.Vector3(0, 1, 0), front = new T.Vector3(0, 0, 1);
+  const stems = [], seats = [];
+  // Planter (houses the controller and power).
+  const shape = PLANTERS[s.planter.shape] ?? PLANTERS.urn, prof = [new T.Vector2(0, 0)];
+  for (let i = 0; i <= 12; i++) { const t = i / 12; prof.push(new T.Vector2(P.baseR * shape.profile(t), P.baseH * t)); }
+  prof.push(new T.Vector2(0, P.baseH * .97));
+  const planter = new T.Mesh(new T.LatheGeometry(prof, 48), planterMaterial(PLANTER_COLORS[s.planter.color] ?? s.planter.color));
+  planter.position.set(P.G.x, 0, P.G.z); planter.name = 'Planter'; planter.userData.bloom = {role: 'planter'}; g.add(planter);
+  P.blooms.forEach((b, i) => {
+    const on = lit.has(i), color = s.flowers[i]?.color ?? pal.petals[i % pal.petals.length], glowCol = s.flowers[i]?.light ?? s.light;
+    const start = P.G.clone().add(new T.Vector3((R() - .5) * P.baseR, 0, (R() - .5) * P.baseR * .6));
+    const L = start.distanceTo(b.p);
+    const c1 = start.clone().add(up.clone().multiplyScalar(L * .45));
+    const c2 = b.p.clone().lerp(start, .25).add(up.clone().multiplyScalar(L * (.12 + (1 - s.upright) * .25)));
+    const curve = new T.CubicBezierCurve3(start, c1, c2, b.p), len = curve.getLength(), pieces = Math.max(1, Math.ceil(len / BED));
+    const stemColor = '#' + new T.Color(pal.leaves).lerp(new T.Color(color), .3).getHexString(), rad = P.stemR * (b.type === 'spray' ? .7 : .85);
+    const TS = 32, RS = 8, sg = withPath(new T.TubeGeometry(curve, TS, rad, RS), (_, k) => Math.floor(k / (RS + 1)) / TS * .8);
+    const stem = new T.Mesh(sg, plastic(stemColor)); stem.name = `Stem ${i + 1}`; stem.userData.bloom = {role: 'stem', flower: i}; g.add(stem);
+    stems.push({i, curve, len, pieces, rad, on, color: stemColor});
+    if (b.leaf) {
+      const t = .3 + R() * .3, at = curve.getPointAt(t), tan = curve.getTangentAt(t);
+      const lg = withPath(petal(P.r0 * 1.4, P.r0 * .34, .2, .25), () => t * .8);
+      const leaf = new T.Mesh(lg, plastic(pal.leaves));
+      leaf.position.copy(at); leaf.lookAt(at.clone().add(tan)); leaf.rotateX(R() * Math.PI * 2); leaf.rotateY(-Math.PI / 2 + .6);
+      leaf.name = `Leaf ${i + 1}`; leaf.userData.bloom = {role: 'leaf', flower: i, t}; g.add(leaf);
+    }
+    const spec = BLOOMS[b.type](b.r, rng(b.seed));
+    const head = new T.Group(); head.name = `Flower ${i + 1} · ${b.type}`; head.userData.bloom = {role: 'flower', flower: i, type: b.type};
+    const petals = [], centers = [];
+    for (const part of spec.parts) (part.role === 'center' ? centers : petals).push(part.geo.index ? part.geo.toNonIndexed() : part.geo);
+    const pg = withPath(mergeGeometries(petals), v => .8 + .2 * clamp(v.length() / (b.r * 1.1), 0, 1));
+    const cg = withPath(mergeGeometries(centers), () => -1);
+    const pm = new T.Mesh(pg, plastic(color, on ? .55 : 0, color)), cm = new T.Mesh(cg, plastic(pal.centers, on ? 2.4 : 0, glowCol));
+    pm.userData.bloom = cm.userData.bloom = {role: 'flower', flower: i}; pm.name = `${head.name} petals`; cm.name = `${head.name} centre`;
+    head.add(pm, cm);
+    const face = curve.getTangentAt(1).multiplyScalar(.55).add(front.clone().multiplyScalar(P.back ? .45 : 0)).add(up.clone().multiplyScalar(.25)).normalize();
+    head.quaternion.setFromUnitVectors(up, face); head.position.copy(b.p); g.add(head);
+    if (on) seats.push({i, p: new T.Vector3(...spec.seat).applyQuaternion(head.quaternion).add(b.p)});
+  });
+  // Light positions (toggle in the dialog).
+  const markers = new T.Group(); markers.name = 'Light positions';
+  const dot = new T.MeshBasicMaterial({color: '#fff3b0', toneMapped: false, depthTest: false, transparent: true, opacity: .95});
+  const halo = new T.MeshBasicMaterial({color: '#ffd36b', toneMapped: false, depthTest: false, transparent: true, opacity: .25});
+  const ms = clamp(P.r0 * .1, .05, .18);
+  for (const {p} of seats) { const a = new T.Mesh(new T.SphereGeometry(ms, 10, 8), dot), h = new T.Mesh(new T.SphereGeometry(ms * 2.4, 12, 8), halo); a.position.copy(p); h.position.copy(p); a.renderOrder = h.renderOrder = 20; markers.add(a, h); }
+  g.add(markers);
+  if (seats.length) { // a few real lights so the glow spills onto the room
+    const k = Math.min(3, seats.length);
+    for (let c = 0; c < k; c++) {
+      const part = seats.filter((_, j) => j % k === c), mid = part.reduce((a, x) => a.add(x.p), new T.Vector3()).divideScalar(part.length);
+      const l = new T.PointLight(s.light, 5 * Math.max(1, P.box.H / 6) * Math.min(1, seats.length / 12 + .3), P.box.H * 2.2, 1.6);
+      l.position.copy(mid).add(new T.Vector3(0, 0, .3)); l.name = 'Sculpture glow'; g.add(l);
+    }
+  }
+  g.userData.bloom = {plan: P, stems, lit: [...lit], seats};
+  applyFade(g, s);
+  return g;
+}
+
+// --- Shopping list -------------------------------------------------------
+export function shopping(P, stems, PARTS) {
+  const lit = stems.filter(x => x.on), lights = lit.length, M = 1 / 3.2808;
+  const wireM = Math.ceil(lit.reduce((t, x) => t + x.len * M + .35, 0));
+  const tubes = stems.reduce((t, x) => t + Math.ceil(x.len * 12 / 34), 0); // 36 in tubes, 2 in kept for sleeving
+  const amps = lights * .075, small = amps <= 4;
+  const rows = [
+    {part: PARTS.pixel, qty: Math.max(1, Math.ceil(lights / 10)), note: `${lights} lights (${Math.ceil(lights / 10) * 10 - lights} spare)`},
+    {part: PARTS.wire, qty: Math.max(1, wireM), note: `${wireM} m for ${lit.length} lit stems`},
+    {part: PARTS.spine, qty: Math.max(1, Math.ceil(tubes / 5)), note: `${tubes} spine lengths for ${stems.length} stems`},
+    {part: PARTS.plug, qty: lit.length, note: 'one per lit stem'},
+    {part: PARTS.driver, qty: 1, note: 'controller'},
+    small ? {part: PARTS.supplySmall, qty: 1, note: `${amps.toFixed(1)} A at full white`} : {part: PARTS.supplyBig, qty: Math.ceil(amps / 8.25), note: `${amps.toFixed(1)} A at full white`},
+  ];
+  return {rows, lights, amps, total: rows.reduce((t, r) => t + r.qty * r.part.each, 0)};
+}
+
+// --- Printable pieces (millimetres) ----------------------------------------
+// Thicken an open indexed surface into a closed shell.
+export function solidify(src, mm) {
+  const g = src.index ? src : mergeVerticesSimple(src);
+  const p = g.attributes.position, n = (g.attributes.normal ?? (g.computeVertexNormals(), g.attributes.normal)), idx = g.index.array, N = p.count, h = mm / 2;
+  const pos = new Float32Array(N * 6);
+  for (let k = 0; k < N; k++) for (let s = 0; s < 2; s++) { const d = s ? -h : h; for (let c = 0; c < 3; c++) pos[(k + s * N) * 3 + c] = p.array[k * 3 + c] + n.array[k * 3 + c] * d; }
+  const out = [], edges = new Map();
+  for (let t = 0; t < idx.length; t += 3) {
+    const [a, b, c] = [idx[t], idx[t + 1], idx[t + 2]];
+    out.push(a, b, c, c + N, b + N, a + N);
+    for (const [x, y] of [[a, b], [b, c], [c, a]]) { const k = x < y ? `${x},${y}` : `${y},${x}`; edges.set(k, edges.has(k) ? null : [x, y]); }
+  }
+  for (const e of edges.values()) if (e) { const [x, y] = e; out.push(y, x, x + N, y, x + N, y + N); }
+  const r = new T.BufferGeometry(); r.setAttribute('position', new T.BufferAttribute(pos, 3)); r.setIndex(out); r.computeVertexNormals();
+  return r;
+}
+function mergeVerticesSimple(g) {
+  const p = g.attributes.position, map = new Map(), verts = [], idx = [];
+  for (let k = 0; k < p.count; k++) {
+    const key = `${p.getX(k).toFixed(5)},${p.getY(k).toFixed(5)},${p.getZ(k).toFixed(5)}`;
+    if (!map.has(key)) { map.set(key, verts.length / 3); verts.push(p.getX(k), p.getY(k), p.getZ(k)); }
+    idx.push(map.get(key));
+  }
+  const r = new T.BufferGeometry(); r.setAttribute('position', new T.Float32BufferAttribute(verts, 3)); r.setIndex(idx); r.computeVertexNormals();
+  return r;
+}
+// Hollow swept tube piece (closed solid): outer radius ro, bore ri, along curve from u0..u1.
+export function tubePiece(curve, u0, u1, ro, ri, seg = 16, rad = 16) {
+  const F = curve.computeFrenetFrames(64, false), pos = [], idx = [], ring = rad;
+  const frameAt = u => { const k = Math.min(63, Math.round(u * 63)); return [F.normals[k], F.binormals[k]]; };
+  for (let s = 0; s <= seg; s++) {
+    const u = lerp(u0, u1, s / seg), c = curve.getPointAt(u), [Nn, B] = frameAt(u);
+    for (const r of [ro, ri]) for (let j = 0; j < ring; j++) { const a = j / ring * Math.PI * 2, d = Nn.clone().multiplyScalar(Math.cos(a)).add(B.clone().multiplyScalar(Math.sin(a))); pos.push(c.x + d.x * r, c.y + d.y * r, c.z + d.z * r); }
+  }
+  const at = (s, w, j) => s * ring * 2 + w * ring + (j % ring);
+  for (let s = 0; s < seg; s++) for (let j = 0; j < ring; j++) {
+    idx.push(at(s, 0, j), at(s + 1, 0, j), at(s + 1, 0, j + 1), at(s, 0, j), at(s + 1, 0, j + 1), at(s, 0, j + 1));
+    idx.push(at(s, 1, j), at(s + 1, 1, j + 1), at(s + 1, 1, j), at(s, 1, j), at(s, 1, j + 1), at(s + 1, 1, j + 1));
+  }
+  for (const [s, f] of [[0, 1], [seg, -1]]) for (let j = 0; j < ring; j++) {
+    const a = at(s, 0, j), b = at(s, 0, j + 1), c = at(s, 1, j + 1), d = at(s, 1, j);
+    if (f > 0) idx.push(a, b, c, a, c, d); else idx.push(a, c, b, a, d, c);
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+// Annular sector shell (planter wall section / lid ring / floor wedge), closed solid. r(y) gives outer radius.
+export function annulus(rOut, wall, y0, y1, a0, a1, rows = 8, cols = 24) {
+  const pos = [], idx = [], W = cols + 1;
+  for (let k = 0; k < 2; k++) for (let i = 0; i <= rows; i++) { const y = lerp(y0, y1, i / rows), r = rOut(y) - (k ? wall : 0); for (let j = 0; j <= cols; j++) { const a = lerp(a0, a1, j / cols); pos.push(Math.cos(a) * r, y, Math.sin(a) * r); } }
+  const at = (k, i, j) => k * (rows + 1) * W + i * W + j, quad = (a, b, c, d) => idx.push(a, b, c, a, c, d);
+  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { quad(at(0, i, j), at(0, i + 1, j), at(0, i + 1, j + 1), at(0, i, j + 1)); quad(at(1, i, j), at(1, i, j + 1), at(1, i + 1, j + 1), at(1, i + 1, j)); }
+  for (let j = 0; j < cols; j++) { quad(at(0, 0, j), at(0, 0, j + 1), at(1, 0, j + 1), at(1, 0, j)); quad(at(0, rows, j), at(1, rows, j), at(1, rows, j + 1), at(0, rows, j + 1)); }
+  const full = Math.abs(a1 - a0 - Math.PI * 2) < 1e-6;
+  if (!full) for (let i = 0; i < rows; i++) { quad(at(0, i, 0), at(1, i, 0), at(1, i + 1, 0), at(0, i + 1, 0)); quad(at(0, i, cols), at(0, i + 1, cols), at(1, i + 1, cols), at(1, i, cols)); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
 }
