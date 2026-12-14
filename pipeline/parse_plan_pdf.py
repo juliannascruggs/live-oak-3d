@@ -32,6 +32,7 @@ NOTE_BAD = re.compile(r'\bTO\b|\bALL\b|\bAT\b|PROVIDE|SEE |VERIFY|NOTE|DIMENSION
 
 def classify_room(t):
     t = t.strip()
+    if re.search(r'\b(?:ENTRY|GARAGE)\s+DOOR\b', t, re.I): return None
     if len(t) > 24 or len(t) < 2 or NOTE_BAD.search(t) or re.search(r'[a-z]{4}', t) and not t.isupper(): return None
     for rx, n in ROOMS:
         if rx.search(t): return n
@@ -458,30 +459,45 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
                 if not any(x['wall'] == w['id'] and abs(x['at'] - at) < 1.0 for x in ops):
                     ops.append(dict(wall=w['id'], kind='window', at=round(at, 2), width=round((hi - lo) / ppf, 2), hinge=None, swing=None, sill=3.0, head=6.67,
                                     src=f"pdf:p{pno + 1}:glassline"))
-    # gaps between collinear walls = cased openings
-    for o in 'hv':
-        ws = sorted([w for w in walls if w[0] == o], key=lambda w: (round(w[1] / (0.2 * ppf)), w[2]))
-        for a, b in zip(ws, ws[1:]):
-            if abs(a[1] - b[1]) < 0.2 * ppf and 2.0 * ppf <= b[2] - a[3] <= 10 * ppf:
-                mid = (a[3] + b[2]) / 2
-                cx, cy = P(mid, a[1]) if o == 'h' else P(a[1], mid)
-                bw = locate(cx, cy)
-                if bw and not any(abs(x['at'] - bw[2]) < 1.5 and x['wall'] == bw[1]['id'] for x in ops):
-                    ops.append(dict(wall=bw[1]['id'], kind='opening', at=round(bw[2], 2), width=round((b[2] - a[3]) / ppf, 2), hinge=None, swing=None, sill=None, head=None,
-                                    src=f"pdf:p{pno + 1}:gap"))
+    # Bind a gap to both ends of the actual interior wall, never to the
+    # nearest segment (which can be perpendicular or end at the jamb).
+    # Require a drawn crossing jamb at each end: not every gap is a portal.
+    for axis, jambs in ((0,V),(1,H)):
+        normal = 1-axis
+        aligned = sorted((w for w in W if not w['exterior']
+                          and abs(w['a'][normal]-w['b'][normal])<.001),
+                         key=lambda w: min(w['a'][axis],w['b'][axis]))
+        for left in aligned:
+            n = left['a'][normal]
+            low = max(left['a'][axis],left['b'][axis])
+            t = left['t']
+            for right in aligned:
+                high = min(right['a'][axis],right['b'][axis])
+                width = high-low
+                if width>6: break
+                if width<2 or abs(right['a'][normal]-n)>.10 or abs(right['t']-t)>.12: continue
+                pts = [P(c,(lo+hi)/2) if axis==0 else P((lo+hi)/2,c)
+                       for c,lo,hi,ink in jambs if ink>0 and abs((hi-lo)/ppf-t)<.15]
+                if not all(any(abs(p[axis]-u)<.12 and abs(p[normal]-n)<.12 for p in pts)
+                           for u in (low,high)): continue
+                a, b = left['a'].copy(), left['a'].copy()
+                a[axis], b[axis] = low, high
+                span = LineString([a,b])
+                if not outline.contains(span): continue
+                inset = LineString([span.interpolate(.20),span.interpolate(width-.20)])
+                if any(inset.distance(LineString([w['a'],w['b']])) < w['t']/2+.03
+                       for w in W if w is not left and w is not right): continue
+                src=f'pdf:p{pno + 1}:gap+jambs'
+                carrier = dict(id=f'gap{level}_{len(ops)}',a=a,b=b,t=t,exterior=False,src=src)
+                W.append(carrier)
+                ops.append(dict(wall=carrier['id'],kind='opening',at=0,width=round(width,4),sill=0,head=None,src=src))
     for i, o in enumerate(ops): o['id'] = f"o{level}_{i}"
     # (d) rooms: polygonize wall faces; barriers = wall rects (ends squared) + door/opening spans; no blob closing
-    bars = []
-    wid = {w['id']: w for w in W}
-    for o in ops:
-        if o['kind'] == 'window': continue
-        w = wid[o['wall']]; ax, ay = w['a']; bx, by = w['b']; L = math.hypot(bx - ax, by - ay) or 1
-        ux, uy = (bx - ax) / L, (by - ay) / L
-        c0 = o['at'] if o['kind'] == 'opening' else o['at']
-        half = o['width'] / 2
-        for cc in ([c0] if o['kind'] == 'opening' else [c0, c0 - half, c0 + half]):
-            bars.append(LineString([(ax + ux * (cc - half), ay + uy * (cc - half)), (ax + ux * (cc + half), ay + uy * (cc + half))]).buffer(w['t'] / 2, cap_style=2))
-    barrier = unary_union(shp + bars).buffer(0.12)
+    # Portal carriers span exactly from jamb to jamb. For room inference the
+    # entire carrier is a separator; for rendering the opening is cut out.
+    # Do not extend inferred barriers into rooms to either side of an opening.
+    barriers = [LineString([w['a'], w['b']]).buffer(w['t'] / 2, cap_style='square') for w in W]
+    barrier = unary_union(barriers).buffer(0.12)
     faces = Polygon(main.exterior).difference(barrier)
     fl_ = list(faces.geoms) if hasattr(faces, 'geoms') else [faces]
     # (e) split polygons holding 2+ labels by Voronoi of label points, clipped to the polygon
