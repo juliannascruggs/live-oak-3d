@@ -1,0 +1,106 @@
+"""Mirror a Design Studio JSON (via the real web exporter) or Unreal ZIP to Live Oak."""
+import argparse
+import functools
+import json
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import tempfile
+import threading
+import uuid
+import zipfile
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+ROOT = Path(__file__).resolve().parents[1]
+SSH = Path.home()/'.hermes/bin/laptop-ssh'
+REMOTE = '/Users/julianna/AceUnreal/mirror'
+
+
+def ssh(command, data=None):
+    return subprocess.run([SSH, command], input=data, check=True, stdout=subprocess.PIPE, timeout=480).stdout
+
+
+def execute(command):
+    body = json.dumps({'objectPath':'/Script/PythonScriptPlugin.Default__PythonScriptLibrary',
+        'functionName':'ExecutePythonCommand','parameters':{'PythonCommand':command}}).encode()
+    resp = json.loads(ssh('curl -fsS --max-time 420 -X PUT -H "Content-Type: application/json" --data-binary @- http://127.0.0.1:30010/remote/object/call',body))
+    if resp.get('ReturnValue') is not True:
+        raise RuntimeError(f'Unreal Python returned {resp}')
+
+
+def export(design, target):
+    from playwright.sync_api import sync_playwright, expect
+    class Handler(SimpleHTTPRequestHandler):
+        def log_message(self, *_): pass
+    with ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Handler,directory=ROOT/'app')) as server, sync_playwright() as p:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            browser=p.chromium.launch(executable_path=os.getenv('QA_CHROMIUM'),args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+            page=browser.new_page(accept_downloads=True)
+            three=Path(os.getenv('QA_THREE',ROOT/'build/node_modules/three'))
+            if three.is_dir():
+                page.route('https://cdn.jsdelivr.net/npm/three@0.169.0/**', lambda r:r.fulfill(path=three/r.request.url.split('@0.169.0/',1)[1],content_type='text/javascript'))
+            page.goto(f'http://127.0.0.1:{server.server_port}/?qa=1')
+            page.locator('[data-ready=true]').wait_for(timeout=45000)
+            page.locator('[data-tab=files]').click()
+            page.locator('#json-file').set_input_files(design)
+            expect(page.locator('#status')).to_contain_text('Design loaded.',timeout=30000)
+            if 'unavailable' in page.locator('#status').inner_text():
+                raise RuntimeError('A referenced product image could not be loaded; refusing finish fallback')
+            with page.expect_download(timeout=60000) as dl: page.locator('#unreal').click()
+            dl.value.save_as(target)
+        finally: server.shutdown()
+
+
+def sync(package):
+    folder = f'{REMOTE}/{uuid.uuid4().hex}'
+    ssh(f'umask 077; mkdir -p {folder}')
+    with zipfile.ZipFile(package) as z:
+        for name, limit in [('design.json',1_000_000),('design.glb',128_000_000)]:
+            if z.getinfo(name).file_size > limit: raise ValueError(f'{name} exceeds mirror limit')
+            ssh(f'umask 077; cat > {folder}/{name}', z.read(name))
+    script = ROOT/'unreal/sync/ue_apply.py'
+    ssh(f'umask 077; cat > {folder}/ue_apply.py',script.read_bytes())
+    execute(f"d={{}}; exec(open({folder+'/ue_apply.py'!r}).read(),d); d['run']({folder!r})")
+    result=json.loads(ssh(f'cat {folder}/result.json'))
+    if not result['ok']: raise RuntimeError(result['error'])
+    return result
+
+
+def capture(target, eye=None, look_at=None):
+    remote = f'{REMOTE}/capture-{uuid.uuid4().hex}.png'
+    if eye is None:
+        camera = (ROOT/'unreal/remote/frame_house.py').read_text()
+    else:
+        if look_at is None:
+            raise ValueError('A camera target is required')
+        e, t = [(x*30.48,z*30.48,y*30.48) for x,y,z in (eye,look_at)]
+        camera = (f'import unreal; e=unreal.Vector(*{e!r}); t=unreal.Vector(*{t!r}); '
+                  'unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).set_level_viewport_camera_info(e,unreal.MathLibrary.find_look_at_rotation(e,t))')
+    execute(camera + f'\nunreal.AutomationLibrary.take_high_res_screenshot(1600,1000,{remote!r},delay=2)')
+    raw = ssh(f'for attempt in {{1..45}}; do if [[ -s {remote} ]]; then cat {remote}; exit; fi; sleep 1; done; exit 1')
+    if not raw.startswith(b'\x89PNG\r\n\x1a\n') or not raw.endswith(b'IEND\xaeB`\x82'):
+        raise RuntimeError('Unreal screenshot is missing or incomplete')
+    target.parent.mkdir(parents=True,exist_ok=True)
+    target.write_bytes(raw)
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('design', type=Path)
+    p.add_argument('--screenshot', type=Path, help='Unreal viewport PNG')
+    p.add_argument('--eye', nargs=3, type=float, metavar=('X','Y','Z'))
+    p.add_argument('--look-at', nargs=3, type=float, metavar=('X','Y','Z'))
+    a=p.parse_args()
+    if bool(a.eye) != bool(a.look_at): p.error('--eye and --look-at must be used together')
+    with tempfile.TemporaryDirectory() as temp:
+        package=a.design
+        if a.design.suffix.lower()=='.json':
+            package=Path(temp)/'snapshot.zip'; export(a.design,package)
+        print(json.dumps(sync(package)), flush=True)
+        if a.screenshot:
+            capture(a.screenshot, a.eye, a.look_at)
+
+
+if __name__=='__main__': main()
