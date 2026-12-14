@@ -1,4 +1,20 @@
-# Live Oak exterior camera evidence
+# Live Oak camera evidence
+
+## Line-first listing comparison
+
+Run from the repo root with a fresh output directory:
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 uv run --with scipy --with opencv-python --with pillow --with playwright \
+  python3 app/qa/listing_bake_audit.py build/baked/photo-vs-model/kitchen-r2/baked.glb \
+  build/listing-line-audit --cameras pipeline/cameras/liveoak.json --approved-exteriors
+```
+
+Set `QA_CHROMIUM` to an installed Chromium executable or install Playwright Chromium first. `liveoak-lines.json` stores manually identified axis/feature seeds tied to native photo hashes, not camera settings. LSD measures real line support and junctions. The solver fits a centered, square-pixel camera to three orthogonal line families, uses two physical junctions to place it, and rejects any fit with a withheld junction over 5 native pixels. The rendered model must separately pass the existing <2%-of-width edge gate. The manifest records measured segments, anchors, holdouts and reasons. Unknown views fail closed rather than falling back to a room seed. `--approved-exteriors` additionally renders the four approved reference compositions in `reference-only/`; their overlay results are not independent camera solves.
+
+Pilot result: P26 kitchen and P12 exterior both fit their two anchors within 1 px, but missed independent junctions by up to 361 px and 30 px respectively. No geometry was changed to force a match. Four approved exterior references passed the global overlay check (P12 1.43%, P16 1.90%, P11 1.39%, P42 1.51%). Those are useful side-by-sides but do not overturn the independent landmark failures.
+
+## Original exterior registration audit
 
 Run `QA_CHROMIUM='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' uv run --script app/qa/projection_check.py` from the repository root. It opens the actual default editor and writes `build/proj/report.json` plus photo overlays. Cyan is measured-plan projection, gold is the installed glazing projection, and white crosses are candidate photographed jambs. Exit 1 means evidence is incomplete or fails. Offsets are along the wall, not pixel distances.
 

@@ -37,6 +37,20 @@ class ListingBakeAudit(unittest.TestCase):
         self.assertGreaterEqual(edge_distance(model, np.roll(model, 4, axis=1)), .02)
         self.assertEqual(edge_distance(model, np.zeros_like(model)), float('inf'))
 
+    def test_real_line_evidence_does_not_promote_precise_anchor_fits(self):
+        import json
+        from listing_bake_audit import listing_inventory, matched_camera, ROOT
+        from listing_line_cameras import solve_listing
+        photos = listing_inventory()
+        recipes = json.loads((ROOT/'pipeline/cameras/liveoak-lines.json').read_text())
+        rows = solve_listing(ROOT, photos, recipes)
+        self.assertEqual(set(rows), {'P12', 'P26'})
+        for id, row in rows.items():
+            photo = next(p for p in photos if p['id'] == id)
+            self.assertLess(row['fit_max_px'], 1)
+            self.assertGreater(max(c['error_px'] for c in row['controls']), 5)
+            self.assertIsNone(matched_camera(photo, row, (1000, 667)))
+
     def test_unvalidated_solve_is_not_reported_as_same_camera(self):
         from listing_bake_audit import camera_status
         self.assertEqual(camera_status({'validated': False}), 'Estimated angle')

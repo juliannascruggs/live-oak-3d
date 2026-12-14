@@ -172,5 +172,8 @@ Capture the walkable GLB itself at native photo aspect, with all roof and ceilin
 ## R74 — Separate parcel registration from imagery acceptance
 Register the GIS boundary to the permit site frame with a rigid fit and a held-out landmark. A good parcel fit does not verify an imagery date or the current building: do not import driveway or canopy traces until the aerial independently agrees with current architecture. Use corroborated photo appearances as provisional finishes, not as instructions to change openings or roof geometry. Time the applied-evidence stage as well as intake and confirm that sourced material and site meshes actually reach the exported scene.
 
+## R76 — Keep camera fit, independent landmarks and rendered alignment separate
+Use three orthogonal families of detected photo lines for rotation and focal length, then two spread-out plan/model junctions for translation. Withhold other named 3D junctions, reject ambiguous or unsupported fits, and require the actual render's edge check as a separate gate. A low global edge median can match to unrelated nearby edges; a low anchor error also proves nothing away from the anchors. Keep approximate reference angles outside the verified set.
+
 ## R72 (Dec 14 2026) — "Same room" is not "lines up"
 Sent a kitchen photo-vs-model pair after a vision check said "same room, roughly same viewpoint"; owner: "doesn't line up... absolutely terrible." Rule: owner-facing pairs require the solved-camera render plus a passing edge-overlay check (median model-edge to photo-edge distance < 2% of image width), checked by the parent before sending. Check: pair export refuses any photo without a verified camera record.

@@ -101,28 +101,35 @@ def render(args):
     from design_tool_outdoor import serve, editor
     from photo_views import capture, capture_calibrated
 
-    photos = listing_inventory()
+    inventory = listing_inventory()
+    unknown = set(args.only or ()) - {p['id'] for p in inventory}
+    if unknown:
+        raise ValueError(f'Unknown listing IDs in --only: {sorted(unknown)}')
+    photos = [p for p in inventory if not args.only or p['id'] in args.only]
     solves = json.loads(args.cameras.read_text()) if args.cameras else {}
     if args.line_controls:
         from listing_line_cameras import solve_listing
-        solves.update(solve_listing(ROOT, photos, json.loads(args.line_controls.read_text())))
+        solves.update(solve_listing(ROOT, inventory,
+                                    json.loads(args.line_controls.read_text()), only=args.only))
     args.out.mkdir(parents=True, exist_ok=True)
-    if any(args.out.glob('[0-9][0-9]-P*.jpg')):
+    if any(args.out.iterdir()):
         raise ValueError('Use a fresh output directory so stale pairs cannot be mistaken for verified output')
     manifest = {'model': args.glb.name, 'model_sha256': digest(args.glb), 'photos': [], 'unmatched': [], 'edge_checks': {}}
     manifest['camera_checks'] = {}
+    manifest['unmatched_reasons'] = {}
     references = approved_exteriors() if args.approved_exteriors else {}
+    manifest['reference_pairs'] = []
     pending = []
     for p in photos:
-        if args.only and p['id'] not in args.only:
-            continue
         row = solves.get(p['id'], {'status': 'UNVERIFIED', 'reason': 'No registered photo line/feature evidence'})
         manifest['camera_checks'][p['id']] = row
         with Image.open(ROOT/p['file']) as raw:
             calibration = matched_camera(p, row, raw.size)
         if calibration:
             pending.append((p, calibration, None))
-        elif p['id'] in references:
+            continue
+        manifest['unmatched_reasons'][p['id']] = row.get('reason', 'Camera evidence did not pass export checks')
+        if p['id'] in references:
             pending.append((p, None, references[p['id']]))
         else:
             manifest['unmatched'].append(p['id'])
@@ -162,6 +169,8 @@ def render(args):
                 manifest['edge_checks'][p['id']] = {'median_width_fraction': distance if math.isfinite(distance) else None,
                     'passed': distance < .02, 'overlay': str(overlay_path.relative_to(args.out))}
                 if not distance < .02:
+                    if calibration:
+                        manifest['unmatched_reasons'][p['id']] = 'Rendered edge distance did not pass the 2% width limit'
                     manifest['unmatched'].append(p['id'])
                     continue
                 quality = 'Verified angle' if calibration else 'Reference angle · edge check passed'
@@ -174,19 +183,27 @@ def render(args):
                 draw.text((w+20,37),'Our model',font=font,fill='white')
                 pair.paste(source,(0,66))
                 pair.paste(model,(w+8,66))
-                path = args.out/f'{num:02d}-{p["id"]}.jpg'
+                destination = args.out if calibration else args.out/'reference-only'
+                destination.mkdir(exist_ok=True)
+                path = destination/f'{num:02d}-{p["id"]}.jpg'
                 pair.save(path,quality=91)
-                manifest['photos'].append(dict(id=p['id'], listing_number=num, view=p['view'], source_sha256=p['sha256'],
-                    filename=path.name, camera_status=quality, pose=calibration,
-                    calibration=solves.get(p['id'], {}).get('status','not solved')))
+                item = dict(id=p['id'], listing_number=num, view=p['view'], source_sha256=p['sha256'],
+                            filename=str(path.relative_to(args.out)), camera_status=quality, pose=calibration or reference,
+                            calibration=solves.get(p['id'], {}).get('status','not solved'))
+                if calibration:
+                    manifest['photos'].append(item)
+                else:
+                    manifest['reference_pairs'].append(item)
+                    manifest['unmatched'].append(p['id'])
                 print(path,flush=True)
         browser.close()
-    expected = {p['id'] for p in photos if not args.only or p['id'] in args.only}
+    expected = {p['id'] for p in photos}
     if ({p['id'] for p in manifest['photos']} | set(manifest['unmatched'])) != expected or len(manifest['photos']) + len(manifest['unmatched']) != len(expected):
         raise RuntimeError('Incomplete comparison run')
     (args.out/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
-    if manifest['unmatched']:
-        print(f"Verified comparisons: {len(manifest['photos'])}/{len(expected)}")
+    print(f"Independently verified cameras: {len(manifest['photos'])}/{len(expected)}")
+    if references:
+        print(f"Approved reference angles passing rendered-edge check: {len(manifest['reference_pairs'])}/{len(references.keys() & expected)}")
 
 
 if __name__ == '__main__':
@@ -197,4 +214,5 @@ if __name__ == '__main__':
     parser.add_argument('--height',type=int,default=560)
     parser.add_argument('--cameras',type=Path,help='Optional legacy camera report (not used for line-controlled photos)')
     parser.add_argument('--line-controls',type=Path,default=ROOT/'pipeline/cameras/liveoak-lines.json')
+    parser.add_argument('--approved-exteriors',action='store_true',help='Render reference poses for internal comparison; never count them as solved')
     render(parser.parse_args())
