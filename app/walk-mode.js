@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {polygonContains} from './design-surfaces.js';
+import {polygonContains} from './fixture-placement.js';
 
 export const eyeHeight=5.5;
 const radius=.24, stepUp=.8, stepDown=.9;
@@ -30,11 +30,18 @@ export function navigation({supports,solids,rooms,entries,datum}){
  const blocks=(x,z,y)=>solids.filter(b=>b.low<y+4.9&&b.high>y+.18&&margin(b,x,z)<radius);
  function spawn(){
   const good=(x,z)=>Math.abs((support(x,z,datum)??Infinity)-datum)<.02&&!blocks(x,z,datum).length;
-  const circulation=rooms.filter(r=>!/bed|bath|closet|laundry|stair|powder|garage|utility/i.test(r.name));
+  const circulation=rooms.filter(r=>!/bed|bath|closet|laundry|stair|powder|garage|carport|utility/i.test(`${r.name} ${r.labels??''}`));
+  let fallback=null;
   for(const {x,z,nx,nz} of entries){
-   for(const d of [4,3,5,2,6,1,8]){
+   for(const d of [3,4,2,5,1,6,8]){
     const a=x+nx*d,b=z+nz*d;
-    if(good(a,b)&&(!rooms.length||circulation.some(r=>polygonContains(r.poly,a,b))))return [a,datum,b,Math.atan2(-nx,-nz)];
+    if(!good(a,b)||rooms.length&&!circulation.some(r=>polygonContains(r.poly,a,b)))continue;
+    const heading=Math.atan2(-nx,-nz);
+    // A valid foothold alone doesn't make a useful entry. Check the
+    // inward half-plane first so we don't start looking out the door.
+    const pose=openHeading([a,datum,b,heading],true);
+    if(pose[4]>=3.25)return pose;
+    if(!fallback||pose[4]>fallback[4])fallback=pose;
    }
   }
   const box=poly=>[Math.min(...poly.map(p=>p[0])),Math.min(...poly.map(p=>p[1])),Math.max(...poly.map(p=>p[0])),Math.max(...poly.map(p=>p[1]))];
@@ -42,18 +49,33 @@ export function navigation({supports,solids,rooms,entries,datum}){
   const ordered=[...circulation].sort((a,b)=>area(b.poly)-area(a.poly));
   for(const {poly} of ordered){
    const [a,b,c,d]=box(poly),mx=(a+c)/2,mz=(b+d)/2;
-   if(good(mx,mz)&&polygonContains(poly,mx,mz))return [mx,datum,mz,0];
-   for(let r=.5;r<Math.max(c-a,d-b);r+=.5)for(let x=Math.max(a,mx-r);x<=Math.min(c,mx+r);x+=.5)for(const z of [mz-r,mz+r]){
-    if(polygonContains(poly,x,z)&&good(x,z))return [x,datum,z,0];
+   function at(x,z){
+    if(!polygonContains(poly,x,z)||!good(x,z))return null;
+    const pose=openHeading([x,datum,z,0]);
+    if(!fallback||pose[4]>fallback[4])fallback=pose;
+    return pose[4]>=3.25?pose:null;
+   }
+   const middle=at(mx,mz);if(middle)return middle;
+   for(let r=.5;r<=Math.max(c-a,d-b);r+=.5)for(let t=-r;t<=r;t+=.5)for(const [x,z] of [[mx+t,mz-r],[mx+t,mz+r],[mx-r,mz+t],[mx+r,mz+t]]){
+    if(x<a||x>c||z<b||z>d)continue;
+    const pose=at(x,z);if(pose)return pose;
    }
   }
-  return null;
+  return fallback;
  }
- // Face the most open direction from a start point (prefer the entry heading on ties)
- // so the first W press walks into the house instead of into a wall.
- function clear(x,z,y,a){let d=0;for(;d<30;d+=.25){const X=x-Math.sin(a)*d,Z=z-Math.cos(a)*d;if(support(X,Z,y)===undefined||blocks(X,Z,y).length)break;}return d;}
- function openHeading(s){if(!s)return s;const [x,y,z,a0]=s;let best=a0,bd=clear(x,z,y,a0);
-  for(let i=0;i<24;i++){const a=a0+i*Math.PI/12,d=clear(x,z,y,a);if(d>bd+1.5){bd=d;best=a;}}
+ // Use the same swept movement as the controller: isolated support samples
+ // can miss a thin blocker, a doorway seam, or a change in tread height.
+ function clear(x,z,y,a){
+  const dx=-Math.sin(a),dz=-Math.cos(a),p=new T.Vector3(x,y,z);
+  let d=0;
+  for(;d<30;d+=.25){
+   advance(p,dx*.25,dz*.25);
+   if(Math.hypot(p.x-x-dx*(d+.25),p.z-z-dz*(d+.25))>.05)break;
+  }
+  return d;
+ }
+ function openHeading(s,inward=false){const [x,y,z,a0]=s;let best=a0,bd=clear(x,z,y,a0);
+  for(let i=inward?-5:1;i<=(inward?5:23);i++){if(!i)continue;const a=a0+i*Math.PI/12,d=clear(x,z,y,a);if(d>bd+.25){bd=d;best=a;}}
   return [x,y,z,best,bd];}
  function advance(p,dx,dz){
   function move(x,z){
@@ -78,5 +100,5 @@ export function navigation({supports,solids,rooms,entries,datum}){
    move(p.x+dx,p.z);move(p.x,p.z+dz);
   }
  }
- return {spawn:()=>openHeading(spawn()),advance,clear};
+ return {spawn,advance,clear};
 }

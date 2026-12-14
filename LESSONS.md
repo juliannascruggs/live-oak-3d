@@ -162,3 +162,6 @@ Sent a 33-crop false-color surface-normal sheet as progress; owner: "WTF is this
 
 ## R72 — Check lightmap chart coverage independently of brightness
 Generated floor groups start at `floor0`; classify source story groups before merging, rather than treating the first floor as PBR site. At the actual atlas resolution, check for covered texel centers after packing. Retry only a collapsed atlas, with smaller padding, and report residual uncovered faces. This measures chart placement, not Cycles emission coverage, final irradiance, or visual fidelity. A previous scoped join/door trial increased unexplained dark tracks and is not a production default.
+
+## R73 — Separate walk-input timing from plan connectivity
+Integrate held input across slow render frames in bounded collision steps and settle the last interval before key or stick release. Validate the entry heading by actual movement, not isolated clearance samples. Generated room polygons can leave the doorway without a floor; provide physical threshold support only inside documented apertures. Load the bake, press W, and explore from one spawn through the same collision solver to every plan space; list unreachable IDs. A passing first step does not certify stairs or room connectivity. Fix missing or misregistered plan geometry rather than bypassing a blocker or increasing the allowed rise.

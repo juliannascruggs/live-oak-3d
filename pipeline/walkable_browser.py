@@ -9,7 +9,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'app/qa'))
 from playwright.sync_api import sync_playwright
 from design_tool_outdoor import serve
-from room_artifacts import NORMALS, grab, probe_bands, ROOMS
 
 
 def run(args, browser, url):
@@ -56,14 +55,38 @@ def run(args, browser, url):
         page.locator('#baked-view[aria-pressed=true]').wait_for(timeout=30000)
         page.locator('#walk').click()
         walk = page.locator('#walk').get_attribute('aria-pressed')=='true'
-        moved = 0
+        moved, clearance, start = 0.0, 0.0, None
         if walk:
             start = page.evaluate('qaWalk()')
+            clearance = page.evaluate("qaClear('w')")
             page.keyboard.down('w')
-            page.wait_for_timeout(1850)
+            page.wait_for_timeout(1500)
             page.keyboard.up('w')
             moved = dist(start,page.evaluate('qaWalk()'))
             canvas.screenshot(path=args.out/'walk.png')
+        if args.mode == 'walk':
+            assert walk, page.locator('#status').text_content()
+            page.locator('#walk').click()
+            plan = None if args.owner else json.loads((args.out/'house.json').read_text())
+            report = page.evaluate('''async plan=>{
+                const {walkRoute}=await import('./qa/walk_route.js');
+                const floors=plan?.floors??(await import('./legacy-rooms.js')).default.floors;
+                const {FF2}=await import('./model.js');
+                const rooms=floors.flatMap((f,level)=>f.rooms.map(r=>({...r,level,
+                    y:plan?f.z:level?FF2:0,
+                    yMin:plan?floors[Math.max(0,level-1)].z:0,
+                    yMax:plan?floors[Math.min(floors.length-1,level+1)].z:FF2,
+                    poly:plan?r.poly.map(([x,y])=>[x,-y]):r.poly})));
+                return walkRoute(qaWalk,rooms);
+            }''',plan)
+            report.update(first_w_ft=round(moved,2), clearance_ft=clearance, spawn=start)
+            print(json.dumps(report),flush=True)
+            (args.out/'walk_route.json').write_text(json.dumps(report,indent=2))
+            assert not errors, errors
+            assert moved>=3 and report['total'] and report['reached']==report['total'], 'Walk from spawn failed; see walk_route.json'
+            ctx.close()
+            return
+        from room_artifacts import NORMALS, grab, probe_bands, ROOMS
         page.locator('#orbit').click()
         page.locator('#both').click()
         page.locator('#reset').click()
@@ -132,7 +155,7 @@ def run(args, browser, url):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('mode',choices=('export','inspect','quick','views'))
+    p.add_argument('mode',choices=('export','inspect','quick','views','walk'))
     p.add_argument('out',type=Path)
     p.add_argument('--app',type=Path,default=ROOT/'app')
     p.add_argument('--owner',action='store_true')

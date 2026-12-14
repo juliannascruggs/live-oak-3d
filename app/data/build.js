@@ -99,6 +99,12 @@ export function buildHouse(THREE, data, opts = {}) {
         if (sill > 0) piece(o.at, o.at + o.width, fl.z, fl.z + sill, 'sill');
         piece(o.at, o.at + o.width, fl.z + head, zTop, 'lintel', [o.at,o.at+o.width,sill,head,o.kind]);
         const cx = w.a[0] + ux * (o.at + o.width / 2), cy = w.a[1] + uy * (o.at + o.width / 2);
+        // Bridge the room-face floor seam only through documented interior portals.
+        const lo=Math.max(0,o.at),hi=Math.min(L,o.at+o.width);
+        if(!w.exterior && !sill && hi>lo && ['door','opening'].includes(o.kind)){
+          const mid=(hi+lo)/2;
+          add(g,box(w.a[0]+ux*mid,w.a[1]+uy*mid,fl.z-.2,hi-lo,w.t+.6,.4,ang,mat(PALETTE.floor)),o.src,'threshold');
+        }
         if (o.kind === 'window' || o.kind === 'slider') {
           const sash=add(g, box(cx, cy, fl.z + (sill + head) / 2, o.width, 0.08, head - sill, ang, mat(PALETTE.glass, { transparent: true, opacity: .35, roughness: .1 })), o.src, 'glass');
           if(sash)sash.userData.compassSide=compassSide;
