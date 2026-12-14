@@ -9,6 +9,7 @@ def render(filename, eye, target, horizontal_fov, width, height):
     if world.get_path_name() != '/Game/DesignStudio/House.House' or editor.get_game_world():
         raise RuntimeError('Open DesignStudio/House and stop Play before rendering')
     actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    map_clean = not unreal.EditorLoadingAndSavingUtils.get_dirty_map_packages()
     eye, target = unreal.Vector(*eye), unreal.Vector(*target)
     actor = actors.spawn_actor_from_class(unreal.SceneCapture2D, eye, unreal.MathLibrary.find_look_at_rotation(eye, target), transient=True)
     callback = None
@@ -90,6 +91,10 @@ def render(filename, eye, target, horizontal_fov, width, height):
                 restore_lights()
             finally:
                 actors.destroy_actor(actor)
+                # Capture and restoring light settings mark the map dirty even
+                # though the final state is unchanged. Never save preexisting edits.
+                if map_clean:
+                    unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, False)
 
         callback = unreal.register_slate_post_tick_callback(finish)
     except Exception:

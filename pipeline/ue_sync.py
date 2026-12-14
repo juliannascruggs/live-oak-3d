@@ -1,5 +1,7 @@
 """Mirror a Design Studio JSON (via the real web exporter) or Unreal ZIP to Live Oak."""
 import argparse
+from contextlib import contextmanager
+import fcntl
 import functools
 import json
 import math
@@ -16,6 +18,15 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 ROOT = Path(__file__).resolve().parents[1]
 SSH = Path.home()/'.hermes/bin/laptop-ssh'
 REMOTE = '/Users/julianna/AceUnreal/mirror'
+
+
+@contextmanager
+def editor_lock(*, blocking=True):
+    """Serialize sync, capture and maintenance across local bridge processes."""
+    path = Path.home()/'.hermes/liveoak-unreal.lock'
+    with os.fdopen(os.open(path, os.O_CREAT | os.O_RDWR, 0o600), 'r+') as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+        yield
 
 
 def ssh(command, data=None):
@@ -132,7 +143,8 @@ def _sync(package, folder, render):
             ssh(f'umask 077; cat > {folder}/{name}', z.read(name))
     script = ROOT/'unreal/sync/ue_apply.py'
     ssh(f'umask 077; cat > {folder}/ue_apply.py',script.read_bytes())
-    execute(f"d={{}}; exec(open({folder+'/ue_apply.py'!r}).read(),d); d['run']({folder!r}, {render!r})")
+    delta = (script.parent/'glb_delta.py').read_text()
+    execute(f"d={{}}; exec({delta!r},d); exec(open({folder+'/ue_apply.py'!r}).read(),d); d['run']({folder!r}, {render!r})")
     result=json.loads(ssh(f'cat {folder}/result.json'))
     if not result['ok']: raise RuntimeError(result['error'])
     return result
@@ -186,9 +198,10 @@ def main():
         package=a.design
         if a.design.suffix.lower()=='.json':
             package=Path(temp)/'snapshot.zip'; export(a.design,package)
-        print(json.dumps(sync(package)), flush=True)
-        if a.screenshot:
-            capture(a.screenshot, a.eye, a.look_at)
+        with editor_lock():
+            print(json.dumps(sync(package)), flush=True)
+            if a.screenshot:
+                capture(a.screenshot, a.eye, a.look_at)
 
 
 if __name__=='__main__': main()

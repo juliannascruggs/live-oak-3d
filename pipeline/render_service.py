@@ -21,7 +21,7 @@ import uuid
 import zipfile
 
 from PIL import Image
-from ue_sync import ROOT, sync, capture, with_editor_recovery
+from ue_sync import ROOT, sync, capture, with_editor_recovery, editor_lock
 from bake_bridge import bake
 
 PREFIX = '/house3d-api'
@@ -95,7 +95,8 @@ class RenderJob:
                     report = sync(package, render=True)
                     capture(png, camera['eye'], camera['target'], fov=camera['fov'], aspect=camera['aspect'])
                     return report
-                report = with_editor_recovery(render_once)
+                with editor_lock():
+                    report = with_editor_recovery(render_once)
                 with Image.open(png) as image:
                     out = BytesIO(); image.convert('RGB').save(out,'JPEG',quality=94,subsampling=0)
                     self.result = out.getvalue()
@@ -219,12 +220,46 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(404); self.end_headers()
 
 
-def make_server(port, digest, *, origins=(), serve_editor=False):
-    server = ThreadingHTTPServer(('127.0.0.1',port),functools.partial(Handler,directory=ROOT/'app'))
+def maintain_idle(server):
+    """Run the queued cleanup only once the bridge has been idle for a minute."""
+    import runpy
+    last_job = None
+    while not server.maintenance_stop.wait(15):
+        try:
+            with editor_lock(blocking=False):
+                with server.lock:
+                    job = server.job
+                    if not job or job is last_job or not job.finished or time.monotonic()-job.finished < 60:
+                        continue
+                    if not job.report.get('revision'):
+                        continue
+                path = ROOT/'unreal/remote/run_stability_maintenance.py'
+                report = runpy.run_path(str(path))['maintain']()
+                if not report.get('deferred'):
+                    last_job = job
+                if report.get('archived') or report.get('expired'):
+                    logging.info('Unreal mirror maintenance: %s', report)
+        except BlockingIOError:
+            continue
+        except Exception:
+            logging.exception('Unreal mirror maintenance deferred')
+
+
+class RenderServer(ThreadingHTTPServer):
+    def server_close(self):
+        self.maintenance_stop.set()
+        super().server_close()
+
+
+def make_server(port, digest, *, origins=(), serve_editor=False, maintenance=False):
+    server = RenderServer(('127.0.0.1',port),functools.partial(Handler,directory=ROOT/'app'))
+    server.maintenance_stop = threading.Event()
     server.digest = digest; server.serve_editor = serve_editor
     server.allowed_origins = set(origins) | {f'http://127.0.0.1:{server.server_port}'}
     server.lock = threading.Lock(); server.job = None
     server.last_start = float('-inf'); server.unauthorized = deque()
+    if maintenance:
+        threading.Thread(target=maintain_idle, args=(server,), daemon=True).start()
     return server
 
 
@@ -234,7 +269,8 @@ def main():
     parser.add_argument('--origin',action='append',default=[])
     parser.add_argument('--serve-editor',action='store_true',help='Serve development editor on loopback only')
     args = parser.parse_args()
-    with make_server(args.port,password_digest(),origins=args.origin,serve_editor=args.serve_editor) as server:
+    logging.basicConfig(level=logging.INFO)
+    with make_server(args.port,password_digest(),origins=args.origin,serve_editor=args.serve_editor,maintenance=True) as server:
         print(f'Render bridge listening at http://127.0.0.1:{server.server_port}',flush=True)
         server.serve_forever()
 
