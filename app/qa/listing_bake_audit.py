@@ -88,26 +88,42 @@ def photo_floor(photo):
     return 'both'
 
 
+def approved_exteriors():
+    """Same captures as the owner-approved boards; these are reference poses, not solves."""
+    from photo_views import VIEWS
+    return {photo: (eye, target, fov) for photo, (_, eye, target, fov) in
+            zip(('P11', 'P42', 'P16', 'P12'), VIEWS, strict=True)}
+
+
 def render(args):
     from PIL import Image, ImageDraw, ImageFont
     from playwright.sync_api import sync_playwright
     from design_tool_outdoor import serve, editor
-    from photo_views import capture_calibrated
+    from photo_views import capture, capture_calibrated
 
     photos = listing_inventory()
-    solves = json.loads(args.cameras.read_text())
+    solves = json.loads(args.cameras.read_text()) if args.cameras else {}
+    if args.line_controls:
+        from listing_line_cameras import solve_listing
+        solves.update(solve_listing(ROOT, photos, json.loads(args.line_controls.read_text())))
     args.out.mkdir(parents=True, exist_ok=True)
     if any(args.out.glob('[0-9][0-9]-P*.jpg')):
         raise ValueError('Use a fresh output directory so stale pairs cannot be mistaken for verified output')
     manifest = {'model': args.glb.name, 'model_sha256': digest(args.glb), 'photos': [], 'unmatched': [], 'edge_checks': {}}
+    manifest['camera_checks'] = {}
+    references = approved_exteriors() if args.approved_exteriors else {}
     pending = []
     for p in photos:
         if args.only and p['id'] not in args.only:
             continue
+        row = solves.get(p['id'], {'status': 'UNVERIFIED', 'reason': 'No registered photo line/feature evidence'})
+        manifest['camera_checks'][p['id']] = row
         with Image.open(ROOT/p['file']) as raw:
-            calibration = matched_camera(p, solves.get(p['id']), raw.size)
+            calibration = matched_camera(p, row, raw.size)
         if calibration:
-            pending.append((p, calibration))
+            pending.append((p, calibration, None))
+        elif p['id'] in references:
+            pending.append((p, None, references[p['id']]))
         else:
             manifest['unmatched'].append(p['id'])
     # Even the zero-success run produces evidence without opening the browser.
@@ -127,7 +143,7 @@ def render(args):
                 raise RuntimeError(page.locator('#status').text_content()) from exc
             overlays = args.out/'internal-overlays'
             overlays.mkdir(exist_ok=True)
-            for p, calibration in pending:
+            for p, calibration, reference in pending:
                 num = listing_number(p['file'])
                 with Image.open(ROOT/p['file']) as raw:
                     h = args.height
@@ -135,7 +151,8 @@ def render(args):
                     source = raw.convert('RGB').resize((w,h), Image.Resampling.LANCZOS)
                 page.set_viewport_size({'width':w,'height':h})
                 page.evaluate('f=>qaFloor(f)', photo_floor(p))
-                model = Image.open(BytesIO(capture_calibrated(page, calibration))).convert('RGB')
+                data = capture_calibrated(page, calibration) if calibration else capture(page, *reference)
+                model = Image.open(BytesIO(data)).convert('RGB')
                 if model.size != source.size:
                     raise RuntimeError(f'{p["id"]}: expected {source.size}, got {model.size}; do not stretch a camera image')
                 page.locator('#baked-view[aria-pressed=true]').wait_for(timeout=1000)
@@ -147,7 +164,7 @@ def render(args):
                 if not distance < .02:
                     manifest['unmatched'].append(p['id'])
                     continue
-                quality = 'Verified angle'
+                quality = 'Verified angle' if calibration else 'Reference angle · edge check passed'
                 title = f'{num:02d} / {p["id"]}   {p["view"]}  ·  {quality}'
                 pair = Image.new('RGB',(2*w+8,h+66),'#202422')
                 draw = ImageDraw.Draw(pair)
@@ -178,5 +195,6 @@ if __name__ == '__main__':
     parser.add_argument('out',type=Path)
     parser.add_argument('--only',nargs='+')
     parser.add_argument('--height',type=int,default=560)
-    parser.add_argument('--cameras',type=Path,default=ROOT/'pipeline/cameras/liveoak.json')
+    parser.add_argument('--cameras',type=Path,help='Optional legacy camera report (not used for line-controlled photos)')
+    parser.add_argument('--line-controls',type=Path,default=ROOT/'pipeline/cameras/liveoak-lines.json')
     render(parser.parse_args())

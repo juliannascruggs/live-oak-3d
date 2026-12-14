@@ -30,8 +30,11 @@ ROOMS = [  # (regex, schema name)
 ROOMS = [(re.compile(a, re.I), b) for a, b in ROOMS]
 NOTE_BAD = re.compile(r'\bTO\b|\bALL\b|\bAT\b|PROVIDE|SEE |VERIFY|NOTE|DIMENSION|PLAN|ELEV|DETAIL|CLG|HT\b|\bTYP|SQ|ABOVE|BELOW|\bOF\b|\bAND\b|EQUIP|SLOPE', re.I)
 
+CEILING_SUFFIX = re.compile(r"\s+\d+['′]\s*-?\s*(?:\d+[\"″])?\s+CLG\.?$", re.I)
+
+
 def classify_room(t):
-    t = t.strip()
+    t = CEILING_SUFFIX.sub('', t.strip())
     if re.search(r'\b(?:ENTRY|GARAGE)\s+DOOR\b', t, re.I): return None
     if len(t) > 24 or len(t) < 2 or NOTE_BAD.search(t) or re.search(r'[a-z]{4}', t) and not t.isupper(): return None
     for rx, n in ROOMS:
@@ -283,16 +286,6 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
         if any(w[0]==o and abs(w[1]-c)<(w[4]+t)/2 and min(w[3],b)-max(w[2],a)>.15*ppf for w in walls):
             continue
         walls.append([o,c,a,b,t,src]); garage_heads[src]=head
-    # keep largest connected cluster (the main plan; drops details/elevations/legends)
-    polys = [wall_rect_poly(w[1:5], ppf, w[0]).buffer(1.2 * ppf) for w in walls]
-    comp = []
-    for i, p in enumerate(polys):
-        merged = [c for c in comp if c[0].intersects(p)]
-        u = unary_union([p] + [c[0] for c in merged]); idx = {i}
-        for c in merged: idx |= c[1]; comp.remove(c)
-        comp.append((u, idx))
-    best = max(comp, key=lambda c: sum(walls[i][3] - walls[i][2] for i in c[1]))
-    walls = [walls[i] for i in sorted(best[1])]
     # coordinates -> feet (y flipped). origin applied later
     def P(x, y): return (x / ppf, -y / ppf)
     W = []
@@ -312,44 +305,6 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
         return any(bx.contains(Point(w['a'])) and bx.contains(Point(w['b'])) and 0.85 * R_ <= L_ <= 1.1 * R_ and w['t'] <= 0.4
                    and min(Point(q).distance(Point(c)) for q in (w['a'], w['b']) for c in bx.envelope.exterior.coords) < 0.45 for bx, R_ in leafbox)
     W = [w for w in W if not is_leaf(w)] or W
-    shp = [LineString([w['a'], w['b']]).buffer(w['t'] / 2, cap_style=2) for w in W]
-    # extend ends by t/2 for corners
-    shp = [LineString([w['a'], w['b']]).buffer(w['t'] / 2, cap_style=3) for w in W]
-    U = unary_union(shp)
-    closed = U.buffer(1.7).buffer(-1.7)
-    # outline = outer boundary of closed union (largest piece)
-    cg = list(closed.geoms) if isinstance(closed, MultiPolygon) else [closed]
-    main = max(cg, key=lambda g: g.area)
-    outline = Polygon(main.exterior).simplify(0.05)
-    ring = outline.exterior
-    for w, s in zip(W, shp):
-        w['exterior'] = bool(LineString([w['a'], w['b']]).centroid.distance(ring) < w['t'] + 0.3)
-    # rooms: faces inside outline not covered by closed walls
-    faces = Polygon(main.exterior).difference(closed)
-    fl_ = list(faces.geoms) if hasattr(faces, 'geoms') else [faces]
-    # text
-    words = []
-    for b in page.get_text('dict')['blocks']:
-        for l in b.get('lines', []):
-            txt = ' '.join(s['text'] for s in l['spans']).strip()
-            if txt: words.append((txt, (l['bbox'][0] + l['bbox'][2]) / 2, (l['bbox'][1] + l['bbox'][3]) / 2))
-    lab = []
-    dims = []
-    for txt, x, y in words:
-        fx_, fy_ = P(x, y)
-        if not Point(fx_, fy_).buffer(3).intersects(outline): continue
-        n = classify_room(txt)
-        if n: lab.append(dict(text=txt, name=n, at=[round(fx_, 2), round(fy_, 2)], src=f"pdf:p{pno + 1}:text"))
-        m = DIM_RE.search(txt)
-        if m:
-            g = m.groups(); f1 = int(g[0]) + int(g[1] or 0) / 12 + (int(g[2]) / int(g[3]) / 12 if g[2] else 0)
-            f2 = int(g[4]) + int(g[5] or 0) / 12 + (int(g[6]) / int(g[7]) / 12 if g[6] else 0)
-            dims.append(dict(text=txt, w=round(f1, 2), d=round(f2, 2), area=round(f1 * f2, 1), at=[round(fx_, 2), round(fy_, 2)], src=f"pdf:p{pno + 1}:text"))
-    seen = set(); l2 = []
-    for l in lab:
-        k = (l['text'], round(l['at'][0]), round(l['at'][1]))
-        if k not in seen: seen.add(k); l2.append(l)
-    lab = l2
     # openings
     ops = []
     def locate(px, py):
@@ -440,6 +395,66 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
         carrier['exterior'] = True
         ops.append(dict(wall=carrier['id'],kind='garage',at=0,width=round(math.dist(carrier['a'],carrier['b']),4),
                         sill=0,head=garage_heads[w[5]],src=carrier['src']))
+    # Join recognized openings before selecting the floor shell. Otherwise
+    # the doorway that closes an exterior loop may never participate in it.
+    polys = [LineString([w['a'], w['b']]).buffer(w['t']/2, cap_style='square') for w in W]
+    clusters = unary_union([p.buffer(1.2) for p in polys])
+    best = max(getattr(clusters, 'geoms', [clusters]), key=lambda c: sum(
+        math.dist(*[w[k] for k in ('a','b')]) for w, p in zip(W, polys) if c.covers(p.centroid)))
+    W = [w for w, p in zip(W, polys) if best.covers(p.centroid)]
+    kept = {w['id'] for w in W}
+    ops = [o for o in ops if o['wall'] in kept]
+    solids = unary_union([p for p in polys if best.covers(p.centroid)])
+    def shell(radius):
+        closed = solids.buffer(radius).buffer(-radius)
+        return Polygon(max(getattr(closed, 'geoms', [closed]), key=lambda g: g.area).exterior)
+    outline = shell(1.7)
+    # A recognized bay on the dominant component is strong evidence that the
+    # shell has leaked if the inside at the bay is missing. Retry only the
+    # envelope mask (not wall solids or door cuts), with a bounded tolerance.
+    garage_walls = [w for w in W if w['exterior']]
+    if garage_walls:
+        candidate = shell(2.4)
+        garage_points = [Point(P((x0+x1)/2, (y0+y1)/2)) for x0,y0,x1,y1,text,*_ in page.get_text('words')
+                         if text.upper() == 'GARAGE']
+        if (len(garage_points) == 1 and not outline.covers(garage_points[0])
+                and candidate.covers(garage_points[0]) and candidate.intersection(outline).area >= .95*outline.area
+                and any(candidate.exterior.distance(LineString([w['a'], w['b']]).centroid) < w['t']+.3
+                        for w in garage_walls)):
+            outline = candidate
+    outline = outline.simplify(0.05)
+    for w in W:
+        line = LineString([w['a'], w['b']])
+        w['exterior'] |= line.centroid.distance(outline.exterior) < w['t']+.3
+    # text
+    words = []
+    for b in page.get_text('dict')['blocks']:
+        for l in b.get('lines', []):
+            txt = ' '.join(s['text'] for s in l['spans']).strip()
+            if txt:
+                label = CEILING_SUFFIX.sub('', txt)
+                x0, y0, x1, y1 = l['bbox']
+                # The suffix can be wider than the room name. Anchor the
+                # label to its own glyphs rather than the entire note.
+                x = x0 + (x1-x0)*len(label)/(2*len(txt))
+                words.append((label, x, (y0+y1)/2))
+    lab = []
+    dims = []
+    for txt, x, y in words:
+        fx_, fy_ = P(x, y)
+        if not Point(fx_, fy_).buffer(3).intersects(outline): continue
+        n = classify_room(txt)
+        if n: lab.append(dict(text=txt, name=n, at=[round(fx_, 2), round(fy_, 2)], src=f"pdf:p{pno + 1}:text"))
+        m = DIM_RE.search(txt)
+        if m:
+            g = m.groups(); f1 = int(g[0]) + int(g[1] or 0) / 12 + (int(g[2]) / int(g[3]) / 12 if g[2] else 0)
+            f2 = int(g[4]) + int(g[5] or 0) / 12 + (int(g[6]) / int(g[7]) / 12 if g[6] else 0)
+            dims.append(dict(text=txt, w=round(f1, 2), d=round(f2, 2), area=round(f1 * f2, 1), at=[round(fx_, 2), round(fy_, 2)], src=f"pdf:p{pno + 1}:text"))
+    seen = set(); l2 = []
+    for l in lab:
+        k = (l['text'], round(l['at'][0]), round(l['at'][1]))
+        if k not in seen: seen.add(k); l2.append(l)
+    lab = l2
     arcs_at = [(o['wall'], o['at']) for o in ops]
     # window-ish: a 3rd centerline segment inside a wall; gaps between collinear walls
     for o, L in (('h', H), ('v', V)):
@@ -498,38 +513,21 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
     # Do not extend inferred barriers into rooms to either side of an opening.
     barriers = [LineString([w['a'], w['b']]).buffer(w['t'] / 2, cap_style='square') for w in W]
     barrier = unary_union(barriers).buffer(0.12)
-    faces = Polygon(main.exterior).difference(barrier)
+    faces = outline.difference(barrier)
     fl_ = list(faces.geoms) if hasattr(faces, 'geoms') else [faces]
-    # (e) split polygons holding 2+ labels by Voronoi of label points, clipped to the polygon
-    from shapely.ops import voronoi_diagram
-    from shapely.geometry import MultiPoint
-    split, voro = [], set()
-    for f in fl_:
-        pts = {}
-        for l in lab:
-            if f.contains(Point(l['at'])): pts[tuple(l['at'])] = l
-        if len(pts) >= 2 and f.area > 12:
-            try:
-                vd = voronoi_diagram(MultiPoint(list(pts)), envelope=f.buffer(5))
-                for cell in vd.geoms:
-                    part = cell.intersection(f)
-                    for g in (part.geoms if hasattr(part, 'geoms') else [part]):
-                        if g.geom_type == 'Polygon' and g.area > 4: split.append(g); voro.add(id(g))
-                continue
-            except Exception: pass
-        split.append(f)
-    fl_ = split
     rooms = []
     for f in sorted(fl_, key=lambda g: -g.area):
-        if f.area < 12 and id(f) not in voro: continue
-        f0 = f; f = f.simplify(0.05)
-        ls = [l for l in lab if f.contains(Point(l['at']))]
+        ls = [l for l in lab if f.covers(Point(l['at']))]
+        if f.area < 12 and not ls: continue
+        simplified = f.simplify(0.05)
+        if all(simplified.covers(Point(l['at'])) for l in ls):
+            f = simplified
         ds = [d for d in dims if f.contains(Point(d['at']))]
         pri = ['kitchen', 'bedroom', 'bath', 'powder', 'closet', 'laundry', 'living', 'hall', 'stair', 'carport', 'other']
         nm = sorted((l['name'] for l in ls), key=pri.index)[0] if ls else 'other'
         rooms.append(dict(name=nm, labels=[l['text'] for l in ls], dims=[d['text'] for d in ds], area_sf=round(f.area, 1),
                           key_area_sf=ds[0]['area'] if ds else None, poly=[[round(x, 3), round(y, 3)] for x, y in f.exterior.coords[:-1]],
-                          src=("inferred:voronoi" if id(f0) in voro else f"pdf:p{pno + 1}:face") + (":label" if ls else "")))
+                          src=f"pdf:p{pno + 1}:face" + (":label" if ls else "")))
     for i, r in enumerate(rooms): r['id'] = f"r{level}_{i}"
     stairs = find_stairs(TREAD, ppf, P, pno, level, outline)
     return dict(level=level, z=0.0, ceiling=9.0, outline=[[round(x, 3), round(y, 3)] for x, y in outline.exterior.coords[:-1]], walls=W, openings=ops,
