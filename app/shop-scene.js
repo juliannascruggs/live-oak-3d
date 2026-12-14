@@ -62,20 +62,61 @@ export function fitShopRanges(built,objects){
  }
 }
 export function shopRangeMesh(group,o,box){
- const w=o.w/12,d=o.d/12,h=o.h/12,n=shopProduct(o.shopId)?.burners??6;
- const material=(color,metalness=0)=>new T.MeshStandardMaterial({color,metalness,roughness:.43});
- const steel=material(0xb8babb,.62),black=material(0x232526),glass=material(0x142024,.22),red=material(0x9b211b);
- box(group,'Stainless shell',w,h-.14,d-.12,0,(h-.14)/2,-.06,steel);
- box(group,'Control fascia',w,.31,.06,0,h-.31,d/2-.13,steel);
- box(group,'Oven door',w*.92,h*.51,.075,0,h*.40,d/2-.15,black);
- box(group,'Oven window',w*.68,h*.34,.015,0,h*.40,d/2-.104,glass);
- box(group,'Oven handle',w*.81,.075,.19,0,h*.70,d/2-.095,steel);
- box(group,'Cooktop',w,.07,d-.15,0,h-.1,-.075,black);
- for(let i=0;i<(n===4?5:6);i++){
-  const knob=new T.Mesh(new T.CylinderGeometry(.068,.068,.095,20),red);knob.name='Wolf red control knob';knob.rotation.x=Math.PI/2;knob.position.set(w*(i/((n===4?5:6)-1)-.5)*.82,h-.31,d/2-.0475);group.add(knob);
+ // Visual reference: Wolf DF36 catalog and specification links in shop-catalog.js.
+ const w=o.w/12,d=o.d/12,h=o.h/12, product=shopProduct(o.shopId),n=product?.burners??6;
+ const material=(name,color,metalness,roughness)=>new T.MeshStandardMaterial({name,color,metalness,roughness});
+ const steel=material('Brushed stainless',0xc0c4c6,.45,.37), iron=material('Textured cast iron',0x222326,.12,.77),
+  enamel=material('Black porcelain enamel',0x202329,.25,.3), glass=material('Smoked oven glass',0x222b31,.36,.2),
+  red=material('Deep red enamel',0x751814,.05,.37), chrome=material('Polished steel',0xd4d8d9,.52,.25);
+ const front=d/2-.17, grateY=h-.026, trayY=h-.135;
+ const block=(name,a,b,c,x,y,z,mat)=>box(group,name,a,b,c,x,y,z,mat);
+ const cylinder=(name,r1,r2,height,x,y,z,mat,axis='y')=>{
+  const m=new T.Mesh(new T.CylinderGeometry(r1,r2,height,16),mat);m.name=name;m.position.set(x,y,z);
+  if(axis==='z')m.rotation.x=Math.PI/2;if(axis==='x')m.rotation.z=Math.PI/2;
+  m.castShadow=m.receiveShadow=true;group.add(m);return m;
+ };
+ block('Recessed toe kick',w*.92,.12,d-.42,0,.15,-.06,iron);
+ for(const x of [-.42,.42])for(const z of [-.35,.32])cylinder('Leveling foot',.05,.068,.12,x*w,.06,z*d,iron);
+ block('Stainless shell',w,h-.34,d-.17,0,(h-.34)/2+.18,-.085,steel);
+ block('Brushed stainless oven door',w-.05,h*.60,.08,0,h*.39,front+.031,steel);
+ block('Inset oven window gasket',w*.68,h*.33,.012,0,h*.42,front+.074,iron);
+ block('Smoked oven window',w*.646,h*.30,.015,0,h*.42,front+.082,glass);
+ block('Oven door lower steel trim',w*.93,.085,.025,0,h*.132,front+.077,steel);
+ const railY=h*.659, railZ=d/2-.039;
+ for(const side of [-1,1])block('Handle mount',.085,.075,.11,side*w*.38,railY,railZ-.065,steel);
+ cylinder('Tubular oven handle',.039,.039,w*.84,0,railY,railZ,chrome,'x');
+ block('Control fascia',w,.36,.075,0,h-.326,front+.029,steel);
+ const count=n+1+(n===4?1:0);
+ for(let i=0;i<count;i++){
+  const x=(i/(count-1)-.5)*w*.85, y=h-.335;
+  cylinder('Metal knob collar',.085,.085,.026,x,y,front+.077,chrome,'z');
+  cylinder('Wolf red control knob',.065,.072,.06,x,y,front+.118,red,'z');
+  block('Knob index mark',.008,.036,.003,x,y+.028,front+.149,steel);
  }
- for(const x of [-1,0,1])for(const z of [-1,1]){
-  box(group,'Cast-iron grate',w*.27,.075,d*.31,x*w*.31,h-.0375,z*d*.22,black);
-  if(x===0&&n===4)box(group,'Center cooking surface',w*.23,.022,d*.29,x,h-.011,z*d*.22,steel);
+ block('Cooktop enamel spill tray',w-.085,.065,d-.21,0,trayY,-.105,enamel);
+ block('Stainless rear trim',w,.098,.055,0,h-.076,-d/2+.0275,steel);
+ block('Stainless front trim',w,.072,.08,0,h-.095,front-.027,steel);
+ for(const x of [-1,1])block('Stainless cooktop edge',.033,.064,d-.18,x*(w-.033)/2,h-.092,-.09,steel);
+ for(const column of [-1,0,1]){
+  const x=column*w*.312, gw=w*.293, gd=d*.78, z=-.125;
+  if(column===0&&product?.id.includes('50G')){
+   block('Infrared griddle plate',gw,.049,gd,x,grateY,z,steel);
+   block('Griddle grease channel',gw-.05,.012,.07,x,grateY+.022,z+gd*.36,iron);continue;
+  }
+  for(const s of [-1,1])block('Continuous grate side rail',.048,.052,gd,x+s*(gw-.048)/2,grateY,z,iron);
+  for(const k of [-1,0,1])block('Continuous grate cross rail',gw,.052,.049,x,grateY,z+k*(gd-.049)/2,iron);
+  if(column===0&&n===4){
+   for(let j=-4;j<=4;j++)block('Charbroiler grate rib',.037,.046,gd,x+j*gw/10,grateY,z,iron);
+   continue;
+  }
+  for(const row of [-1,1]){
+   const zz=z+row*gd*.245, cap=row<0?.12:.144;
+   cylinder('Sealed burner base',cap+.026,cap+.043,.032,x,trayY+.048,zz,chrome);
+   cylinder('Sealed burner cap',cap,cap+.01,.037,x,trayY+.079,zz,iron);
+   for(const s of [-1,1]){
+    block('Grate pot support',gw*.23,.049,.042,x+s*gw*.365,grateY,zz,iron);
+    block('Grate pot support',.047,.049,gd*.12,x,grateY,zz+s*gd*.18,iron);
+   }
+  }
  }
 }

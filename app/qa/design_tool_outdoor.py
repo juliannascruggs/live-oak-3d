@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 import threading
 from zipfile import ZipFile
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw
 from playwright.sync_api import sync_playwright
 
 APP = Path(__file__).resolve().parents[1]
@@ -87,11 +87,21 @@ def exterior(browser, page, out=None):
             failed.append(f'{i} (size {expected.size} → {actual.size})')
             continue
         diff = ImageChops.difference(expected, actual)
-        if diff.getbbox():
-            failed.append(f'{i} (changed pixels within {diff.getbbox()})')
+        if bounds := diff.getbbox():
+            count = sum(pixel != (0, 0, 0) for pixel in diff.crop(bounds).getdata())
+            failed.append(f'{i} ({count} changed pixels within {bounds})')
             if out:
                 expected.save(out / f'approved-exterior-{i}.png')
                 diff.save(out / f'exterior-diff-{i}.png')
+                x, y, right, bottom = bounds
+                crop = (max(0, x-18), max(0, y-18), min(actual.width, right+18), min(actual.height, bottom+18))
+                a, b = expected.crop(crop), actual.crop(crop)
+                board = Image.new('RGB', (a.width*2+8, a.height+22), '#272727')
+                draw = ImageDraw.Draw(board)
+                for offset, image, title in ((0, a, 'Approved'), (a.width+8, b, 'Current')):
+                    board.paste(image, (offset, 22))
+                    draw.text((offset+4, 4), title, fill='white')
+                board.save(out / f'exterior-diff-{i}.jpg', quality=98)
     assert not failed, f'Exterior no longer matches the approved render ({ref}); views: {", ".join(failed)}'
     print(f'PASS exterior lock: 4 pixel-identical default views against {ref}', flush=True)
 

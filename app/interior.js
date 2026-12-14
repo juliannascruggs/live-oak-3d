@@ -73,7 +73,10 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  const cabinetBack=(g,name,w,h,front,x,y,mat,src,finish)=>{const [depth,d]=backFit(front);return put(g,name,w,h,depth,x,y,d,mat,src,finish);};
  const cabinetSide=(g,name,front,h,depth,y,d,mat,src,finish)=>{const [w,x]=sideFit(front);return put(g,name,w,h,depth,x,y,d,mat,src,finish);};
  modules(cabinetBack(K,'Tall pantry cabinet',2.3,8,19.2,9.65,4,MAT.cabinet,'fpg:40C/41B box x8.5-10.8','cabinets'),'tall','z');
- put(K,'Refrigerator',3.0,6.9,2.6,12.3,3.45,Math.min(20.5,back-1.3-1/12),MAT.steel,'fpg:R symbol (12.2,20.4)').userData.appliance={id:'fridge',kind:'fridge'};
+ // The plan gives the refrigerator face, not its concealed depth. Trim the
+ // proxy at the wall rather than pulling the face forward into the kitchen.
+ const fridgeFront=20.5-1.3, fridgeBack=Math.min(20.5+1.3,back-1/12);
+ put(K,'Refrigerator',3.0,6.9,fridgeBack-fridgeFront,12.3,3.45,(fridgeFront+fridgeBack)/2,MAT.steel,'fpg:R symbol (12.2,20.4); rear of proxy limited by room-side wall').userData.appliance={id:'fridge',kind:'fridge'};
  modules(cabinetBack(K,'Back base cabinets',12.7,2.9,19.2,20.25,1.45,MAT.cabinet,'fpg:back run x13.9-26.6','cabinets'),'base','z');
  cabinetBack(K,'Back counter',12.7,.15,19.125,20.25,2.97,MAT.counter,'fpg:back run','counters').userData.cabinet={id:'Kitchen/Back base cabinets',role:'top'};
  put(K,'Range',2.5,.12,2.1,20.4,3.08,20.3,MAT.dark,'fpg:range (20.4,20.1)').userData.appliance={id:'range',kind:'range',floorBase:true,run:{id:'Kitchen/Back base cabinets',bounds:[13.9,26.6],back:-back}};

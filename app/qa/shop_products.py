@@ -34,6 +34,19 @@ def main():
             data = page.evaluate('qaShop()')
             assert all(abs(x-y)<.01 for x,y in zip(data['range'], [35.875,36.5,29.5])), data
             assert data['openingIn'] == 36 and data['counterOpeningIn'] == 36, data
+            mesh = page.evaluate('''() => {
+                const id=qaDesign().objects.find(o=>o.shopId).id;
+                let range;qaScene.traverse(n=>{if(n.userData.objectId===id)range=n;});
+                let triangles=0;const names=[];range.traverse(n=>{
+                    if(n.isMesh){triangles+=(n.geometry.index?.count??n.geometry.attributes.position.count)/3;names.push(n.name);}
+                });return {triangles,names};
+            }''')
+            assert mesh['triangles'] < 5000 and mesh['names'].count('Sealed burner cap') == 6, mesh
+            assert 'Tubular oven handle' in mesh['names'] and 'Brushed stainless oven door' in mesh['names'], mesh
+            assert 'Cast-iron grate' not in mesh['names'], 'Solid blocks are not grates'
+            page.evaluate('qaShopView()')
+            if touch:
+                page.locator('#viewport').screenshot(path=OUT/'shop-wolf2.png')
             act('[data-tab=history-panel]')
             act('#history-list li:first-child button')
             data = page.evaluate('qaShop()')

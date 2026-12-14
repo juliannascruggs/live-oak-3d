@@ -2,14 +2,22 @@
 
 textarea{font:inherit;font-size:16px;resize:vertical;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--panel);min-height:88px}button{min-width:44px}#scale-label{position:absolute;pointer-events:none;transform:translate(-50%,-120%);border-radius:6px;background:#fffef3;color:#553514;padding:5px 9px;border:1px solid #89542c;white-space:nowrap;font-weight:700;font-size:.83rem}#request-list{padding-left:20px;font-size:.83rem;overflow-wrap:anywhere}#cabinet-form{margin-top:10px}#product-missing{margin-top:12px}
 
-.panels{padding-bottom:72px}
+aside{min-width:0;overflow:hidden}
+nav,footer{flex:none}
+.panels{min-height:0;min-width:0;padding-bottom:24px}
+footer{max-height:6em;overflow:auto}
+.viewtop{flex-wrap:wrap}
+.viewtop .seg{flex-wrap:wrap;max-width:100%}
+#cabinet-add-form .fields.two,#cabinet-form .fields.two{grid-auto-flow:row;grid-template-columns:1fr}
+select{min-width:0;text-overflow:ellipsis}
+@media(max-width:740px){.viewtop{right:12px}}
 
 #surface-box{position:absolute;pointer-events:none;border:2px solid #b16127;background:#f3a83c35}
 #selected-surfaces{font-size:.86rem;max-height:9em;overflow:auto;padding-left:20px;overflow-wrap:anywhere}
 #selected-surfaces:empty::after{content:'Nothing selected';color:var(--muted)}
 #edit-surfaces summary{cursor:pointer;padding:12px 0;min-height:44px;font-weight:650}
 #edit-surfaces small{display:block;margin-top:12px}
-#selection-tools{position:absolute;z-index:2;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;transform:translateX(-50%);padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 18px #25372d28;max-width:calc(100% - 16px);width:max-content}
+#selection-tools{position:absolute;z-index:2;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 18px #25372d28;max-width:calc(100% - 16px);width:max-content}
 #selection-label{flex-basis:100%;text-align:center;font-size:.8rem;overflow-wrap:anywhere}
 #selection-tools button{padding:0 6px}
 #selection-tools>div{display:flex;gap:4px}

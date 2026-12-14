@@ -5,6 +5,7 @@ import * as T from 'three';
 export function directSelection({root,levels,roof,placed,canvas,camera,ray,visible,enabled,design,nodes,surface,persist,status,changed,legacy,redraw,applied,removePlaced}){
  const sources=new Map(), sourceByMesh=new WeakMap(), dynamic=new Map(), original=new Map(), hidden=new Set();
  const toolbar=document.getElementById('selection-tools'), label=document.getElementById('selection-label');
+ const viewEl=toolbar.parentElement, topControls=viewEl.querySelector('.viewtop'), bottomControls=viewEl.querySelector('.viewbottom');
  const overlay=new T.Group();overlay.name='Selection highlight';root.parent.add(overlay);
  let selection=null,gesture,tap,visual,anchor;
  function register(m,id,owner,idOwner,name){
@@ -129,9 +130,21 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
  }
  function frame(){if(!anchor)return;const p=anchor.clone().project(camera),w=canvas.clientWidth,h=canvas.clientHeight;
   toolbar.style.visibility=p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1?'hidden':'';
-  const half=toolbar.offsetWidth/2;
-  toolbar.style.left=`${T.MathUtils.clamp((1+p.x)*w/2,half+8,Math.max(half+8,w-half-8))}px`;
-  toolbar.style.top=`${T.MathUtils.clamp((1-p.y)*h/2+38,79,Math.max(79,h-toolbar.offsetHeight-58))}px`;
+  const b=visual.geometry.boundingBox;
+  // Project the actual selection bounds, not just its center. A wall-sized
+  // selection may fill the view; in that case park the controls at its edge.
+  const bounds=new T.Box2();
+  const extent=visual.box??b;
+  for(const x of [extent.min.x,extent.max.x])for(const y of [extent.min.y,extent.max.y])for(const z of [extent.min.z,extent.max.z]){
+   const q=new T.Vector3(x,y,z).project(camera);bounds.expandByPoint(new T.Vector2((1+q.x)*w/2,(1-q.y)*h/2));
+  }
+  const rect=viewEl.getBoundingClientRect(), minY=topControls.getBoundingClientRect().bottom-rect.top+8;
+  const tw=toolbar.offsetWidth, th=toolbar.offsetHeight, maxY=Math.max(minY,bottomControls.getBoundingClientRect().top-rect.top-th-8);
+  const minX=8,maxX=Math.max(minX,w-tw-8), clampX=x=>T.MathUtils.clamp(x,minX,maxX), clampY=y=>T.MathUtils.clamp(y,minY,maxY);
+  const cx=clampX((1+p.x)*w/2-tw/2), cy=clampY((1-p.y)*h/2-th/2);
+  const above=bounds.min.y-th-8, right=bounds.max.x+8, left=bounds.min.x-tw-8, below=bounds.max.y+8;
+  const [x,y]=above>=minY?[cx,clampY(above)]:right<=maxX?[clampX(right),cy]:left>=minX?[clampX(left),cy]:below<=maxY?[cx,clampY(below)]:[cx,Math.abs(cy-minY)>Math.abs(cy-maxY)?minY:maxY];
+  toolbar.style.left=`${x}px`;toolbar.style.top=`${y}px`;
  }
  canvas.addEventListener('pointerdown',e=>{
   if(!enabled()||legacy()||e.button!==0)return;

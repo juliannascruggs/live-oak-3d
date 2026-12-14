@@ -65,7 +65,7 @@ def desktop(page, demo=False):
     center=[(a+b)/2 for a,b in zip(w['min'],w['max'])]
     page.evaluate('p=>qaEditView([p[0],p[1]+1,p[2]-6],p)', center)
     xy = page.evaluate('''([p,w])=>{
-      for(const dy of [2,1,0,-1])for(const dx of [1.5,3,-3,0]){
+      for(const dy of [2,1,0,-1,3,-2,-3])for(const dx of [1.5,3,-3,0,3.75,-3.75]){
         const xy=qaProject(p[0]+dx,p[1]+dy,w.min[2]);
         if(document.elementFromPoint(...xy)?.tagName==='CANVAS'&&qaHit(...xy)?.name==='Dark fireplace wall')return xy;
       }
