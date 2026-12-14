@@ -5,7 +5,7 @@ Method: classify floor-plan sheets from title-block/viewport text; scale from te
 axis-aligned parallel line pairs 3-11in apart (+ thin filled rects); openings = door-swing arcs + wall gaps +
 mid-wall glass lines; rooms = faces of gap-closed wall union, named from label text; floors aligned by bbox center.
 Limits: only axis-aligned walls; rooms bounded by gap closing (open plans merge)."""
-import sys, os, re, json, time, math, collections
+import sys, os, re, json, time, math, collections, statistics
 import pymupdf
 from shapely.geometry import Polygon, box, LineString, Point, MultiPolygon
 from shapely.ops import unary_union, polygonize
@@ -462,7 +462,61 @@ def overlay(doc, fl, path, ppf, org):
     sh.get_pixmap(dpi=110, clip=clip).save(path)
     doc.delete_page(-1)
 
-def main(pdf, outdir, pages=None):
+def apply_story_datums(doc, floors, pages):
+    """Compile agreed vertical datums from the selected elevations/sections.
+
+    Written dimensions outrank scaled rows. An unverified row never changes
+    the model; unlabeled/variable upper plates retain the provisional ceiling.
+    """
+    if len(floors) != 2:
+        return
+    explicit = collections.defaultdict(list)
+    scaled = collections.defaultdict(list)
+    pattern = re.compile(r'''(2ND\s+FL\s+F\.F\.E\.|TOP PLATE)\s*=\s*\d+(?:\.\d+)?'\s*\(\s*(\d+)'\s*-\s*(\d+)"\s*\)''', re.I)
+    for number in sorted(set(pages)):
+        p = doc[number-1]
+        txt = p.get_text()
+        values = [(tag.upper(), int(ft)+int(inches)/12) for tag, ft, inches in pattern.findall(txt)]
+        for tag, height in values:
+            explicit['upper' if tag.startswith('2ND') else 'plate'].append((height, number))
+        ppf = scale_ppf(txt)
+        if not ppf:
+            continue
+        rows = [(x0, y1, text.lower().strip()) for x0, _, _, y1, text, *_ in p.get_text('blocks')]
+        for x, ground, tag in rows:
+            if not re.fullmatch(r'ffe\s+\d+\.\d+', tag):
+                continue
+            upper = [y for a,y,t in rows if t in ('2nd fin. flr.', 'fin. flr.') and abs(x-a)<1.0*ppf and 8*ppf<ground-y<15*ppf]
+            if len(upper) != 1:
+                continue
+            scaled['upper'].append(((ground-upper[0])/ppf, number))
+            plate = [y for a,y,t in rows if t=='plate ht' and abs(x-a)<1.0*ppf and .5*ppf<y-upper[0]<2.5*ppf]
+            if len(plate)==1:
+                scaled['ground_plate'].append(((ground-plate[0])/ppf, number))
+
+    def agreed(rows, tolerance, min_pages):
+        if len({p for _, p in rows}) < min_pages:
+            return None
+        heights, nums = zip(*rows)
+        if max(heights)-min(heights)>tolerance:
+            return None
+        return round(statistics.median(heights), 4), 'pdf:'+','.join(f'p{p}' for p in sorted(set(nums)))+':vertical-datum'
+
+    # Separate written precision from printed label alignment: a datum text
+    # baseline can differ by a point or two between views at quarter scale.
+    upper = agreed(explicit['upper'], .01, 1) if explicit['upper'] else agreed(scaled['upper'], .125, 2)
+    if not upper or not 8 <= upper[0] <= 15:
+        return
+    floors[1]['z'], floors[1]['datum_src'] = upper
+    for level, name, rows in [(0, 'ground_plate', [r for r in explicit['plate'] if r[0]<upper[0]]),
+                               (1, 'upper_plate', [r for r in explicit['plate'] if r[0]>upper[0]])]:
+        result = agreed(rows, .01, 1) if rows else agreed(scaled[name], .04, 2)
+        if result and 6.5 <= result[0]-floors[level]['z'] < 15:
+            floors[level]['ceiling'] = round(result[0]-floors[level]['z'], 4)
+            floors[level]['ceiling_src'] = result[1]
+
+
+def main(pdf, outdir, pages=None, datum_pages=()):
     t0 = time.time(); os.makedirs(outdir, exist_ok=True)
     doc = pymupdf.open(pdf)
     sheets = []
@@ -493,6 +547,7 @@ def main(pdf, outdir, pages=None):
         f['z'] = round(9.5 * f['level'], 2)
         shift_floor(f, sx, sy)
         f['_org'] = (-sx + 0, -sy + 0)
+    apply_story_datums(doc, floors, datum_pages)
     for f in floors:
         for lst in (f['walls'], f['openings'], f['rooms']):
             for o in lst:
@@ -548,5 +603,7 @@ if __name__ == '__main__':
     cli.add_argument('pdf')
     cli.add_argument('outdir')
     cli.add_argument('--pages', help='Comma-separated one-based floor sheet pages')
+    cli.add_argument('--datums', default='', help='Comma-separated one-based elevation and section pages')
     args = cli.parse_args()
-    main(args.pdf, args.outdir, {int(n) for n in args.pages.split(',')} if args.pages else None)
+    main(args.pdf, args.outdir, {int(n) for n in args.pages.split(',')} if args.pages else None,
+         [int(n) for n in args.datums.split(',') if n])

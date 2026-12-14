@@ -354,8 +354,10 @@ def run(args, out):
         else:
             def parse():
                 with TemporaryDirectory(dir=out) as tmp:
+                    datum_pages = [p['page'] for p in pages if p['kind'] in ('elevations', 'sections') and p['method'] == 'pdf_text']
                     result = subprocess.run([sys.executable, str(HERE / 'parse_plan_pdf.py'), str(file), tmp,
-                                             '--pages', ','.join(map(str, floors))], capture_output=True, text=True, timeout=180)
+                                             '--pages', ','.join(map(str, floors)), '--datums', ','.join(map(str, datum_pages))],
+                                            capture_output=True, text=True, timeout=180)
                     (out / 'parser.log').write_text(result.stdout + result.stderr)
                     if result.returncode:
                         return {'status': 'error', 'exit_code': result.returncode, 'log': 'parser.log'}
