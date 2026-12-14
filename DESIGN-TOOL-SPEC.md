@@ -82,3 +82,5 @@ Standing rules that apply: one feature at a time shown to her (R64); edits never
 - D39e: Use scaled asphalt, curb concrete and grass detail on their existing surfaces; retain gravel on the documented lot and preserve the default editor.
 - D38f: Seat render-only trim into adjoining solids without crossing openings. Compare wall/floor luminance on both stories; require soft daylight variation and view-dependent floor reflections restricted to the finished floor top.
 - D39f: Weather the existing streets and soften curb edges at real scale without moving the curb or adding unsurveyed markings. Verify at both approach and street eye heights.
+- D38g: In the opt-in bake, eliminate the vertical kitchen seam (fixed-view luminance dip ≤3/255), light the plan-identified hall locally (mean ≥60% of kitchen, no exposure boost), and confirm smooth daylight gradients on uninterrupted walls without flattening them.
+- D39g: Compare the curb at matched street-eye height. Preserve the curb alignment and aggregate detail; only add site-supported features. Reject weathering that smears the road/curb edge.

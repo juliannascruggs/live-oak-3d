@@ -2,8 +2,34 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {strToU8, zipSync} from 'three/addons/libs/fflate.module.js';
 import {unrealFiles} from './unreal-files.js';
 import {prepareRenderAssets} from './render-assets.js';
+import {Object3D} from 'three';
+import {fitFixture} from './fixture-placement.js';
 
-export async function exportGLB(root, design, prune, {realistic=false}={}) {
+function markHallLighting(model, rooms, floorY) {
+  for (const room of rooms.filter(r=>/^(hall(?:way)?|corridor|circulation)(?:\s|$)/i.test(r.name))) {
+    if (!room.src) continue;
+    const xs=room.poly.map(p=>p[0]),zs=room.poly.map(p=>p[1]);
+    const minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);
+    const alongX=maxX-minX>=maxZ-minZ;
+    const count=Math.max(1,Math.ceil(Math.max(maxX-minX,maxZ-minZ)/8));
+    const spots=new Set();
+    for(let i=0;i<count;i++) {
+      const t=(i+.5)/count;
+      let point;
+      try {point=fitFixture(room.poly,minX+(maxX-minX)*(alongX?t:.5),minZ+(maxZ-minZ)*(alongX?.5:t),.35,.35,.45);}
+      catch {continue;}
+      const [x,z]=point, key=point.map(Math.round).join(',');
+      if(spots.has(key))continue;
+      spots.add(key);
+      const mark=new Object3D();mark.name='Hall lighting anchor';
+      mark.position.set(x,floorY(room.level)+5,z);
+      mark.userData={bakeHallLumens:1000,src:room.src,lighting:'Inferred ceiling light; bake only'};
+      model.add(mark);
+    }
+  }
+}
+
+export async function exportGLB(root, design, prune, {realistic=false, rooms=[], floorY=()=>0}={}) {
   const model=root.clone(true);
   prune?.(root,model);
   model.scale.multiplyScalar(.3048);
@@ -40,7 +66,10 @@ export async function exportGLB(root, design, prune, {realistic=false}={}) {
   });
   let release;
   try{
-    if(realistic)release=await prepareRenderAssets(model);
+    if(realistic){
+      markHallLighting(model,rooms,floorY);
+      release=await prepareRenderAssets(model);
+    }
     return await new GLTFExporter().parseAsync(model,{binary:true,onlyVisible:false,trs:true});
   }finally{release?.();for(const group of materials.values())for(const mat of group.values())mat.dispose();}
 }
