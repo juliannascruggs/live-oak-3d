@@ -12,6 +12,9 @@ def bake(design, glb):
     doc = json.loads(glb[20:20+size])
     if any('uri' in row for key in ('images','buffers') for row in doc.get(key, [])):
         raise ValueError('Scene must be self-contained')
+    # Nick's rule (Dec 14 2026): never run Blender on the laptop while Unreal is open.
+    if b'OPEN' in ssh('pgrep -x UnrealEditor >/dev/null && echo OPEN || echo CLOSED'):
+        raise RuntimeError('Unreal is open on the laptop; Blender bake refused')
     folder = '$HOME/AceUnreal/baker/job-'+uuid.uuid4().hex
     ssh(f'umask 077; mkdir {folder}')
     try:
