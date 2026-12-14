@@ -274,7 +274,12 @@ def garage_portals(page, H, V, ppf, schedule):
 def parse_sheet(page, pno, ppf, level, garage_bays):
     t0 = time.time()
     H, V, FILLW, ARCS = segments(page, ppf)
+    from permit_stairs import terminal_markers
     TREAD = tread_lines(H, V, ppf)  # stair treads are spaced like wall faces; keep them out of wall pairing
+    stair_ink = dict(runs=TREAD['_runs'], axes={'v': (V,H), 'h': (H,V)},
+                     up=terminal_markers(page, 'UP'), down=terminal_markers(page, 'DN|DOWN'),
+                     riser_notes=[''.join(pair) for pair in
+                                  re.findall(r'\b(\d)\s*(\d)\s+eq\s+r\b', page.get_text(), re.I)])
     H = [l for l in H if ('h',) + l[:3] not in TREAD]; V = [l for l in V if ('v',) + l[:3] not in TREAD]
     walls = []  # (orient, c, lo, hi, t, src)
     for o, L in (('h', H), ('v', V)):
@@ -351,7 +356,15 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
                 if a <= low + .03 and b >= high - .03:
                     candidates.append((err+.3, axis, max(low,a), min(high,b), w, None))
         candidates.sort(key=lambda row: row[0])
-        if not candidates or (len(candidates)>1 and candidates[1][0]-candidates[0][0]<.05): continue
+        if not candidates: continue
+        # PDFs often draw finish and framing edges over the same jamb. Treat
+        # duplicate fits as one aperture, but do not resolve competing axes.
+        best = candidates[0]
+        def same_aperture(row):
+            _, axis, low, high, w, _ = row
+            return (axis == best[1] and abs(low-best[2])<.15 and abs(high-best[3])<.15 and
+                    abs(w['a'][1-axis]-best[4]['a'][1-axis])<.15)
+        if any(row[0]-best[0]<.05 and not same_aperture(row) for row in candidates[1:]): continue
         _, axis, low, high, w, right = candidates[0]
         if high-low < 1.5: continue
         if right is not None:
@@ -525,17 +538,55 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
                 W.append(carrier)
                 ops.append(dict(wall=carrier['id'],kind='opening',at=0,width=round(width,4),sill=0,head=None,src=src))
     for i, o in enumerate(ops): o['id'] = f"o{level}_{i}"
+    rooms = room_faces(outline,W,lab,dims,pno,level)
+    up_markers = [(x,y) for txt,x,y in words if txt.upper() == 'UP']
+    stairs = find_stairs(TREAD, ppf, P, pno, level, outline, up_markers)
+    return dict(level=level, z=0.0, ceiling=9.0, outline=[[round(x, 3), round(y, 3)] for x, y in outline.exterior.coords[:-1]], walls=W, openings=ops,
+                stairs=stairs, fixtures=[], rooms=rooms, labels=lab, dims_key=dims,
+                outline_src=f"pdf:p{pno+1}:wall-envelope" + (":provisional-gap-closure" if shell_provisional else ""),
+                _page=pno, _ppf=ppf, _stair_ink=stair_ink, _secs=round(time.time() - t0, 1))
+
+
+def room_faces(outline,W,lab,dims,pno,level):
     # (d) rooms: polygonize wall faces; barriers = wall rects (ends squared) + door/opening spans; no blob closing
     # Portal carriers span exactly from jamb to jamb. For room inference the
     # entire carrier is a separator; for rendering the opening is cut out.
     # Do not extend inferred barriers into rooms to either side of an opening.
     barriers = [LineString([w['a'], w['b']]).buffer(w['t'] / 2, cap_style='square') for w in W]
-    barrier = unary_union(barriers).buffer(0.12)
-    faces = outline.difference(barrier)
+    solids = unary_union(barriers)
+    faces = outline.difference(solids.buffer(.12))
     fl_ = list(faces.geoms) if hasattr(faces, 'geoms') else [faces]
+    private = {'bedroom','bath','powder','closet','laundry'}
+    def labels_at(face):
+        return [l for l in lab if face.covers(Point(l['at']))]
+    def conflicts(labels):
+        count = sum(l['name'] in private for l in labels)
+        return count * (count - 1) // 2
+    # Only repair leaks on a conflicted face. Closing joins nearby drawn
+    # boundaries; it never draws a bisector or declares an unobserved door.
+    # Keep each label and prefer the smallest repair that separates it.
+    provisional = set()
+    for face in list(fl_):
+        if not isinstance(face, Polygon): continue
+        before = labels_at(face)
+        if not conflicts(before): continue
+        best_score, best_pieces = conflicts(before), None
+        for radius in (.30,.50,.75,1.0,1.25,1.50):
+            repair = face.difference(solids.buffer(radius).buffer(.12-radius))
+            pieces = [p for p in getattr(repair,'geoms',[repair]) if isinstance(p,Polygon) and p.area>=12]
+            after = [labels_at(p) for p in pieces]
+            score = sum(conflicts(ls) for ls in after)
+            if sum(map(len,after))!=len(before) or score>=best_score: continue
+            best_score, best_pieces = score, pieces
+            if not score: break
+        if best_pieces:
+            fl_.remove(face)
+            fl_.extend(best_pieces)
+            provisional.update(p.wkb for p in best_pieces)
     rooms = []
     for f in sorted((g for g in fl_ if isinstance(g, Polygon)), key=lambda g: -g.area):
-        ls = [l for l in lab if f.covers(Point(l['at']))]
+        ls = labels_at(f)
+        repaired = f.wkb in provisional
         if f.area < 12 and not ls: continue
         simplified = f.simplify(0.05)
         if isinstance(simplified, Polygon) and all(simplified.covers(Point(l['at'])) for l in ls):
@@ -546,13 +597,10 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
         rooms.append(dict(name=nm, labels=[l['text'] for l in ls], dims=[d['text'] for d in ds], area_sf=round(f.area, 1),
                           key_area_sf=ds[0]['area'] if ds else None, poly=[[round(x, 3), round(y, 3)] for x, y in f.exterior.coords[:-1]],
                           src=f"pdf:p{pno + 1}:face" + (":label" if ls else "")))
+        if repaired:
+            rooms[-1]['boundary_status'] = 'provisional: discontinuous wall ink; verify access against jambs'
     for i, r in enumerate(rooms): r['id'] = f"r{level}_{i}"
-    up_markers = [(x,y) for txt,x,y in words if txt.upper() == 'UP']
-    stairs = find_stairs(TREAD, ppf, P, pno, level, outline, up_markers)
-    return dict(level=level, z=0.0, ceiling=9.0, outline=[[round(x, 3), round(y, 3)] for x, y in outline.exterior.coords[:-1]], walls=W, openings=ops,
-                stairs=stairs, fixtures=[], rooms=rooms, labels=lab, dims_key=dims,
-                outline_src=f"pdf:p{pno+1}:wall-envelope" + (":provisional-gap-closure" if shell_provisional else ""),
-                _page=pno, _ppf=ppf, _secs=round(time.time() - t0, 1))
+    return rooms
 
 def shift_floor(fl, dx, dy):
     def S(p): return [round(p[0] + dx, 3), round(p[1] + dy, 3)]
@@ -688,14 +736,39 @@ def main(pdf, outdir, pages=None, datum_pages=()):
     def bb(f): return Polygon(f['outline']).bounds
     b0 = bb(floors[0]) if floors else (0, 0, 0, 0)
     org0 = (b0[0], b0[1]); c0 = ((b0[0] + b0[2]) / 2, (b0[1] + b0[3]) / 2)
+    from permit_stairs import upper_return, cut_room_void, reconcile_stair_ink
     for f in floors:
-        b = bb(f); c = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
-        sx, sy = (-org0[0], -org0[1]) if f is floors[0] else (c0[0] - c[0] - org0[0], c0[1] - c[1] - org0[1])
         f['z'] = round(9.5 * f['level'], 2)
-        shift_floor(f, sx, sy)
-        f['_org'] = (-sx + 0, -sy + 0)
     apply_story_datums(doc, floors, datum_pages)
+    returns = {i: candidate for i in range(1,len(floors))
+               if (candidate := upper_return(floors[i-1], floors[i])) is not None}
     reject_incomplete_stairs(floors)
+    for i, f in enumerate(floors):
+        b = bb(f); c = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+        sx, sy = (-org0[0], -org0[1]) if not i else (c0[0] - c[0] - org0[0], c0[1] - c[1] - org0[1])
+        if i in returns:
+            stair, (dx,dy) = returns[i]
+            px,py = floors[i-1]['_org']
+            sx,sy = dx-px,dy-py
+            def shift(poly): return [[round(x+sx,4),round(y+sy,4)] for x,y in poly]
+            f['stair_openings'] = [dict(poly=shift(stair['poly']),src=stair['src'])]
+            f['registration_src'] = stair['src']
+            for part in [stair,*stair['flights'],*stair['landings']]:
+                part['poly'] = shift(part['poly'])
+            floors[i-1]['stairs'].append(stair)
+            floors[i-1].pop('stair_unresolved',None)
+            f.pop('stair_unresolved',None)
+        shift_floor(f, sx, sy)
+        if i in returns:
+            assembly = floors[i-1]['stairs'][-1]
+            for side, upper in ((floors[i-1], False), (f, True)):
+                removed = reconcile_stair_ink(side, assembly, upper)
+                if removed:
+                    side['stair_ink_rejected'] = sorted(removed)
+                    side['rooms'] = room_faces(Polygon(side['outline']), side['walls'], side['labels'],
+                                               side['dims_key'], side['_page'], side['level'])
+            cut_room_void(f,Polygon(assembly['poly']))
+        f['_org'] = (-sx, -sy)
     for f in floors:
         for lst in (f['walls'], f['openings'], f['rooms']):
             for o in lst:

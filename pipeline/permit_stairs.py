@@ -1,0 +1,191 @@
+"""Register a two-bank return stair using the shared lower flight on both sheets.
+
+Coordinates inside detection are PDF points in (travel, across) order. A
+candidate needs an UP end, a DN end on the adjacent bank, and drawn landing
+edges. A partial flight alone never sets the story rise or the opening.
+"""
+import re
+import statistics
+
+from shapely.geometry import LineString, Point, Polygon
+
+
+def bounds(run):
+    return (run[0][0], run[-1][0], statistics.median(x[1] for x in run),
+            statistics.median(x[2] for x in run))
+
+
+def terminal_markers(page, pattern):
+    return [((x0+x1)/2, (y0+y1)/2) for x0,y0,x1,y1,t,*_ in page.get_text('words')
+            if re.fullmatch(pattern, t, re.I)]
+
+
+def upper_return(lower, upper):
+    """Return a unique assembly and plan shift, or leave the original evidence unresolved."""
+    if not upper.get('datum_src') or not lower.get('_stair_ink') or not upper.get('_stair_ink'):
+        return None
+    ppf = lower['_ppf']
+    if ppf != upper['_ppf']:
+        return None
+    ground, top = lower['_stair_ink'], upper['_stair_ink']
+    matches = []
+    for o, run in ground['runs']:
+        a,b,c,d = bounds(run)
+        pitch = statistics.median(v[0]-u[0] for u,v in zip(run,run[1:]))
+        uv = lambda xy: tuple(xy) if o == 'v' else tuple(reversed(xy))
+        starts = {s for xy in ground['up'] for u,v in [uv(xy)] for s,e in ((1,a),(-1,b))
+                  if abs(u-e)<.9*ppf and c-.1*ppf<=v<=d+.1*ppf}
+        if len(starts)!=1:
+            continue
+        sign, = starts
+        # Search the drawing in ascending coordinates even for a reversed stair.
+        def bank(r):
+            return sorted([(sign*u,v,w) for u,v,w in r])
+        base = bank(run)
+        for i,(oi,ri) in enumerate(top['runs']):
+            if oi!=o:
+                continue
+            r0=bank(ri)
+            ua,ub,va,vb=bounds(r0)
+            shift_u=ua-base[0][0]
+            shift_v=vb-d   # use coincident edge; opposite edge may step around framing
+            if (abs((vb-va)-(d-c))>.4*ppf or
+                any(not any(abs(u+shift_u-x)<.08*ppf for x,_,_ in r0) for u,_,_ in base)):
+                continue
+            for j,(oj,rj) in enumerate(top['runs']):
+                if i==j or oj!=o:
+                    continue
+                r1=bank(rj)
+                wa,wb,vc,vd=bounds(r1)
+                if not -.05*ppf <= max(va,vc)-min(vb,vd)<=.65*ppf:
+                    continue
+                if not any(abs(sign*u-wa)<2*ppf and vc<=v<=vd for u,v in map(uv,top['down'])):
+                    continue
+                strokes_perp, strokes_along = top['axes'][o]
+                # The two visible pitch chains can break at the trim of a wall.
+                # Follow actual aligned riser strokes up to the common landing edge.
+                end=max(ub,wb)
+                if abs(end-min(ub,wb))>4*pitch:
+                    continue
+                def extend(last, lo, hi):
+                    while last+pitch<end+.08*ppf:
+                        candidates={round(sign*x,2) for x,y,z,_ in strokes_perp
+                                    if abs(sign*x-last-pitch)<.1*pitch and min(hi,z)-max(lo,y)>.85*(hi-lo)}
+                        if len(candidates)!=1:
+                            break
+                        last=candidates.pop()
+                    return last
+                if abs(extend(ub,va,vb)-end)>.08*ppf or abs(extend(wb,vc,vd)-end)>.08*ppf:
+                    continue
+                # Require drawn sides across the whole landing depth. There may
+                # be two coplanar-looking halves (the middle line is a riser).
+                lo,hi=min(va,vc),max(vb,vd)
+                far_candidates=set()
+                for v,x,y,_ in strokes_along:
+                    start,far=sorted((sign*x,sign*y))
+                    if (abs(v-hi)<.11*ppf and start<=end+.05*ppf and 2.5*ppf<far-end<4.5*ppf):
+                        if any(abs(k-lo)<.36*ppf and min(sign*f,sign*g)<=end+.05*ppf and
+                               max(sign*f,sign*g)>=far-.12*ppf for k,f,g,_ in strokes_along):
+                            far_candidates.add(round(far,1))
+                if not far_candidates or max(far_candidates)-min(far_candidates)>.14*ppf:
+                    continue
+                far=max(far_candidates)
+                split_edges = [v for v,x,y,_ in strokes_along
+                               if min(vb,vd)-.06*ppf<=v<=max(va,vc)+.06*ppf
+                               and abs(min(sign*x,sign*y)-end)<.11*ppf
+                               and abs(max(sign*x,sign*y)-far)<.11*ppf]
+                split = statistics.median(split_edges) if split_edges else None
+                # Each bank has a marked riser at both ends. An additional
+                # riser may divide the landing only when its edge is drawn.
+                n0,n1 = round((end-ua)/pitch)+1,round((end-wa)/pitch)+1
+                risers=n0+n1+(split is not None)
+                note = [int(t) for t in top.get('riser_notes', [])]
+                if note and risers not in note:
+                    continue
+                if not 6<=12*(upper['z']-lower['z'])/risers<=8:
+                    continue
+                # The upper foot of the lower bank must coincide with the
+                # measured ground bank, not a bbox-centered story offset.
+                def rect(u0,u1,v0,v1):
+                    return [[round(x/ppf,4),round(-y/ppf,4)] for x,y in
+                            (uv((sign*u0,v0)),uv((sign*u1,v0)),uv((sign*u1,v1)),uv((sign*u0,v1)))]
+                def asvec(u,v):
+                    x,y=uv((sign*u,v))
+                    return [x,-y]
+                direction=asvec(1,0)
+                ascend_low = va<vc
+                landings=[dict(poly=rect(end,far,lo,hi), step=n0)] if split is None else [
+                    dict(poly=rect(end,far,lo if ascend_low else split,split if ascend_low else hi),step=n0),
+                    dict(poly=rect(end,far,split if ascend_low else lo,hi if ascend_low else split),step=n0+1)]
+                # Last tread on the descending symbol is the finished floor
+                # edge itself. Its slab is not part of the void.
+                flights=[dict(poly=rect(ua,end,va,vb),run_dir=direction,steps=n0,base_step=0),
+                         dict(poly=rect(end,wa,vc,vd),run_dir=[-v for v in direction],steps=n1,base_step=risers-n1)]
+                # The two banks can start at different stations: preserve
+                # the top approach on the short bank instead of cutting it out.
+                hole=rect(max(ua,wa),far,lo,hi)
+                if abs(ua-wa)>.01:
+                    longer=rect(min(ua,wa),max(ua,wa),va,vb) if ua<wa else rect(min(ua,wa),max(ua,wa),vc,vd)
+                    footprint=Polygon(hole).union(Polygon(longer))
+                    if not isinstance(footprint,Polygon):
+                        continue
+                    hole=[list(p) for p in footprint.exterior.coords[:-1]]
+                matches.append((dict(flights=flights,landings=landings,risers=risers,up_to=upper['level'],
+                                     id=f"return{lower['level']}", poly=hole,
+                                     src=f"pdf:p{lower['_page']+1},p{upper['_page']+1}:registered-treads+UP+DN+landing;{upper['datum_src']}"),
+                                [v/ppf for v in asvec(-shift_u,-shift_v)]))
+    return matches[0] if len(matches)==1 else None
+
+
+def reconcile_stair_ink(floor, stair, upper):
+    """Discard wall pairs explained by ink inside the registered clear stair.
+
+    Retain perimeter walls and the lower under-stair enclosure. A wall pair
+    spanning the clear flight/landing is not a wall even if its ink is thick.
+    """
+    if upper:
+        clear = Polygon(stair['poly'])
+    else:
+        clear = Polygon(stair['flights'][0]['poly']).union(Polygon(stair['landings'][0]['poly']))
+        # A single unsplit landing is clear across both banks.
+    core = clear.buffer(-.20)
+    return_flight = stair['flights'][1]
+    bank = Polygon(return_flight['poly'])
+    rx,ry=return_flight['run_dir']
+    stations = [x*rx+y*ry for x,y in return_flight['poly']]
+    start,end=min(stations),max(stations)
+    pitch=(end-start)/(return_flight['steps']-1)
+    protected = {o['wall'] for o in floor['openings'] if o['kind'] != 'window'}
+    bad = set()
+    for wall in floor['walls']:
+        if wall['id'] in protected:
+            continue
+        line=LineString([wall['a'],wall['b']])
+        a,b=[x*rx+y*ry for x,y in line.coords]
+        at=(a+b)/2
+        # The lower drawing may show the upper flight overhead. Pairs of
+        # consecutive riser marks in that bank become pitch-thick walls.
+        overhead = (not upper and abs(a-b)<.02 and start<at<end and
+                    abs(wall['t']-pitch)<.04 and
+                    abs((at-start)/pitch % 1-.5)<.06 and bank.buffer(.03).covers(line))
+        if overhead or (line.intersection(core).length > .65*line.length and
+                        line.intersection(clear).length > .92*line.length):
+            bad.add(wall['id'])
+    floor['walls'] = [w for w in floor['walls'] if w['id'] not in bad]
+    floor['openings'] = [o for o in floor['openings'] if o['wall'] not in bad]
+    return bad
+
+
+def cut_room_void(floor, hole):
+    """Subtract the void before room serialization; preserve actual islands and holes."""
+    out=[]
+    for r in floor['rooms']:
+        cut=Polygon(r['poly'],r.get('holes',[])).difference(hole)
+        pieces=sorted([p for p in getattr(cut,'geoms',[cut]) if isinstance(p,Polygon) and p.area>.01],
+                      key=lambda p:-p.area)
+        for i,p in enumerate(pieces):
+            labels=[l['text'] for l in floor['labels'] if l['text'] in r['labels'] and p.covers(Point(l['at']))]
+            encode=lambda ring:[[round(x,4),round(y,4)] for x,y in list(ring.coords)[:-1]]
+            out.append(dict(r,id=r['id'] if not i else f"{r['id']}.{i}",labels=labels,poly=encode(p.exterior),
+                            holes=[encode(h) for h in p.interiors],area_sf=round(p.area,1)))
+    floor['rooms']=out

@@ -66,3 +66,16 @@ The low-resolution baseline lost all UV texel centers on the Live Oak ground atl
 
 This is not a connectivity pass for the permit-generated homes. Wall and opening geometry now defines a physical face instead of dividing space at label bisectors. This recovers Banister's garage and the living/dining/kitchen space (its expanded shell is marked provisional), but it also exposes private-room labels sharing a leaked face. A label inside a face is not proof that its room is correctly bounded or that the walker reached that part of the face. Hank has 13 extracted labels still failing route acceptance; Banister has 16. Neither house has a complete registered stair assembly; both upper sheets show return flights, so extending a single visible tread bank is wrong. Live Oak retest used the default editor for walking and fresh DXF with cached facade/site inputs for validation. No release or independent wall-overlap pass claimed.
 
+## Registered return-stair and room-boundary retest
+
+| House | Fresh parse | Spaces reached | Upstairs reached | Labels assigned | Validation P/F/S |
+|---|---:|---:|---:|---:|---:|
+| Hank | 5.1 s | 4/27 | 1/18 | 15/18 | 3/6/3 |
+| Banister | 1.6 s | 4/12 | 2/7 | 21/25 | 4/5/3 |
+| Live Oak | default editor walk; existing fresh DXF validation bundle | 27/27 | 17/17 | — | 24/3/7 (owner rows 16/1/6) |
+
+Both permit models now walk upstairs from the ground-floor spawn without changes to the walker. Hank pairs plans p3–4 and uses 19 risers across the p5–7 datum; Banister pairs p5–6 and uses 18 risers across the p10–11 datum. This is local stair registration, not independent facade verification. The first W traveled over 5.8 ft on each model. The test still fails full entry-to-room acceptance; no release. Repaired face boundaries are provisional, not inferred doorways. See `build/stair-pass/{hank,banister}/walk_route.json` for reached locations and unreached IDs and labels.
+
+- Hank: ground unreached r0_1 (garage) and r0_2/4/5/6/7 (unlabelled); upper r1_0 (loft/halls), r1_1/2/3 (bedrooms), r1_4 (closet), r1_6 (bath/linen), and r1_7–17 (unlabelled). The walk stops at geometry immediately beyond the stair exit; the connected route into the upstairs hall is not verified. Ground apertures into remaining faces still need reconciliation.
+- Banister: ground unreached r0_1 (office/bath/closet still merged), r0_3/4 (unlabelled); upper r1_2/3/4 (bath and bath/closet), r1_5 (unlabelled), and r1_6 (laundry). The walk can enter two upper faces, but no traversable apertures into the remaining faces are verified. The remaining pinches have not been individually attributed to a specific source jamb or false wall.
+

@@ -80,6 +80,19 @@ class PermitRoomsTest(unittest.TestCase):
         self.assertEqual(floors[0]['stairs'], [])
         self.assertEqual(floors[0]['stair_unresolved'][0]['reason'], 'stair direction unverified')
 
+    def test_private_rooms_separate_at_short_broken_wall_junction(self):
+        with pymupdf.open() as pdf:
+            page = pdf.new_page(width=600, height=400)
+            for r in [(60,60,360,69),(60,300,360,309),(60,69,69,300),
+                      (351,69,360,300),(69,180,339,189)]:
+                page.draw_rect(r, width=.8)
+            page.insert_text((205,120), 'BEDROOM', fontsize=8)
+            page.insert_text((205,240), 'BATH', fontsize=8)
+            floor = parse_sheet(page, 0, 18, 0, ())
+        self.assertCountEqual([r['labels'] for r in floor['rooms']], [['BEDROOM'],['BATH']])
+        self.assertTrue(any(r.get('boundary_status') for r in floor['rooms']))
+        self.assertFalse(any(o['kind'] in ('door', 'opening') for o in floor['openings']))
+
     def test_shared_label_uses_the_enclosed_faces_not_their_bbox(self):
         with pymupdf.open() as pdf:
             page = pdf.new_page(width=600, height=400)

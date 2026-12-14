@@ -26,7 +26,13 @@ export function buildHouse(THREE, data, opts = {}) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material); m.position.set(cx, cy, cz); m.rotation.z = rotz || 0; return m;
   };
   const shapeOf = poly => new THREE.Shape(poly.map(p => new THREE.Vector2(p[0], p[1])));
-  const slab = (poly, z0, z1, material) => { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shapeOf(poly), { depth: z1 - z0, bevelEnabled: false }), material); m.position.z = z0; return m; };
+  const slab = (poly, z0, z1, material, holes = []) => {
+    const shape = shapeOf(poly);
+    for (const ring of holes) shape.holes.push(shapeOf(ring));
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: z1 - z0, bevelEnabled: false }), material);
+    m.position.z = z0;
+    return m;
+  };
   const bbox = poly => { const xs = poly.map(p => p[0]), ys = poly.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
 
   const floors = house.floors;
@@ -39,7 +45,7 @@ export function buildHouse(THREE, data, opts = {}) {
     // floor slabs per room (ground) or outline when no rooms
     const rooms = fl.rooms && fl.rooms.length ? fl.rooms : [{ poly: fl.outline, src: fl.src || 'outline' , id: 'outline'}];
     for (const r of rooms) {
-      const m = add(g, slab(r.poly, fl.z - 0.4, fl.z, mat(PALETTE.floor)), r.src, 'floor'); if (m) {m.userData.room = r.name || r.id; m.userData.roomId=r.id; m.userData.stair=/^stairs?$/i.test(r.name||'');}
+      const m = add(g, slab(r.poly, fl.z - 0.4, fl.z, mat(PALETTE.floor), r.holes), r.src, 'floor'); if (m) {m.userData.room = r.name || r.id; m.userData.roomId=r.id; m.userData.stair=/^stairs?$/i.test(r.name||'');}
     }
     // walls
     for (const w of fl.walls) {
@@ -149,6 +155,25 @@ export function buildHouse(THREE, data, opts = {}) {
     }
     // stairs
     for (const s of fl.stairs || []) {
+      if (s.flights) {
+        const next=floors.find(f=>f.level===s.up_to);
+        const rise=(next.z-fl.z)/s.risers;
+        for (const f of s.flights) {
+          const [rx,ry]=f.run_dir, px=-ry,py=rx;
+          const r=f.poly.map(([x,y])=>rx*x+ry*y), p=f.poly.map(([x,y])=>px*x+py*y);
+          const start=Math.min(...r), width=Math.max(...p)-Math.min(...p), pc=Math.min(...p)+width/2;
+          const run=(Math.max(...r)-start)/(f.steps-1);
+          for(let i=0;i<f.steps-1;i++){
+            const h=rise*(f.base_step+i+1), rc=start+run*(i+.5);
+            add(g,box(rc*rx+pc*px,rc*ry+pc*py,fl.z+h/2,run,width,h,Math.atan2(ry,rx),mat(PALETTE.stair)),s.src,'stair');
+          }
+        }
+        for(const l of s.landings){
+          const z=fl.z+l.step*rise;
+          add(g,slab(l.poly,z-.35,z,mat(PALETTE.stair)),s.src,'stair');
+        }
+        continue;
+      }
       const d = Math.hypot(...s.run_dir), rx = s.run_dir[0] / d, ry = s.run_dir[1] / d, px = -ry, py = rx;
       const pr = s.poly.map(p => p[0] * rx + p[1] * ry), pp = s.poly.map(p => p[0] * px + p[1] * py);
       const r0 = Math.min(...pr), r1 = Math.max(...pr), p0 = Math.min(...pp), p1 = Math.max(...pp);
