@@ -90,6 +90,18 @@ def touch(browser, url):
     command(page, 'match the original photo', 'Saved for Ace')
     expect(page.locator('#surface-text')).to_have_value('')
     assert page.evaluate('qaDesign().requests.at(-1).text') == 'match the original photo'
+    page.evaluate('window.SpeechRecognition = window.webkitSpeechRecognition = undefined')
+    ctx.grant_permissions(['microphone'])
+    click(page, '#surface-mic')
+    expect(page.locator('#surface-mic')).to_have_text('Stop recording')
+    # Wait for the browser's fake microphone to deliver at least one audio packet.
+    page.wait_for_timeout(500)
+    click(page, '#surface-mic')
+    expect(page.locator('#surface-result')).to_contain_text('Nothing was sent')
+    filename, recording = download(page, '#surface-audio')
+    assert recording.startswith(b'\x1a\x45\xdf\xa3') and len(recording) > 256
+    assert filename in page.evaluate('qaDesign().requests.at(-1).text')
+    assert 'floor:room:0:r1' in page.evaluate('qaDesign().requests.at(-1).reason')
     assert not errors, errors
     ctx.close()
     print('PASS D14 iPad taps + area drag; D17 recognition callback, scoped finish and denial', flush=True)
@@ -155,7 +167,7 @@ def main():
         threading.Thread(target=srv.serve_forever,daemon=True).start()
         url=f'http://127.0.0.1:{srv.server_port}/?qa=1'
         with sync_playwright() as p:
-            browser=p.chromium.launch(executable_path=os.getenv('QA_CHROMIUM'),args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+            browser=p.chromium.launch(executable_path=os.getenv('QA_CHROMIUM'),args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--use-fake-device-for-media-stream'])
             desktop(browser,url)
             touch(browser,url)
             edit(browser,url)
