@@ -58,6 +58,117 @@ def prepare_planar_faces(obj):
     obj.data.update()
 
 
+# Constant-emission failures, not a list of all dark-looking materials.
+# These observations are for the registered Live Oak model only. Other houses
+# can supply their own coverage probes using the same station format.
+LIVE_OAK_COVERAGE = [((13.47554, 6.97511, -.38167), (0, 0, -1)),
+                     ((39.25, 12.39241, -3.65268), (-1, 0, 0))]
+
+
+def editor_basis(xyz):
+    x, y, z = xyz
+    return Vector((x, -z, y))
+
+
+def repair_coverage(scene, stations):
+    """Reconnect only source meshes hit at a proven missing-coverage station."""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    picked = []
+    for feet, axis in stations:
+        point = editor_basis(feet) * .3048
+        normal = editor_basis(axis)
+        hit, impact, n, _, obj, _ = scene.ray_cast(depsgraph, point + normal * .001, -normal, distance=.002)
+        if not hit or n.dot(normal) < .99:
+            continue
+        if not (obj.name.startswith('Vertical frame') and obj.parent and obj.parent.name.startswith('window')
+                or obj.get('wallSolid') and obj.name.startswith('Partition ')):
+            continue
+        if obj not in picked:
+            picked.append(obj)
+    for obj in picked:
+        if obj.data.users > 1:
+            obj.data = obj.data.copy()
+        prepare_planar_faces(obj)
+    print('Coverage repair:', [o.name for o in picked], flush=True)
+    return picked
+
+
+def pose_interior_doors(root):
+    """Stage hinged leaves in the bake copy, preserving the source wall cuts."""
+    from mathutils import Matrix
+    from mathutils.bvhtree import BVHTree
+
+    def bounds(obj):
+        verts = [obj.matrix_world @ Vector(v) for v in obj.bound_box]
+        return [tuple(f(v[i] for v in verts) for i in range(3)) for f in (min, max)]
+
+    def tree(obj):
+        return BVHTree.FromPolygons([obj.matrix_world @ v.co for v in obj.data.vertices],
+                                    [p.vertices[:] for p in obj.data.polygons])
+
+    solids = [o for o in root.children_recursive if o.type == 'MESH']
+    leaves = [o for o in solids if o.get('doorLeaf') and o.parent
+              and o.parent.name.startswith('Door hinge')]
+    hinges = {leaf.parent for leaf in leaves}
+    cache = {o: bounds(o) for o in solids if o.parent not in hinges}
+    opened = []
+    for leaf in leaves:
+        hinge = leaf.parent
+        # Pocket and wide multi-panel placeholders do not have a measured pivot.
+        bb = bounds(leaf)
+        if 'pocket' in leaf.get('src', '').lower() or max(bb[1][i]-bb[0][i] for i in (0, 1)) > 1.1:
+            continue
+        others = [o for o in solids if o.parent != hinge]
+        xmin, ymin, zmin = bb[0]; xmax, ymax, zmax = bb[1]
+        nearby = []
+        for o in others:
+            lo, hi = cache[o] if o in cache else bounds(o)
+            if all(a-.95 < d and b+.95 > c for a, b, c, d in
+                   zip((xmin, ymin, zmin+.95), (xmax, ymax, zmax-.95), lo, hi)):
+                nearby.append((o, lo, hi))
+        world = hinge.matrix_world.copy()
+        def clear():
+            for part in hinge.children:
+                if part.type != 'MESH':
+                    continue
+                lo, hi = bounds(part)
+                near = [o for o, a, b in nearby if all(x < w and y > z for x, y, z, w in zip(lo, hi, a, b))]
+                if not near:
+                    continue
+                v = tree(part)
+                if any(v.overlap(tree(o)) for o in near):
+                    return False
+            return True
+
+        # Prefer the sourced swing if present. The old measured DXF has only
+        # jambs; test both sides for the render pose instead of asserting handing.
+        source_swing = hinge.get('bakeSwing')
+        signs = [1 if source_swing > 0 else -1] if source_swing else [1, -1]
+        # The hinge frame still uses the editor's Y-up local axes.
+        done = False
+        for angle in (88, 80, 70, 60):
+            for sign in signs:
+                # Seat the pivot on the swing-side face of the jamb. The old
+                # leaf sat at the wall centre solely to display a closed door.
+                for offset in (.19, .25, .31):
+                    hinge.matrix_world = world @ Matrix.Translation((.17, 0, -sign*offset)) @ Matrix.Rotation(math.radians(sign*angle), 4, 'Y')
+                    bpy.context.view_layer.update()
+                    if clear():
+                        done = True
+                        break
+                if done:
+                    break
+            if done:
+                break
+        if done:
+            opened.append(leaf.name)
+        else:
+            hinge.matrix_world = world
+            bpy.context.view_layer.update()
+    print('Open interior door poses:', opened, flush=True)
+    return opened
+
+
 def merged(objects, name, *, planar=False):
     for obj in objects:
         world = obj.matrix_world.copy()
@@ -235,6 +346,11 @@ def run(source, design_path, output):
     if extras is None or extras['house'] != design['house']:
         raise ValueError('Design and GLB refer to different houses')
     scene = bpy.context.scene
+    # Trial only: the matched whole-house scan gained unexplained tracks.
+    if os.environ.get('BAKE_TARGETED_TRIAL') == '1':
+        stations = design.get('bakeCoverageProbes', LIVE_OAK_COVERAGE if design['house'] == '129371020' else [])
+        repair_coverage(scene, stations)
+        pose_interior_doors(extras)
     scene.render.engine = 'CYCLES'
     scene.cycles.samples = int(os.environ.get('BAKE_SAMPLES','128'))
     scene.cycles.max_bounces = 8

@@ -1,0 +1,10 @@
+# Round 12 — targeted coverage repair + open door bake
+
+**Rejected for default playback.** The scope and local brightness checks improved, but the matched whole-house scan gained unexplained tracks. The existing bake remains the default.
+
+- Same round-10 design GLB and 24-sample full-resolution Cycles Metal settings as `line-full`. Candidate: `build/baked/round12/walkaround.glb` (41.5 MB, 48.4 s). Reproduce by setting `BAKE_TARGETED_TRIAL=1` along with `BAKE_SAMPLES=24 BAKE_METAL=1` in the standard bake command.
+- The repair ray hits exactly `Vertical frame.003` and `Partition 9E5.001`. The other dark stiles are untouched. Stations are inputs from the emission control, not inferred from darkness or automatically discovered. Geometry stays in place; chart packing can still affect other faces.
+- Twelve hinged interior leaves opened in the bake only, with leaf/handle triangle-intersection checks against nearby geometry in the final poses. Pocket and wide multi-panel placeholders were not rotated. The as-built DXF contains jamb spans, not swing arcs; the staged pose does not establish measured handing or exact photo angles.
+- Display luma out of 255, baseline → candidate: stile 3 **0→22**, bath return **1→15**, other stiles **2→2** and **0→0**. Tracking the same surface points on leaf 7B6/7B8 after its pose changed: midpoint **2→212**, high **4→219**. This is brightness, not a photo-match score.
+- Both matched iPad-size Chromium scans used the same frozen editor checkout, exact 110 view keys across 27 rooms, and the same detector. Unexplained candidates **4→9**; geometry-edge candidates **204→151**. The candidate fails the unexplained-count ratchet. These are detector tracks, not individually confirmed defects. The current reports are in `build/baked/round12/{baseline,scan}/report.json`, with the comparison board at `build/baked/compare12.jpg`.
+- Design-tool and walk journeys passed in Chromium on the frozen editor checkout. WebKit launch still timed out before page load; the Mac had no logged-in console user and WebKit logged invalid window-server connections. No WebKit frame timing or iPad performance result.

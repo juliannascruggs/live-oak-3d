@@ -28,7 +28,7 @@ def basis(xyz):
     return Vector((x, -z, y))
 
 
-def measure(path):
+def measure(path, stations=STATIONS):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(path.resolve()))
     atlases = {}
@@ -40,7 +40,7 @@ def measure(path):
         samples = array('f', [0]) * len(img.pixels)
         img.pixels.foreach_get(samples)
         atlases[layer] = (obj, *img.size, samples)
-    for layer, name, feet, normal in STATIONS:
+    for layer, name, feet, normal in stations:
         obj, width, height, samples = atlases[layer]
         world = basis(feet) * .3048
         normal = basis(normal)
