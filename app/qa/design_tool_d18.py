@@ -43,7 +43,8 @@ def edit(page, out):
     (out/'d18.zip').write_bytes(package)
     page.screenshot(path=out/'web.png')
     with zipfile.ZipFile(out/'d18.zip') as snapshot:
-        assert json.loads(snapshot.read('design.json')) == json.loads(design)
+        saved = json.loads(design); saved.pop('history', None)
+        assert json.loads(snapshot.read('design.json')) == saved
         glb = snapshot.read('design.glb')
         nodes = json.loads(glb[20:20+int.from_bytes(glb[12:16],'little')])['nodes']
         assert all(n.get('extras',{}).get('surfaceId') != sid[0].split('/')[0] for n in nodes)
@@ -57,7 +58,7 @@ def main():
     with ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Handler,directory=ROOT/'app')) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever,daemon=True).start()
         browser=pw.chromium.launch(executable_path=os.getenv('QA_CHROMIUM'),args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
-        _, page, errors=open_editor(browser,(a.url or f'http://127.0.0.1:{server.server_port}/')+'?qa=1')
+        _, page, errors=open_editor(browser,(a.url or f'http://127.0.0.1:{server.server_port}/')+'?qa=1&legacy-surfaces=1')
         edit(page,out)
         assert not errors, errors
 

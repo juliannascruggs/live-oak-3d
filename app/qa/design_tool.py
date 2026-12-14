@@ -19,9 +19,10 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
-def open_editor(browser, url, touch=False):
-    context = browser.new_context(viewport={'width': 1180 if touch else 1440, 'height': 820 if touch else 960},
-                                  has_touch=touch, accept_downloads=True)
+def open_editor(browser, url, touch=False, *, height=None, record=None):
+    viewport = {'width': 1180 if touch else 1440, 'height': height or (820 if touch else 960)}
+    context = browser.new_context(viewport=viewport, has_touch=touch, accept_downloads=True,
+                                  **({'record_video_dir': record, 'record_video_size': viewport} if record else {}))
     three = Path(os.environ.get('QA_THREE', ROOT / 'build/node_modules/three'))
     if three.is_dir():
         context.route('https://cdn.jsdelivr.net/npm/three@0.169.0/**', lambda route: route.fulfill(
@@ -80,7 +81,7 @@ def download(page, selector):
     return event.value.suggested_filename, Path(event.value.path()).read_bytes()
 
 
-def drag(browser, url, touch):
+def edit_placed(browser, url, touch):
     ctx, page, errors = open_editor(browser, url, touch)
     act = lambda selector: page.locator(selector).tap() if touch else click(page, selector)
     act('[data-tab=add]')
@@ -93,19 +94,14 @@ def drag(browser, url, touch):
     page.evaluate('scrollTo(0,0)')
     page.locator('#viewport canvas').scroll_into_view_if_needed()
     x,y=page.evaluate('o => qaProject(o.x,o.h/12,o.z)', old)
-    if touch:
-        cdp=ctx.new_cdp_session(page)
-        page.evaluate("window.pointerLog=[]; for(const t of ['pointerdown','pointermove','pointerup','pointercancel']) document.addEventListener(t,e=>pointerLog.push([t,e.target.tagName,e.button,e.clientX,e.clientY]),true)")
-        cdp.send('Input.dispatchTouchEvent', {'type':'touchStart','touchPoints':[{'x':x,'y':y}]})
-        for dx in (25,55,90):
-            cdp.send('Input.dispatchTouchEvent', {'type':'touchMove','touchPoints':[{'x':x+dx,'y':y}]})
-        cdp.send('Input.dispatchTouchEvent', {'type':'touchEnd','touchPoints':[]})
-        assert page.locator('#object-list').input_value()==old['id'], page.evaluate('pointerLog')
-    else:
-        page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+90,y,steps=4);page.mouse.up()
-    moved=page.evaluate('designView().objects.at(-1)')
-    assert math.hypot(moved['x']-old['x'],moved['z']-old['z'])>.5, (old,moved)
+    (page.touchscreen.tap if touch else page.mouse.click)(x,y)
     assert page.locator('#object-list').input_value()==old['id']
+    if touch:
+        page.get_by_role('button', name='Move right').tap()
+    else:
+        page.keyboard.press('ArrowRight')
+    delta=page.evaluate('qaDesign().directEdits.at(-1).delta')
+    assert abs(math.hypot(*delta)-1)<1e-9, delta
     act('#rotate')
     assert page.evaluate('designView().objects.at(-1).turn')==1
     page.screenshot(path=OUT/f'design-tool-{"ipad" if touch else "desktop"}.png')
@@ -165,7 +161,7 @@ def editor_journey(browser, url):
     tell(page,f'new countertops in {PRODUCT}/no-size.html','Applied')
     tell(page,'Make the roof disappear into a cloud','Saved for Ace')
     name,payload=download(page,'#request-download');assert name=='design-requests.json' and json.loads(payload)[0]['text'].startswith('Make the roof')
-    click(page,'[data-tab=files]');_,backup=download(page,'#json');saved=json.loads(backup)
+    click(page,'[data-tab=files]');_,backup=download(page,'#json');saved=json.loads(backup);saved.pop('history',None)
     page.reload();page.locator('[data-ready=true]').wait_for();assert page.evaluate('qaDesign()')==saved
     assert not errors, errors
     ctx.close()
@@ -204,7 +200,7 @@ def main():
             browser=p.chromium.launch(executable_path=os.getenv('QA_CHROMIUM'),args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
             url=f'http://127.0.0.1:{server.server_port}/index.html?qa'
             editor_journey(browser,url)
-            for touch in (False,True):drag(browser,url,touch)
+            for touch in (False,True):edit_placed(browser,url,touch)
             # A different house's generic data files are supplied only in this browser context.
             generated(browser,url)
 

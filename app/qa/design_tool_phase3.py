@@ -165,7 +165,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     with ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Handler,directory=ROOT/'app')) as srv:
         threading.Thread(target=srv.serve_forever,daemon=True).start()
-        url=f'http://127.0.0.1:{srv.server_port}/?qa=1'
+        url=f'http://127.0.0.1:{srv.server_port}/?qa=1&legacy-surfaces=1'
         with sync_playwright() as p:
             browser=p.chromium.launch(executable_path=os.getenv('QA_CHROMIUM'),args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--use-fake-device-for-media-stream'])
             desktop(browser,url)
