@@ -1,0 +1,12 @@
+{
+  "source": "City of Austin Open Data: n8ck-xkda and 3syk-w9eu (selected fields)",
+  "reviews": [
+    {"project_name":"817 JOHNNY LIMON WAY","permit_number":"2025-000170 PR","folderrsn":"13449337","sub_type":"R- 101 Single Family Houses","work_class":"New","status_current":"Approved","applied_date":"2025-01-02","number_of_units":"2"},
+    {"project_name":"932 E 53RD ST","permit_number":"2025-000109 PR","folderrsn":"13449275","sub_type":"R- 101 Single Family Houses","work_class":"New","status_current":"Approved and Released","applied_date":"2025-01-02"},
+    {"project_name":"932 E 53RD ST","permit_number":"2025-011181 PR","folderrsn":"13461645","sub_type":"R- 645 Demolition One Family Homes","work_class":"Demolition","status_current":"Approved","applied_date":"2025-01-29"}
+  ],
+  "issued": [
+    {"original_address1":"819 JOHNNY LIMON WAY","permit_number":"2025-024300 BP","masterpermitnum":"13449337","permit_class":"R- 101 Single Family Houses","work_class":"New","status_current":"Active","permittype":"BP"},
+    {"original_address1":"900 W LIVE OAK ST","permit_number":"2013-076252 BP","masterpermitnum":"10968666","project_id":"10988089","permit_class":"R- 101 Single Family Houses","work_class":"New","status_current":"Final","permittype":"BP","issue_date":"2013-08-21"}
+  ]
+}

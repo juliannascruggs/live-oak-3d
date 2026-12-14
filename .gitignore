@@ -2,6 +2,7 @@ source/
 photos/
 training/houses/
 pipeline/cache/
+pipeline/inputs/
 build/
 *.glb
 *.png

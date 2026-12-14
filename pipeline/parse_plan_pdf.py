@@ -435,13 +435,13 @@ def overlay(doc, fl, path, ppf, org):
     sh.get_pixmap(dpi=110, clip=clip).save(path)
     doc.delete_page(-1)
 
-def main(pdf, outdir):
+def main(pdf, outdir, pages=None):
     t0 = time.time(); os.makedirs(outdir, exist_ok=True)
     doc = pymupdf.open(pdf)
     sheets = []
     for i, p in enumerate(doc):
         inf = sheet_info(p)
-        if inf['plan']: sheets.append((i, inf))
+        if (inf['plan'] if pages is None else i + 1 in pages): sheets.append((i, inf))
     floors, log = [], []
     for order, (i, inf) in enumerate(sheets):
         ppf = inf['scale'] or 18.0
@@ -516,4 +516,10 @@ def overlay2(doc0, fl, path, ppf, sx, sy):
     sh.get_pixmap(dpi=110, clip=clip).save(path)
 
 if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2])
+    import argparse
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('pdf')
+    cli.add_argument('outdir')
+    cli.add_argument('--pages', help='Comma-separated one-based floor sheet pages')
+    args = cli.parse_args()
+    main(args.pdf, args.outdir, {int(n) for n in args.pages.split(',')} if args.pages else None)
