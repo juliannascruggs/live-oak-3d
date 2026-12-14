@@ -1,0 +1,292 @@
+"""Permit-sheet registration in a shared local East/North/up frame."""
+import itertools
+import math
+import re
+
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import polygonize, unary_union
+
+from generated_exterior import rigid
+
+# County GIS is not a survey. Expose this tolerance and the withheld error.
+LOT_LIMIT_FT = 3
+
+
+def register_parcel(sheet, lot, points_per_ft):
+    if len(sheet) != len(lot) or len(lot) < 4 or not math.isfinite(points_per_ft) or points_per_ft <= 0:
+        raise ValueError('Need at least four corresponding corners and an independently determined scale')
+    if len(set(map(tuple, sheet))) != len(sheet) or len(set(map(tuple, lot))) != len(lot):
+        raise ValueError('Parcel correspondence repeats a corner')
+    pairs = [((x/points_per_ft, -y/points_per_ft), (u,v)) for (x,y),(u,v) in zip(sheet,lot)]
+    fit, err = rigid(pairs[:-1], pairs[-1:], LOT_LIMIT_FT)
+    return lambda p:fit((p[0]/points_per_ft,-p[1]/points_per_ft)), err
+
+
+BEARING = re.compile(r'''^([NS])\s*(\d+)\s*[°º]\s*(\d+)[′']\s*(\d+)[″"]\s*([EW])\s*(\d+(?:\.\d+)?)\s*[′']$''')
+SITE = re.compile(r'\b(?:SITE\s*(?:&\s*TREE\s+PROTECTION\s+)?PLAN|PLOT PLAN)\b', re.I)
+FFE = re.compile(r'''\b(?:PRIMARY\s+)?(?:F\.?\s*F\.?\s*E\.?|FINISHED FLOOR ELEVATION)\s*[:=]?\s*(\d{2,4}(?:\.\d+)?)\b''', re.I)
+
+
+def vector_lines(page):
+    for draw in page.get_drawings():
+        if 's' not in draw['type']:
+            continue
+        for name, *pts in draw['items']:
+            if name == 'l':
+                yield LineString([tuple(p) for p in pts])
+
+
+def survey_edges(page):
+    """Bind measured bearing/length text to nearby full-length linework."""
+    lines = [l for l in vector_lines(page) if l.length >= 110]
+    result = []
+    for x0,y0,x1,y1,text,*_ in page.get_text('blocks'):
+        m = BEARING.fullmatch(text.strip())
+        if not m:
+            continue
+        ns,d,mn,s,ew,ft = m.groups()
+        angle = math.radians(int(d)+int(mn)/60+int(s)/3600)
+        feet = float(ft)
+        if feet < 15:
+            continue
+        direction = (math.sin(angle)*(1 if ew=='E' else -1),math.cos(angle)*(1 if ns=='N' else -1))
+        label = Point((x0+x1)/2,(y0+y1)/2)
+        # Text lies adjacent to, rather than at the center of, a property line.
+        choices = [(l,(l.length/feet),l.distance(label)) for l in lines if l.distance(label)<150
+                   and .12 < l.project(label,normalized=True) < .88]
+        if choices:
+            result.append((feet,direction,choices))
+    if len(result)<3:
+        raise ValueError('Fewer than three dimensioned vector property lines')
+    return result
+
+
+def lot_on_sheet(page, lot, frontage=None, address=None):
+    """Use dimensions to calibrate scale; determine rotation from printed bearings."""
+    groups = survey_edges(page)
+    actual_lot = Polygon(lot)
+    lot = list(actual_lot.simplify(.65,preserve_topology=True).exterior.coords)[:-1]
+    edges = list(zip(lot,lot[1:]+lot[:1]))
+    curves = [LineString([tuple(p) for p in [items[0][1],*[v[2] for v in items]]])
+              for draw in page.get_drawings() if 's' in draw['type'] and len(items := draw['items']) >= 4
+              and all(v[0]=='l' for v in items) and all(a[2]==b[1] for a,b in zip(items,items[1:]))]
+    scales = sorted({round(ppf,1) for _,_, ls in groups for _,ppf,_ in ls if 2 <= ppf <= 36})
+    attempts = []
+    for scale in scales:
+        options = []
+        seen = []
+        for feet, bearing, lines in groups:
+            nearby = [(abs(ppf/scale-1)+dist/3000,l) for l,ppf,dist in lines if abs(ppf/scale-1)<.012]
+            if not nearby:
+                continue
+            _, line = min(nearby,key=lambda t:t[0])
+            if any(line.hausdorff_distance(old)<.3 for old in seen):
+                continue
+            eligible = []
+            for a,b in edges + [(b,a) for a,b in edges]:
+                length = math.dist(a,b)
+                dot = sum((b[i]-a[i])*bearing[i] for i in (0,1))/length
+                if abs(length-feet)<=3 and dot>=math.cos(math.radians(5)):
+                    eligible.append((a,b))
+            if eligible:
+                options.append([(line,*edge,feet) for edge in eligible])
+                seen.append(line)
+        if not 3 <= len(options) <= 6 or math.prod(map(len,options)) > 128:
+            continue
+        for matched in itertools.product(*options):
+            if len({frozenset((tuple(a),tuple(b))) for _,a,b,_ in matched}) == len(matched):
+                attempts.extend(fit_edges(matched,lot,curves,actual_lot))
+    if not attempts:
+        raise ValueError('Could not independently register all parcel corners; curved/complex lots may need control points')
+    if frontage and address:
+        from city_plans import normalize
+        street = normalize(frontage['name'])
+        street = re.sub(r'^\d+ ', '', street)
+        if street and street in address:
+            labels = [Point((a+c)/2,(b+d)/2) for a,b,c,d,text,*_ in page.get_text('blocks')
+                      if street in normalize(text) and re.search(r'R\s*\.\s*O\s*\.\s*W',text,re.I)]
+            if len(labels)==1:
+                road = unary_union([LineString(line) for line in frontage['paths'] if len(line)>=2])
+                attempts = [a for a in attempts if road.distance(Point(a[1](labels[0].coords[0])))<18]
+                if not attempts:
+                    raise ValueError('No parcel fit puts the labeled right of way on the mapped street')
+    attempts.sort(key=lambda t:t[0])
+    best = attempts[0]
+    probes = best[3]
+    if any(score-best[0]<.35 and max(math.dist(transform(p),best[1](p)) for p in probes)>2
+           for score,transform,*_ in attempts[1:]):
+        raise ValueError('Competing parcel registrations disagree')
+    return best
+
+
+def fit_edges(matched, lot, curves, actual_lot):
+        # Fit corners of two adjacent lines. Withhold the remote endpoint of a third line.
+        for first,second,third in itertools.permutations(matched,3):
+            ppf = (first[0].length+second[0].length)/(first[3]+second[3])
+            l,a,b,_ = first
+            m,c,d,_ = second
+            if len({tuple(a),tuple(b),tuple(c),tuple(d)})!=3 or l.distance(m)>3:
+                continue
+            for flip_l,flip_m,flip_n in itertools.product((False,True),repeat=3):
+                pairs = {}
+                for row,flip in zip((first,second,third),(flip_l,flip_m,flip_n)):
+                    e,u,v,_ = row
+                    p,q = list(e.coords)[::(-1 if flip else 1)]
+                    pairs.setdefault(tuple(u),[]).append(p)
+                    pairs.setdefault(tuple(v),[]).append(q)
+                if len(pairs)<4 or any(len(ps)>1 and max(math.dist(*s) for s in itertools.combinations(ps,2))>3 for ps in pairs.values()):
+                    continue
+                # The third edge can validate a shared endpoint, but must not influence the fit.
+                fitted = [ps[0] for ps in pairs.values()]
+                try:
+                    transform,error = register_parcel(fitted,list(pairs),ppf)
+                except ValueError:
+                    continue
+                residuals = []
+                for line,u,v,_ in matched:
+                    projected = LineString([transform(p) for p in line.coords])
+                    residuals.append(projected.hausdorff_distance(LineString([u,v])))
+                if max(residuals)>LOT_LIMIT_FT:
+                    continue
+                by_corner = dict(zip(pairs,fitted))
+                if all(tuple(p) in by_corner for p in lot):
+                    sheet_lot = [by_corner[tuple(p)] for p in lot]
+                    yield max(residuals+[error]),transform,ppf,sheet_lot,len(matched)
+                    continue
+                # With a curved frontage, require the independent drawn curve to close
+                # both endpoints and agree with the entire county parcel perimeter.
+                for curve in curves:
+                    pts = list(curve.coords)
+                    endpoints = []
+                    for p in (pts[0],pts[-1]):
+                        closest = sorted((math.dist(p,q),q) for q in fitted)
+                        if closest[0][0] > 3:
+                            break
+                        endpoints.append(closest[0][1])
+                    if len(endpoints)!=2 or endpoints[0]==endpoints[1]:
+                        continue
+                    fits = [LineString([by_corner[tuple(u)],by_corner[tuple(v)]]) for _,u,v,_ in matched]
+                    fits.append(LineString([endpoints[0],*pts[1:-1],endpoints[1]]))
+                    polygons = list(polygonize(fits))
+                    if len(polygons)!=1:
+                        continue
+                    sheet_lot = list(polygons[0].exterior.coords)[:-1]
+                    projected = Polygon([transform(p) for p in sheet_lot])
+                    residual = projected.boundary.hausdorff_distance(actual_lot.boundary)
+                    if projected.is_valid and residual <= LOT_LIMIT_FT:
+                        yield max(residual,*residuals,error),transform,ppf,sheet_lot,len(matched)
+
+
+def path_polygons(draw):
+    """Only closed vector fill rings; open line or hatchwork is not an outline."""
+    if not draw.get('fill') or min(draw['fill'])<.1 or max(draw['fill'])>.95:
+        return []
+    segments = [LineString([tuple(p) for p in pts]) for kind,*pts in draw['items'] if kind=='l']
+    rects = [box(r.x0,r.y0,r.x1,r.y1) for kind,r,*_ in draw['items'] if kind=='re']
+    return list(polygonize(segments))+rects
+
+
+def site_footprints(page, sheet_lot, ppf):
+    inside = Polygon(sheet_lot)
+    candidates = [poly for d in page.get_drawings() for poly in path_polygons(d)
+                  if poly.area/ppf**2 > 80 and inside.buffer(ppf).covers(poly)]
+    found = []
+    for x0,y0,x1,y1,text,*_ in page.get_text('blocks'):
+        label = ' '.join(text.split())
+        if len(label)<105 and (FFE.match(label) or re.search(r'\b(?:RESIDENCE|PRIMARY (?:BLDG|BUILDING)|PROPOSED (?:HOUSE|ADU|GARAGE|CARPORT)|DETACHED GARAGE)\b',label,re.I)):
+            hit = [p for p in candidates if p.covers(Point((x0+x1)/2,(y0+y1)/2))]
+            if len(hit)==1:
+                found.append((label,hit[0]))
+    unique = []
+    for label,shape in found:
+        if not any(shape.equals(p) for _,p in unique):
+            unique.append((label,shape))
+    # A finished-floor label alone can fall on one fill patch of a fragmented
+    # building. Do not claim the patch is the whole building.
+    plan_text = page.get_text()
+    areas = [float(s.replace(',','')) for s in re.findall(r'(?im)^\s*(?:1ST|FIRST|LOWER) FLOOR\s*\n\s*([\d,]+)\s*(?:SF|SQ\.?\s*FT\.?)\b', plan_text)]
+    filtered = [(label,poly) for label,poly in unique if not FFE.match(label) or (
+        len(set(areas))==1 and .9 <= poly.area/(ppf**2*areas[0]) <= 1.25)]
+    return filtered
+
+
+def fit_footprint(outline, target):
+    """Rigid fit; reject different silhouettes, reflections and ambiguous rotations."""
+    from shapely.affinity import rotate, translate
+    from shapely.geometry.polygon import orient
+
+    source = Polygon(outline)
+    if not source.is_valid or source.area < 30 or abs(source.area/target.area-1) > .15:
+        raise ValueError('Floor outline and site footprint disagree in area or are invalid')
+    def directions(polygon):
+        pts = list(orient(polygon,sign=1).simplify(.15).exterior.coords)
+        edges = sorted(((math.dist(a,b),math.atan2(b[1]-a[1],b[0]-a[0])) for a,b in zip(pts,pts[1:])),reverse=True)
+        return [a for _,a in edges[:6]]
+    angles = {round((b-a)%(2*math.pi),4) for a in directions(source) for b in directions(target)}
+    attempts = []
+    tx, ty = target.centroid.coords[0]
+    for angle in angles:
+        rotated = rotate(source,angle,origin=(0,0),use_radians=True)
+        x,y = rotated.centroid.coords[0]
+        dx,dy = tx-x,ty-y
+        position = translate(rotated,dx,dy)
+        err = position.boundary.hausdorff_distance(target.boundary)
+        if err<=1 and position.intersection(target).area/position.union(target).area>=.94:
+            attempts.append((err,angle,dx,dy))
+    if not attempts:
+        raise ValueError('Floor contour fails footprint agreement (1 ft perimeter / 94% overlap)')
+    err,a,x,y = min(attempts)
+    if any(e-err<.3 and abs(math.remainder(b-a,2*math.pi))>.02 for e,b,*_ in attempts):
+        raise ValueError('Footprint rotation is ambiguous')
+    c,s = math.cos(a),math.sin(a)
+    return lambda p:[round(c*p[0]-s*p[1]+x,3),round(s*p[0]+c*p[1]+y,3)],err
+
+
+def story_rise(doc, pages):
+    """Cross-check printed elevation datum rows across separate sheets."""
+    from statistics import median
+    from parse_plan_pdf import scale_ppf
+
+    candidates = {}
+    for n in pages:
+        page = doc[n-1]
+        scale = scale_ppf(page.get_text())
+        if not scale:
+            continue
+        rows = [(x,y,' '.join(t.lower().split())) for x,_,_,y,t,*_ in page.get_text('blocks')]
+        hits = []
+        for x,y,t in rows:
+            if not FFE.match(t):
+                continue
+            neighbors = [(y-v)/scale for u,v,label in rows if abs(x-u)<scale
+                         and label in ('2nd fin. flr.', 'fin. flr.', 'second floor') and 7<(y-v)/scale<16]
+            if len(neighbors)==1:
+                hits.extend(neighbors)
+        if hits and max(hits)-min(hits)<.18:
+            candidates[n] = median(hits)
+    if len(candidates)>=2 and max(candidates.values())-min(candidates.values())<=.125:
+        return {'rise_ft':round(median(candidates.values()),3), 'pages':list(candidates),
+                'method':'scaled labeled elevation rows; not a written dimension'}
+    return None
+
+
+def grade_contact(terrain, footprint, ffe_ft):
+    """Sample real terrain along the slab edge; do not force it up to the floor."""
+    w,h = terrain['grid_size']
+    dx,dy = terrain['cell_ft']
+    x0,y0,_ = terrain['vertices'][0]
+    benchmark = terrain['origin_elevation_ft']
+    def ground(x,y):
+        u,v = (x-x0)/dx, (y0-y)/dy
+        j,i = math.floor(u), math.floor(v)
+        if not (0<=i<h-1 and 0<=j<w-1):
+            raise ValueError('Footprint extends beyond DEM')
+        a,b,c,d = [terrain['vertices'][idx][2] for idx in (i*w+j,i*w+j+1,(i+1)*w+j,(i+1)*w+j+1)]
+        s,t = u-j,v-i
+        return benchmark+(a+s*(b-a)+t*(c-a) if s+t<=1 else d+(1-s)*(c-d)+(1-t)*(b-d))
+    boundary = Polygon(footprint).exterior
+    steps = math.ceil(boundary.length)
+    clearances = [ffe_ft-ground(*boundary.interpolate(i/steps,normalized=True).coords[0]) for i in range(steps)]
+    return {'samples':steps,'min_clearance_ft':round(min(clearances),3),
+            'max_clearance_ft':round(max(clearances),3), 'below_grade':min(clearances)<-1/12,
+            'foundation_contact':'unverified; finished floor is not foundation bottom'}

@@ -15,7 +15,7 @@ import subprocess
 from time import perf_counter
 from urllib.parse import urlencode
 
-from city_plans import address, write_json
+from city_plans import address, normalize, split_address, street_match, write_json
 
 ROOT = Path(__file__).resolve().parents[1]
 GIS = 'https://maps.austintexas.gov/arcgis/rest/services/Shared'
@@ -26,8 +26,8 @@ SR = 2277
 METERS_PER_US_FOOT = 1200/3937
 
 
-def scene_dir(value):
-    return ROOT / 'build/scenes' / re.sub(r'[^a-z0-9]+', '-', address(value).lower()).strip('-')
+def scene_dir(value, root=None):
+    return (root if root is not None else ROOT / 'build/scenes') / re.sub(r'[^a-z0-9]+', '-', address(value).lower()).strip('-')
 
 
 def fetch(url, **params):
@@ -50,12 +50,12 @@ def locate(wanted):
     if not number.isdecimal():
         raise ValueError('Address number has no exact match in this City address adapter')
     features, src = query(LOCATOR, where=f'ADDRESS={number}', outSR=SR,
-                          outFields='PLACE_ID,FULL_STREET_NAME,ADDRESS_WITH_FRACTION')
-    exact = [f for f in features if f['attributes'].get('FULL_STREET_NAME', '').strip() == wanted]
-    if not exact and re.search(r' (?:APT|BLDG|STE|LOT) ', wanted):
-        # City points do not include unit IDs. Only use the parent for terrain, not permit placement.
-        parent = re.split(r' (?:APT|BLDG|STE|LOT) ', wanted, maxsplit=1)[0]
-        exact = [f for f in features if f['attributes'].get('FULL_STREET_NAME', '').strip() == parent]
+                          outFields='PLACE_ID,FULL_STREET_NAME,ADDRESS_WITH_FRACTION,SEGMENT_ID')
+    exact = [f for f in features if normalize(f['attributes'].get('FULL_STREET_NAME') or '') == wanted]
+    if not exact:
+        # Address layer lacks unit IDs; the base street is only usable for terrain.
+        base, _ = split_address(wanted)
+        exact = [f for f in features if street_match(base, f['attributes'].get('FULL_STREET_NAME') or '')]
     coords = {(f['geometry']['x'], f['geometry']['y']) for f in exact if f.get('geometry')}
     if len(coords) != 1:
         raise ValueError(f'Expected one exact City address point; found {len(coords)}')
@@ -68,7 +68,19 @@ def locate(wanted):
     polygon = Polygon(ring)
     if not polygon.is_valid or not polygon.contains(Point(x, y)):
         raise ValueError('Invalid parcel or City point not strictly inside it')
-    return (x, y), ring[:-1], lots[0]['attributes'], src, lot_src
+    return (x, y), ring[:-1], lots[0]['attributes'], src, lot_src, exact[0]['attributes']
+
+
+def frontage(attrs, origin):
+    segment = attrs.get('SEGMENT_ID')
+    if not isinstance(segment, int) or segment <= 0:
+        return None
+    rows, src = query(f'{GIS}/Locators/MapServer/1/query', where=f'SEGMENT_ID={segment}', outSR=SR,
+                      outFields='FULL_STREET_NAME')
+    if len(rows) != 1:
+        return None
+    return {'name':rows[0]['attributes']['FULL_STREET_NAME'], 'src':src,
+            'paths':[[[x-origin[0],y-origin[1]] for x,y in path] for path in rows[0]['geometry']['paths']]}
 
 
 def terrain_grid(rows, bbox, origin):
@@ -133,18 +145,18 @@ def lidar(ring, origin):
         actual = (tie[3],tie[4]-scale[1]*h,tie[3]+scale[0]*w,tie[4])
         if any(abs(a-b) > .05 for a,b in zip(actual,bbox)) or tie[:3] != (0.,0.,0.):
             raise ValueError('3DEP raster transform differs from the requested extent')
-        pixels = list(img.getdata())
+        pixels = list(img.get_flattened_data())
     return {**terrain_grid([pixels[i*w:(i+1)*w] for i in range(h)], actual, origin),
             'src':src, 'catalog_src':catalog, 'dataset':info, 'native_resolution_m':1,
             'vertical_datum':'NAVD88', 'raster_input_units':'meters', 'margin_ft':30}
 
 
 def stamp():
-    return datetime.now(timezone.utc).isoformat(timespec='seconds')
+    return datetime.now(timezone.utc).isoformat(timespec='microseconds')
 
 
-def save_stage(value, name, work):
-    out = scene_dir(value)
+def save_stage(value, name, work, root=None):
+    out = scene_dir(value,root)
     out.mkdir(parents=True, exist_ok=True)
     started = perf_counter()
     try:
@@ -156,25 +168,66 @@ def save_stage(value, name, work):
     return result
 
 
-def run_topo(address_value):
+def run_topo(address_value, *, root=None):
     def build(_):
         from shapely.geometry import Polygon
-        xy, ring, attributes, address_src, lot_src = locate(address(address_value))
+        xy, ring, attributes, address_src, lot_src, location = locate(address(address_value))
         mesh = lidar(ring, xy)
+        try:
+            road = frontage(location, xy)
+        except (ValueError, subprocess.SubprocessError):
+            road = None
         return dict(status='ready', crs=f'EPSG:{SR}', axes='east,north,up', units='US survey feet',
                     origin_xy=list(xy), lot=[[x-xy[0],y-xy[1]] for x,y in ring], parcel=attributes,
-                    lot_area_sqft=round(Polygon(ring).area,2), address_src=address_src, lot_src=lot_src, terrain=mesh)
-    return save_stage(address_value, 'topo', build)
+                    lot_area_sqft=round(Polygon(ring).area,2), address_src=address_src, lot_src=lot_src, frontage=road, terrain=mesh)
+    return save_stage(address_value, 'topo', build, root)
+
+
+def prerequisite(out, name, value, states=('ready',)):
+    file = out/f'{name}.json'
+    data = json.loads(file.read_text()) if file.exists() else {}
+    if data.get('status') not in states or data.get('address') != address(value):
+        reason = data.get('reason') if data.get('address') == address(value) else None
+        raise ValueError(f'{name} must be ready for this address' + (f': {reason}' if reason else ''))
+    return data
+
+
+def run_site_plan(address_value, *, cached=False, root=None):
+    def build(out):
+        from scene_permits import load_permit, register_site
+        topo = prerequisite(out,'topo',address_value)
+        return register_site(topo,load_permit(address_value,out,cached=cached),out)
+    return save_stage(address_value,'site-plan',build,root)
+
+
+def run_placement(address_value, *, root=None):
+    def build(out):
+        from scene_permits import place_floors
+        topo = prerequisite(out,'topo',address_value)
+        site = prerequisite(out,'site-plan',address_value,('ready','partial'))
+        if site['topo_generated_at'] != topo['generated_at']:
+            raise ValueError('Terrain changed since site registration; rerun site plan')
+        return place_floors(topo,site,out)
+    return save_stage(address_value,'placement',build,root)
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('address')
-    cli.add_argument('--stage', choices=['topo'], default='topo')
+    cli.add_argument('--stage', choices=['all','topo','site-plan','placement'], default='all')
+    cli.add_argument('--cached-city', action='store_true', help='Use existing City evidence; does not check freshness')
     args = cli.parse_args()
-    result = run_topo(args.address)
-    print(json.dumps({k:v for k,v in result.items() if k not in ('terrain','lot')},indent=2))
-    return 0 if result['status']=='ready' else 2
+    try:
+        address(args.address)
+    except ValueError as exc:
+        cli.error(str(exc))
+    stages = {'topo':run_topo, 'site-plan':lambda a:run_site_plan(a,cached=args.cached_city), 'placement':run_placement}
+    results = {}
+    for name in (stages if args.stage=='all' else [args.stage]):
+        result = stages[name](args.address)
+        results[name] = {k:v for k,v in result.items() if k not in ('terrain','lot')}
+    print(json.dumps(results,indent=2))
+    return 0 if all(r['status']=='ready' for r in results.values()) else 2
 
 
 if __name__ == '__main__':
