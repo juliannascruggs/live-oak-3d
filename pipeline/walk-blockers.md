@@ -44,3 +44,7 @@ The following are measurements from the nearest reachable point to each room bou
 | Banister upper | r1_6 | w1_3 |
 
 Nearest-contact tally on the remaining 26 polygons: 24 wall-plus-floor-gap, one wall-plus-gap for the likely non-room stair-cut fragment (counted separately), and one floor-gap-only. This is **not** a root-cause class tally. The two source-confirmed repair classes above are one false stair-exit wall and two omitted swing doors. No remaining room is excused as intentionally inaccessible.
+
+A floor-only diagnostic (not a production change) held Banister's walls constant and added a continuous temporary support mesh. It raised 8/16 to 11/16, reaching `r0_2`, `r0_3` and `r0_5`. The new route into the merged office/bath/closet face squeezed through a narrow gap between `w0_6` and `w0_10` near plan x 49.22 ft, crossing a strip with no normal floor support. That does not verify the gap as the actual entrance. Plan p. 5 independently shows a 4 ft 6 in entry swing that exceeds the current swing detector's size range; the swing alone does not establish both jambs. Do not replace the real floor or cut the flanking walls based on the support-only run.
+
+The broader training scoreboard preserved mean label recall across Hank, Banister and Herndon (0.8673), but regressed its only available dimension-based area metric, Banister, from 1.8767 to 2.01 median relative error on five samples. Merle produced zero parsed floors, so it provides no transfer evidence. The walk repair is a local candidate, not a passing corpus ratchet.
