@@ -14,8 +14,10 @@ def check_container(path):
     assert layers == {'ground', 'upper'}, f'Both finished floors must be independently tagged for reflections, got {layers}'
 
 
-# Normalized image stations at the diagnosed lower edge and matching fixed eye.
-SEAM_STATIONS = {'primary': [(133, 628), (216, 613), (307, 594)]}
+# Pixel stations at the diagnosed lower edges in the fixed 830x739 views.
+SEAM_STATIONS = {'primary': [(133, 628), (216, 613), (307, 594)],
+                 'kitchen': [(390, 495), (456, 498), (514, 502)],
+                 'living': [(41, 560), (83, 565), (124, 569)]}
 
 
 def seam_dips(folder):
@@ -48,5 +50,5 @@ if __name__ == '__main__':
     if len(sys.argv)>2:
         check_sheen(sys.argv[2])
         dips = list(seam_dips(sys.argv[2]))
-        print('Primary joint luminance dips / 255:', dips)
+        print('Primary, kitchen and living joint luminance dips / 255:', dips)
         assert max(d for _,_,d in dips) <= 8, dips
