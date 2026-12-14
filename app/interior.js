@@ -63,23 +63,29 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  // ---- Ground floor -------------------------------------------------------
  // Kitchen: FPG back run (fridge "R", range), island with sink; photo 011 confirms island parallel to the back run.
  const K=group(G0,'Kitchen');
- put(K,'Tall pantry cabinet',2.3,8,2.6,9.65,4,20.5,MAT.cabinet,'fpg:40C/41B box x8.5-10.8','cabinets');
+ const back=-(plan.floors[0].outline[9][1]+plan.floors[0].facadeDepths[8]);
+ const side=plan.floors[0].outline[7][0]-plan.floors[0].facadeDepths[7];
+ const backFit=(front)=>[back-front,(front+back)/2];
+ const sideFit=(front)=>[side-front,(front+side)/2];
+ const cabinetBack=(g,name,w,h,front,x,y,mat,src,finish)=>{const [depth,d]=backFit(front);return put(g,name,w,h,depth,x,y,d,mat,src,finish);};
+ const cabinetSide=(g,name,front,h,depth,y,d,mat,src,finish)=>{const [w,x]=sideFit(front);return put(g,name,w,h,depth,x,y,d,mat,src,finish);};
+ cabinetBack(K,'Tall pantry cabinet',2.3,8,19.2,9.65,4,MAT.cabinet,'fpg:40C/41B box x8.5-10.8','cabinets');
  put(K,'Refrigerator',3.0,6.9,2.6,12.3,3.45,20.5,MAT.steel,'fpg:R symbol (12.2,20.4)').userData.appliance={id:'fridge',kind:'fridge'};
- put(K,'Back base cabinets',12.7,2.9,2.6,20.25,1.45,20.5,MAT.cabinet,'fpg:back run x13.9-26.6','cabinets');
- put(K,'Back counter',12.7,.15,2.75,20.25,2.97,20.5,MAT.counter,'fpg:back run','counters').userData.cabinet={id:'Kitchen/Back base cabinets',role:'top'};
+ cabinetBack(K,'Back base cabinets',12.7,2.9,19.2,20.25,1.45,MAT.cabinet,'fpg:back run x13.9-26.6','cabinets');
+ cabinetBack(K,'Back counter',12.7,.15,19.125,20.25,2.97,MAT.counter,'fpg:back run','counters').userData.cabinet={id:'Kitchen/Back base cabinets',role:'top'};
  put(K,'Range',2.5,.12,2.1,20.4,3.08,20.3,MAT.dark,'fpg:range (20.4,20.1)').userData.appliance={id:'range',kind:'range',floorBase:true};
- put(K,'Upper cabinets',8,2.5,1.1,22.4,6.6,21.3,MAT.cabinet,'photo:011/013','cabinets');
+ cabinetBack(K,'Upper cabinets',8,2.5,20.75,22.4,6.6,MAT.cabinet,'photo:011/013','cabinets');
  // Fit-out appearance is a profile on the measured worktop, not a new footprint.
  buildIsland(K,sourced,{x:19.2,d:14,width:9.8,depth:3.8,top:3.045,thickness:.15},
   {waterfallEnds:[-1],seatingSetback:.72,face:m('#252b36'),
    panelSource:'P10/P17/P21/P23/P26',counterSource:'FPG island + P10/P26'});
  put(K,'Island sink',2.4,.05,1.5,20.1,3.06,14.4,MAT.steel,'fpg:island sink (20.1,14.6)').userData.editAssembly={id:'island',label:'Kitchen island'};
- put(K,'Counter return',2.6,2.9,9.4,27.9,1.45,14.5,MAT.cabinet,'fpg:481 line = cabinet face x26.6-29.2','cabinets');
- put(K,'Counter return top',2.75,.15,9.5,27.9,2.97,14.5,MAT.counter,'fpg:counter return','counters').userData.cabinet={id:'Kitchen/Counter return',axis:'x',role:'top'};
+ cabinetSide(K,'Counter return',26.6,2.9,9.4,1.45,14.5,MAT.cabinet,'fpg:481 line = cabinet face x26.6-29.2','cabinets');
+ cabinetSide(K,'Counter return top',26.525,.15,9.5,2.97,14.5,MAT.counter,'fpg:counter return','counters').userData.cabinet={id:'Kitchen/Counter return',axis:'x',role:'top'};
  // Desk alcove + skylight: photos 006/018 show a built-in desk right of the slider, opposite the fireplace, under a skylight.
  const D=group(G0,'Desk alcove');
- put(D,'Built-in desk top',7.6,.18,2.4,4.6,2.45,20.9,MAT.oak,'photo:006/018 + owner:BRIEF-v4#17','counters').userData.cabinet={id:'Desk alcove/Desk drawer pedestal',axis:'x',role:'linkedTop'};
- put(D,'Desk drawer pedestal',1.6,2.3,2.2,1.5,1.15,20.9,MAT.cabinet,'photo:006','cabinets');
+ cabinetBack(D,'Built-in desk top',7.6,.18,19.7,4.6,2.45,MAT.oak,'photo:006/018 + owner:BRIEF-v4#17','counters').userData.cabinet={id:'Desk alcove/Desk drawer pedestal',axis:'x',role:'linkedTop'};
+ cabinetBack(D,'Desk drawer pedestal',1.6,2.3,19.8,1.5,1.15,MAT.cabinet,'photo:006','cabinets');
  put(D,'Skylight well',4.5,.6,2.4,4.6,9.75,20.8,MAT.plaster,'photo:006 + owner:BRIEF-v4#17');
  put(D,'Skylight glazing',4.2,.06,2.1,4.6,9.48,20.8,MAT.sky,'photo:006 + owner:BRIEF-v4#17');
  // Fireplace: FPG front projection x3.4-11.6 + photo 016 (low rectangular firebox in a dark wall, TV above).
@@ -123,7 +129,10 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  const rise=FF2/(lower.length+upper.length);
  function flight(rows, level, label){
   rows.slice(0,-1).forEach(({ends:[[x,z],[X]],source},i)=>{
-   const next=rows[i+1], Z=next.ends[0][1],top=(level+i)*rise;
+   const next=rows[i+1];
+   // The ground and upper sheets leave a narrow registration seam at the
+   // landing. The last lower tread must meet the measured landing edge.
+   const Z=rows===lower&&i===rows.length-2?Math.min(next.ends[0][1],landing[1]):next.ends[0][1],top=(level+i)*rise;
    const tread=put(ST,label,X-x,rise,Math.abs(Z-z),(x+X)/2,top-rise/2,-(z+Z)/2,MAT.tread,`fpg:${source}/${next.source}`);
    tread.userData.stairTread=true;
   });
@@ -160,11 +169,14 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  fixture(L,'laundry','Washer',3.2,y,MAT.porcelain);
  fixture(L,'laundry','Dryer',3.2,y+3.2,MAT.porcelain);
  const PB=group(G1,'Primary bedroom · registered built-in');
- fixture(PB,'primaryBuiltin','Blocky built-in',6.5,y,MAT.oak,'cabinets');
+ // Keep its source identity for older saved designs, but the owner withdrew
+ // this inferred fit-out. The drawn box does not establish a 6.5-ft cabinet.
+ const withdrawn=fixture(PB,'primaryBuiltin','Blocky built-in',6.5,y,MAT.oak,'cabinets');withdrawn.visible=false;withdrawn.userData.withdrawn=true;
  const desk=group(upperFixtures,'Primary bedroom · desk');
  put(desk,'Desk top',4.5,.32,2.0,2.4,y+2.45,9.2,MAT.porcelain,'photo:030_img31 (light top over dark base); owner:BRIEF-v4#22 (position inferred)','counters');
  put(desk,'Desk base',4.3,2.3,1.8,2.4,y+1.15,9.2,MAT.dark,'owner:BRIEF-v4#22');
  const LV=group(upperFixtures,'Upstairs living');
- put(LV,'Built-in cabinet run',2.1,3.0,7.6,38.1,y+1.5,11.3,MAT.cabinet,'fpg:central built-in run (38.1,11.3)','cabinets');
+ const upperBack=-(plan.floors[1].outline[8][1]+plan.floors[1].facadeDepths[8]-dz),front=7.5;
+ put(LV,'Built-in cabinet run',2.1,3.0,upperBack-front,38.1,y+1.5,(front+upperBack)/2,MAT.cabinet,'fpg:central built-in run (38.1,11.3)','cabinets');
  return out;
 }

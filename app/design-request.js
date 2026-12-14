@@ -1,4 +1,4 @@
-// Closed command grammar: an unsupported or ambiguous sentence is queued intact.
+// Product-link and bulk cabinet grammar. Scene-specific edits use ace-edits.js.
 const COLORS={white:'#ffffff',black:'#000000',navy:'#000080',blue:'#0000ff',green:'#008000',red:'#ff0000',cream:'#fffdd0',gray:'#808080',grey:'#808080',beige:'#f5f5dc',brown:'#a52a2a',sage:'#9caf88',walnut:'#674736'};
 export const colorValue=s=>/^#[\da-f]{6}$/i.test(s)?s:COLORS[s.toLowerCase()];
 export function webURL(value,base){if(typeof value!=='string'||!value.trim())return null;try{const u=new URL(value,base);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password&&u.href.length<=4096?u.href:null;}catch{return null;}}

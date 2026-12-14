@@ -65,6 +65,7 @@ def main():
 
     try:
         stage('parse_plan', 'parse_plan.py', env={**os.environ, 'PLAN_OUTPUT': str(out)})
+        stage('fixture_clearance', 'fixture_clearance.py', out / 'house.json')
         stage('read_photos', 'read_photos.py', ROOT, '--out', out, python=HERMES_PY)
         stage('read_site', 'read_site.py', '--out', out, '--parcel-id', 834380)
         report['validator'] = validation(stage('validate', 'validate.py', out, allowed=(0, 1)))

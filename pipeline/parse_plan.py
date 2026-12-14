@@ -276,7 +276,7 @@ def detect_fixtures(f, ls, used, stairs):
         if DEBUG and len(c) >= 4: print('   cand', f, tf((x0, y0), f), '%.0fx%.0f' % (w, h), len(c), 'avglen %.1f' % (sum(math.dist(l['a'], l['b']) for l in c) / len(c)), kind)
         if not kind: continue
         poly = [tf((x0, y0), f), tf((x1, y0), f), tf((x1, y1), f), tf((x0, y1), f)]
-        fx.append(dict(id=f'f{f}_{len(fx)+1}', kind=kind, poly=poly, rot=0 if w >= h else 90,
+        fx.append(dict(id=f'f{f}_{len(fx)+1}', kind=kind, poly=poly, rot=0,  # poly already encodes the measured orientation
                        src='dxf:' + ','.join(sorted(l['h'] for l in c)[:6]) + f' ({len(c)} lines {w:.0f}x{h:.0f}in)'))
     return fx
 
@@ -495,7 +495,7 @@ def apply_fixture_evidence(fl, evidence):
     shell = Polygon(fl['outline']).buffer(1 / 12)
     ids = {f['id'] for f in fl['fixtures']}
     for row in evidence:
-        if row['floor'] != fl['level']:
+        if row['floor'] != fl['level'] or row.get('omit'):
             continue
         marks = row.get('marks', [])
         if marks:

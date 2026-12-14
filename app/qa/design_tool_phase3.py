@@ -87,9 +87,9 @@ def touch(browser, url):
     assert walnut == ['floor:room:0:r1'], walnut
     click(page,'#surface-mic'); page.evaluate("()=>testSpeech.onerror({error:'not-allowed'})")
     expect(page.locator('#surface-result')).to_contain_text('permission was denied')
-    command(page, 'match the original photo', 'Saved for Ace')
-    expect(page.locator('#surface-text')).to_have_value('')
-    assert page.evaluate('qaDesign().requests.at(-1).text') == 'match the original photo'
+    command(page, 'match the original photo', 'Try naming one object')
+    expect(page.locator('#surface-text')).to_have_value('match the original photo')
+    assert not page.evaluate('qaDesign().requests')
     page.evaluate('window.SpeechRecognition = window.webkitSpeechRecognition = undefined')
     ctx.grant_permissions(['microphone'])
     click(page, '#surface-mic')

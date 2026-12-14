@@ -21,7 +21,7 @@ export function wireDesignTools(ctx){
   design().requests.push({text,reason});const saved=ctx.saveDesign();queueView();$('ace-request').value='';result(saved?'Saved for Ace on this browser. Download the queue to share it.':'Queued for this session only. Download the requests to keep them.');return true;
  }
  $('request-download').onclick=()=>download(new Blob([JSON.stringify(design().requests,null,2)],{type:'application/json'}),'design-requests.json');
- const cabinetIds=() => [...built.cabinets.keys(),...design().objects.filter(o=>['cabinet','island'].includes(o.type)).map(o=>`object/${o.id}`)];
+ const cabinetIds=() => [...built.cabinets.values()].filter(r=>r.parts.some(({m})=>m.visible)).map(r=>r.id).concat(...design().objects.filter(o=>['cabinet','island'].includes(o.type)).map(o=>`object/${o.id}`));
  function updateCabinets(ids,patch,image){
   if(!ids.length)throw Error('No cabinet runs in this house.');
   for(const id of ids){
@@ -102,8 +102,29 @@ export function wireDesignTools(ctx){
  $('queue-pending').onclick=()=>{if(pending&&!busy){const {text}=pending;closePending();queue(text,'Missing product details.');}};
  async function applyRequest(text){
   if(!text||pending||busy)return false;
+  const choices=$('ace-choices'),undo=$('ace-undo');choices.hidden=true;choices.replaceChildren();undo.hidden=true;
   const local=await ctx.surfaceCommand(text);if(local!==false){result($('surface-result').textContent);return local===true;}
-  const c=parseRequest(text);if(!c)return queue(text,'Not an edit I can apply automatically.');
+  const c=parseRequest(text);
+  if(!c){
+   const edit=ctx.aceTargets(text);
+   if(!edit){result('Try naming one object and what to do with it, for example “remove the cabinet in the primary bedroom.”');return false;}
+   const finish=o=>{
+    const before=ctx.historyIndex(), label=ctx.aceApply(edit.command,o);
+    if(!label){result('That change did not apply. Try a different size or select the object again.');return false;}
+    const after=ctx.historyIndex();choices.hidden=true;choices.replaceChildren();undo.hidden=after===before;const token=ctx.historyToken();
+    undo.onclick=()=>{undo.hidden=true;result(ctx.undoAce(before,token)?`Undid: ${label}`:'Use History to undo an earlier edit.');};
+    result(`${label}.`);return true;
+   };
+   if(edit.options.length===1)return finish(edit.options[0]);
+   if(edit.options.length>1&&edit.options.length<=4){
+    const textAtSubmit=$('ace-request').value.trim();
+    result('Which one?');choices.hidden=false;
+    edit.options.forEach(o=>{const button=document.createElement('button');button.type='button';button.textContent=o.name;button.onpointerenter=button.onfocus=()=>ctx.previewAce(o);
+     button.onclick=()=>{if($('ace-request').value.trim()!==textAtSubmit){choices.hidden=true;result('Submit your updated request first.');return;}
+      if(finish(o))$('ace-request').value='';};choices.append(button);});
+   }else result(edit.options.length?'Several objects match. Add a room or a nearby landmark.':'No matching object in this model. Try its room or select it and say “delete this.”');
+   return false;
+  }
   if(c.url)return resolveProduct(c,text);
   try{updateCabinets(cabinetIds(),{...(c.d?{d:c.d}:{}),...(c.h?{h:c.h}:{}),...(c.color?{color:c.color}:{})});return true;}
   catch(e){return queue(text,e.message);}

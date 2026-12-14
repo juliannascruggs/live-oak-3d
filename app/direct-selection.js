@@ -175,11 +175,22 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   else if(edit(e.key,e.shiftKey?12:1)){e.preventDefault();e.stopImmediatePropagation();}
  },true);
  toolbar.addEventListener('click',e=>{const key=e.target.closest('[data-key]')?.dataset.key;if(key)edit(key,1);});
+ function editableRows(){return [...sources,...dynamic].map(([id,r])=>{
+  const parts=[...members(r).values()].filter(m=>m.visible&&!surface().prunes(m));
+  const box=new T.Box3();for(const m of parts)box.union(new T.Box3().setFromObject(m,true));
+  return {id,name:r.name,parts,box};
+ }).filter(r=>!r.box.isEmpty());}
+ function commitTarget(id,action,delta,label){
+  const r=row(id);if(!r)return false;
+  if(action==='delete'&&id.startsWith('object:')){reset();selection=null;removePlaced(id.slice(7));redraw();}
+  else{reset();selection=action==='delete'?null:{id};(design().directEdits??=[]).push({kind:action,target:id,...(delta?{delta}:{})});sync();applied();}
+  changed(null);persist(label);return true;
+ }
  function command(text){
   if(/^delete (this|selection)[.!]?$/i.test(text)){if(edit('Delete',1)){status(`Selection deleted.`);document.getElementById('surface-result').textContent='Selection deleted.';return true;}}
   return false;
  }
- return {reset,sync,view,frame,select,edit,command,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
+ return {editableRows,commitTarget,reset,sync,view,frame,select,edit,command,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
 }
 
 export function cleanDirectEdits(ops=[]){
@@ -189,7 +200,7 @@ export function cleanDirectEdits(ops=[]){
  return ops.map(({target,kind,delta,face,amount})=>{
   if(typeof target==='string'&&target.length<=240){
    if(kind==='delete')return {kind,target};
-   if(kind==='move'&&Array.isArray(delta)&&delta.length===3&&delta.every(x=>number(x,12)))return {kind,target,delta};
+   if(kind==='move'&&Array.isArray(delta)&&delta.length===3&&delta.every(x=>number(x,600)))return {kind,target,delta};
    if(kind==='face'&&number(amount,12)&&face&&typeof face.part==='string'&&face.part.length<=240&&Array.isArray(face.normal)&&face.normal.length===3&&face.normal.every(x=>number(x,1.001))&&Math.abs(Math.hypot(...face.normal)-1)<.001&&ids(face.vertices,1e6)&&ids(face.tris,1e6))return {kind,target,face:{part:face.part,normal:face.normal,vertices:face.vertices,tris:face.tris},amount};
   }
   throw Error('Invalid model edit.');

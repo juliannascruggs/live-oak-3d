@@ -159,8 +159,8 @@ def editor_journey(browser, url):
     page.locator('#product-dimensions [name=w]').fill('12');page.locator('#product-dimensions [name=l]').fill('24')
     click(page,'#product-missing button.primary');page.locator('#product-missing').wait_for(state='hidden')
     tell(page,f'new countertops in {PRODUCT}/no-size.html','Applied')
-    tell(page,'Make the roof disappear into a cloud','Saved for Ace')
-    name,payload=download(page,'#request-download');assert name=='design-requests.json' and json.loads(payload)[0]['text'].startswith('Make the roof')
+    tell(page,'Make the roof disappear into a cloud','Try naming one object')
+    assert page.locator('#ace-request').input_value() and not page.evaluate('qaDesign().requests')
     click(page,'[data-tab=files]');_,backup=download(page,'#json');saved=json.loads(backup);saved.pop('history',None)
     page.reload();page.locator('[data-ready=true]').wait_for();assert page.evaluate('qaDesign()')==saved
     assert not errors, errors
@@ -175,7 +175,7 @@ def editor_journey(browser, url):
     assert not any(n.get('name')=='Range' for n in nodes)
     assert any(m.get('extras',{}).get('productUrl')==PRODUCT+'/tile.html' for m in g['materials'])
     assert not errors and not errors2, (errors,errors2)
-    print('PASS D12 local reload, queue download, clean-browser JSON import and GLB metadata', flush=True)
+    print('PASS D12 local reload, unsupported request stays editable, clean-browser JSON import and GLB metadata', flush=True)
     ctx.close();ctx2.close()
 
 

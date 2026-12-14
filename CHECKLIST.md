@@ -25,7 +25,7 @@ This table is an input to `app/qa/photo_crosscheck.py`, not a list of claimed pa
 | O19 | Doors into every 2nd-floor bedroom and bathroom | BRIEF-v4 / as-built + photos | Owner #19 | P14,P15 |
 | O20 | No wall in middle of primary bedroom (2nd floor) | BRIEF-v4 / as-built + photos | Owner #20 | P14,P15,P22,P36 |
 | O21 | Laundry closet on 2nd floor | BRIEF-v4 / as-built + photos | Owner #21 | — |
-| O22 | Primary bedroom: blocky built-in and desk | BRIEF-v4 / as-built + photos | Owner #22 | P14,P15,P22,P36 |
+| O22 | Primary bedroom: keep desk; omit withdrawn blocky built-in | BRIEF-v4 / as-built + photos | Owner #22 | P14,P15,P22,P36 |
 | O23 | Upstairs baths finished: tub, shower, toilet, vanity | BRIEF-v4 / as-built + photos | Owner #23 | P08,P09,P15 |
 | G01 | Bouldin grade meets wall base; exposed foundation and entry transition | Permit pp. 9, 12–13 + photos | groundContact | P02,P03,P04,P11,P16,P42,P01,P12 |
 | G02 | Live Oak end grade and exposed base | Permit pp. 9, 12–13 + photos | groundContact | P01,P12 |

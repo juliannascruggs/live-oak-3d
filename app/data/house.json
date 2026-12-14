@@ -762,7 +762,7 @@
        18.0
       ]
      ],
-     "rot": 90,
+     "rot": 0,
      "src": "dxf:3FA,3FB,3FC,3FD,3FE,3FF (18 lines 33x56in)"
     },
     {
@@ -810,7 +810,7 @@
        16.75
       ]
      ],
-     "rot": 90,
+     "rot": 0,
      "src": "dxf:322,323,324,325,326,327 (75 lines 22x29in)"
     },
     {
@@ -834,7 +834,7 @@
        18.0
       ]
      ],
-     "rot": 90,
+     "rot": 0,
      "src": "dxf:105,107,108,194,195,1E6 (108 lines 25x51in)"
     },
     {
@@ -932,6 +932,7 @@
      ],
      "rot": 0,
      "src": "FPG 7B/7C chimney jog + photo:MLS 016_img18, 018_img19; interior firebox size provisional",
+     "mount": "wall",
      "height": 1.1,
      "base": 1.05
     },
@@ -941,19 +942,19 @@
      "poly": [
       [
        0.8333,
-       27.8852
+       27.5519
       ],
       [
        8.4167,
-       27.8852
+       27.5519
       ],
       [
        8.4167,
-       30.2186
+       29.8852
       ],
       [
        0.8333,
-       30.2186
+       29.8852
       ]
      ],
      "rot": 0,
@@ -965,19 +966,19 @@
      "poly": [
       [
        2.4167,
-       27.9686
+       27.8019
       ],
       [
        6.75,
-       27.9686
+       27.8019
       ],
       [
        6.75,
-       30.0519
+       29.8852
       ],
       [
        2.4167,
-       30.0519
+       29.8852
       ]
      ],
      "rot": 0,
@@ -6109,7 +6110,7 @@
        18.3333
       ]
      ],
-     "rot": 90,
+     "rot": 0,
      "src": "dxf:756,757,A60,A61,A77,A79 (108 lines 25x65in)"
     },
     {
@@ -6181,7 +6182,7 @@
        17.0833
       ]
      ],
-     "rot": 90,
+     "rot": 0,
      "src": "dxf:7EC,7ED,7EE,7EF,7F0,7F1 (73 lines 22x28in)"
     },
     {
@@ -6205,7 +6206,7 @@
        23.0833
       ]
      ],
-     "rot": 90,
+     "rot": 0,
      "src": "dxf:945,946,947,948,949,94A (67 lines 28x62in)"
     },
     {
@@ -6253,7 +6254,7 @@
        20.6667
       ]
      ],
-     "rot": 90,
+     "rot": 0,
      "src": "dxf:9EE,9EF,9F7,9F8,9FC,9FD (19 lines 39x63in)"
     },
     {
@@ -6279,30 +6280,6 @@
      ],
      "rot": 0,
      "src": "dxf:AF0,AF1,AF3,AF4,AF5,AF6 (75 lines 28x22in)"
-    },
-    {
-     "id": "primary-builtin",
-     "kind": "builtin",
-     "poly": [
-      [
-       11.4167,
-       5.0
-      ],
-      [
-       14.8333,
-       5.0
-      ],
-      [
-       14.8333,
-       8.0833
-      ],
-      [
-       11.4167,
-       8.0833
-      ]
-     ],
-     "rot": 0,
-     "src": "dxf:B85,B86 (FPG B85/B86 boxed feature adjoining primary suite and owner BRIEF-v4 #22)"
     },
     {
      "id": "primary-desk",
@@ -6872,7 +6849,6 @@
      ],
      "src": "dxf:653,654,677,678,6FC,6FD,707,708,712,713,735,736",
      "fixtures": [
-      "builtin",
       "desk"
      ],
      "nameSource": "2013 permit p11 primary suite at Live Oak end, matched by FPG end wall 6FC/6FD and interior 712/713; owner BRIEF-v4 #22. Size-based classifier had called the largest unlabeled cell living."

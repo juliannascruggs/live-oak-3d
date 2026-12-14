@@ -25,5 +25,5 @@ export function editHistory({list,capture,apply,save}){
   if(!(e.metaKey||e.ctrlKey)||e.altKey||e.key.toLowerCase()!=='z'||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
   e.preventDefault();jump(cursor+(e.shiftKey?1:-1));
  });
- return {start,record,json:()=>({entries,cursor})};
+ return {start,record,jump,token:()=>entries[cursor],json:()=>({entries,cursor})};
 }

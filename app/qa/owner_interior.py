@@ -100,8 +100,8 @@ def check(source, rows, overlay):
                                                 min(y for _,y,_ in dryer['pts'])) < .05))
     # Separate the traced candidate footprint from proof that the photos
     # identify this particular box, not another fixture near the bedroom.
-    record('primaryFurniture', builtinMatchesTracedBox=matches_symbol(1,'Blocky built-in','B85','B86'),
-           builtinInBedroom=fit(1,'Blocky built-in',primary), desk=fit(1,'Desk top',primary))
+    record('primaryFurniture', withdrawnCabinetAbsent=not any(r['name']=='Blocky built-in' for r in rows[1]),
+           desk=fit(1,'Desk top',primary))
     record('upperBathPlacement',
            westTub=matches_symbol(1,'Freestanding tub','945','966','992','94D'),
            westShower=matches_symbol(1,'Shower pan','8B9','8BA','8CA'),

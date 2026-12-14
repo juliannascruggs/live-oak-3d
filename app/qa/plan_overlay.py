@@ -108,7 +108,7 @@ CAPTURE = """({bounds, width, height}) => {
      if(!kind)return;
      const attr=o.geometry.attributes.position, v=o.position.clone(), pts=[];
      for(let i=0;i<attr.count;i++) pts.push(v.fromBufferAttribute(attr,i).applyMatrix4(o.matrixWorld).toArray());
-     meshes.push({kind, name:o.name, source:d.src, facade:o.parent.userData.facade,
+     meshes.push({kind, cabinet:!!d.cabinet, name:o.name, source:d.src, facade:o.parent.userData.facade,
                   openingId:o.parent.userData.openingId, planIds:o.parent.userData.planIds,
                   openingSource:o.parent.userData.openingSource, factId:o.parent.userData.factId,
                   wallName:o.parent.name, facadeWall:kind==='glazing'?o.parent.parent.name:null,

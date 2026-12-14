@@ -26,7 +26,14 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.getenv('QA_CHROMIUM'), args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+        def local_three(route):
+            base = Path(os.environ.get('QA_THREE', QA.parents[1] / 'build/node_modules/three'))
+            if base.is_dir():
+                route.fulfill(path=base / route.request.url.split('@0.169.0/', 1)[1], content_type='text/javascript')
+            else:
+                route.continue_()
         page = browser.new_page(viewport={'width': 1440, 'height': 960}, accept_downloads=True)
+        page.route('https://cdn.jsdelivr.net/npm/three@0.169.0/**', local_three)
         errors = []
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
         page.on('pageerror', lambda e: errors.append(str(e)))
@@ -50,6 +57,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         # raw DXF. The local-only flag exposes instrumentation, not a new model.
         from plan_overlay import run as run_overlay, overlay_checks
         overlay_page = browser.new_page()
+        overlay_page.route('https://cdn.jsdelivr.net/npm/three@0.169.0/**', local_three)
         overlay_page.goto(url+'?qa')
         overlay_page.locator('[data-ready="true"]').wait_for()
         from scene_regressions import check as check_scene_regressions
@@ -73,6 +81,10 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         from plan_overlay import Source, CAPTURE
         plan_text = (QA.parent/'plan-data.js').read_text().split('export default ',1)[1]
         width_rows = overlay_page.evaluate(CAPTURE, {'bounds':[-10,-32,79,13], 'width':640, 'height':400})['rows']
+        from fixture_scene import check as check_fixtures
+        clearance = check_fixtures(width_rows)
+        print(f'R67 rendered cabinet clearance: {clearance}', flush=True)
+        assert clearance['pass'], clearance
         photo_details = overlay_page.evaluate("import('./qa/photo_details.js').then(m => m.check(qaScene.children.find(o=>o.userData.sourceUnits==='feet')))")
         from permit_opening_evidence import load as load_permit_evidence
         permit_openings = load_permit_evidence(QA.parent, QA.parents[1]/'build/crosscheck/report.json')
@@ -219,6 +231,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         print('PASS console — 0 console errors, 0 uncaught page errors', flush=True)
         touch = browser.new_context(**p.devices['iPad (gen 7)'])
         ipad = touch.new_page()
+        ipad.route('https://cdn.jsdelivr.net/npm/three@0.169.0/**', local_three)
         ipad.goto(url)
         ipad.locator('[data-ready="true"]').wait_for()
         ipad.get_by_role('button', name='Walk around', exact=True).tap()
