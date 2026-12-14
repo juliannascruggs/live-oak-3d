@@ -34,7 +34,18 @@ The Floor Plan Graphics 2022 DXF contains 3,088 LINE and 132 TEXT entities on la
 - **Tell Ace requests:** unhandled requests stay in that browser’s queue and can be downloaded as `design-requests.json`; nothing is sent automatically.
 - Local browser saves are device- and address-specific; take a JSON backup to move the design. QA is browser automation, not an on-device iPad or Unreal Engine import test.
 
+## Edit surfaces (Phase 3)
+
+Open **Edit surfaces**, then click or tap directly on the model. Shift-click or tap more surfaces to add them. Drag across the model to select the surfaces under the pointer, or turn on **Select area** to drag a box. Switch to another tool to orbit normally. **Ground only** exposes the lower interior from above.
+
+- **Add geometry** uses the picked point and story. For a doorway, select a single straight interior wall section, then choose **Opening in wall** and enter its width and height. Use **Undo** / **Redo** (also ⌘/Ctrl-Z and Shift-⌘/Ctrl-Z) for edits made here. These are design concepts, not construction details. Wall geometry edits affect the selected section; the legacy shared floor slab is not deletable one room at a time.
+- Type or speak “this is a kitchen island,” “make this walnut,” or “delete this.” The mic fills the command field so you can check the words before applying. Where browser recognition is unavailable, the recording can be downloaded and shared with Ace; nothing is sent automatically. Unknown typed commands are kept in the Tell Ace queue.
+- Label presets add modeling details such as an overhanging stone top or a cushioned window seat. **Download label examples** exports source-linked examples; the Unreal ZIP includes them too. The export does not retrain the pipeline or look up a matching retail product automatically.
+- Edits save in browser storage and travel with JSON backups and the Unreal package. Undo history resets on reload. See `unreal/ops-format.md` for the handoff format; live Unreal sync is not part of this build.
+
 ## Reproduce
+
+- Run Phase 3 acceptance: `PYTHONDONTWRITEBYTECODE=1 uv run --with playwright --with pillow python app/qa/design_tool_phase3.py`. It exercises actual mouse and emulated iPad touch input, geometry raycasts, JSON restore, and the Unreal export. Speech recognition is simulated at the browser callback; real microphones and the browser speech service require separate device testing.
 
 - Check the approved exterior and D7–D9/D11: `PYTHONDONTWRITEBYTECODE=1 uv run --with playwright --with pillow python app/qa/design_tool_outdoor.py --output build/quick`. `--exterior-only` runs the release gate: it renders the source revision named in `qa/baselines/owner-approved-2026-12-13/COMMIT` and the current default in isolated Playwright contexts, then requires pixel equality in all four approved views. Keep the approved revision in Git history; no JPEG files are required.
 - Generate and verify a private video tour: `uv run --with playwright python pipeline/tour.py` then `python3 app/qa/check_tour.py build/tour/tour.mp4`. Use `--design` with a saved design JSON to tour an edited house. Requires Chromium and ffmpeg.

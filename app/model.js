@@ -9,7 +9,7 @@ import {siteLayout as layout} from './site-data.js';
 import {carportFF, gradeStations, parapet, terrainY} from './permit-grade.js';
 
 export const FF2=11+10/12, CEILING2=FF2+9+4/12, ROOF=22.15, GRADE=carportFF;
-export const palette={oak:['Oak plank',7,48,'#a97343'], white:['White oak',7,48,'#c6a477'], concrete:['Concrete',24,24,'#a8a49b'], terrazzo:['Terrazzo',12,24,'#e2d6c4'], marble:['Marble',24,36,'#f0e8db'], steel:['Black steel',24,48,'#343a39'], plaster:['Warm plaster',24,24,'#e9e4d8'], custom:['Product image',12,24,'#ffffff']};
+export const palette={oak:['Oak plank',7,48,'#a97343'], white:['White oak',7,48,'#c6a477'], walnut:['Walnut',7,48,'#674736'], concrete:['Concrete',24,24,'#a8a49b'], terrazzo:['Terrazzo',12,24,'#e2d6c4'], marble:['Marble',24,36,'#f0e8db'], steel:['Black steel',24,48,'#343a39'], plaster:['Warm plaster',24,24,'#e9e4d8'], custom:['Product image',12,24,'#ffffff']};
 const fixed=(color,props={})=>new T.MeshStandardMaterial({color,roughness:.79,...props});
 const glass=fixed('#a9c1bb',{transparent:true,opacity:.43,depthWrite:false,roughness:.23,metalness:.12});
 const privacyGlass=fixed('#b7c8c5',{roughness:.62});
@@ -64,7 +64,7 @@ export function swatch(key){
  const c=document.createElement('canvas');c.width=128;c.height=256;
  const ctx=c.getContext('2d'), r=rng(9321);
  ctx.fillStyle=palette[key][3];ctx.fillRect(0,0,128,256);
- if(['white','oak'].includes(key)){
+ if(['white','oak','walnut'].includes(key)){
   for(let i=0;i<90;i++){let x=r()*128;const wiggle=1+r()*3;ctx.strokeStyle=r()<.5?'#40231224':'#fff1ce32';ctx.lineWidth=.35+r()*1.4;ctx.beginPath();ctx.moveTo(x,0);for(let y=4;y<=256;y+=4)ctx.lineTo(x+Math.sin(y*.02454)*wiggle,y);ctx.stroke();}
   ctx.fillStyle='#4a30254d';ctx.fillRect(0,0,2,256);ctx.fillRect(0,0,128,2);ctx.fillStyle='#ffffff30';ctx.fillRect(2,0,1,256);
  }else if(key==='marble'){
@@ -238,7 +238,7 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
    }
    m.geometry.computeVertexNormals();
   }
-  m.userData.wallSolid=true;
+  m.userData.wallSolid=true;m.userData.editableWall=!outside&&category==='interior';
   if(category==='exterior'){originalExterior.set(m,material);const module=exteriorUV.get(material);if(module)setUV(m,...module,true);}
   if(outside){
    // The finish face is 1/4 in inside the wall; it does not compete with the substrate.
@@ -696,7 +696,7 @@ export function createHouse(root){
  assignSurfaceOwnership(root);
  return {site,levels,roof,car};
 }
-export function walkObstacles(level){return collider.map(o=>o.mesh).filter(m=>{let g=m;while(g){if(g===level)return true;g=g.parent;}return false;}).map(m=>new T.Box3().setFromObject(m));}
+export function walkObstacles(level){return collider.map(o=>o.mesh).filter(m=>{if(!m.visible)return false;let g=m;while(g){if(g===level)return true;g=g.parent;}return false;}).map(m=>new T.Box3().setFromObject(m));}
 function crown(g,name,large){
  const r=rng(167),s=large?1:.46;
  box(g,'Trunk',1.15*s,10*s,1.05*s,0,5*s,0,bark);

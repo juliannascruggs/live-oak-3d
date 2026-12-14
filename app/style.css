@@ -3,3 +3,9 @@
 textarea{font:inherit;font-size:16px;resize:vertical;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--panel);min-height:88px}button{min-width:44px}#scale-label{position:absolute;pointer-events:none;transform:translate(-50%,-120%);border-radius:6px;background:#fffef3;color:#553514;padding:5px 9px;border:1px solid #89542c;white-space:nowrap;font-weight:700;font-size:.83rem}#request-list{padding-left:20px;font-size:.83rem;overflow-wrap:anywhere}#cabinet-form{margin-top:10px}#product-missing{margin-top:12px}
 
 .panels{padding-bottom:72px}
+
+#surface-box{position:absolute;pointer-events:none;border:2px solid #b16127;background:#f3a83c35}
+#selected-surfaces{font-size:.86rem;max-height:9em;overflow:auto;padding-left:20px;overflow-wrap:anywhere}
+#selected-surfaces:empty::after{content:'Nothing selected';color:var(--muted)}
+#edit-surfaces summary{cursor:pointer;padding:12px 0;min-height:44px;font-weight:650}
+#edit-surfaces small{display:block;margin-top:12px}

@@ -41,13 +41,14 @@ export async function exportGLB(root, design, prune) {
   finally{for(const group of materials.values())for(const mat of group.values())mat.dispose();}
 }
 
-export async function unrealZip(root, design, prune, playerStartFeet) {
+export async function unrealZip(root, design, prune, playerStartFeet, labels=[]) {
   const manifest={version:1,scene:'design.glb',units:'meters',playerStartFeet};
   const bytes=await exportGLB(root,design,prune);
   return zipSync({
     'design.glb':new Uint8Array(bytes),
     'manifest.json':strToU8(JSON.stringify(manifest,null,2)),
     'design.json':strToU8(JSON.stringify({...design,requests:[]},null,2)),
+    ...(labels.length?{'app/data/labels.jsonl':strToU8(labels.map(r=>JSON.stringify({house:design.house,...r})).join('\n')+'\n')}:{}),
     ...Object.fromEntries(Object.entries(unrealFiles).map(([name,text])=>[name,strToU8(text)]))
   },{level:0});
 }

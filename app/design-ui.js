@@ -17,8 +17,8 @@ export function wireDesignTools(ctx){
   $('request-download').disabled=!design().requests.length;
  }
  function queue(text,reason){
-  if(design().requests.length>=200){result('The queue is full. Your request is still in the box.');return;}
-  design().requests.push({text,reason});const saved=persist();queueView();$('ace-request').value='';result(saved?'Saved for Ace on this browser. Download the queue to share it.':'Queued for this session only. Download the requests to keep them.');
+  if(design().requests.length>=200){result('The queue is full. Your request is still in the box.');return false;}
+  design().requests.push({text,reason});const saved=persist();queueView();$('ace-request').value='';result(saved?'Saved for Ace on this browser. Download the queue to share it.':'Queued for this session only. Download the requests to keep them.');return true;
  }
  $('request-download').onclick=()=>download(new Blob([JSON.stringify(design().requests,null,2)],{type:'application/json'}),'design-requests.json');
  const cabinetIds=() => [...built.cabinets.keys(),...design().objects.filter(o=>['cabinet','island'].includes(o.type)).map(o=>`object/${o.id}`)];
@@ -100,14 +100,17 @@ export function wireDesignTools(ctx){
   finally{busy=false;e.submitter.disabled=false;}
  };
  $('queue-pending').onclick=()=>{if(pending&&!busy){const {text}=pending;closePending();queue(text,'Missing product details.');}};
- $('ace-form').onsubmit=async e=>{e.preventDefault();const input=$('ace-request'),text=input.value.trim();if(!text||pending||busy)return;
-  const c=parseRequest(text);if(!c){queue(text,'Not an edit I can apply automatically.');return;}
-  if(c.url){if(await resolveProduct(c,text))input.value='';return;}
-  try{updateCabinets(cabinetIds(),{...(c.d?{d:c.d}:{}),...(c.h?{h:c.h}:{}),...(c.color?{color:c.color}:{})});input.value='';}
-  catch(e){queue(text,e.message);}
- };
+ async function applyRequest(text){
+  if(!text||pending||busy)return false;
+  const local=await ctx.surfaceCommand(text);if(local!==false){result($('surface-result').textContent);return local===true;}
+  const c=parseRequest(text);if(!c)return queue(text,'Not an edit I can apply automatically.');
+  if(c.url)return resolveProduct(c,text);
+  try{updateCabinets(cabinetIds(),{...(c.d?{d:c.d}:{}),...(c.h?{h:c.h}:{}),...(c.color?{color:c.color}:{})});return true;}
+  catch(e){return queue(text,e.message);}
+ }
+ $('ace-form').onsubmit=async e=>{e.preventDefault();const input=$('ace-request'),text=input.value.trim();if(await applyRequest(text)&&input.value.trim()===text)input.value='';};
  function stripHiddenSources(src,clone){
-  for(let i=src.children.length-1;i>=0;i--){const original=src.children[i],copy=clone.children[i];if(built.appliances.some(a=>a.m===original&&!a.m.visible))copy.removeFromParent();else stripHiddenSources(original,copy);}
+  for(let i=src.children.length-1;i>=0;i--){const original=src.children[i],copy=clone.children[i];if(ctx.pruneSurface(original)||built.appliances.some(a=>a.m===original&&!a.m.visible))copy.removeFromParent();else stripHiddenSources(original,copy);}
  }
  function clearScale(){if(guide){for(const m of guide.children){m.geometry.dispose();m.material.dispose();}guide.removeFromParent();guide=null;}anchor=null;$('scale-label').hidden=true;$('measure-scale').hidden=true;}
  function showScale(hit,s){clearScale();clearPoints();const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
@@ -118,7 +121,7 @@ export function wireDesignTools(ctx){
  }
  function finishFor(hit){const d=hit.object.userData,face=d.finishFaces?.findLast(f=>f.start<=hit.faceIndex*3);
   const s=face||d.designFinish||design().finishes[d.surface];return s?.w&&s?.l?s:null;}
- canvas.addEventListener('pointerup',e=>{if(!$('scale-pick').dataset.armed)return;
+ canvas.addEventListener('pointerup',e=>{if(!$('scale-pick').dataset.armed||$('measure-panel').hidden)return;
   const hit=ctx.ray(e).intersectObject(root,true).find(h=>visible(h.object)&&finishFor(h));
   if(hit){delete $('scale-pick').dataset.armed;showScale(hit,finishFor(hit));}else status('Tap a visible finished surface.');
  });
@@ -143,5 +146,5 @@ export function wireDesignTools(ctx){
  function updateScale(){if(!anchor)return;if($('measure-panel').hidden){clearScale();return;}
   const p=anchor.clone().project(camera),label=$('scale-label');label.hidden=p.z>1||p.z< -1||Math.abs(p.x)>1||Math.abs(p.y)>1;label.style.left=`${(p.x+1)*canvas.clientWidth/2}px`;label.style.top=`${(1-p.y)*canvas.clientHeight/2}px`;
  }
- return {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView};
+ return {queue,applyRequest,queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView};
 }

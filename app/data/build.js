@@ -78,7 +78,7 @@ export function buildHouse(THREE, data, opts = {}) {
           const m6 = [inner, inner, outSign > 0 ? outer : inner, outSign > 0 ? inner : outer, inner, inner];
           const cx = w.a[0] + ux * um, cy = w.a[1] + uy * um;
           const mesh = add(g, box(cx, cy, (z0 + z1) / 2, b - a, w.t, z1 - z0, ang, m6), w.src, 'wall');
-          if (mesh) { mesh.userData.wall = w.id; mesh.userData.outerFace=outSign>0?2:3; mesh.userData.part = tag; if (zn) mesh.userData.zone = zn.src; }
+          if (mesh) { mesh.userData.wall = w.id; mesh.userData.editableWall=!w.exterior&&tag==='full'; mesh.userData.outerFace=outSign>0?2:3; mesh.userData.part = tag; if (zn) mesh.userData.zone = zn.src; }
         }
       };
       const ops = (fl.openings || []).filter(o => o.wall === w.id).sort((a, b) => a.at - b.at);
