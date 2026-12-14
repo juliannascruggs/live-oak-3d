@@ -3,6 +3,7 @@ import plan from './plan-data.js';
 import openingFacts from './opening-data.js';
 import {resolveOpenings, openingKind, glazingSpec, entryRun, railStations} from './opening-layout.js';
 import {buildInterior} from './interior.js';
+import {liningJoins} from './wall-lining.js';
 import {buildDeck, buildExteriorStairs} from './deck.js';
 import {siteLayout as layout} from './site-data.js';
 
@@ -255,6 +256,11 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
     }
     skin.geometry.computeVertexNormals();
    }
+   // Render-only lining joint; editable source and previously approved views stay unchanged.
+   if(treatment.liningJoins)skin.userData.renderLining={halfWidth:(e-s)/2,halfDepth:finishDepth/2,
+    frontShift:[s<.001?treatment.liningJoins[0][1]-treatment.cornerMiters[0]:0,
+      e>len-.001?treatment.liningJoins[1][1]-treatment.cornerMiters[1]:0],
+    ends:[s<.001?treatment.cornerMiters[0]:0,e>len-.001?treatment.cornerMiters[1]:0]};
    skin.castShadow=false;
   }
   if(lo<5&&hi>1)collider.push({mesh:m});
@@ -617,6 +623,7 @@ export function createHouse(root){
    const nextVec=f.outline[(j+2)%n].map((v,k)=>v-b[k]);
    const inset=([x,z],depth)=>Math.sign(ux*z-uz*x)*depth;
    treatment.cornerMiters=[inset(prevVec,f.facadeDepths[prev]),inset(nextVec,f.facadeDepths[next])];
+   treatment.liningJoins=liningJoins(f.outline,f.facadeDepths,j,1/48);
    // Photo 4: dark cladding wraps the broad shoulder; keep the narrow gray return.
    const finish=dark?cladding:!i&&j===9?sliderHead:masonry?blockwork:!i&&[4,5].includes(j)?entryPanel:chalk;
    const openings=facadeOpenings(i,j);

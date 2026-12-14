@@ -68,6 +68,20 @@ export function addRenderDetail(model, releases) {
   finishFixtures(pieces,releases);
   for(const n of pieces){
     const u=n.userData;
+    if(u.renderLining){
+      const {halfWidth,halfDepth,frontShift,ends}=u.renderLining;
+      if(frontShift.some(Boolean)){
+        const g=n.geometry.clone(), p=g.attributes.position;
+        for(let i=0;i<p.count;i++){
+          if(Math.abs(p.getZ(i)+halfDepth)>1e-5)continue;
+          for(const [end,x] of [[0,-halfWidth+ends[0]],[1,halfWidth+ends[1]]]){
+            if(Math.abs(p.getX(i)-x)<1e-5){p.setX(i,x+frontShift[end]);break;}
+          }
+        }
+        p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+        releases.push(g);n.geometry=g;
+      }
+    }
     const p=n.geometry.parameters;
     if(n.geometry.type!=='BoxGeometry'||!p||Array.isArray(n.material)||n.geometry.attributes.position.count!==24)continue;
     if(u.renderNosingSide){
