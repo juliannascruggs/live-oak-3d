@@ -71,18 +71,18 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  const sideFit=(front)=>[side-front,(front+side)/2];
  const cabinetBack=(g,name,w,h,front,x,y,mat,src,finish)=>{const [depth,d]=backFit(front);return put(g,name,w,h,depth,x,y,d,mat,src,finish);};
  const cabinetSide=(g,name,front,h,depth,y,d,mat,src,finish)=>{const [w,x]=sideFit(front);return put(g,name,w,h,depth,x,y,d,mat,src,finish);};
- cabinetBack(K,'Tall pantry cabinet',2.3,8,19.2,9.65,4,MAT.cabinet,'fpg:40C/41B box x8.5-10.8','cabinets';
+ cabinetBack(K,'Tall pantry cabinet',2.3,8,19.2,9.65,4,MAT.cabinet,'fpg:40C/41B box x8.5-10.8','cabinets');
  put(K,'Refrigerator',3.0,6.9,2.6,12.3,3.45,Math.min(20.5,back-1.3-1/12),MAT.steel,'fpg:R symbol (12.2,20.4)').userData.appliance={id:'fridge',kind:'fridge'};
- cabinetBack(K,'Back base cabinets',12.7,2.9,19.2,20.25,1.45,MAT.cabinet,'fpg:back run x13.9-26.6','cabinets';
+ cabinetBack(K,'Back base cabinets',12.7,2.9,19.2,20.25,1.45,MAT.cabinet,'fpg:back run x13.9-26.6','cabinets');
  cabinetBack(K,'Back counter',12.7,.15,19.125,20.25,2.97,MAT.counter,'fpg:back run','counters').userData.cabinet={id:'Kitchen/Back base cabinets',role:'top'};
  put(K,'Range',2.5,.12,2.1,20.4,3.08,20.3,MAT.dark,'fpg:range (20.4,20.1)').userData.appliance={id:'range',kind:'range',floorBase:true};
- cabinetBack(K,'Upper cabinets',8,2.5,20.75,22.4,6.6,MAT.cabinet,'photo:011/013','cabinets';
+ cabinetBack(K,'Upper cabinets',8,2.5,20.75,22.4,6.6,MAT.cabinet,'photo:011/013','cabinets');
  // Fit-out appearance is a profile on the measured worktop, not a new footprint.
  buildIsland(K,sourced,{x:19.2,d:14,width:9.8,depth:3.8,top:3.045,thickness:.15},
   {waterfallEnds:[-1],seatingSetback:.72,face:m('#252b36'),
    panelSource:'P10/P17/P21/P23/P26',counterSource:'FPG island + P10/P26'});
  put(K,'Island sink',2.4,.05,1.5,20.1,3.06,14.4,MAT.steel,'fpg:island sink (20.1,14.6)').userData.editAssembly={id:'island',label:'Kitchen island'};
- cabinetSide(K,'Counter return',26.6,2.9,9.4,1.45,14.5,MAT.cabinet,'fpg:481 line = cabinet face x26.6-29.2','cabinets';
+ cabinetSide(K,'Counter return',26.6,2.9,9.4,1.45,14.5,MAT.cabinet,'fpg:481 line = cabinet face x26.6-29.2','cabinets');
  cabinetSide(K,'Counter return top',26.525,.15,9.5,2.97,14.5,MAT.counter,'fpg:counter return','counters').userData.cabinet={id:'Kitchen/Counter return',axis:'x',role:'top'};
  // Desk alcove + skylight: photos 006/018 show a built-in desk right of the slider, opposite the fireplace, under a skylight.
  const D=group(G0,'Desk alcove');
@@ -181,6 +181,6 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  put(desk,'Desk base',4.3,2.3,1.8,deskX-dx,y+1.15,dz-deskZ,MAT.dark,'owner:BRIEF-v4#22');
  const LV=group(upperFixtures,'Upstairs living');
  const upperBack=-(plan.floors[1].outline[8][1]+plan.floors[1].facadeDepths[8]-dz),front=7.5;
- put(LV,'Built-in cabinet run',2.1,3.0,upperBack-front,38.1,y+1.5,(front+upperBack)/2,MAT.cabinet,'fpg:central built-in run (38.1,11.3)','cabinets';
+ put(LV,'Built-in cabinet run',2.1,3.0,upperBack-front,38.1,y+1.5,(front+upperBack)/2,MAT.cabinet,'fpg:central built-in run (38.1,11.3)','cabinets');
  return out;
 }
