@@ -1,3 +1,5 @@
+import {wireFloorStudio} from './floor-studio.js';
+import {floorPattern,floorRepeat,floorWaste} from './floor-pattern.js';
 import {shopProduct} from './shop-catalog.js';
 import {wireShop,shopIntent} from './shop-ui.js';
 import {fitShopRanges,rangeSlot,grainURL,plankTexture,shopRangeMesh,shopLines,polygonArea} from './shop-scene.js';
@@ -116,14 +118,16 @@ function redraw(){
  for(const o of design.objects){const n=renderObject(placed,o,deckY(),{shopRangeMesh,roof:roofDesign,access:design.objects.some(o=>o.type==='extstairs'),stairBase:o.type==='extstairs'?stairBase(roofDesign,grade,deckY()):0});nodes.set(o.id,n);n.traverse(m=>{if(m.isMesh)m.userData.designLevel=o.level;});position(o);}
  for(const item of built.appliances)item.m.visible=!design.removed.includes(item.id)&&!design.objects.some(o=>o.replaces===item.id);
  refreshDesignFinishes();
- visibility();list();deckForm();surfaceUI.view();renderEstimate();shop.refresh();
+ visibility();list();deckForm();surfaceUI.view();renderEstimate();shop.refresh();floorStudio.render();
 }
 const originalMaterials=new WeakMap(), originalGroups=new WeakMap();
 function remember(mesh){if(!originalMaterials.has(mesh)){originalMaterials.set(mesh,mesh.material);originalGroups.set(mesh,mesh.geometry.groups.map(x=>({...x})));}return originalMaterials.get(mesh);}
 function paint(mesh,s,key){
  const source=surfaceSources.get(key)||imageCache.get(s.url); if(s.key==='custom'&&!source)return null;
  if(!activeTextures.has(key))activeTextures.set(key,finishMaterial(s,source));
- const mat=activeTextures.get(key);setUV(mesh,s.w*(s.shopId?4:1),s.l,false,true);return mat;
+ const mat=activeTextures.get(key), product=shopProduct(s.shopId),repeat=product?floorRepeat(product,s.pattern):s;
+ if(product?.polished)mat.roughness=.32;
+ setUV(mesh,repeat.w,repeat.l,false,true);return mat;
 }
 function pickSpec(g,m,scope=m.userData.roomScope){
  for(const key of [scope&&`${g}/${scope}`,`${g}/floor:${m.userData.designLevel}`,g]){
@@ -136,7 +140,11 @@ function refreshDesignFinishes(){
  for(const run of built.cabinets.values())cabinetGeometry(run,design.cabinets[run.id]);
  fitShopRanges(built,design.objects);
  root.updateMatrixWorld(true);
- if(!G)for(const room of rooms)if(!/^stairs?$/i.test(room.name)&&design.scoped[`floors/${roomKey(room)}`])roomFloorPatch(built.patches,room,floorY(room.level));
+ for(const room of rooms){const f=design.scoped[`floors/${roomKey(room)}`];
+  if(/^stairs?\b/i.test(room.name)||!f||G&&!f.shopId)continue;
+  if(f.shopId&&!imageCache.has(f.url))continue;
+  roomFloorPatch(built.patches,room,floorY(room.level));
+ }
  root.updateMatrixWorld(true);
  for(const g of ['floors','counters','cabinets','interior','exterior','deck']){
   const s=design.finishes[g], base=finishDefaults[g];
@@ -160,7 +168,7 @@ function refreshDesignFinishes(){
     }
     m.material=list;continue;
    }
-   if(changed||key!==g){const mat=paint(m,spec,key);if(mat)m.material=mat;}
+   if((changed||key!==g)&&!(g==='floors'&&spec.shopId&&m.parent!==built.patches)){const mat=paint(m,spec,key);if(mat)m.material=mat;}
    if(changed&&m.material!==original){m.userData.finish=[spec.w,spec.l];m.userData.designFinish={key,w:spec.w,l:spec.l,...(spec.productUrl?{productUrl:spec.productUrl}:{})};}else delete m.userData.designFinish;
   }
  }
@@ -186,7 +194,7 @@ function position(o){const n=nodes.get(o.id);n.position.set(o.x,objectY(o),o.z);
 function fixedToRoof(o){return ['deck','extstairs'].includes(o?.type);}
 function visible(o){return o.type==='deck'||o.level==='roof'?floor==='both':Number.isInteger(o.level)&&o.level>0?floor!=='ground':true;}
 function visibility(){levels.slice(1).forEach(l=>l.visible=floor!=='ground');roof.visible=floor==='both';built.patches.children.forEach(m=>m.visible=(m.userData.designLevel===0||floor!=='ground')&&!surfaceModel.prunes(m));for(const o of design.objects)nodes.get(o.id).visible=visible(o)&&!surfaceModel.prunes(nodes.get(o.id));for(const id of ['ground','both','cut'])$(id).setAttribute('aria-pressed',String(id===floor));surfaceModel.visibility();direct.view();}
-function setFloor(f){floor=f;visibility();baked.visibility();list();surfaceUI.view();}
+function setFloor(f){floor=f;visibility();baked.visibility();list();surfaceUI.view();floorStudio.render();}
 function list(){
  cabinetView();
  const select=$('object-list');select.replaceChildren(new Option('Select an object…',''));
@@ -206,9 +214,9 @@ function measureAt(point){if(points.length===2)clearPoints();points.push(point.c
 function tab(id){active=id;if(id!=='measure-panel'){measuring=false;showFront(false);clearPoints();}
  for(const p of document.querySelectorAll('.panel'))p.hidden=p.id!==id;
  for(const b of document.querySelectorAll('nav [data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===id));
- $('measure').setAttribute('aria-pressed',String(measuring));surfaceUI.mode();if(id==='estimate')renderEstimate();if(id==='shop')shop.refresh();bloom?.tabShown();cabStudio?.tabShown();
+ $('measure').setAttribute('aria-pressed',String(measuring));surfaceUI.mode();if(id==='floor-studio')direct.select(null,false);if(id==='estimate')renderEstimate();if(id==='shop')shop.refresh();bloom?.tabShown();cabStudio?.tabShown();floorStudio.render();
 }
-function orbitMode(reset=false){renderer.shadowMap.autoUpdate=true;mode='orbit';resetWalkInput();orbit.enabled=true;keys.clear();joy.set(0,0);$('joystick').hidden=true;$('walk-look').hidden=true;$('orbit').setAttribute('aria-pressed','true');$('walk').setAttribute('aria-pressed','false');$('view-hint').textContent='Drag to orbit · Scroll or pinch to zoom';if(reset)focusView(...home);}
+function orbitMode(reset=false){renderer.shadowMap.autoUpdate=true;mode='orbit';resetWalkInput();orbit.enabled=true;keys.clear();joy.set(0,0);$('joystick').hidden=true;$('walk-look').hidden=true;$('orbit').setAttribute('aria-pressed','true');$('walk').setAttribute('aria-pressed','false');$('view-hint').textContent='Drag to orbit · Scroll or pinch to zoom';if(reset)focusView(...home);floorStudio.render();}
 const feet=new T.Vector3(), velocity=new T.Vector2();
 let walkClock=0, walkTarget=null, walkSupports=new Set();
 function resetWalkInput(){resetWalkGesture();resetLookPad();walkTarget=null;velocity.set(0,0);}
@@ -231,14 +239,14 @@ function walkHit(e){
  });
 }
 function walkDestination(hit){
- if(!hit||!walkSupports.has(hit.object)||hit.face?.normal.clone().transformDirection(hit.object.matrixWorld).y<.5)return null;
+ if(!hit||(!walkSupports.has(hit.object)&&hit.object.parent!==built.patches)||hit.face?.normal.clone().transformDirection(hit.object.matrixWorld).y<.5)return null;
  const {x,y,z}=hit.point;
  const trial=feet.clone();walkWorld.advance(trial,x-feet.x,z-feet.z);
  return Math.hypot(trial.x-x,trial.y-y,trial.z-z)<.15?hit.point:null;
 }
 const resetWalkGesture=walkInput(canvas,{enabled:()=>mode==='walk'&&!measuring&&!bloom?.busy()&&!cabStudio?.busy(),look:steerLook,step:stepWalk,tap:e=>{
  const hit=walkHit(e);
- if(e.pointerType!=='touch'&&hit&&walkSupports.has(hit.object)){
+ if(e.pointerType!=='touch'&&hit&&(walkSupports.has(hit.object)||hit.object.parent===built.patches)){
   const point=walkDestination(hit);walkTarget=point;velocity.set(0,0);
   if(!point)status('Choose a clear floor spot you can walk to.');
  }else if(!baked.enabled&&!loadBusy&&$('edit-surfaces').hidden){walkTarget=null;direct.selectAt(e);}
@@ -255,7 +263,7 @@ function walk(){
  const start=walkWorld.spawn();if(!start){status('No clear spot to start walking on the ground floor.');return;}
  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;mode='walk';walkLevel=0;orbit.enabled=false;showFront(false);setFloor('cut');keys.clear();joy.set(0,0);resetWalkInput();
  walkClock=performance.now();feet.set(...start.slice(0,3));yaw=start[3];pitch=-.05;camera.position.copy(feet);camera.position.y+=eyeHeight;look();
- $('joystick').hidden=false;$('walk-look').hidden=!navigator.maxTouchPoints;$('orbit').setAttribute('aria-pressed','false');$('walk').setAttribute('aria-pressed','true');$('view-hint').textContent=navigator.maxTouchPoints?'Left pad: move · Right pad: look · Tap to select':'Two fingers to look · Click floor to walk · WASD or arrows';measuring=false;clearPoints();canvas.focus({preventScroll:true});
+ $('joystick').hidden=false;$('walk-look').hidden=!navigator.maxTouchPoints;$('orbit').setAttribute('aria-pressed','false');$('walk').setAttribute('aria-pressed','true');$('view-hint').textContent=navigator.maxTouchPoints?'Left pad: move · Right pad: look · Tap to select':'Two fingers to look · Click floor to walk · WASD or arrows';measuring=false;clearPoints();floorStudio.render();canvas.focus({preventScroll:true});
 }
 function look(){camera.rotation.set(pitch,yaw,0,'YXZ');}
 function doWalk(dt){
@@ -424,7 +432,12 @@ function validate(d){
  if(d?.version!==1||!Array.isArray(d.objects)||d.objects.length>250)throw Error('Not a supported design file.');
  const numeric=(v,lo,hi)=>typeof v==='number'&&Number.isFinite(v)&&v>=lo&&v<=hi;
  if(d.house&&d.house!==houseKey())throw Error('This design belongs to a different house.');
- const cleanFinish=s=>{if(!s||!Object.hasOwn(palette,s.key)||![s.w,s.l].every(n=>numeric(n,1,240))||(s.key==='custom'&&!webURL(s.url)))throw Error('Invalid material settings.');return {key:s.key,w:s.w,l:s.l,...(s.key==='custom'?{url:webURL(s.url),productUrl:webURL(s.productUrl)||webURL(s.url),...(shopProduct(s.shopId)?.kind==='floor'&&s.url===grainURL(shopProduct(s.shopId))?{shopId:s.shopId}:{})}:{})};};
+ const cleanFinish=s=>{
+  if(!s||!Object.hasOwn(palette,s.key)||![s.w,s.l].every(n=>numeric(n,1,240))||(s.key==='custom'&&!webURL(s.url)))throw Error('Invalid material settings.');
+  const p=shopProduct(s.shopId),pattern=p?.kind==='floor'&&s.pattern?floorPattern(p,s.pattern):undefined;
+  if(p?.kind==='floor'&&s.key==='custom'&&s.url===grainURL(p,pattern))return {key:s.key,w:p.w,l:p.l,url:s.url,productUrl:p.url,shopId:p.id,...(pattern?{pattern}:{})};
+  return {key:s.key,w:s.w,l:s.l,...(s.key==='custom'?{url:webURL(s.url),productUrl:webURL(s.productUrl)||webURL(s.url)}:{})};
+ };
  const finishes=Object.fromEntries(Object.keys(finishDefaults).map(g=>[g,cleanFinish(d.finishes?.[g])]));
  const ids=new Set();const objects=d.objects.map(o=>{
   if(!o||!Object.hasOwn(library,o.type)||!['yard','roof',...levels.map((_,i)=>i)].includes(o.level)||typeof o.id!=='string'||o.id.length>100||ids.has(o.id)||typeof o.label!=='string'||o.label.length>60||!/^#[0-9a-f]{6}$/i.test(o.color)||!numeric(o.x,-1e6,1e6)||!numeric(o.z,-1e6,1e6)||![o.w,o.d,o.h].every(n=>numeric(n,1,1560))||![0,1,2,3].includes(o.turn))throw Error('Invalid object settings.');ids.add(o.id);
@@ -467,6 +480,7 @@ function cleanProducts(records){
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 let loadBusy=false;
 function modelState(d){const {requests,productDetails,...model}=d;return {...model,estimate:cleanEstimate(d.estimate),estimateLines:cleanLines(d.estimateLines)};}
+const cleanFloorSelection=value=>Array.isArray(value)?[...new Set(value.filter(k=>floorStudio.valid(k)))]:[];
 function cleanHistory(raw,state){
  if(!Array.isArray(raw?.entries)||raw.entries.length<1||!Number.isInteger(raw.cursor)||raw.cursor<0||raw.cursor>=raw.entries.length)return;
  try{
@@ -475,18 +489,18 @@ function cleanHistory(raw,state){
    const sel=s.selection;
    if(sel&&(typeof sel.id!=='string'||sel.id.length>240))throw Error('Invalid selection');
    if(sel?.face)cleanDirectEdits([{target:sel.id,kind:'face',face:sel.face,amount:0}]);
-   return {label,state:{design:modelState(validate(s.design)),selection:sel??null}};
+   return {label,state:{design:modelState(validate(s.design)),selection:sel??null,floorSelection:cleanFloorSelection(s.floorSelection)}};
   });
   if(JSON.stringify(entries[raw.cursor].state.design)!==JSON.stringify(modelState(state)))return;
   return {entries,cursor:raw.cursor};
  }catch{return;}
 }
 async function restore(raw){if(loadBusy)return;loadBusy=true;try{const data=JSON.parse(raw),state=validate(data),savedHistory=cleanHistory(data.history,state);const s=new Map();let misses=0;
- await Promise.all([...new Set([state,...(savedHistory?.entries.map(e=>e.state.design)??[])].flatMap(d=>[...Object.values(d.finishes),...Object.values(d.scoped),...Object.values(d.cabinets).map(v=>v.finish),...d.objects.map(o=>o.finish)]).filter(v=>v?.key==='custom').map(v=>v.url))].map(async url=>{if(imageCache.has(url))return;try{const p=[state,...(savedHistory?.entries.map(e=>e.state.design)??[])].flatMap(d=>Object.values(d.scoped)).find(f=>f.url===url&&f.shopId);imageCache.set(url,await (p?plankTexture(shopProduct(p.shopId)):productImage(url)));}catch{misses++;}}));
+ await Promise.all([...new Set([state,...(savedHistory?.entries.map(e=>e.state.design)??[])].flatMap(d=>[...Object.values(d.finishes),...Object.values(d.scoped),...Object.values(d.cabinets).map(v=>v.finish),...d.objects.map(o=>o.finish)]).filter(v=>v?.key==='custom').map(v=>v.url))].map(async url=>{if(imageCache.has(url))return;try{const p=[state,...(savedHistory?.entries.map(e=>e.state.design)??[])].flatMap(d=>Object.values(d.scoped)).find(f=>f.url===url&&f.shopId);imageCache.set(url,await (p?plankTexture(shopProduct(p.shopId),p.pattern):productImage(url)));}catch{misses++;}}));
  const restoredDeck=state.objects.find(o=>o.type==='deck');
  if(restoredDeck){[restoredDeck.x,restoredDeck.z]=roofDesign.center;restoredDeck.turn=0;state.objects=state.objects.filter((o,i,a)=>o.type!=='extstairs'||i===a.findIndex(t=>t.type==='extstairs'));for(const o of state.objects)if(o.type==='extstairs'){o.level='roof';o.x=roofDesign.stairs.x;o.z=roofDesign.stairs.z;}}
  else state.objects=state.objects.filter(o=>o.type!=='extstairs');
- direct.reset();surfaceModel.reset();design=state;surfaceSources=s;direct.select(savedHistory?.entries[savedHistory.cursor].state.selection??null,false);surfaceUI.reset();redraw();materialForm();queueView();history.start(savedHistory);saveDesign();status(misses?`Design loaded. ${misses} product image(s) unavailable; default finishes shown for those surfaces.`:'Design loaded.');
+ direct.reset();surfaceModel.reset();design=state;surfaceSources=s;direct.select(savedHistory?.entries[savedHistory.cursor].state.selection??null,false);surfaceUI.reset();floorStudio.restore(savedHistory?.entries[savedHistory.cursor].state.floorSelection??[]);redraw();materialForm();queueView();history.start(savedHistory);saveDesign();status(misses?`Design loaded. ${misses} product image(s) unavailable; default finishes shown for those surfaces.`:'Design loaded.');
  }catch(e){status(`Design not loaded: ${e instanceof SyntaxError?'file is not valid JSON':e.message}`);}finally{loadBusy=false;}}
 $('save').onclick=()=>{status(saveDesign()?'Design saved on this browser.':'Browser save unavailable. Download a JSON copy instead.');};
 $('load').onclick=()=>{try{const v=localStorage.getItem(key);if(v)restore(v);else status('No design saved on this browser yet.');}catch{status('Browser save unavailable.');}};
@@ -547,14 +561,14 @@ function undoAce(before,after){return history.token()===after&&history.jump(befo
 const showEditLevel=i=>i===0||(i==="roof"?floor==="both":Number.isInteger(i)?floor!=="ground":true);
 const surfaceModel=createSurfaceEdits({root,levels,roof,rooms,placed,patches:built.patches,floorY,visible:isVisible,design:()=>design,showLevel:showEditLevel});
 const surfaceUI=wireSurfaceUI({$,canvas,scene,model:surfaceModel,ray:eventRay,design:()=>design,persist,floorY,uuid,download,queue,applyRequest,status,onEdit:()=>{direct.reset();direct.sync();refreshWalkColliders();list();}});
-const direct=directSelection({root,levels,roof,placed,canvas,camera,ray:eventRay,visible:isVisible,enabled:()=>mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!baked.enabled,design:()=>design,nodes:()=>nodes,surface:()=>surfaceModel,persist,status,legacy:()=>!$('edit-surfaces').hidden,
+const direct=directSelection({root,levels,roof,placed,canvas,camera,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!baked.enabled,design:()=>design,nodes:()=>nodes,surface:()=>surfaceModel,persist,status,legacy:()=>!$('edit-surfaces').hidden,
  changed:label=>{selected=direct.placed();list();if(label)persist(label);},
  redraw,
  removePlaced:id=>{const removed=design.objects.find(o=>o.id===id);const ids=new Set(design.objects.filter(o=>o.id===id||(removed?.type==='deck'&&o.level==='roof')).map(o=>o.id));design.objects=design.objects.filter(o=>!ids.has(o.id));design.directEdits=design.directEdits.filter(op=>!op.target.startsWith('object:')||!ids.has(op.target.slice(7)));},
  applied:()=>refreshWalkColliders()
 });
-const history=editHistory({list:$('history-list'),capture:()=>structuredClone({design:modelState(design),selection:direct.selection()}),
- apply:s=>{direct.reset();surfaceSources.clear();design={...s.design,requests:design.requests,productDetails:design.productDetails};direct.select(s.selection,false);redraw();materialForm();},save:saveDesign});
+const history=editHistory({list:$('history-list'),capture:()=>structuredClone({design:modelState(design),selection:direct.selection(),floorSelection:floorStudio.selection()}),
+ apply:s=>{direct.reset();surfaceSources.clear();design={...s.design,requests:design.requests,productDetails:design.productDetails};direct.select(s.selection,false);floorStudio.restore(s.floorSelection??[]);redraw();materialForm();},save:saveDesign});
 const estimateData=()=>estimateRows(design,{modules:sourceModules,rooms,finishDefaults,finishLabel:f=>palette[f.key]?.[0]??f.key,floorArea:r=>area(r.poly)});
 const renderEstimate=wireEstimate({$,design:()=>design,collect:estimateData,persist,download});
 const shop=wireShop({$,rooms,design:()=>design,tab,status,
@@ -572,22 +586,41 @@ const shop=wireShop({$,rooms,design:()=>design,tab,status,
   redraw();persist(`Replaced range with ${p.id}`);
   return `Installed ${p.id} at true size. Base cabinets and counters now leave a ${p.opening}″ opening. Verify hood clearance, utilities and installation with the spec sheet.`;
  },
- async applyFloor(p,targets){
-  if(!targets.length)throw Error('Select at least one room.');
-  const url=grainURL(p);let img=imageCache.get(url);
-  if(!img){try{img=await plankTexture(p);}catch{throw Error('The product photo could not load. Start the local Shop service and try again. No finish was changed.');}imageCache.set(url,img);}
-  for(const room of targets)design.scoped[`floors/${roomKey(room)}`]={key:'custom',w:p.w,l:p.l,url,productUrl:p.url,shopId:p.id};
-  redraw();persist(`Applied ${p.name} to ${targets.length} room${targets.length===1?'':'s'}`);
-  return `Applied ${p.name} · ${targets.length} room${targets.length===1?'':'s'} · 10% waste included in the material estimate.`;
- },
+ applyFloor,
  scale(room){$('surface').value='floors';scopes();$('surface-scope').value=roomKey(room);$('scale-check').click();}
 });
+
+let lastFloorEdit;
+const availableFloor=r=>r&&!/^stairs?\b/i.test(r.name)&&(!G||surfaceModel.lookup(`floor:${roomKey(r)}`)?.m)&&
+ !design.directEdits.some(o=>o.target===`floor:${roomKey(r)}`&&o.kind==='delete')&&
+ !design.surfaceOps.some(o=>o.target===`floor:${roomKey(r)}`&&o.kind==='delete');
+const floorStudio=wireFloorStudio({$,canvas,scene,rooms,status,
+ enabled:()=>mode==='orbit'&&!measuring&&!loadBusy&&!baked.enabled,
+ available:availableFloor,pick:e=>{camera.updateMatrixWorld();return surfaceModel.pick(eventRay(e))?.row.room;},
+ preview:id=>surfaceModel.preview({id}),record:persist,
+ apply:applyFloor,undo:()=>lastFloorEdit&&history.token()===lastFloorEdit&&history.jump(history.json().cursor-1)
+});
+async function applyFloor(p,targets,layout){
+ if(!targets.length)throw Error('Select at least one room.');
+ const pattern=layout?floorPattern(p,layout):undefined, url=grainURL(p,pattern), state=history.token();
+ let img=imageCache.get(url);
+ if(!img){img=await plankTexture(p,pattern);imageCache.set(url,img);}
+ if(loadBusy||history.token()!==state||!targets.every(availableFloor))throw Error('The design changed while loading the finish. Try Apply again.');
+ const keys=new Set(targets.map(r=>`floor:${roomKey(r)}`));
+ for(const room of targets)design.scoped[`floors/${roomKey(room)}`]={key:'custom',w:p.w,l:p.l,url,productUrl:p.url,shopId:p.id,...(pattern?{pattern}:{})};
+ design.surfaceOps=design.surfaceOps.filter(op=>!keys.has(op.target)||op.kind!=='finish');
+ const title=targets.length===1?`${targets[0].name} floor`:`${targets.length} room floors`;
+ redraw();materialForm();
+ const saved=persist(`Applied ${p.name} to ${title}`);
+ lastFloorEdit=history.token()===state?null:history.token();
+ return `Applied ${p.name} · ${title} · ${Math.round(100*floorWaste(pattern))}% waste included.${saved?'':' Browser save unavailable; download a design copy.'}`;
+}
 
 if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('legacy-surfaces'))document.querySelector('[data-tab=edit-surfaces]').hidden=false;
 var bloom=wireBloom({$,scene,root,camera,orbit,canvas,renderer,ray:eventRay,visible:isVisible,status,download});
 window.qaBloom=()=>bloom.qa();window.qaBloomPiece=()=>bloom.piece();
 var cabStudio=wireCabinetStudio({$,scene,root,camera,orbit,canvas,ray:eventRay,visible:isVisible,status,download,queue});window.qaCabStudio=()=>cabStudio.qa();window.qaCabBox=(s,r,m)=>cabStudio.boxCenter(s,r,m);
-var wallStudio=wireWallStudio({$,scene,root,camera,orbit,canvas,ray:eventRay,visible:isVisible,enabled:()=>mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!baked.enabled&&$('edit-surfaces').hidden,status,queue,download});window.qaWall=()=>wallStudio.qa();window.qaWallFx=v=>wallStudio.toggleFx(v);
+var wallStudio=wireWallStudio({$,scene,root,camera,orbit,canvas,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!baked.enabled&&$('edit-surfaces').hidden,status,queue,download});window.qaWall=()=>wallStudio.qa();window.qaWallFx=v=>wallStudio.toggleFx(v);
 let walkColliders,walkWorld;
 function entries(){
  const result=[],outline=P.floors[0].outline;
@@ -628,7 +661,7 @@ function refreshWalkColliders(){
  walkWorld=navigation({supports,solids,rooms:rooms.filter(r=>r.level===0),entries:entries(),datum:floorY(0)});
 }
 $('unreal').onclick=async()=>{const b=$('unreal');b.disabled=true;status('Preparing the Unreal package…');try{const [x,z]=G?.start[0]??[7.2,-13];const bytes=await unrealZip(root,design,stripHiddenSources,[x,floorY(0),z],surfaceModel.labelExamples());download(new Blob([bytes],{type:'application/zip'}),'unreal-design.zip');status('Unreal package downloaded.');}catch(e){console.error(e);status('Could not prepare the Unreal package.');}finally{b.disabled=false;}};
-const baked=wireBakedModel({$,scene,root,renderer,camera,snapshot:()=>{const {requests,productDetails,...state}=design;return state;},floor:()=>floor,status,onEnter:()=>{if(quality.enabled){quality.toggle(false);$('realistic').setAttribute('aria-pressed','false');}direct.select(null,false);}});
+const baked=wireBakedModel({$,scene,root,renderer,camera,snapshot:()=>{const {requests,productDetails,...state}=design;return state;},floor:()=>floor,status,onEnter:()=>{if(quality.enabled){quality.toggle(false);$('realistic').setAttribute('aria-pressed','false');}direct.select(null,false);queueMicrotask(()=>floorStudio.render());}});
 wireUnrealRender({$,T,root,design:()=>design,prune:stripHiddenSources,camera,baked,rooms,floorY,outlines:P.floors.map(f=>f.outline)});
 new ResizeObserver(()=>{const {clientWidth:w,clientHeight:h}=$('viewport');if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);if(front)showFrontView();}).observe($('viewport'));
 let previousRender=performance.now();function frame(now){
@@ -677,6 +710,30 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
  };
  window.qaScene=scene;
  window.qaShopView=()=>{const a=built.appliances.find(a=>a.kind==='range');if(!a)return;setFloor('ground');window.qaExteriorView([a.x+2.3,5,a.z+4.3],[a.x,2.0,a.z],56);};
+ window.qaFloorPoints=()=>{
+  const rect=canvas.getBoundingClientRect(),hits=new Map();camera.updateMatrixWorld();
+  for(let j=.25;j<.83;j+=.035)for(let i=.2;i<.84;i+=.035){
+   const x=rect.left+rect.width*i,y=rect.top+rect.height*j;
+   if(document.elementFromPoint(x,y)!==canvas)continue;
+   const r=surfaceModel.pick(eventRay({clientX:x,clientY:y}))?.row.room;
+   if(availableFloor(r)&&!hits.has(roomKey(r)))hits.set(roomKey(r),[roomKey(r),x,y]);
+  }
+  return [...hits.values()];
+ };
+ window.qaFloorFinishCheck=()=>{
+  const active=built.patches.children.filter(m=>m.userData.designFinish&&m.visible);
+  const specs=Object.entries(design.scoped).filter(([k,s])=>k.startsWith('floors/')&&s.shopId);
+  return specs.length>0&&specs.every(([k,s])=>{
+   const m=active.find(m=>`floors/${m.userData.roomScope}`===k), repeat=floorRepeat(shopProduct(s.shopId),s.pattern);
+   if(!m?.material.map)return false;
+   const {position:p,uv}=m.geometry.attributes,img=m.material.map.image,ctx=img.getContext('2d');
+   for(let i=0;i<p.count;i++)if(Math.abs(uv.getX(i)*repeat.w-p.getX(i)*12)>.001||Math.abs(uv.getY(i)*repeat.l-p.getZ(i)*12)>.001)return false;
+   const pixels=ctx.getImageData(0,0,img.width,img.height).data;
+   for(let i=3;i<pixels.length;i+=4)if(!pixels[i])return false;
+   return true;
+  });
+ };
+ window.qaFloorRoomView=()=>{setFloor('ground');window.qaExteriorView([9,5.5,-16],[18,1.4,-9],65);};
  window.qaShop=()=>{
   root.updateMatrixWorld(true);
   const o=design.objects.find(o=>o.shopId&&o.type==='appliance'), a=built.appliances.find(a=>a.id===o?.replaces), run=a&&built.cabinets.get(`${a.level}:${a.m.userData.appliance.run.id}`);

@@ -118,3 +118,9 @@ Standing rules that apply: one feature at a time shown to her (R64); edits never
 - **S8 Editable by anyone** with interior design ideas (existing design tools apply to every scene).
 - **S9 Navigation (revised):** desktop Walk: two-finger trackpad look, click a clear floor to walk there, WASD/arrows; click other objects to select. Touch Walk: tap only selects, including floors. Left joystick moves; right pad looks. No canvas drag look, pinch movement, or stair buttons on touch. Touch Orbit is unchanged. Acceptance: `app/qa/unreal_navigation.py` drives desktop input and iPhone/iPad touch, checking both pads, selection without movement, and Orbit.
 - **S1/S8 acceptance:** `app/qa/scene_selector.py` opens two saved houses, switches every visible design tab on the second house, and starts Bloom's draw tool. Also checks scene rename, confirmed delete and bookmarks; `--service` checks creating and opening a real permit preview from an address.
+
+## Floor finishes (owner)
+- **F1** Select room floors by click/tap, Shift/Add floors, room list, or whole story. Stairs are excluded. Highlight the selected surfaces and show plan-based area by room and in total.
+- **F2** Describe the desired product and budget in Floor finishes or paste an exact product link. Dated, sourced offers with verified coverage and texture are applicable; live search fallbacks are references.
+- **F3** Apply the product to selected floor tops without moving the camera or changing slab faces. Render world-scale repeats; label nominal tile sizes, variable-length plank assumptions, and cut-pattern previews.
+- **F4** Show material-only takeoff with pattern waste and whole cases, respecting seller minimums. Use the same inputs in Estimate. Undo and History replay selections and edits; saved edits reload per scene. Acceptance: `app/qa/floor_studio.py`.

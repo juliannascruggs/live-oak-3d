@@ -1,40 +1,35 @@
 import * as T from 'three';
 import {roomKey} from './design-surfaces.js';
 import {shopProduct} from './shop-catalog.js';
+import {drawFloorPattern,floorWaste} from './floor-pattern.js';
 
 export const SHOP_API='http://127.0.0.1:8767';
-export const grainURL=p=>`${SHOP_API}/grain?id=${encodeURIComponent(p.id)}`;
+export const grainURL=(p,pattern)=>`${SHOP_API}/grain?id=${encodeURIComponent(p.id)}${pattern?`&pattern=${pattern}`:""}`;
 export function polygonArea(poly){const [x,z]=poly[0];return Math.abs(poly.reduce((s,[a,b],i)=>{const [c,d]=poly[(i+1)%poly.length];return s+(a-x)*(d-z)-(c-x)*(b-z);},0))/2;}
-export function floorEstimate(product,rooms,waste=.1){
+export function floorEstimate(product,rooms,pattern){
+ const waste=typeof pattern==='number'?pattern:floorWaste(pattern);
  const area=rooms.reduce((s,r)=>s+polygonArea(r.poly),0), orderArea=area*(1+waste);
- const boxes=Math.ceil(orderArea/product.coverage-1e-10);
+ const boxes=Math.max(area>0?(product.minCases??0):0,Math.ceil(orderArea/product.coverage-1e-10));
  return {area,waste,orderArea,boxes,coverage:product.coverage,casePrice:product.casePrice,cost:boxes*Math.round(product.casePrice*100)/100};
 }
 export function shopLines(design,rooms){
  const floors=new Map();
  for(const room of rooms){const p=shopProduct(design.scoped[`floors/${roomKey(room)}`]?.shopId);if(p?.kind!=='floor')continue;
-  const list=floors.get(p)||[];list.push(room);floors.set(p,list);}
- return [...[...floors].map(([p,rooms])=>({id:p.id,product:p,rooms:rooms.map(r=>r.name),...floorEstimate(p,rooms)})),
+  const key=p.id+":"+floorWaste(design.scoped[`floors/${roomKey(room)}`].pattern);
+  const row=floors.get(key)??{p,rooms:[],pattern:design.scoped[`floors/${roomKey(room)}`].pattern};row.rooms.push(room);floors.set(key,row);}
+ return [...[...floors.values()].map(({p,rooms,pattern})=>({id:p.id,product:p,rooms:rooms.map(r=>r.name),...floorEstimate(p,rooms,pattern)})),
   ...design.objects.flatMap(o=>{const p=shopProduct(o.shopId);return p?.kind==='range'?[{id:o.id,product:p,quantity:1,cost:p.price}]:[];})];
 }
-// Texture repeat: four plank widths by one maximum plank length. The stagger
-// is in plank units, so the map still exports as an ordinary glTF texture.
-export async function plankTexture(product){
- const res=await fetch(grainURL(product),{signal:AbortSignal.timeout(8000),credentials:'omit'});
- if(!res.ok)throw Error('The product photo is unavailable. No finish was changed.');
- const image=await createImageBitmap(await res.blob());
- const c=document.createElement('canvas');c.width=256;c.height=512;const ctx=c.getContext('2d');
- const crop=product.id.endsWith("003")?[.025,.465,.95,.073]:[.035,.38,.93,.16];const [x,y,w,h]=crop.map((n,i)=>n*(i%2?image.height:image.width));
- for(let i=0;i<4;i++){
-  const shift=[0,167,345,83][i];ctx.save();ctx.translate(i*64,0);
-  if(i%2){ctx.translate(64,0);ctx.scale(-1,1);}
-  // The source sample is horizontal; orient the grain along world Z.
-  for(const start of [shift,shift-512]){
-   ctx.save();ctx.translate(64,start);ctx.rotate(Math.PI/2);ctx.drawImage(image,x,y,w,h,0,0,512,64);ctx.restore();
-   ctx.fillStyle='#30201444';ctx.fillRect(0,start,64,1);}
-  ctx.fillStyle='#30201448';ctx.fillRect(0,0,1,512);ctx.restore();
+// Fetch only catalog-approved source images, through the existing Shop service when needed.
+export async function plankTexture(product,pattern){
+ let image;
+ for(const url of (product.tile?[product.grainImage]:[grainURL(product)]).filter(Boolean)){
+  try{const res=await fetch(url,{signal:AbortSignal.timeout(5000),credentials:'omit'});
+   if(res.ok){image=await createImageBitmap(await res.blob());break;}
+  }catch{/* Some image hosts do not permit cross-origin canvas use. */}
  }
- image.close();return c;
+ if(!image)throw Error('The product finish image is unavailable. No finish was changed.');
+ try{return drawFloorPattern(image,product,pattern);}finally{image.close();}
 }
 export function rangeSlot(source,p){
  // Only a measured/model-provided run may be resized; never cut an unrelated fixture.
