@@ -23,6 +23,14 @@ def check(glb):
         assert nodes, name
         return [doc['materials'][p['material']].get('extras',{}).get('renderFinish')
                 for n in nodes for p in doc['meshes'][n['mesh']]['primitives']]
+    perimeter = [n for n in doc['nodes'] if 'mesh' in n and n.get('extras', {}).get('renderFinishEvidence')]
+    assert perimeter, 'Corroborated kitchen finishes did not reach the export'
+    for n in perimeter:
+        for prim in doc['meshes'][n['mesh']]['primitives']:
+            mat = doc['materials'][prim['material']]
+            assert mat.get('extras', {}).get('renderFinish') == 'paint-white', n.get('name')
+            pbr = mat['pbrMetallicRoughness']
+            assert 'baseColorTexture' not in pbr and min(pbr['baseColorFactor'][:3]) > .7, n.get('name')
     assert set(node_finish('Worktop around sink')) == {'marble_01'}, 'Island retained flat preview material'
     assert set(node_finish('Bouldin Avenue')) == {'asphalt_track'}, 'Street retained flat preview material'
     assert set(node_finish('Neighbor lawn')) == {'grass_medium_01'}, 'Lawn retained flat preview material'

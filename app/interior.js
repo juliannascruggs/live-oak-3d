@@ -70,7 +70,11 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2,uppe
  const side=plan.floors[0].outline[7][0]-plan.floors[0].facadeDepths[7];
  const backFit=(front)=>[back-front,(front+back)/2];
  const sideFit=(front)=>[side-front,(front+side)/2];
- const modules=(mesh,kind,axis,turn)=>Object.assign(mesh.userData.cabinet,{modules:kind,axis,turn});
+ const modules=(mesh,kind,axis,turn)=>{
+  // Separate views show the painted perimeter fronts; island finishes are independent.
+  mesh.userData.renderFinishEvidence=['P10','P23','P26'].map(photo=>({photo,capture:photo,finish:'paint-white'}));
+  return Object.assign(mesh.userData.cabinet,{modules:kind,axis,turn});
+ };
  const cabinetBack=(g,name,w,h,front,x,y,mat,src,finish)=>{const [depth,d]=backFit(front);return put(g,name,w,h,depth,x,y,d,mat,src,finish);};
  const cabinetSide=(g,name,front,h,depth,y,d,mat,src,finish)=>{const [w,x]=sideFit(front);return put(g,name,w,h,depth,x,y,d,mat,src,finish);};
  modules(cabinetBack(K,'Tall pantry cabinet',2.3,8,19.2,9.65,4,MAT.cabinet,'fpg:40C/41B box x8.5-10.8','cabinets'),'tall','z');

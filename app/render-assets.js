@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {addRenderDetail} from './render-detail.js';
 import {canopyClearance,fitCanopyPoint} from './canopy-clearance.js';
+import {sourcedRenderFinish} from './render-source-finish.js';
 
 const cache=new Map();
 const url=name=>new URL('./data/render/'+name,document.baseURI).href;
@@ -136,7 +137,18 @@ export async function prepareRenderAssets(model,outlines=[]){
       }
       geometry.setAttribute('uv',uv);
     }
+    const paint=new Map();
     const surfaceMaterial=(mat,node)=>{
+      const sourceFinish=sourcedRenderFinish(node.userData,mat);
+      if(sourceFinish==='paint-white'){
+        if(!paint.has(mat)){
+          const m=mat.clone();m.map=null;m.normalMap=null;m.roughnessMap=null;
+          m.color.set('#eeebe4');m.roughness=.52;
+          m.userData={...m.userData,renderFinish:sourceFinish};
+          paint.set(mat,m);releases.push(m);
+        }
+        return paint.get(mat);
+      }
       if(mat.transparent && /^(Glazing(?: \d+)?|Clear entry leaf)$/.test(mat.name)){
         if(!glazing.has(mat)){
           const pane=mat.clone();releases.push(pane);
