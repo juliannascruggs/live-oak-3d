@@ -54,7 +54,45 @@ NORMALS = '''async active => {
 }'''
 
 
-def bands(color, normals):
+# Trace the same baked hierarchy as the normal pass, including its visibility
+# and material sides, but through transparent glazing and past reflectors.
+DEPTH_PROBE = '''async ({size:[w,h],tracks})=>{
+ const T=await import('three'), pose=qaCamera();
+ const cam=new T.PerspectiveCamera(42,w/h,.08,350);
+ cam.position.fromArray(pose);cam.lookAt(new T.Vector3().fromArray(pose,3));cam.updateMatrixWorld();
+ const root=qaScene.getObjectByName('Baked_daylight'), meshes=[];
+ root.traverseVisible(n=>{if(n.isMesh&&!n.isReflector&&
+   [].concat(n.material).some(m=>m.visible&&m.colorWrite&&!m.transparent))meshes.push(n);});
+ const ray=new T.Raycaster(), v=new T.Vector2();
+ return tracks.map(track=>track.map(([x,y])=>[-3,-2,-1,0,1,2,3].map(dx=>{
+   ray.setFromCamera(v.set((x+dx+.5)*2/w-1,1-(y+.5)*2/h),cam);
+   const hit=ray.intersectObjects(meshes,false).find(hit=>{
+     const m=[].concat(hit.object.material)[hit.face.materialIndex];
+     return m?.visible&&m.colorWrite&&!m.transparent&&!m.alphaTest&&hit.distance>=cam.near;
+   });
+   return hit?1/hit.point.clone().applyMatrix4(cam.matrixWorldInverse).z:null;
+ })));
+}'''
+
+
+def depth_edge_rows(samples):
+    # On a plane, reciprocal view depth is affine across screen x. Require an
+    # abrupt jump against the neighboring slopes, not merely a steep plane.
+    d = np.asarray(samples, dtype=float)
+    steps = np.abs(np.diff(d, axis=-1))
+    # Only boundaries within 1.5 pixels of the actual dark trough.
+    return np.any((steps[..., 1:-1] > 5 * np.maximum(steps[..., :-2], steps[..., 2:]))
+                  & (steps[..., 1:-1] > .012 * np.abs(d[..., 1:-2])), axis=-1)
+
+
+def classify_depth(band, samples):
+    share = float(np.mean(depth_edge_rows(samples)))
+    band['depth_edge_share'] = round(share, 3)
+    if share >= .5:
+        band['class'] = 'geometry_edge'
+
+
+def bands(color, normals, paths=None):
     """Narrow trough >20/255 lasting ≥30 px; allow 1px/row drift.
 
     Classify separately if the same station has a detected normal edge.
@@ -90,6 +128,20 @@ def bands(color, normals):
         share=sum(q[3] for q in tr)/len(tr)
         found.append({'from':[int(x),a],'to':[int(z),b],'median_dip':float(np.median([q[2] for q in tr])),
                       'normal_edge_share':round(share,3),'class':'geometry_edge' if share>=.5 else 'unexplained'})
+        if paths is not None:
+            paths.append([(int(q[1])+4, q[0]) for q in tr])
+    return found
+
+
+def probe_bands(page, color, normals):
+    paths = []
+    found = bands(color, normals, paths)
+    pending = [(b, path) for b, path in zip(found, paths) if b['class'] == 'unexplained']
+    if pending:
+        samples = page.evaluate(DEPTH_PROBE, {'size':color.size, 'tracks':[
+            [path[i] for i in np.linspace(0, len(path)-1, 9, dtype=int)] for _, path in pending]})
+        for (band, _), rows in zip(pending, samples):
+            classify_depth(band, rows)
     return found
 
 
@@ -120,7 +172,7 @@ def scan(p, url, glb, folder, engine='webkit'):
             stem = f'{name}-{angle}'
             c.save(folder/f'{stem}.jpg',quality=93)
             n.save(folder/f'{stem}-normals.png')
-            scores.append({'id':name,'angle':angle,'bands':bands(c,n)})
+            scores.append({'id':name,'angle':angle,'bands':probe_bands(page,c,n)})
             (folder/'report.json').write_text(json.dumps({'rooms':rooms,'views':scores},indent=2))
         assert not errors, errors
     return scores
@@ -133,6 +185,22 @@ def selftest():
     ImageDraw.Draw(normal).rectangle((60,0,115,99),fill=(0,0,0))
     assert [v['class'] for v in bands(image,normal)] == ['geometry_edge']
     assert not bands(normal,normal), 'A normal step is not a dark stripe'
+    flat = Image.new('RGB', image.size, (140, 140, 140))
+    # Equal-normal surfaces at different depths, e.g. a jamb against a far wall.
+    depth = np.full((100, 140), 4.0)
+    depth[:, :61] = 15.0
+    def result():
+        paths = []
+        band, = bands(image, flat, paths)
+        classify_depth(band, [[1/depth[y, x+i] for i in range(-3, 4)] for x,y in paths[0]])
+        return band['class']
+    assert result() == 'geometry_edge'
+    # A stray line on a continuous surface next to an unrelated edge still fails.
+    depth[:, :61] = 4.0
+    depth[:, :53] = 15.0
+    assert result() == 'unexplained'
+    depth[:] = 1/np.linspace(.08, .35, 140)  # steep but continuous depth gradient
+    assert result() == 'unexplained'
 
 
 if __name__=='__main__':

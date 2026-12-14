@@ -347,9 +347,11 @@ def run(source, design_path, output):
         raise ValueError('Design and GLB refer to different houses')
     scene = bpy.context.scene
     # Trial only: the matched whole-house scan gained unexplained tracks.
-    if os.environ.get('BAKE_TARGETED_TRIAL') == '1':
+    trial = os.environ.get('BAKE_TARGETED_TRIAL')
+    if trial in ('1', 'coverage'):
         stations = design.get('bakeCoverageProbes', LIVE_OAK_COVERAGE if design['house'] == '129371020' else [])
         repair_coverage(scene, stations)
+    if trial in ('1', 'doors'):
         pose_interior_doors(extras)
     scene.render.engine = 'CYCLES'
     scene.cycles.samples = int(os.environ.get('BAKE_SAMPLES','128'))
