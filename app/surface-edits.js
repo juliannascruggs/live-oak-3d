@@ -161,5 +161,5 @@ export function createSurfaceEdits({root,levels,roof,rooms,placed,patches,floorY
  function prunes(m){return hidden.has(m);}
  function labelExamples(){return (design().surfaceOps??[]).filter(o=>o.kind==='label').map(({id:editId,target:surfaceId,label})=>{const r=lookup(surfaceId);return {editId,surfaceId,label,preset:semanticPreset(label)??null,source:r?.m?.userData.src??r?.room?.src??'User design concept',level:r?.level};});}
  function wallBounds(level){const out=[];for(const row of generated.values())if(row.level===level&&row.wall){row.display.updateWorldMatrix(true,true);for(const m of row.display.children)if(m.isMesh){const b=new T.Box3().setFromObject(m);if(b.min.y<floorY(level)+5&&b.max.y>floorY(level)+1)out.push(b);}}return out;}
- return {pick,sync,reset,visibility,lookup,preview,prunes,labelExamples,wallBounds,labelFor:id=>labels.get(id)};
+ return {displayRows:()=>generated.values(),pick,sync,reset,visibility,lookup,preview,prunes,labelExamples,wallBounds,labelFor:id=>labels.get(id)};
 }

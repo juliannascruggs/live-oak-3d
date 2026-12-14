@@ -217,7 +217,7 @@ function poly(p,name,polygon,top,thickness,mat,finish,hole){
 const collider=[];
 function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone,treatment={}){
  const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz), angle=-Math.atan2(dz,dx);
- const g=group(p,name);g.position.set(a[0],y,a[1]);g.rotation.y=angle;
+ const g=group(p,name);g.userData.editObject=true;g.position.set(a[0],y,a[1]);g.rotation.y=angle;
  const off=outside?-thick/2:0;
  const solid=(s,e,lo,hi)=>{
   const split=treatment.finishBreaks?.find(x=>x>s+.001&&x<e-.001);

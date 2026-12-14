@@ -18,7 +18,7 @@ export function wireDesignTools(ctx){
  }
  function queue(text,reason){
   if(design().requests.length>=200){result('The queue is full. Your request is still in the box.');return false;}
-  design().requests.push({text,reason});const saved=persist();queueView();$('ace-request').value='';result(saved?'Saved for Ace on this browser. Download the queue to share it.':'Queued for this session only. Download the requests to keep them.');return true;
+  design().requests.push({text,reason});const saved=ctx.saveDesign();queueView();$('ace-request').value='';result(saved?'Saved for Ace on this browser. Download the queue to share it.':'Queued for this session only. Download the requests to keep them.');return true;
  }
  $('request-download').onclick=()=>download(new Blob([JSON.stringify(design().requests,null,2)],{type:'application/json'}),'design-requests.json');
  const cabinetIds=() => [...built.cabinets.keys(),...design().objects.filter(o=>['cabinet','island'].includes(o.type)).map(o=>`object/${o.id}`)];
@@ -28,7 +28,7 @@ export function wireDesignTools(ctx){
    if(id.startsWith('object/')){const o=design().objects.find(o=>`object/${o.id}`===id);Object.assign(o,patch);if(image)surfaceSources().set(id,image);else if(patch.finish)surfaceSources().delete(id);}
    else{Object.assign(design().cabinets[id]??={},patch);if(image)surfaceSources().set(`cabinet/${id}`,image);else if(patch.finish)surfaceSources().delete(`cabinet/${id}`);}
   }
-  redraw();persist();result(`Updated ${ids.length} cabinet run${ids.length===1?'':'s'}.`);
+  redraw();persist('Updated cabinets');result(`Updated ${ids.length} cabinet run${ids.length===1?'':'s'}.`);
  }
  const runs=$('cabinet-run');
  function cabinetView(){const before=runs.value,ids=cabinetIds();$('cabinet-form').hidden=!ids.length;
@@ -54,10 +54,10 @@ export function wireDesignTools(ctx){
    const item=placed||newObject(type,source?.level??0);
    Object.assign(item,{type,w:p.w,d:p.d,h:p.h,label:String(p.title||c.item).slice(0,60),productUrl:c.url});
    if(source)Object.assign(item,{x:source.x,z:source.z,turn:source.turn,baseY:source.y,replaces:source.id});
-   if(placed){redraw();persist();}else add(item);
+   if(placed){redraw();persist(`Updated ${item.label}`);}else add(item);
    result(`${c.replace?'Replaced':'Added'} ${item.label} · ${p.w} × ${p.d} × ${p.h} in.`);return;
   }
-  const finish={key:'custom',w:p.w,l:p.l,url:p.image,productUrl:c.url};
+  const finish={key:'custom',w:p.w,l:p.l,url:p.image,productUrl:c.url};if(image)ctx.cacheImage(p.image,image);
   if(c.kind==='cabinet'){updateCabinets(cabinetIds(),{...(c.d?{d:c.d}:{}),...(c.h?{h:c.h}:{}),...(c.color?{color:c.color}:{}),finish},image);return;}
   installMaterial(c.surface,c.scope,finish,image);result(`Applied ${String(p.title||'product finish').slice(0,80)} · ${p.w} × ${p.l} in.`);
  }
@@ -95,7 +95,7 @@ export function wireDesignTools(ctx){
    const img=c.kind==='object'?null:await productImage(p.image);
    await applyProduct(c,p,img);
    const details=Object.fromEntries(['w','l','d','h','image','title'].filter(k=>p[k]!=null).map(k=>[k,k==='title'?String(p[k]).slice(0,150):p[k]]));
-   (design().productDetails??={})[c.url]=details;persist();closePending();$('ace-request').value='';
+   (design().productDetails??={})[c.url]=details;ctx.saveDesign();closePending();$('ace-request').value='';
   }catch{closePending();queue(text,'Could not use the product details provided.');}
   finally{busy=false;e.submitter.disabled=false;}
  };

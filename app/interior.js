@@ -45,7 +45,7 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
    const {wall,source,startIn,widthIn,headIn,angle}=door;
    const {ends:[a,b]}=f.interior.find(w=>w.handle===wall);
    const gWall=group(g,`Door · ${source.join('/')}`);
-   gWall.position.set(a[0],y,a[1]);gWall.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0]);
+   gWall.userData.editObject=true;gWall.position.set(a[0],y,a[1]);gWall.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0]);
    const hinge=group(gWall,'Door hinge');hinge.position.x=startIn/12;hinge.rotation.y=angle;
    const w=widthIn/12,h=headIn/12;
    const leaf=box(hinge,`Door leaf · ${source.join('/')}`,w-.08,h-.06,.125,w/2,h/2,0,MAT.door);
@@ -73,7 +73,7 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  buildIsland(K,sourced,{x:19.2,d:14,width:9.8,depth:3.8,top:3.045,thickness:.15},
   {waterfallEnds:[-1],seatingSetback:.72,face:m('#252b36'),
    panelSource:'P10/P17/P21/P23/P26',counterSource:'FPG island + P10/P26'});
- put(K,'Island sink',2.4,.05,1.5,20.1,3.06,14.4,MAT.steel,'fpg:island sink (20.1,14.6)');
+ put(K,'Island sink',2.4,.05,1.5,20.1,3.06,14.4,MAT.steel,'fpg:island sink (20.1,14.6)').userData.editAssembly={id:'island',label:'Kitchen island'};
  put(K,'Counter return',2.6,2.9,9.4,27.9,1.45,14.5,MAT.cabinet,'fpg:481 line = cabinet face x26.6-29.2','cabinets');
  put(K,'Counter return top',2.75,.15,9.5,27.9,2.97,14.5,MAT.counter,'fpg:counter return','counters').userData.cabinet={id:'Kitchen/Counter return',axis:'x',role:'top'};
  // Desk alcove + skylight: photos 006/018 show a built-in desk right of the slider, opposite the fireplace, under a skylight.

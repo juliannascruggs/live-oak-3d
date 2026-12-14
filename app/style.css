@@ -9,3 +9,12 @@ textarea{font:inherit;font-size:16px;resize:vertical;padding:9px;border:1px soli
 #selected-surfaces:empty::after{content:'Nothing selected';color:var(--muted)}
 #edit-surfaces summary{cursor:pointer;padding:12px 0;min-height:44px;font-weight:650}
 #edit-surfaces small{display:block;margin-top:12px}
+#selection-tools{position:absolute;z-index:2;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;transform:translateX(-50%);padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 18px #25372d28;max-width:calc(100% - 16px);width:max-content}
+#selection-label{flex-basis:100%;text-align:center;font-size:.8rem;overflow-wrap:anywhere}
+#selection-tools button{padding:0 6px}
+#selection-tools>div{display:flex;gap:4px}
+#selection-tools[data-face=true] .object-arrows,#selection-tools:not([data-face=true]) .face-arrows{display:none}
+#history-list{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+#history-list button{width:100%;text-align:left;white-space:normal;padding:7px 10px;overflow-wrap:anywhere}
+#history-list button[data-future=true]{color:#626963;background:#f0f1ec}
+#history-list button[aria-current=step]{background:var(--green);color:#fff;border-color:var(--green)}
