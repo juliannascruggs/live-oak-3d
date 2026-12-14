@@ -94,3 +94,15 @@ Standing rules that apply: one feature at a time shown to her (R64); edits never
 - B6 Paint-select flowers on the bloom: Shift adds, Cmd removes, Esc = whole bloom; touch uses New / Add / Remove mode buttons (Photoshop/Procreate iPad convention). Selected parts get a purple outline; the settings edit only the selection. Test: drag paints ≥2 flowers; Shift-drag adds; Cmd-drag removes; Esc clears.
 - B7 Planter base: custom-sized to the bloom with shape, colour, height, width settings; printed; electronics go inside.
 - B8 Generate model: zip of every printable piece (STL, mm), stem segments ≤10 in with printed socket/spigot joints and a wire channel, planter pieces, plus a build sheet with real parts links, quantities and power. Build sheet does not exist before this button. Test: zip has stem, head, leaf, planter files; every piece fits 254 mm; sheet lists LEDs = light counter.
+
+## Cabinet studio + Wall finishes studio (owner, 2026-12-14 ~15:40, topic 3133)
+- C1 Draw a cabinet section with a drag on any floor or along a wall; it fills with boxes immediately. Test: real drag → section with base+upper rows.
+- C2 Only buyable sizes: every box is a listed IKEA SEKTION (or 27estore) row and every front a listed IKEA/Semihandmade row at that exact size; leftovers under 3 in are filler strips. Test: every BOM box/front has a SKU and price; filler < 3 in.
+- C3 Valet trash defaults to Rev-A-Shelf 4WCSC (Woodworker Express). Test: trash insert present in the base row.
+- C4 Natural language ("floor to ceiling pantry slab", "2 rows of shaker with drawers, extra deep") changes height/depth/rows/fronts; unknown words queue to Ace. Test: both sentences.
+- C5 Tap a box to change width/front/insert; edits persist across reload. Test: real click + reload.
+- C6 Front lines: IKEA ENKÖPING/AXSTAD (Shaker), VEDDINGE/VALLSTENA (slab), Semihandmade Supermatte (premium); custom colour/wood/plywood → made-to-size quote lines. Test: premium priced, "navy shaker" → custom.
+- C7 "Make cabinet plan" downloads plan page + shopping list CSV + JSON with every box, front, drawer, insert, hinge, pull and link. Test: zip contents.
+- Heights: counter / pantry / floor-to-ceiling. Depths: counter (24) / top-cabinet (15) / extra deep (24 boxes on a 6 in rail, 30 in top).
+- W1 Double-tap/double-click a wall face opens the Wall finishes chat (Add walls adds more faces). W2 Say look + colours + budget → up to 6 real products with take-off quantity, material cost and installed range, best fit first; tap to preview on the wall. W3 "line of steel rods" → rod screen (quote). W4 DIY + budget prices materials only. W5 Esc closes. Unmatched requests queue to Ace for research.
+- Data: app/data/cabinet-catalog.json, cabinet-hardware.json, wall-finishes.json (seen 2026-12-14); research notes in research/.

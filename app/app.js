@@ -545,7 +545,7 @@ if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(lo
 var bloom=wireBloom({$,scene,root,camera,orbit,canvas,renderer,ray:eventRay,visible:isVisible,status,download});
 window.qaBloom=()=>bloom.qa();window.qaBloomPiece=()=>bloom.piece();
 var cabStudio=wireCabinetStudio({$,scene,root,camera,orbit,canvas,ray:eventRay,visible:isVisible,status,download,queue});window.qaCabStudio=()=>cabStudio.qa();window.qaCabBox=(s,r,m)=>cabStudio.boxCenter(s,r,m);
-var wallStudio=wireWallStudio({$,scene,root,camera,canvas,ray:eventRay,visible:isVisible,enabled:()=>mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!baked.enabled&&$('edit-surfaces').hidden,status,queue,download});window.qaWall=()=>wallStudio.qa();
+var wallStudio=wireWallStudio({$,scene,root,camera,orbit,canvas,ray:eventRay,visible:isVisible,enabled:()=>mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!baked.enabled&&$('edit-surfaces').hidden,status,queue,download});window.qaWall=()=>wallStudio.qa();window.qaWallFx=v=>wallStudio.toggleFx(v);
 let walkColliders,walkWorld;
 function entries(){
  const result=[],outline=P.floors[0].outline;
