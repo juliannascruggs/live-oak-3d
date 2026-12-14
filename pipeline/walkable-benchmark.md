@@ -43,4 +43,13 @@ Hank and Banister now render a photo-supported white stucco base coat and dark s
 
 Live Oak regression: fresh DXF plan 3.44 s, photos 0.42 s, aerial 0.38 s, validation 0.45 s (owner checks 16 pass / 1 fail / 6 skip). Current editor export timed out after 131.34 s; a prior editor snapshot exported in 55.58 s and baked in 24.79 s. Chromium finished its 27-space diagnostic scan in 441.16 s (orbit and first movement passed). The successful-stage sum is 526.22 s, excluding the failed export attempt. That control is not a successful rerun of the current editor export path.
 
+## Permit geometry retest (cached PDFs, generated editor, no new bake)
+
+| House | Fresh parse | Chromium exterior | Chromium walk | Label match | Validation P/F/S | Walk reach |
+|---|---:|---:|---:|---:|---:|---:|
+| Hank | 4.17 s | 15.08 s | 17.82 s | 15/18 | 5/4/3 | 7/33 |
+| Banister | 1.89 s | 7.01 s | 5.68 s | 12/19 | 4/5/3 | 1/16 |
+
+The first W moved 5.88 ft and 5.87 ft respectively. `walk-source` runs against the editable geometry using the production collision solver and additionally fails if any parsed plan label cannot be tied to a reached room. It does not identify room labels missed at intake. Hank now reads the upper finished floor at 11.688 ft from sheets 5–7 and the 3 × 8 ft interior arched opening from the paired jambs and note on page 3; its springline is unmeasured. Banister reads 11.5 ft from pages 10–11 and builds the 8 × 8 ft vehicle door from the page 2 schedule plus tag and jambs on page 5. Partial and orphaned tread groups are recorded and not rendered as full-height flights. Neither permit roof is registered yet; the facet renderer was exercised on a synthetic sourced footprint only. Neither model passed the walk or exterior fidelity goal; no owner-facing comparison, release, or new Live Oak walk was claimed.
+
 The low-resolution baseline lost all UV texel centers on the Live Oak ground atlas (14,235/14,235 faces). The bounded margin retry reduced that to 9,104/14,235 in the benchmark and allowed the GLB to export, but did not clear the chart audit. Hank's retry changed upper-finish uncovered faces from 2,548 to 782; Banister already returned a GLB on the original run. These are geometric chart counts, not visible coverage percentages. Plan-sourced door staging/toggle and per-chart repair remain incomplete; the old optional door poses were not enabled.

@@ -98,6 +98,15 @@ export function buildHouse(THREE, data, opts = {}) {
         piece(cur, o.at, fl.z, zTop, 'full');
         if (sill > 0) piece(o.at, o.at + o.width, fl.z, fl.z + sill, 'sill');
         piece(o.at, o.at + o.width, fl.z + head, zTop, 'lintel', [o.at,o.at+o.width,sill,head,o.kind]);
+        if(o.head_shape==='arch' && o.profile_src && o.spring>=sill && o.spring<head && head<=fl.ceiling){
+          // Wall solids follow the measured head; use narrow bands so each
+          // remains a valid oriented collider instead of one convex blocker.
+          const n=Math.max(16,Math.ceil(12*o.width));
+          for(let i=0;i<n;i++){
+            const x=2*(i+.5)/n-1,h=o.spring+(head-o.spring)*Math.sqrt(1-x*x);
+            piece(o.at+i*o.width/n,o.at+(i+1)*o.width/n,fl.z+h,fl.z+head,'arch-shoulder');
+          }
+        }
         const cx = w.a[0] + ux * (o.at + o.width / 2), cy = w.a[1] + uy * (o.at + o.width / 2);
         // Bridge the room-face floor seam only through documented interior portals.
         const lo=Math.max(0,o.at),hi=Math.min(L,o.at+o.width);
@@ -108,6 +117,9 @@ export function buildHouse(THREE, data, opts = {}) {
         if (o.kind === 'window' || o.kind === 'slider') {
           const sash=add(g, box(cx, cy, fl.z + (sill + head) / 2, o.width, 0.08, head - sill, ang, mat(PALETTE.glass, { transparent: true, opacity: .35, roughness: .1 })), o.src, 'glass');
           if(sash)sash.userData.compassSide=compassSide;
+        } else if (o.kind === 'garage') {
+          const panel=add(g,box(cx,cy,fl.z+(sill+head)/2,o.width,.15,head-sill,ang,mat(PALETTE.metal_black)),o.src,'garage-door');
+          if(panel)panel.userData.wallSolid=true;
         } else if (o.kind === 'door') {
           // leaf swung 90deg about hinge
           const hingeA = o.hinge !== 'b', hu = hingeA ? o.at : o.at + o.width;
@@ -153,8 +165,17 @@ export function buildHouse(THREE, data, opts = {}) {
   }
   // roof: one slab per floor outline at its ceiling, covers union; no holes
   const rg = grp('roof'); rg.userData.roof = true;
-  for (const fl of floors) add(rg, slab(fl.outline, fl.z + fl.ceiling, fl.z + fl.ceiling + 0.5, mat(PALETTE.roof)), fl.outline_src || fl.walls[0]?.src, 'roof');
-  rg.visible = !opts.hideRoof;
+    if(house.roof_facets?.length){
+    for(const {vertices,src} of house.roof_facets){
+      if(!src || vertices.length<3 || vertices.some(p=>p.length!==3||!p.every(Number.isFinite))) throw Error('Invalid sourced roof facet');
+      const xy=vertices.map(([x,y])=>new THREE.Vector2(x,y));
+      const triangles=THREE.ShapeUtils.triangulateShape(xy,[]);
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices.flat(),3));
+      geometry.setIndex(triangles.flat());geometry.computeVertexNormals();
+      add(rg,new THREE.Mesh(geometry,mat(PALETTE.roof,{side:THREE.DoubleSide})),src,'roof');
+    }
+  }else for (const fl of floors) add(rg, slab(fl.outline, fl.z + fl.ceiling, fl.z + fl.ceiling + 0.5, mat(PALETTE.roof)), fl.outline_src || fl.walls[0]?.src, 'roof');  rg.visible = !opts.hideRoof;
   // ledges
   const lg = grp('ledges');
   const ob = bbox(floors[0].outline);

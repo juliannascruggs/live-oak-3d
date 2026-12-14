@@ -164,6 +164,25 @@ def find_stairs(TREAD, ppf, P, pno, level, outline):
                         run_dir=[0, 1] if o == 'h' else [1, 0], treads=len(run), up_to=level + 1, src=f"pdf:p{pno + 1}:treads"))
     return out
 
+def reject_incomplete_stairs(floors):
+    """Keep partial tread evidence separate from traversable stair geometry."""
+    datums = {f['level']: f['z'] for f in floors}
+    for fl in floors:
+        accepted, unresolved = [], []
+        for stair in fl['stairs']:
+            target = datums.get(stair['up_to'])
+            rise = None if target is None else target-fl['z']
+            reason = ('destination level missing' if rise is None else
+                      'partial or misread flight: riser outside 6–8 in' if not 6 <= 12*rise/stair['treads'] <= 8 else None)
+            if reason:
+                unresolved.append(dict(stair, reason=reason))
+            else:
+                accepted.append(stair)
+        fl['stairs'] = accepted
+        if unresolved:
+            fl['stair_unresolved'] = unresolved
+
+
 def drop_hatch(L, ppf):
     """(a) hatch: >=5 short parallel strokes of near-equal length, tight spacing, aligned starts"""
     bylen = collections.defaultdict(list)
@@ -212,7 +231,28 @@ def wall_rect_poly(w, ppf, orient):
     c, lo, hi, t = w; h = t / 2
     return box(lo - h * .0, c - h, hi, c + h) if orient == 'h' else box(c - h, lo, c + h, hi)
 
-def parse_sheet(page, pno, ppf, level, fx):
+def garage_portals(page, H, V, ppf, schedule):
+    for bay in schedule:
+        candidates = set()
+        for x0,y0,x1,y1,tag,*_ in page.get_text('words'):
+            if tag!=bay['tag']: continue
+            cx,cy=(x0+x1)/2,(y0+y1)/2
+            for axis, jamb_lines in ((0,V),(1,H)):
+                u,v=(cx,cy) if axis==0 else (cy,cx)
+                jambs={(round(c,2),round(lo,2),round(hi,2)) for c,lo,hi,ink in jamb_lines
+                       if ink>0 and .25*ppf<=hi-lo<=.95*ppf and abs((lo+hi)/2-v)<2.1*ppf
+                       and abs(c-u)<(bay['width']+1)*ppf}
+                for a,lo,hi in jambs:
+                    for b,l,h in jambs:
+                        if a<u<b and abs(b-a-bay['width']*ppf)<.08*ppf and abs(lo-l)<.08*ppf and abs(hi-h)<.08*ppf:
+                            candidates.add((axis,a,b,lo,hi))
+        if len(candidates)!=1: continue
+        axis,a,b,lo,hi=candidates.pop()
+        yield ('h' if axis==0 else 'v', (lo+hi)/2, a, b, hi-lo,
+               f"tag-{bay['tag']}+jambs;{bay['src']}", bay['head'])
+
+
+def parse_sheet(page, pno, ppf, level, garage_bays):
     t0 = time.time()
     H, V, FILLW, ARCS = segments(page, ppf)
     TREAD = tread_lines(H, V, ppf)  # stair treads are spaced like wall faces; keep them out of wall pairing
@@ -235,6 +275,13 @@ def parse_sheet(page, pno, ppf, level, fx):
             else: keep.append(w)
         walls = [w for w in walls if w[0] != o] + keep
     if not walls: return None
+    garage_heads = {}
+    for o,c,a,b,t,src,head in garage_portals(page,H,V,ppf,garage_bays or ()):
+        # A scheduled garage bay joins its wall cluster, but cannot cut a
+        # continuous wall inferred from unrelated parallel strokes.
+        if any(w[0]==o and abs(w[1]-c)<(w[4]+t)/2 and min(w[3],b)-max(w[2],a)>.15*ppf for w in walls):
+            continue
+        walls.append([o,c,a,b,t,src]); garage_heads[src]=head
     # keep largest connected cluster (the main plan; drops details/elevations/legends)
     polys = [wall_rect_poly(w[1:5], ppf, w[0]).buffer(1.2 * ppf) for w in walls]
     comp = []
@@ -348,6 +395,50 @@ def parse_sheet(page, pno, ppf, level, fx):
         if any(x['wall']==w['id'] and abs(x['at']-at)<.1 for x in ops): continue
         ops.append(dict(wall=w['id'], kind='door', at=round(at, 4), width=round(high-low, 4), hinge=None,
                         swing='left' if side>0 else 'right', sill=None, head=6.67, src=f"pdf:p{pno + 1}:arc"))
+    # A dimensioned arch note identifies an opening only when two cross-wall
+    # jamb strokes of the same span and orientation agree with the note.
+    for b in page.get_text('blocks'):
+        note = re.search(r'\b([2-9])([0-9])([6-9])([0-9])\s+ARCH\s+SRO\b', ' '.join(b[4].split()), re.I)
+        if not note or int(note[2]) > 11 or int(note[4]) > 11:
+            continue
+        width, head = int(note[1])+int(note[2])/12, int(note[3])+int(note[4])/12
+        cx,cy = (b[0]+b[2])/2,(b[1]+b[3])/2
+        matches = []
+        for axis, jlines in ((0,V),(1,H)):
+            u,v = (cx,cy) if axis==0 else (cy,cx)
+            jambs = {(round(c,2),round(lo,2),round(hi,2)) for c,lo,hi,ink in jlines
+                     if ink>0 and .25*ppf <= hi-lo <= .95*ppf and abs(c-u)<= (width/2+1)*ppf
+                     and abs((lo+hi)/2-v)<=2*ppf}
+            for a,lo,hi in jambs:
+                for z,l,h in jambs:
+                    if abs(z-a-width*ppf)<.08*ppf and abs(l-lo)<.08*ppf and abs(h-hi)<.08*ppf and a<=u<=z:
+                        matches.append((abs((lo+hi)/2-v),axis,a,z,lo,hi))
+        matches.sort()
+        if not matches or (len(matches)>1 and matches[1][0]-matches[0][0] < .08*ppf):
+            continue
+        _,axis,a,z,lo,hi = matches[0]
+        station = (lo+hi)/2
+        pa,pb = (P(a,station),P(z,station)) if axis==0 else (P(station,a),P(station,z))
+        src=f'pdf:p{pno+1}:arch-note+jambs'
+        w=dict(id=f'arch{level}_{len(ops)}',a=list(pa),b=list(pb),t=(hi-lo)/ppf,exterior=False,src=src)
+        # Do not add an arch over a continuous parsed wall: that case needs
+        # reconciliation, not an additional overlay or a second wall cut.
+        opening_line=LineString([pa,pb])
+        if any(abs(q['a'][1-axis]-q['b'][1-axis])<.001 and
+               opening_line.buffer(.10,cap_style=2).intersection(LineString([q['a'],q['b']])).length>.15 for q in W):
+            continue
+        W.append(w)
+        ops.append(dict(wall=w['id'],kind='opening',at=0,width=round(math.dist(pa,pb),4),sill=0,head=head,
+                        head_shape='arch',profile_status='unmeasured',src=src))
+    for i, w in enumerate(walls):
+        if w[5] not in garage_heads:
+            continue
+        carrier = next((q for q in W if q['id']==f'w{level}_{i}'), None)
+        if carrier is None:
+            continue
+        carrier['exterior'] = True
+        ops.append(dict(wall=carrier['id'],kind='garage',at=0,width=round(math.dist(carrier['a'],carrier['b']),4),
+                        sill=0,head=garage_heads[w[5]],src=carrier['src']))
     arcs_at = [(o['wall'], o['at']) for o in ops]
     # window-ish: a 3rd centerline segment inside a wall; gaps between collinear walls
     for o, L in (('h', H), ('v', V)):
@@ -452,7 +543,7 @@ def overlay(doc, fl, path, ppf, org):
         w = next(x for x in fl['walls'] if x['id'] == o['wall'])
         ax, ay = w['a']; bx, by = w['b']; L = math.hypot(bx - ax, by - ay) or 1
         ux, uy = (bx - ax) / L, (by - ay) / L
-        c = {'door': (0, 0, 1), 'window': (0, .8, 0), 'opening': (1, 0, 1)}[o['kind']]
+        c = {'door': (0, 0, 1), 'window': (0, .8, 0), 'opening': (1, 0, 1), 'garage': (0, .5, .8)}[o['kind']]
         p1 = [ax + ux * o['at'], ay + uy * o['at']]
         sh.draw_circle(Q(p1), 3 + o['width'] * 1.5, color=c, width=1.5)
     for l in fl['labels']:
@@ -516,6 +607,26 @@ def apply_story_datums(doc, floors, pages):
             floors[level]['ceiling_src'] = result[1]
 
 
+def garage_schedule(doc):
+    """Read tabular garage rows, preserving the explicit door tag."""
+    result = {}
+    for page in doc:
+        if 'DOOR SCHEDULE' not in page.get_text().upper(): continue
+        words = page.get_text('words')
+        for x0,y0,_,y1,text,*_ in words:
+            if text.upper()!='GARAGE': continue
+            y=(y0+y1)/2
+            cells = sorted((x,t) for x,a,_,b,t,*_ in words if x<x0 and abs((a+b)/2-y)<2.5)
+            if len(cells)<3 or cells[-1][1].upper()!='EX': continue
+            dim=re.fullmatch(r'''(\d+)'(\d{0,2})"?X(\d+)'(\d{0,2})"?''',cells[-2][1],re.I)
+            tag=cells[-3][1]
+            if not dim or not re.fullmatch(r'\d+[A-Z]?',tag): continue
+            w,wi,h,hi=dim.groups()
+            row=dict(tag=tag,width=int(w)+int(wi or 0)/12,head=int(h)+int(hi or 0)/12,src=f'pdf:p{page.number+1}:garage-schedule')
+            result.setdefault(tag,[]).append(row)
+    return [rows[0] for rows in result.values() if len(rows)==1]
+
+
 def main(pdf, outdir, pages=None, datum_pages=()):
     t0 = time.time(); os.makedirs(outdir, exist_ok=True)
     doc = pymupdf.open(pdf)
@@ -524,11 +635,12 @@ def main(pdf, outdir, pages=None, datum_pages=()):
         inf = sheet_info(p)
         if (inf['plan'] if pages is None else i + 1 in pages): sheets.append((i, inf))
     floors, log = [], []
+    garage_bays = garage_schedule(doc) if datum_pages else []
     for order, (i, inf) in enumerate(sheets):
         ppf = inf['scale'] or 18.0
         if ppf < 5 or ppf > 80: ppf = 18.0
         lvl = level_of(inf, order)
-        fl = parse_sheet(doc[i], i, ppf, lvl, None)
+        fl = parse_sheet(doc[i], i, ppf, lvl, garage_bays if lvl == 0 else ())
         log.append(dict(page=i + 1, title=inf['title'], vp=inf['vp'], scale_ppf=ppf, scale_src=inf['scale_src'] or 'ASSUMED 1/4"=1\'', level=lvl, ok=fl is not None))
         if fl: floors.append(fl)
     # dedupe levels (keep sheet with most wall length), sort
@@ -548,6 +660,8 @@ def main(pdf, outdir, pages=None, datum_pages=()):
         shift_floor(f, sx, sy)
         f['_org'] = (-sx + 0, -sy + 0)
     apply_story_datums(doc, floors, datum_pages)
+    if datum_pages:
+        reject_incomplete_stairs(floors)
     for f in floors:
         for lst in (f['walls'], f['openings'], f['rooms']):
             for o in lst:
@@ -591,7 +705,7 @@ def overlay2(doc0, fl, path, ppf, sx, sy):
         w = next(x for x in fl['walls'] if x['id'] == o['wall'])
         ax, ay = w['a']; bx, by = w['b']; L = math.hypot(bx - ax, by - ay) or 1
         p1 = [ax + (bx - ax) / L * o['at'], ay + (by - ay) / L * o['at']]
-        sh.draw_circle(Q(p1), 3 + o['width'] * 1.5, color={'door': (0, 0, 1), 'window': (0, .8, 0), 'opening': (1, 0, 1)}[o['kind']], width=1.5)
+        sh.draw_circle(Q(p1), 3 + o['width'] * 1.5, color={'door': (0, 0, 1), 'window': (0, .8, 0), 'opening': (1, 0, 1), 'garage': (0, .5, .8)}[o['kind']], width=1.5)
     for l in fl['labels']: sh.draw_circle(Q(l['at']), 3, color=(0, 0, 0), fill=(1, 1, 0))
     xs = [Q(p).x for p in fl['outline']]; ys = [Q(p).y for p in fl['outline']]
     clip = pymupdf.Rect(min(xs) - 40, min(ys) - 40, max(xs) + 40, max(ys) + 40) & sh.rect

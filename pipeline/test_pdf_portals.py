@@ -4,6 +4,39 @@ from parse_plan_pdf import parse_sheet
 
 
 class PortalTest(unittest.TestCase):
+    def test_arch_note_binds_to_two_drawn_jambs_not_nearby_wall(self):
+        with pymupdf.open() as pdf:
+            page = pdf.new_page(width=480, height=400)
+            for r in [(60,60,300,69),(60,240,300,249),(60,69,69,240),(291,69,300,240),
+                      (69,150,156,157),(210,150,291,157)]:
+                page.draw_rect(r, color=(0,0,0), width=.8)
+            page.insert_text((170,142), '3080', fontsize=7)
+            page.insert_text((170,148), 'ARCH SRO', fontsize=6)
+            result = parse_sheet(page, 0, 18, 0, None)
+            arches = [o for o in result['openings'] if o.get('head_shape') == 'arch']
+            self.assertEqual(len(arches), 1)
+            o = arches[0]
+            w = next(w for w in result['walls'] if w['id'] == o['wall'])
+            self.assertAlmostEqual(w['a'][0]+o['at'],156/18,places=2)
+            self.assertAlmostEqual(o['width'],3,places=2)
+            self.assertEqual(o['head'],8)
+            self.assertEqual(o['profile_status'], 'unmeasured')
+
+    def test_garage_schedule_and_tag_cut_the_measured_bay(self):
+        with pymupdf.open() as pdf:
+            page = pdf.new_page(width=480, height=400)
+            for r in [(60,60,300,69),(60,240,300,249),(60,69,69,240),
+                      (291,69,300,100),(291,244,300,270)]:
+                page.draw_rect(r, color=(0,0,0), width=.8)
+            page.insert_text((275,172), '1', fontsize=7)
+            schedule = dict(tag='1', width=8, head=8, src='pdf:p2:garage-schedule')
+            result = parse_sheet(page, 0, 18, 0, [schedule])
+            garages = [o for o in result['openings'] if o['kind'] == 'garage']
+            self.assertEqual(len(garages), 1)
+            self.assertEqual(garages[0]['width'], 8)
+            self.assertEqual(garages[0]['head'], 8)
+            self.assertIn('p2', garages[0]['src'])
+
     def test_swing_locates_both_jambs_across_split_wall(self):
         with pymupdf.open() as pdf:
             page = pdf.new_page(width=480, height=400)

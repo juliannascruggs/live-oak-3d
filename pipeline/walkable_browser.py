@@ -51,8 +51,9 @@ def run(args, browser, url):
             page.evaluate('([e,t,f])=>qaExteriorView(e,t,f)',[eye,target,fov])
             canvas.screenshot(path=args.out/f'quick-{i}.png')
     else:
-        page.locator('#baked-file').set_input_files(args.out/'baked.glb')
-        page.locator('#baked-view[aria-pressed=true]').wait_for(timeout=30000)
+        if args.mode != 'walk-source':
+            page.locator('#baked-file').set_input_files(args.out/'baked.glb')
+            page.locator('#baked-view[aria-pressed=true]').wait_for(timeout=30000)
         page.locator('#walk').click()
         walk = page.locator('#walk').get_attribute('aria-pressed')=='true'
         moved, clearance, start = 0.0, 0.0, None
@@ -64,7 +65,7 @@ def run(args, browser, url):
             page.keyboard.up('w')
             moved = dist(start,page.evaluate('qaWalk()'))
             canvas.screenshot(path=args.out/'walk.png')
-        if args.mode == 'walk':
+        if args.mode in ('walk', 'walk-source'):
             assert walk, page.locator('#status').text_content()
             page.locator('#walk').click()
             plan = None if args.owner else json.loads((args.out/'house.json').read_text())
@@ -77,14 +78,25 @@ def run(args, browser, url):
                     yMin:level?(plan?(floors[level-1].z+f.z)/2:FF2/2):0,
                     yMax:plan?floors[Math.min(floors.length-1,level+1)].z:FF2,
                     poly:plan?r.poly.map(([x,y])=>[x,-y]):r.poly})));
-                return walkRoute(qaWalk,rooms);
+                const route=walkRoute(qaWalk,rooms);
+                const reached=new Set(route.rooms.filter(r=>r.feet).map(r=>`${r.level}:${r.id}`));
+                route.unreached_labels=(plan?.floors??[]).flatMap((floor,level)=>(floor.labels??[])
+                    .filter(label=>!floor.rooms.some(room=>room.labels?.includes(label.text)
+                        && reached.has(`${level}:${room.id}`)
+                        && room.poly.reduce((inside,[x,y],i)=>{
+                            const [a,b]=room.poly[(i+1)%room.poly.length], [u,v]=label.at;
+                            return (y>v)!==(b>v)&&u<(a-x)*(v-y)/(b-y)+x?!inside:inside;
+                        },false)))
+                    .map(label=>({level,text:label.text,at:label.at,src:label.src})));
+                return route;
             }''',plan)
             report.update(first_w_ft=round(moved,2), clearance_ft=clearance, spawn=start)
             print(json.dumps({**{k:v for k,v in report.items() if k != 'rooms'},
                               'unreachable': [r['id'] for r in report['rooms'] if r['feet'] is None]}),flush=True)
             (args.out/'walk_route.json').write_text(json.dumps(report,indent=2))
             assert not errors, errors
-            assert moved>=3 and report['total'] and report['reached']==report['total'], 'Walk from spawn failed; see walk_route.json'
+            assert (moved >= 3 and report['total'] and report['reached'] == report['total']
+                    and not report['unreached_labels']), 'Walk from spawn failed; see walk_route.json'
             ctx.close()
             return
         from room_artifacts import NORMALS, grab, probe_bands, ROOMS
@@ -156,7 +168,7 @@ def run(args, browser, url):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('mode',choices=('export','inspect','quick','views','walk'))
+    p.add_argument('mode',choices=('export','inspect','quick','views','walk','walk-source'))
     p.add_argument('out',type=Path)
     p.add_argument('--app',type=Path,default=ROOT/'app')
     p.add_argument('--owner',action='store_true')
