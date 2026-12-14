@@ -22,6 +22,7 @@ import zipfile
 
 from PIL import Image
 from ue_sync import ROOT, sync, capture
+from bake_bridge import bake
 
 PREFIX = '/house3d-api'
 ITEM = 'kktnubehmvicov7zefnndug2n4'
@@ -63,9 +64,10 @@ def parse_snapshot(body, media):
             raise ValueError('Invalid camera point')
     if math.dist(camera['eye'],camera['target'])<0.001 or not 10<=camera['fov']<=100 or not .25<=camera['aspect']<=5:
         raise ValueError('Invalid lens')
-    if snapshot.get('quality') != 'high':
+    quality = snapshot.get('quality')
+    if quality not in ('high', 'baked'):
         raise ValueError('Unsupported quality')
-    return design, camera, glb
+    return design, camera, glb, quality
 
 
 class RenderJob:
@@ -74,11 +76,17 @@ class RenderJob:
         self.status = 'rendering'
         self.finished = 0
         self.result = b''
+        self.media = 'image/jpeg'
         self.report = {}
 
     def render(self, payload):
         try:
-            design, camera, glb = payload
+            design, camera, glb, quality = payload
+            if quality == 'baked':
+                self.result = bake(design, glb)
+                self.media = 'model/gltf-binary'
+                self.status = 'ready'
+                return
             with tempfile.TemporaryDirectory(prefix='studio-render-') as temp:
                 package, png = Path(temp)/'snapshot.zip', Path(temp)/'unreal.png'
                 with zipfile.ZipFile(package,'w') as z:
@@ -114,9 +122,9 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header('Vary','Origin')
         super().end_headers()
 
-    def reply(self, code, value):
+    def reply(self, code, value, media=None):
         if isinstance(value,bytes):
-            data, media = value, 'image/jpeg'
+            data, media = value, media or 'image/jpeg'
         else:
             data, media = json.dumps(value).encode(), 'application/json'
         self.send_response(code)
@@ -197,7 +205,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not job or job.id!=match[1] or (job.finished and time.monotonic()-job.finished>900):
             return self.reply(404,{'error':'Render expired'})
         if job.status=='ready':
-            return self.reply(200,job.result)
+            return self.reply(200,job.result,job.media)
         if job.status=='failed':
             return self.reply(200,{'status':'failed','message':'Unreal could not render. Check that the MacBook is awake and the House level is open, then try again.'})
         self.reply(200,{'status':job.status})

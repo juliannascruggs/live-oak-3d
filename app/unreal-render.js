@@ -1,10 +1,11 @@
 import {exportGLB} from './unreal-package.js';
 
-export function wireUnrealRender({$, T, root, design, prune, camera}) {
+export function wireUnrealRender({$, T, root, design, prune, camera, baked}) {
   const button=$('render-unreal'), auth=$('render-auth'), password=$('render-password');
   const image=$('render-image'), download=$('render-download'), status=$('render-status');
   const base=document.querySelector('meta[name="unreal-render-api"]')?.content || '/house3d-api';
-  let secret='', imageURL;
+  const bake=$('render-baked');
+  let secret='', imageURL, quality='high';
   async function request(path, options={}) {
     const res=await fetch(base+path,{...options,cache:'no-store',credentials:'omit',redirect:'error',
       signal:AbortSignal.timeout(75_000),headers:{...options.headers,Authorization:'Bearer '+secret}});
@@ -12,19 +13,22 @@ export function wireUnrealRender({$, T, root, design, prune, camera}) {
     return res;
   }
   async function render() {
-    button.disabled=true; auth.hidden=true;
+    button.disabled=true;bake.disabled=true; auth.hidden=true;
     status.textContent='Preparing your design…';
     try {
       const model=structuredClone(design()); model.requests=[];
       const view={eye:camera.position.toArray(),target:camera.getWorldDirection(new T.Vector3()).add(camera.position).toArray(),fov:camera.fov,aspect:camera.aspect};
       const glb=await exportGLB(root,model,prune);
-      const meta=JSON.stringify({design:model,camera:view,quality:'high'});
+      const meta=JSON.stringify({design:model,camera:view,quality});
       const body=new FormData();body.append('snapshot',new Blob([meta]),'snapshot.json');body.append('model',new Blob([glb]),'design.glb');
       status.textContent='Sending your design to the MacBook…';
       const {id}=await (await request('/render',{method:'POST',body})).json();
       const until=Date.now()+270_000;
       while(Date.now()<until){
         const res=await request('/render/'+encodeURIComponent(id));
+        if(res.headers.get('content-type')==='model/gltf-binary'){
+          status.textContent=await baked.load(await res.blob())?'Baked daylight ready.':'Could not open this bake. See the studio status.';return;
+        }
         if(res.headers.get('content-type')==='image/jpeg'){
           const url=URL.createObjectURL(await res.blob());
           try{const preview=new Image();preview.src=url;await preview.decode();}
@@ -35,7 +39,7 @@ export function wireUnrealRender({$, T, root, design, prune, camera}) {
         }
         const state=await res.json();
         if(state.status==='failed'){status.textContent=state.message;return;}
-        status.textContent='Rendering on the MacBook…';
+        status.textContent=quality==='baked'?'Baking daylight on the MacBook…':'Rendering on the MacBook…';
         await new Promise(resolve=>setTimeout(resolve,1300));
       }
       status.textContent='The render is taking too long. Try again in a moment.';
@@ -45,8 +49,9 @@ export function wireUnrealRender({$, T, root, design, prune, camera}) {
       else if(error.code===413)status.textContent='This design is too large to send to Unreal.';
       else if(error.code===422)status.textContent='Unreal could not read this design or camera view.';
       else status.textContent='Could not reach the Unreal renderer. Check that the MacBook is awake and Unreal is open, then try again.';
-    }finally{button.disabled=false;}
+    }finally{button.disabled=false;bake.disabled=false;}
   }
-  button.onclick=()=>{if(secret)void render();else{auth.hidden=false;password.focus();}};
+  const start=q=>{quality=q;if(secret)void render();else{auth.hidden=false;password.focus();}};
+  button.onclick=()=>start('high');bake.onclick=()=>start('baked');
   auth.onsubmit=event=>{event.preventDefault();secret=password.value;password.value='';void render();};
 }
