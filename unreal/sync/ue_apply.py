@@ -13,6 +13,53 @@ STATE_TAG = 'ace:mirror-revision:'
 OWNER = 'ace:mirror-managed'
 
 
+def obsolete_revisions(refs, keep):
+    """A retained package (including any outside Mirror) protects its dependencies."""
+    roots = {name for name in refs if re.fullmatch(r'R[0-9a-f]{20}', name)}
+    candidates = roots - set(keep)
+    while True:
+        removable = {name for name in candidates if refs[name] <= candidates}
+        if removable == candidates:
+            return removable
+        candidates = removable
+
+
+MIRROR = '/Game/DesignStudio/Mirror'
+
+
+def revision(path):
+    match = re.match(re.escape(MIRROR)+r'/(R[0-9a-f]{20})(?:/|$)', str(path))
+    return match[1] if match else None
+
+
+def prune_plan(folder, keep):
+    """Only consider generated roots; fail closed on disk/registry disagreement."""
+    reg = unreal.AssetRegistryHelpers.get_asset_registry()
+    reg.wait_for_completion()
+    reg.scan_paths_synchronous(['/Game'], force_rescan=False)
+    options = unreal.AssetRegistryDependencyOptions(
+        include_hard_package_references=True, include_soft_package_references=True,
+        include_hard_management_references=True, include_soft_management_references=True,
+        include_searchable_names=True)
+    refs = {}
+    packages = set()
+    for data in reg.get_assets_by_path(MIRROR, recursive=True, include_only_on_disk_assets=True):
+        package = str(data.package_name)
+        root = revision(package)
+        if root and package not in packages:
+            packages.add(package)
+            refs.setdefault(root, set()).update(revision(r) or '@outside' for r in reg.get_referencers(package, options) or [])
+    for f in folder.glob('R*'):
+        if f.is_symlink() or not f.is_dir() or f.name not in refs:
+            continue
+        for asset in f.rglob('*'):
+            if asset.is_symlink() or (asset.is_file() and (
+                asset.suffix not in ('.umap', '.uasset') or
+                MIRROR+'/'+asset.relative_to(folder).with_suffix('').as_posix() not in packages)):
+                refs[f.name].add('@unverified')
+    return obsolete_revisions(refs, keep)
+
+
 def snapshot(folder):
     design = json.loads((folder/'design.json').read_text())
     glb = (folder/'design.glb').read_bytes()
@@ -107,9 +154,24 @@ def apply(folder, render=False):
         if fresh:
             api.destroy_actors(fresh)
         raise
+    previous = {revision(c.static_mesh.get_path_name()) for a in old
+                for c in a.get_components_by_class(unreal.StaticMeshComponent) if c.static_mesh} - {None}
     api.destroy_actors(old)
     if not unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level():
         raise RuntimeError('Could not save the mirrored Unreal level')
+    try:
+        folder = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()))/'DesignStudio/Mirror'
+        # Force-deleting thousands of loaded packages inside a render blocks the
+        # editor. Stage an exact plan for the next offline maintenance instead.
+        roots = prune_plan(folder, previous | {revision(dest)})
+        plan = folder.parents[2]/'Saved/ace-obsolete-revisions.txt'
+        tmp = plan.with_suffix('.tmp')
+        tmp.write_text('\n'.join(sorted(roots)))
+        tmp.replace(plan)
+    except Exception:
+        unreal.log_warning('Mirror cleanup skipped: '+traceback.format_exc())
+    finally:
+        unreal.SystemLibrary.collect_garbage()
     return {'revision': digest, 'changes': len(fresh)+len(old), 'actors': len(fresh), 'stable_ids': len(tagged),
             'verified_ids': sorted(k for k in tagged if k.startswith('object:')) if render else []}
 

@@ -30,6 +30,67 @@ def execute(command):
         raise RuntimeError(f'Unreal Python returned {resp}')
 
 
+def repair_editor():
+    """Start LiveOak if absent, or wait for an existing editor; never kill it."""
+    output = ssh('''
+set -e
+app='/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app'
+project="$HOME/AceUnreal/LiveOak/LiveOak.uproject"
+for pid in $(/usr/sbin/lsof -nP -t -iTCP:30010 -sTCP:LISTEN | sort -u); do
+    exe=$(/bin/ps -ww -p "$pid" -o comm= | xargs -0)
+    case "$exe" in
+        '/Users/Shared/Epic Games/UE_5.9/Engine/'*/MacOS/CrashReportClient) kill -TERM "$pid";;
+        "$app/Contents/MacOS/UnrealEditor") ;;
+        *) printf '%s\\n' 'Unexpected process listening on port 30010' >&2; exit 1;;
+    esac
+done
+launched=no
+if ! /usr/bin/pgrep -f '^/[^[:cntrl:]]*/MacOS/UnrealEditor [^[:cntrl:]]*LiveOak[.]uproject' >/dev/null; then
+    if /bin/ps -axo comm= | /usr/bin/grep -q '/MacOS/UnrealEditor$'; then
+        printf '%s\\n' 'Another Unreal project is open' >&2; exit 1
+    fi
+    /usr/bin/open -g -a "$app" --args "$project" /Game/DesignStudio/House
+    launched=yes
+fi
+for attempt in {1..75}; do
+    if /usr/bin/curl -fsS --max-time 2 http://127.0.0.1:30010/remote/info >/dev/null 2>&1; then
+        printf '%s\\n' "$launched"
+        exit 0
+    fi
+    /bin/sleep 2
+done
+printf '%s\\n' 'LiveOak editor did not become available' >&2
+exit 1
+''').decode().strip()
+    if output not in {'yes', 'no'}:
+        raise RuntimeError('Unexpected Unreal startup status')
+    if output == 'yes':
+        import time
+        for _ in range(30):
+            try:
+                execute("import unreal; assert unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_path_name() == '/Game/DesignStudio/House.House'")
+                break
+            except (RuntimeError, subprocess.SubprocessError):
+                time.sleep(2)
+        else:
+            raise RuntimeError('Unreal reopened but the saved House level did not load')
+    return output == 'yes'
+
+
+def with_editor_recovery(operation):
+    repair_editor()
+    try:
+        return operation()
+    except Exception as original:
+        try:
+            restarted = repair_editor()
+        except Exception as recovery:
+            raise RuntimeError('Unreal could not reopen the saved House level') from recovery
+        if not restarted:
+            raise original
+        return operation()
+
+
 def export(design, target):
     from playwright.sync_api import sync_playwright, expect
     class Handler(SimpleHTTPRequestHandler):

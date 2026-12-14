@@ -21,7 +21,7 @@ import uuid
 import zipfile
 
 from PIL import Image
-from ue_sync import ROOT, sync, capture
+from ue_sync import ROOT, sync, capture, with_editor_recovery
 from bake_bridge import bake
 
 PREFIX = '/house3d-api'
@@ -91,8 +91,11 @@ class RenderJob:
                 package, png = Path(temp)/'snapshot.zip', Path(temp)/'unreal.png'
                 with zipfile.ZipFile(package,'w') as z:
                     z.writestr('design.json', json.dumps(design)); z.writestr('design.glb',glb)
-                report = sync(package, render=True)
-                capture(png, camera['eye'], camera['target'], fov=camera['fov'], aspect=camera['aspect'])
+                def render_once():
+                    report = sync(package, render=True)
+                    capture(png, camera['eye'], camera['target'], fov=camera['fov'], aspect=camera['aspect'])
+                    return report
+                report = with_editor_recovery(render_once)
                 with Image.open(png) as image:
                     out = BytesIO(); image.convert('RGB').save(out,'JPEG',quality=94,subsampling=0)
                     self.result = out.getvalue()
