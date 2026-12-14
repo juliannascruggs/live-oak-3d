@@ -41,6 +41,15 @@ def journey(browser, url, touch=False):
         act('#cabinet-add-form button[type=submit]')
     placed = page.evaluate('qaDesign().objects.filter(o=>o.module)')
     assert len(placed) == 2 and all(o['w']==18 for o in placed), page.locator('#status').inner_text()
+    top_widths = page.evaluate('''ids => {
+        const widths = {};
+        qaScene.traverse(o => {
+            if (o.name === 'Worktop' && ids.includes(o.parent.userData.objectId))
+                widths[o.parent.userData.objectId] = o.geometry.parameters.width * 12;
+        });
+        return widths;
+    }''', [o['id'] for o in placed])
+    assert top_widths == {o['id']: 18 for o in placed}
     assert page.evaluate('qaCamera()') == camera
     page.screenshot(path=OUT/'cabinets.png')
     act('[data-tab=estimate]')
