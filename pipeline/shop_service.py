@@ -17,7 +17,7 @@ from product_fetch import ProductHTML, extract, products
 
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / 'cache/products'
-RETAILERS = ('abt.com','ajmadison.com','bestbuy.com','homedepot.com','lowes.com','build.com','flooranddecor.com','llflooring.com','subzero-wolf.com')
+RETAILERS = ('abt.com','ajmadison.com','bestbuy.com','homedepot.com','lowes.com','build.com','flooranddecor.com','llflooring.com','subzero-wolf.com','superarbor.io')
 ALLOWED = RETAILERS + ('media.superarbor.io','www.bing.com')
 GRAIN = {
  'HD-LWD7575-003':'lyon-valley-msi-engineered-hardwood-hd-lwd7575-003-c3_1000_b101c01c-f27e-4c91-8eec-2fbfafdcd72c.jpg',
@@ -71,7 +71,6 @@ def lookup(url):
     image=data.pop('image'); name=data.pop('title')
     # Do not infer pack coverage or dimensions from category/search pages.
     if not product and not (retailer=='subzero-wolf.com' and '/products/' in page and price): raise ValueError('No verified product record was provided by this page')
-    text=html.unescape(' '.join(doc.text))
     is_floor=bool(re.search(r'hardwood|flooring|plank',name,re.I)); unit=None if is_floor else 'ea'
     coverage=None
     if is_floor:
@@ -82,7 +81,26 @@ def lookup(url):
             'price':price if unit else None,'currency':currency if unit else None,'unit':unit,'coverage':coverage,
             'images':[image] if image and image.startswith('https://') else [],'checked_at':checked,'kind':'reference'}
 
+def retailer_search(query):
+    body,checked=retrieve('https://superarbor.io/search/suggest.json?resources%5Btype%5D=product&resources%5Blimit%5D=4&q='+quote(query),ttl=21600)
+    rows=json.loads(body)['resources']['results']['products']
+    result=[]
+    for p in rows:
+        path=urlsplit(p.get('url','')).path
+        if not re.fullmatch(r'/products/[a-z0-9-]+',path): continue
+        label=p.get('title','')
+        result.append({'kind':'reference','name':label,'brand':p.get('vendor',''),'retailer':'Super Arbor',
+                       'url':'https://superarbor.io'+path,'checked_at':checked,'price':None,
+                       'images':[p['image']] if domain(p.get('image'), ('media.superarbor.io',)) else []})
+    return result
+
 def search(query):
+    if re.search(r'\b(?:hardwood|flooring|planks?|oak|walnut)\b',query,re.I):
+        try:
+            records=retailer_search(query)
+            if records: return records
+        except (OSError, ValueError, KeyError, TypeError): pass
+
     rss,_=retrieve('https://www.bing.com/search?format=rss&q='+quote(f'{query} product specs price'),ttl=21600)
     links=[]
     for item in ElementTree.fromstring(rss).findall('.//item/link'):

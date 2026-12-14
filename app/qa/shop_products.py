@@ -2,6 +2,7 @@
 import math
 import os
 import re
+import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 from design_tool import open_editor
@@ -49,6 +50,12 @@ def main():
             expect(page.locator('#shop-results article').first).to_be_visible()
             room = page.locator('#shop-rooms label').filter(has_text=re.compile('^kitchen ·', re.I))
             area = page.evaluate('qaShop().kitchenArea')
+            plan_file = APP.parent / 'pipeline/out/liveoak/house.json'
+            if plan_file.exists():
+                rooms = json.loads(plan_file.read_text())['floors'][0]['rooms']
+                poly = next(r['poly'] for r in rooms if r['name']=='kitchen')
+                source_area = abs(sum(x*v-u*y for (x,y),(u,v) in zip(poly,poly[1:]+poly[:1])))/2
+                assert math.isclose(area,source_area,rel_tol=.01), (area,source_area)
             room.locator('input').check()
             act('#shop-results article:first-child button')
             expect(page.locator('#shop-action')).to_contain_text('10% waste', timeout=12000)
