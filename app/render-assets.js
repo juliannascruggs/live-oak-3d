@@ -2,6 +2,7 @@ import {Box3, CanvasTexture, Color, SRGBColorSpace, RepeatWrapping, TextureLoade
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {addRenderDetail} from './render-detail.js';
+import {canopyClearance,fitCanopyPoint} from './canopy-clearance.js';
 
 const cache=new Map();
 const url=name=>new URL('./data/render/'+name,document.baseURI).href;
@@ -67,7 +68,9 @@ function texture(name,kind){
 
 // Only the render snapshot changes. Placement, user edits, and the editor's
 // approved look stay on the original scene. Assets are all embedded in its GLB.
-export async function prepareRenderAssets(model){
+export async function prepareRenderAssets(model,outlines=[]){
+  model.updateMatrixWorld(true);
+  const unit=model.getWorldScale(new Vector3()).x;
   const trees=[], surfaces=[];
   model.traverse(node=>{
     if(node.userData.renderTree)trees.push(node);
@@ -89,6 +92,33 @@ export async function prepareRenderAssets(model){
       replacement.rotation.y=seed*2.399963229728653;
       replacement.name='Textured broadleaf canopy';
       node.clear();node.add(replacement);
+      const anchor=node.getWorldPosition(new Vector3()).divideScalar(unit);
+      const frame=canopyClearance([anchor.x,anchor.z],outlines.flat());
+      if(frame){
+        replacement.updateWorldMatrix(true,true);
+        const parts=[];
+        let reach=0;
+        replacement.traverse(m=>{
+          if(!m.isMesh)return;
+          const p=m.geometry.attributes.position, v=new Vector3();
+          for(let i=0;i<p.count;i++){
+            v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld).divideScalar(unit);
+            reach=Math.max(reach,(anchor.x-v.x)*frame.n[0]+(anchor.z-v.z)*frame.n[1]);
+          }
+          parts.push(m);
+        });
+        if(reach>frame.distance*.94)for(const m of parts){
+          const g=m.geometry.clone(), p=g.attributes.position, v=new Vector3();
+          const back=m.matrixWorld.clone().invert();
+          for(let i=0;i<p.count;i++){
+            v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld).divideScalar(unit);
+            [v.x,v.z]=fitCanopyPoint([v.x,v.z],frame,reach);
+            v.multiplyScalar(unit).applyMatrix4(back);p.setXYZ(i,v.x,v.y,v.z);
+          }
+          g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+          m.geometry=g;releases.push(g);
+        }
+      }
     }
     model.updateMatrixWorld(true);
     const uvClones=[];

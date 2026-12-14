@@ -1,6 +1,6 @@
 import {exportGLB} from './unreal-package.js';
 
-export function wireUnrealRender({$, T, root, design, prune, camera, baked, rooms, floorY}) {
+export function wireUnrealRender({$, T, root, design, prune, camera, baked, rooms, floorY, outlines}) {
   const button=$('render-unreal'), auth=$('render-auth'), password=$('render-password');
   const image=$('render-image'), download=$('render-download'), status=$('render-status');
   const base=document.querySelector('meta[name="unreal-render-api"]')?.content || '/house3d-api';
@@ -18,7 +18,7 @@ export function wireUnrealRender({$, T, root, design, prune, camera, baked, room
     try {
       const model=structuredClone(design()); model.requests=[];
       const view={eye:camera.position.toArray(),target:camera.getWorldDirection(new T.Vector3()).add(camera.position).toArray(),fov:camera.fov,aspect:camera.aspect};
-      const glb=await exportGLB(root,model,prune,{realistic:true,rooms:quality==='baked'?rooms:[],floorY});
+      const glb=await exportGLB(root,model,prune,{realistic:true,rooms:quality==='baked'?rooms:[],floorY,outlines:quality==='baked'?outlines:[]});
       const meta=JSON.stringify({design:model,camera:view,quality});
       const body=new FormData();body.append('snapshot',new Blob([meta]),'snapshot.json');body.append('model',new Blob([glb]),'design.glb');
       status.textContent='Sending your design to the MacBook…';

@@ -29,7 +29,7 @@ function markHallLighting(model, rooms, floorY) {
   }
 }
 
-export async function exportGLB(root, design, prune, {realistic=false, rooms=[], floorY=()=>0}={}) {
+export async function exportGLB(root, design, prune, {realistic=false, rooms=[], floorY=()=>0, outlines=[]}={}) {
   const model=root.clone(true);
   prune?.(root,model);
   model.scale.multiplyScalar(.3048);
@@ -68,7 +68,7 @@ export async function exportGLB(root, design, prune, {realistic=false, rooms=[],
   try{
     if(realistic){
       markHallLighting(model,rooms,floorY);
-      release=await prepareRenderAssets(model);
+      release=await prepareRenderAssets(model,outlines);
     }
     return await new GLTFExporter().parseAsync(model,{binary:true,onlyVisible:false,trs:true});
   }finally{release?.();for(const group of materials.values())for(const mat of group.values())mat.dispose();}

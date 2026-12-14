@@ -560,7 +560,7 @@ function refreshWalkColliders(){
 }
 $('unreal').onclick=async()=>{const b=$('unreal');b.disabled=true;status('Preparing the Unreal package…');try{const [x,z]=G?.start[0]??[7.2,-13];const bytes=await unrealZip(root,design,stripHiddenSources,[x,floorY(0),z],surfaceModel.labelExamples());download(new Blob([bytes],{type:'application/zip'}),'unreal-design.zip');status('Unreal package downloaded.');}catch(e){console.error(e);status('Could not prepare the Unreal package.');}finally{b.disabled=false;}};
 const baked=wireBakedModel({$,scene,root,renderer,camera,snapshot:()=>{const {requests,productDetails,...state}=design;return state;},floor:()=>floor,status,onEnter:()=>{if(quality.enabled){quality.toggle(false);$('realistic').setAttribute('aria-pressed','false');}direct.select(null,false);}});
-wireUnrealRender({$,T,root,design:()=>design,prune:stripHiddenSources,camera,baked,rooms,floorY});
+wireUnrealRender({$,T,root,design:()=>design,prune:stripHiddenSources,camera,baked,rooms,floorY,outlines:P.floors.map(f=>f.outline)});
 new ResizeObserver(()=>{const {clientWidth:w,clientHeight:h}=$('viewport');if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);if(front)showFrontView();}).observe($('viewport'));
 let then=performance.now(),previousRender=then;function frame(now){const dt=Math.min(.25,(now-then)/1000);then=now;
  if(mode==='orbit'&&orbit.enabled)orbit.update();if(mode==='walk'&&!measuring)doWalk(dt);
