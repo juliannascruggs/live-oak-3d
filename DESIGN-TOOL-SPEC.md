@@ -43,7 +43,7 @@ D18 Unreal mirror: every edit (D14–D17 included) syncs to the Unreal level on 
 
 - R68 acceptance: `app/qa/r68_clearance.py` checks complete interior object bounds and reproduces the protrusion; `app/qa/tell_ace_edits.py` checks spatial targeting, status, Undo and History with a stationary camera. A description without an edit verb may identify the object but must not edit it.
 
-## Anthesis — biophilic 3D-printed light sculpture (owner, 2026-12-13 ~22:30, topic 3133)
+## (Superseded 2026-12-14 by Bloom, below) Anthesis — owner 2026-12-13 ~22:30, topic 3133
 - D24 Placement: "Choose a wall" then one tap on any wall snaps the camera square to that wall. Test: camera looks along the wall normal (|dot| > .95).
 - D25 Size: drag on the wall to draw width × height. Test: a real mouse drag gives a box whose W/H match the drag within 1 in.
 - D26 Depth: after rotating the camera to a new angle, drag the glowing handle out from the wall to set depth. Test: real drag changes depth; typed inches also work.
@@ -84,3 +84,13 @@ Standing rules that apply: one feature at a time shown to her (R64); edits never
 - D39f: Weather the existing streets and soften curb edges at real scale without moving the curb or adding unsurveyed markings. Verify at both approach and street eye heights.
 - D38g: In the opt-in bake, eliminate the vertical kitchen seam (fixed-view luminance dip ≤3/255), light the plan-identified hall locally (mean ≥60% of kitchen, no exposure boost), and confirm smooth daylight gradients on uninterrupted walls without flattening them.
 - D39g: Compare the curb at matched street-eye height. Preserve the curb alignment and aggregate detail; only add site-supported features. Reject weathering that smears the road/curb edge.
+
+## Bloom studio (owner, 2026-12-14 ~13:35–13:40, topic 3133) — supersedes D24–D30
+- B1 Bloom tab: "Draw bloom box" → drag on any floor or wall to draw the footprint; a handle (or typed inches) sets the third dimension. Test: real drag on the floor and on a wall both give a box whose sizes match.
+- B2 Box shows a purple outline; purple tint only on faces touching a floor/wall. Test: floor box tints its bottom face; a box against a wall tints that face too.
+- B3 "Bloom it" frames the whole box in view. Test: all 8 corners project inside the viewport.
+- B4 Genmoji-style strip: ideas generate one at a time with a fuzzy 3D preview, each adding a thumbnail; selecting one shows it in the room; generation stays ~3 ahead of the selection. Test: thumbnails appear sequentially; selecting thumbnail 2 swaps the model.
+- B5 Per-bloom settings: palette, milky→clear fade position and fade length, light counter, more upright/cascading, style (5 styles in turn), size. Saved per thumbnail; switching away and back restores them. Test: edit idea 1, switch to 2 and back, values persist.
+- B6 Paint-select flowers on the bloom: Shift adds, Cmd removes, Esc = whole bloom; touch uses New / Add / Remove mode buttons (Photoshop/Procreate iPad convention). Selected parts get a purple outline; the settings edit only the selection. Test: drag paints ≥2 flowers; Shift-drag adds; Cmd-drag removes; Esc clears.
+- B7 Planter base: custom-sized to the bloom with shape, colour, height, width settings; printed; electronics go inside.
+- B8 Generate model: zip of every printable piece (STL, mm), stem segments ≤10 in with printed socket/spigot joints and a wire channel, planter pieces, plus a build sheet with real parts links, quantities and power. Build sheet does not exist before this button. Test: zip has stem, head, leaf, planter files; every piece fits 254 mm; sheet lists LEDs = light counter.
