@@ -24,7 +24,7 @@ def snapshot(folder):
     return digest, model['nodes']
 
 
-def apply(folder):
+def apply(folder, render=False):
     digest, nodes = snapshot(folder)
     api = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     editor = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
@@ -48,7 +48,8 @@ def apply(folder):
                 raise RuntimeError('Original imported actor is no longer under AuxScene')
         old = [*imported, root]
     if any(STATE_TAG+digest in [str(t) for t in a.tags] for a in old):
-        return {'revision': digest, 'changes': 0, 'actors': len(old)}
+        ids = {str(t)[4:] for a in old for t in a.tags if str(t).startswith('ace:object:')}
+        return {'revision': digest, 'changes': 0, 'actors': len(old), 'stable_ids': len(ids), 'verified_ids': sorted(ids) if render else []}
 
     manager = unreal.InterchangeManager.get_interchange_manager_scripted()
     # Namespace object names so the new scene can coexist with the old during validation.
@@ -109,13 +110,14 @@ def apply(folder):
     api.destroy_actors(old)
     if not unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level():
         raise RuntimeError('Could not save the mirrored Unreal level')
-    return {'revision': digest, 'changes': len(fresh)+len(old), 'actors': len(fresh), 'stable_ids': len(tagged)}
+    return {'revision': digest, 'changes': len(fresh)+len(old), 'actors': len(fresh), 'stable_ids': len(tagged),
+            'verified_ids': sorted(k for k in tagged if k.startswith('object:')) if render else []}
 
 
-def run(folder):
+def run(folder, render=False):
     folder = Path(folder)
     try:
-        report = {'ok': True, **apply(folder)}
+        report = {'ok': True, **apply(folder, render)}
     except Exception:
         report = {'ok': False, 'error': traceback.format_exc()}
     tmp = folder/'result.tmp'

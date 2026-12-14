@@ -1,0 +1,9 @@
+# Design Studio still render (D36)
+
+Files → **Render in Unreal** exports the current live geometry and materials (including unsaved edits), plus the current perspective camera. The private bridge submits one job at a time. Unreal renders offscreen and the editor displays the returned JPEG with a download link. This is a still, not the D37 walkable result. The full design is exported even when the browser is in cutaway mode. Lighting uses the Unreal level and still-camera post-processing; this does not implement time-of-day controls.
+
+On the Mac mini, run `uv run --with pillow python3 pipeline/render_service.py --serve-editor` and open `http://127.0.0.1:3342/`. The Studio password is resolved server-side from Ace 1Password on startup. Unreal Editor on the MacBook must have DesignStudio/House open and not be in Play. This replaces/saves the managed Unreal mirror using the existing sync contract; it does not change the web editor's saved design. Imported Unreal asset revisions are retained by the existing mirror.
+
+QA: `uv run --with playwright --with pillow python3 app/qa/render_unreal.py`. Run against the designated test mirror: the QA deliberately syncs its walnut/island fixture into that level. Results are written to `build/unreal/render-kitchen.jpg` and `build/unreal/render-street.jpg`.
+
+Hosted rollout is separate: authorize a scoped HTTPS bridge, install the bridge as a supervised loopback service without `--serve-editor`, allow only the exact hosted editor origin via `--origin`, and add the approved HTTPS API base (including `/house3d-api`) in `meta[name=unreal-render-api]`. Keep Unreal Remote Control on laptop loopback behind the existing SSH path; never proxy it. Pass the normal encrypted editor release gates and run a cold hosted browser click-to-image test. No public routing is configured by this change.

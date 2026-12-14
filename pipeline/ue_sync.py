@@ -2,6 +2,7 @@
 import argparse
 import functools
 import json
+import math
 import os
 from pathlib import Path
 import shlex
@@ -53,8 +54,16 @@ def export(design, target):
         finally: server.shutdown()
 
 
-def sync(package):
+def sync(package, *, render=False):
     folder = f'{REMOTE}/{uuid.uuid4().hex}'
+    try:
+        return _sync(package, folder, render)
+    finally:
+        if render:
+            ssh(f'rm -rf -- {folder}')
+
+
+def _sync(package, folder, render):
     ssh(f'umask 077; mkdir -p {folder}')
     with zipfile.ZipFile(package) as z:
         for name, limit in [('design.json',1_000_000),('design.glb',128_000_000)]:
@@ -62,13 +71,13 @@ def sync(package):
             ssh(f'umask 077; cat > {folder}/{name}', z.read(name))
     script = ROOT/'unreal/sync/ue_apply.py'
     ssh(f'umask 077; cat > {folder}/ue_apply.py',script.read_bytes())
-    execute(f"d={{}}; exec(open({folder+'/ue_apply.py'!r}).read(),d); d['run']({folder!r})")
+    execute(f"d={{}}; exec(open({folder+'/ue_apply.py'!r}).read(),d); d['run']({folder!r}, {render!r})")
     result=json.loads(ssh(f'cat {folder}/result.json'))
     if not result['ok']: raise RuntimeError(result['error'])
     return result
 
 
-def capture(target, eye=None, look_at=None):
+def capture(target, eye=None, look_at=None, *, fov=None, aspect=1.6):
     remote = f'{REMOTE}/capture-{uuid.uuid4().hex}.png'
     if eye is None:
         camera = (ROOT/'unreal/remote/frame_house.py').read_text()
@@ -78,10 +87,28 @@ def capture(target, eye=None, look_at=None):
         e, t = [(x*30.48,z*30.48,y*30.48) for x,y,z in (eye,look_at)]
         camera = (f'import unreal; e=unreal.Vector(*{e!r}); t=unreal.Vector(*{t!r}); '
                   'unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).set_level_viewport_camera_info(e,unreal.MathLibrary.find_look_at_rotation(e,t))')
-    execute(camera + f'\nunreal.AutomationLibrary.take_high_res_screenshot(1600,1000,{remote!r},delay=2)')
-    raw = ssh(f'for attempt in {{1..45}}; do if [[ -s {remote} ]]; then cat {remote}; exit; fi; sleep 1; done; exit 1')
-    if not raw.startswith(b'\x89PNG\r\n\x1a\n') or not raw.endswith(b'IEND\xaeB`\x82'):
-        raise RuntimeError('Unreal screenshot is missing or incomplete')
+    width, height = (1600,1000) if fov is None else ((1600, round(1600/aspect)) if aspect >= 1 else (round(1600*aspect),1600))
+    if fov is not None and eye is not None:
+        horizontal = math.degrees(2*math.atan(math.tan(math.radians(fov)/2)*aspect))
+        script = (ROOT/'unreal/remote/render_still.py').read_text()
+        execute(f"d={{}}; exec({script!r},d); d['render']({remote!r},{e!r},{t!r},{horizontal!r},{width},{height})")
+    else:
+        execute(camera + f'\nunreal.AutomationLibrary.take_high_res_screenshot({width},{height},{remote!r},delay=2)')
+    wait = f'[[ -s {remote} ]]' if fov is not None else f'[[ "$(tail -c 8 {remote} 2>/dev/null | xxd -p)" == "49454e44ae426082" ]]'
+    raw = ssh(f'for attempt in {{1..60}}; do if {wait}; then cat {remote}; rm -f {remote}; exit; fi; sleep 1; done; exit 1')
+    # Unreal's render-target exporter may append bytes after the logical PNG end.
+    if not raw.startswith(b'\x89PNG\r\n\x1a\n'):
+        raise RuntimeError('Unreal did not produce a PNG')
+    offset = 8
+    while offset + 12 <= len(raw):
+        length = int.from_bytes(raw[offset:offset+4], 'big')
+        kind = raw[offset+4:offset+8]
+        offset += length + 12
+        if length == 0 and kind == b'IEND' and raw[offset-4:offset] == b'\xaeB`\x82':
+            raw = raw[:offset]
+            break
+    else:
+        raise RuntimeError('Unreal PNG is incomplete')
     target.parent.mkdir(parents=True,exist_ok=True)
     target.write_bytes(raw)
 
