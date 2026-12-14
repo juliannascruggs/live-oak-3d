@@ -71,6 +71,7 @@ def denoise_atlas(image, path, resolution):
         current = bpy.context.scene.view_settings
         scene.view_settings.view_transform = current.view_transform
         scene.view_settings.exposure = current.exposure
+        scene.view_settings.look = current.look
         scene.use_nodes = True
         tree = scene.node_tree
         tree.nodes.clear()
@@ -92,13 +93,32 @@ def denoise_atlas(image, path, resolution):
         bpy.data.scenes.remove(scene)
 
 
+def tessellate_large_surfaces(obj, max_edge=1.5):
+    """Subdivide long faces in the bake copy, preserving material UVs."""
+    import bmesh
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(obj.data)
+        for _ in range(4):
+            long = [edge for edge in bm.edges if edge.calc_length() > max_edge]
+            if not long:
+                break
+            bmesh.ops.subdivide_edges(bm, edges=long, cuts=1, use_grid_fill=True)
+        bm.normal_update()
+        bm.to_mesh(obj.data)
+    finally:
+        bm.free()
+    obj.data.update()
+
+
 def bake(obj, resolution, folder):
+    tessellate_large_surfaces(obj)
     select([obj])
     uv = obj.data.uv_layers.new(name='DaylightAtlas')
     obj.data.uv_layers.active = uv
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(72), island_margin=.003,
+    bpy.ops.uv.smart_project(angle_limit=math.radians(72), island_margin=12/resolution,
                              margin_method='FRACTION', area_weight=.15, correct_aspect=False)
     bpy.ops.object.mode_set(mode='OBJECT')
     # Edit mode and bake can invalidate RNA UV-layer pointers.
@@ -114,7 +134,7 @@ def bake(obj, resolution, folder):
         made.append((mat,node))
     # Preserve existing albedo UVs while writing to the separate atlas.
     bpy.ops.object.bake(type='DIFFUSE', pass_filter={'COLOR','DIRECT','INDIRECT'},
-                        uv_layer=uv_name, margin=4, margin_type='EXTEND')
+                        uv_layer=uv_name, margin=6, margin_type='EXTEND')
     for mat,node in made:
         mat.node_tree.nodes.remove(node)
     path = folder/f'{obj.name}.jpg'
@@ -193,7 +213,7 @@ def run(source, design_path, output):
         raise ValueError('Design and GLB refer to different houses')
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
-    scene.cycles.samples = int(os.environ.get('BAKE_SAMPLES','96'))
+    scene.cycles.samples = int(os.environ.get('BAKE_SAMPLES','128'))
     scene.cycles.max_bounces = 8
     scene.cycles.diffuse_bounces = 6
     scene.cycles.use_denoising = False
@@ -209,12 +229,14 @@ def run(source, design_path, output):
     a,e = (math.radians(x) for x in (az-site['bearing'],el))
     # Blender glTF import maps editor (x,y,z) -> (x,-z,y).
     direction = Vector((math.cos(a)*math.cos(e),-math.sin(a)*math.cos(e),math.sin(e)))
-    light = bpy.data.lights.new('Site sun','SUN'); light.energy=2.3;light.angle=math.radians(.75)
+    light = bpy.data.lights.new('Site sun','SUN'); light.energy=2.0;light.angle=math.radians(.85);light.color=(1,.947,.867)
     lamp = bpy.data.objects.new('Site sun',light); scene.collection.objects.link(lamp)
     lamp.rotation_euler = (-direction).to_track_quat('-Z','Y').to_euler()
     world = bpy.data.worlds.new('Daylight'); scene.world = world;world.use_nodes=True
-    bg = world.node_tree.nodes.get('Background');bg.inputs[0].default_value=(.82,.90,1,1);bg.inputs[1].default_value=.82
-    scene.view_settings.view_transform = 'AgX'; scene.view_settings.exposure = .85
+    bg = world.node_tree.nodes.get('Background');bg.inputs[0].default_value=(.94,.97,1,1);bg.inputs[1].default_value=.78
+    scene.view_settings.view_transform = 'AgX'
+    scene.view_settings.look = 'AgX - Medium High Contrast'
+    scene.view_settings.exposure = .75
     # Invisible photographic fill, not invented physical fixtures in the model.
     for name, anchor, offset, watts, size in (
         ('Kitchen fill', 'Island counter', (0,0,1.63), 135, 2.2),
@@ -244,7 +266,7 @@ def run(source, design_path, output):
         if glass: obj.hide_render = True
     models={layer:merged(objects,layer) for layer,objects in bins.items()}
     divisor = max(1,int(os.environ.get('BAKE_DIVISOR','1')))
-    sizes = {'ground':2048,'upper':2048,'roof':1024,'site':2048}
+    sizes = {'ground':4096,'upper':4096,'roof':2048}
     atlases = {}
     for layer,obj in models.items():
         obj['bakedLayer'] = layer.split('-')[0]
@@ -267,7 +289,7 @@ def run(source, design_path, output):
                              export_image_format='JPEG',export_jpeg_quality=90)
     mark_unlit(output)
     print(json.dumps({'glb_bytes':output.stat().st_size,'seconds':round(time.monotonic()-t,1),
-                      'azimuth':round(az,2),'elevation':round(el,2),'atlases':len(sizes),
+                      'azimuth':round(az,2),'elevation':round(el,2),'atlases':len(atlases),
                       'source_sha256':hashlib.sha256(source.read_bytes()).hexdigest()}),flush=True)
 
 

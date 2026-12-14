@@ -1,4 +1,4 @@
-import {Box3, Color, SRGBColorSpace, RepeatWrapping, TextureLoader, Vector3} from 'three';
+import {Box3, Color, SRGBColorSpace, RepeatWrapping, TextureLoader, Vector3, Matrix3, BufferAttribute} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 const cache=new Map();
@@ -11,7 +11,10 @@ export const skyPhoto=()=>load('day-sky.jpg',u=>new TextureLoader().loadAsync(u)
 const tree=dormant=>load(`tree-${dormant?'bare':'leafy'}.glb`,u=>new GLTFLoader().loadAsync(u));
 const photo={
   'White oak': ['white_oak_veneer', [1,1]],
-  'Marble': ['marble_01', [24/48,36/48]],
+  'Marble': ['marble_01', [.5,.75]],
+  'Warm plaster': ['white_plaster_02', [1,1], .08],
+  'white stucco': ['white_plaster_02', [1,1], .15, 3],
+  'Concrete': ['concrete_floor_02', [1,1], .28],
 };
 function texture(name,kind){
   return load(name+'_'+kind+'.jpg',u=>new TextureLoader().loadAsync(u)).then(source=>{
@@ -46,7 +49,23 @@ export async function prepareRenderAssets(model){
       replacement.name='Textured broadleaf canopy';
       node.clear();node.add(replacement);
     }
-    const surfaceMaterial=mat=>{
+    model.updateMatrixWorld(true);
+    const uvClones=[];
+    releases.push({dispose:()=>uvClones.forEach(g=>g.dispose())});
+    function worldUV(node, feet){
+      const geometry=node.geometry.clone();uvClones.push(geometry);node.geometry=geometry;
+      const p=geometry.attributes.position,n=geometry.attributes.normal;
+      const uv=new BufferAttribute(new Float32Array(p.count*2),2);
+      const position=new Vector3(), normal=new Vector3(), nm=new Matrix3().getNormalMatrix(node.matrixWorld);
+      for(let i=0;i<p.count;i++){
+        position.fromBufferAttribute(p,i).applyMatrix4(node.matrixWorld).divideScalar(.3048*feet);
+        normal.fromBufferAttribute(n,i).applyNormalMatrix(nm);
+        const level=Math.abs(normal.y)>.65;
+        uv.setXY(i,level||Math.abs(normal.z)>.5?position.x:position.z,level?position.z:position.y);
+      }
+      geometry.setAttribute('uv',uv);
+    }
+    const surfaceMaterial=(mat,node)=>{
       if(mat.transparent && /^(Glazing(?: \d+)?|Clear entry leaf)$/.test(mat.name)){
         if(!glazing.has(mat)){
           const pane=mat.clone();releases.push(pane);
@@ -57,23 +76,30 @@ export async function prepareRenderAssets(model){
         return glazing.get(mat);
       }
       const finish=mat.name.replace(/ \d+$/,'');
-      if(!photo[finish]||mat.userData.productUrl||!mat.map)return mat;
-      if(!authored.has(mat))authored.set(mat,(async()=>{
-        const [name,scale]=photo[finish];
+      if(mat.userData.productUrl)return mat;
+      const road=node.userData.driveSurface==='street'||node.name==='W Live Oak Street';
+      const actual=road?['asphalt_track',[1,1],.24,8]:photo[finish]??
+        (finish==='counters · #f0e8db'?photo.Marble:
+        /concrete (patio|sidewalk|curb apron)/i.test(node.name)?['concrete_floor_02',[1,1],.22,6]:null);
+      if(!actual)return mat;
+      const [name,scale,strength,feet]=actual;
+      if(feet&&!Array.isArray(node.material))worldUV(node,feet);
+      const key=`${mat.uuid}/${name}`;
+      if(!authored.has(key))authored.set(key,(async()=>{
         const maps=await Promise.all(['diff','nor_gl','rough'].map(kind=>texture(name,kind)));
         for(const t of maps){t.repeat.fromArray(scale);releases.push(t);}
         const material=mat.clone();releases.push(material);
         material.map=maps[0];material.normalMap=maps[1];material.roughnessMap=maps[2];
-        material.color=new Color('#ffffff'); material.normalScale.setScalar(mat.name==='Marble'?.12:.35);
-        material.roughness=mat.name==='Marble'?.65:.90;
+        material.color=new Color('#ffffff'); material.normalScale.setScalar(strength??(name==='marble_01'?.12:.35));
+        material.roughness=name==='marble_01'?.65:.90;
         material.userData={...material.userData,renderFinish:name};
         return material;
       })());
-      return authored.get(mat);
+      return authored.get(key);
     };
     const changes=await Promise.allSettled(surfaces.map(async n=>{
       const old=n.material;
-      n.material=Array.isArray(old)?await Promise.all(old.map(surfaceMaterial)):await surfaceMaterial(old);
+      n.material=Array.isArray(old)?await Promise.all(old.map(m=>surfaceMaterial(m,n))):await surfaceMaterial(old,n);
     }));
     const failed=changes.find(x=>x.status==='rejected');if(failed)throw failed.reason;
   }catch(e){for(const r of releases)r.dispose();throw e;}

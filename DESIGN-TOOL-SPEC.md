@@ -71,3 +71,6 @@ Standing rules that apply: one feature at a time shown to her (R64); edits never
 - D35a (owner): Changes, not untouched fixtures, drive the running labor and materials sheet. Unknown prices stay unpriced. Test removal, two replacements, an edited unit price, History and spreadsheet readback.
 - D38a: Bright, clean daylight in both engines, checked against fixed interior views. Smooth untextured patches must be bright without speckle; reject black atlases, and check glazing crops separately from whole-image clipping.
 - D39a: Render snapshots carry photographed material maps and textured tree geometry without changing the editable scene or substituting for a chosen product. Verify texture channels and unchanged tree anchors in exported geometry. Label species and distant views unverified until confirmed from site evidence.
+
+- D38b: Verify warm-neutral nominal whites, glazing detail, and no artificial wall seams in the kitchen, primary bedroom, and living room in both engines. Compare fixed camera views; a smooth-patch noise pass does not clear a seam elsewhere or a blown window.
+- D39b: Use appropriately scaled photographed materials and trees with believable close silhouettes and ground contact without changing the editable model. Verify actual rendered assets, not just that texture files exist. Keep selected product finishes intact.

@@ -25,7 +25,9 @@ def render(filename, eye, target, horizontal_fov, width, height):
         for name, value in {
             'local_exposure_highlight_contrast_scale': 0.70,
             'local_exposure_shadow_contrast_scale': 0.50,
-            'auto_exposure_bias': 0.45,
+            'auto_exposure_bias': 0.20,
+            # Apply subtle warmth in the camera, without tinting the sun or the sky.
+            'color_gain': unreal.Vector4(1.25, 1.025, .72, 1.0),
             'dynamic_global_illumination_method': unreal.DynamicGlobalIlluminationMethod.LUMEN,
             'reflection_method': unreal.ReflectionMethod.LUMEN,
             'lumen_final_gather_quality': 2.0,
@@ -45,7 +47,7 @@ def render(filename, eye, target, horizontal_fov, width, height):
             try:
                 # A non-realtime level editor does not tick SceneCapture every frame.
                 view.capture_scene()
-                if frame < 20:
+                if frame < 32:
                     return
                 tmp = dest.with_name(dest.stem+'.part.png')
                 unreal.RenderingLibrary.export_render_target(world, texture, str(tmp.parent), tmp.name)

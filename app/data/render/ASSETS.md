@@ -6,3 +6,7 @@ These CC0 assets from [Poly Haven](https://polyhaven.com/license) are not eviden
 - `white_oak_veneer_*`: [White Oak Veneer](https://polyhaven.com/a/white_oak_veneer), 1K diffuse, GL normal and roughness maps.
 - `marble_01_*`: [Marble 01](https://polyhaven.com/a/marble_01), 1K diffuse, GL normal and roughness maps.
 - `day-sky.jpg`: [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), tone-mapped panorama resized to 2048×1024. Sky only; not an Austin skyline.
+
+- `white_plaster_02_*`: [White Plaster 02](https://polyhaven.com/a/white_plaster_02); diffuse normalized to the scene’s pale painted finish, normal/roughness from the original 1K maps.
+- `concrete_floor_02_*` and `asphalt_track_*`: [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02) and [Asphalt Track](https://polyhaven.com/a/asphalt_track), 1K maps used as visual substitutes, not product identifications.
+- `prepare_bare_tree.py` removes foliage before simplifying bark and branches; this preserves more twig detail than reusing the leaf-heavy simplification.

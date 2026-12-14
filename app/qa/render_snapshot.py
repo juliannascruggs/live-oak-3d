@@ -18,6 +18,13 @@ def check(glb):
     assert panes and all(m['pbrMetallicRoughness']['baseColorFactor'][3] <= .12 for m in panes), 'Window tint obscures the view'
     oak = [m for m in doc['materials'] if m.get('extras',{}).get('renderFinish')=='white_oak_veneer']
     assert oak and all('normalTexture' in m and 'metallicRoughnessTexture' in m['pbrMetallicRoughness'] for m in oak), 'No photographed oak PBR'
+    def node_finish(name):
+        nodes = [n for n in doc['nodes'] if n.get('name') == name and 'mesh' in n]
+        assert nodes, name
+        return [doc['materials'][p['material']].get('extras',{}).get('renderFinish')
+                for n in nodes for p in doc['meshes'][n['mesh']]['primitives']]
+    assert set(node_finish('Island counter')) == {'marble_01'}, 'Island retained flat preview material'
+    assert set(node_finish('Bouldin Avenue')) == {'asphalt_track'}, 'Street retained flat preview material'
     assert all('uri' not in im for im in doc['images']), 'Missing embedded asset'
 
 
