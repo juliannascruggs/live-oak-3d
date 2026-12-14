@@ -577,7 +577,7 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
   orbit.enabled=false;mode='photo';renderer.render(scene,camera);
  };
  window.qaScene=scene;
- window.qaShopView=()=>{const a=built.appliances.find(a=>a.kind==='range');if(!a)return;setFloor('ground');window.qaExteriorView([a.x+5,7,a.z+9],[a.x,2,a.z],49);};
+ window.qaShopView=()=>{const a=built.appliances.find(a=>a.kind==='range');if(!a)return;setFloor('ground');window.qaExteriorView([a.x+2.3,5,a.z+4.3],[a.x,2.0,a.z],56);};
  window.qaShop=()=>{
   root.updateMatrixWorld(true);
   const o=design.objects.find(o=>o.shopId&&o.type==='appliance'), a=built.appliances.find(a=>a.id===o?.replaces), run=a&&built.cabinets.get(`${a.level}:${a.m.userData.appliance.run.id}`);

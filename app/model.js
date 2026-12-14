@@ -713,6 +713,7 @@ export function renderObject(parent,o,deckY,context){
  const g=group(parent,o.label||o.type);g.userData.objectId=o.id;g.userData.src='User design concept';if(o.type==='tub')g.userData.warning='Needs an engineer to check';
  const w=o.w/12,d=o.d/12,h=o.h/12,mat=fixed(o.color);
  if(o.type==='deck')buildDeck(g,context.roof,o,mat,poly,box,frame,glass,context.access);
+ else if(o.shopId&&o.type==='appliance'&&context.shopRangeMesh){context.shopRangeMesh(g,o,box);Object.assign(g.userData,{productUrl:o.productUrl,dimensionsIn:[o.w,o.d,o.h],replaces:o.replaces||null});}
  else if(o.type==='lounge'){
   box(g,'Lounge base',w,.32,d,0,.36,0,frame);box(g,'Seat cushion',w-.12,.26,d-.15,0,.65,0,mat);
   box(g,'Back cushion',w-.12,.26,d*.34,0,.99,-d*.31,mat).rotation.x=.49;

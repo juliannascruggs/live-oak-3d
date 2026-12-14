@@ -145,7 +145,7 @@ export function wireDesignTools(ctx){
  function showScale(hit,s){clearScale();clearPoints();const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
   const points=tileGuide(hit.point,s,normal);guide=new T.Group();guide.name='Tile scale check';ctx.scene.add(guide);
   for(const [name,pointsList] of Object.entries(points)){const geometry=new T.BufferGeometry().setFromPoints(pointsList);const mat=new T.LineBasicMaterial({color:name==='tile'?0xc55220:0x254333,depthTest:false});const line=name==='marks'?new T.LineSegments(geometry,mat):new T.Line(geometry,mat);line.name=name;line.renderOrder=90;guide.add(line);}
-  anchor=points.tile[0];$('scale-label').textContent=`${s.w} × ${s.l} in tile · 2 ft ruler`;$('scale-label').hidden=false;
+  anchor=points.tile[0];$('scale-label').textContent=`${s.w} × ${s.l} in ${s.productUrl&&s.key?.startsWith('floors/room:')?'module':'tile'} · 2 ft ruler`;$('scale-label').hidden=false;
   $('measure-scale').hidden=false;$('measure-scale').onclick=()=>{clearPoints();points.ruler.forEach(measureAt);};
  }
  function finishFor(hit){const d=hit.object.userData,face=d.finishFaces?.findLast(f=>f.start<=hit.faceIndex*3);

@@ -75,7 +75,7 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2}){
  put(K,'Refrigerator',3.0,6.9,2.6,12.3,3.45,Math.min(20.5,back-1.3-1/12),MAT.steel,'fpg:R symbol (12.2,20.4)').userData.appliance={id:'fridge',kind:'fridge'};
  cabinetBack(K,'Back base cabinets',12.7,2.9,19.2,20.25,1.45,MAT.cabinet,'fpg:back run x13.9-26.6','cabinets');
  cabinetBack(K,'Back counter',12.7,.15,19.125,20.25,2.97,MAT.counter,'fpg:back run','counters').userData.cabinet={id:'Kitchen/Back base cabinets',role:'top'};
- put(K,'Range',2.5,.12,2.1,20.4,3.08,20.3,MAT.dark,'fpg:range (20.4,20.1)').userData.appliance={id:'range',kind:'range',floorBase:true};
+ put(K,'Range',2.5,.12,2.1,20.4,3.08,20.3,MAT.dark,'fpg:range (20.4,20.1)').userData.appliance={id:'range',kind:'range',floorBase:true,run:{id:'Kitchen/Back base cabinets',bounds:[13.9,26.6],back:-back}};
  cabinetBack(K,'Upper cabinets',8,2.5,20.75,22.4,6.6,MAT.cabinet,'photo:011/013','cabinets');
  // Fit-out appearance is a profile on the measured worktop, not a new footprint.
  buildIsland(K,sourced,{x:19.2,d:14,width:9.8,depth:3.8,top:3.045,thickness:.15},

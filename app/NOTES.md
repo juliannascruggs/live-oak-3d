@@ -4,6 +4,12 @@
 
 From the project folder, run `python3 -m http.server --bind 127.0.0.1 --directory app 8765` and open `http://127.0.0.1:8765/index.html`. The editor itself is static (no build, backend or account). It uses Three.js 0.169.0 from jsDelivr and WebGL 2. Relative asset URLs support static subdirectory hosting; nothing was published.
 
+## Shop (D31/D32/D34)
+
+Run `python3 pipeline/shop_service.py` on the same machine as the browser, alongside the editor's static server. Shop includes three Wolf dual-fuel ranges and two MSI oak floors with dated product-page data. Live search and product URL lookup use the local service and return reference cards only if placement specs are not verified. The service also fetches the floor swatch so canvas/GLB can use it without cross-origin image restrictions. No ordering or accounts are involved.
+
+Range substitution needs a modeled cabinet run at the source appliance. The cutout is 36 in and the hood and utilities need installer verification. Flooring uses modeled room polygons (gross, before fixed cabinetry), 10% waste and whole cases; these products use a staggered preview at the stated maximum plank length, not a board count or installed quote. Shop's material prices exclude labor, tax and shipping. Local desktop/iPad-touch acceptance: `uv run --with playwright --with pillow python app/qa/shop_products.py`.
+
 ## Scale and source geometry
 
 The Floor Plan Graphics 2022 DXF contains 3,088 LINE and 132 TEXT entities on layer 0. The printed `59'9` label sits beside dimension line `5B9`, whose endpoints span 717 drawing units. That gives **717 in ÷ 717 units = 1 in/unit**, or **1/12 ft per unit**. Seven other dimension lines confirm the scale, including both floors. The left upper depth in the brief (19′11″) differs from the DXF label and line `BE3`: both say **19′1″**. The 10-inch difference is a source discrepancy, not a scaling error; the model uses the measured DXF.
