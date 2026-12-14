@@ -30,7 +30,12 @@ function fixture(build,portal,brokenThreshold=false){
  return (p=start.slice(0,3),d)=>{const v=new T.Vector3(...p);if(d)nav.advance(v,...d);return v.toArray();};
 }
 for(const [name,build] of [['studio',buildStudio],['pipeline',buildPipeline]])test(`${name}: a doorway joins rooms; a solid wall does not`,()=>{
- assert.equal(walkRoute(fixture(build,true),rooms).reached,2);
+ const walk=fixture(build,true), report=walkRoute(walk,rooms);
+ assert.equal(report.reached,2);
+ const {path,feet}=report.rooms.find(r=>r.id==='bedroom');
+ assert.deepEqual(path[0],walk());
+ assert.deepEqual(path.at(-1),feet);
+ assert.ok(path.every((p,i)=>!i||Math.hypot(p[0]-path[i-1][0],p[2]-path[i-1][2])<.7),'route may not jump across a gap');
  assert.equal(walkRoute(fixture(build,true,true),rooms).reached,1);
  assert.equal(walkRoute(fixture(build,false),rooms).rooms.find(r=>r.id==='bedroom').feet,null);
 });

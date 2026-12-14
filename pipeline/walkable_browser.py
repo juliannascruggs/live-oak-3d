@@ -74,13 +74,14 @@ def run(args, browser, url):
                 const {FF2}=await import('./model.js');
                 const rooms=floors.flatMap((f,level)=>f.rooms.map(r=>({...r,level,
                     y:plan?f.z:level?FF2:0,
-                    yMin:plan?floors[Math.max(0,level-1)].z:0,
+                    yMin:level?(plan?(floors[level-1].z+f.z)/2:FF2/2):0,
                     yMax:plan?floors[Math.min(floors.length-1,level+1)].z:FF2,
                     poly:plan?r.poly.map(([x,y])=>[x,-y]):r.poly})));
                 return walkRoute(qaWalk,rooms);
             }''',plan)
             report.update(first_w_ft=round(moved,2), clearance_ft=clearance, spawn=start)
-            print(json.dumps(report),flush=True)
+            print(json.dumps({**{k:v for k,v in report.items() if k != 'rooms'},
+                              'unreachable': [r['id'] for r in report['rooms'] if r['feet'] is None]}),flush=True)
             (args.out/'walk_route.json').write_text(json.dumps(report,indent=2))
             assert not errors, errors
             assert moved>=3 and report['total'] and report['reached']==report['total'], 'Walk from spawn failed; see walk_route.json'
