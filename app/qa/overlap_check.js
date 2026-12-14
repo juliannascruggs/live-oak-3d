@@ -33,7 +33,7 @@ function triangles(mesh){
 
 // Sweep AABBs, then intersect true projected triangles (including tilted faces).
 // Opposed normals at a shared solid seam are contacts, not competing skins.
-export function check(root,{planeIn=.5,minAreaIn2=1,limit=20,filter=()=>true}={}){
+export function check(root,{planeIn=.5,minAreaIn2=1,limit=20,filter=()=>true,identify=label}={}){
  root.updateMatrixWorld(true);
  const tol=planeIn*FT_PER_IN, rows=[], hits=[];
  root.traverseVisible(m=>{
@@ -59,7 +59,7 @@ export function check(root,{planeIn=.5,minAreaIn2=1,limit=20,filter=()=>true}={}
     else if(delta<1/1024*FT_PER_IN)exact+=sqIn;
     else near+=sqIn;
    }
-   if(Math.max(exact,near,opposed)>minAreaIn2)hits.push({a:label(a.m),b:label(b.m),exact:round(exact),near:round(near),opposed:round(opposed)});
+   if(Math.max(exact,near,opposed)>minAreaIn2)hits.push({a:identify(a.m),b:identify(b.m),exact:round(exact),near:round(near),opposed:round(opposed)});
   }
  }
  hits.sort((a,b)=>b.exact-a.exact||b.near+b.opposed-a.near-a.opposed);
