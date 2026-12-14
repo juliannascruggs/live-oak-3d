@@ -22,3 +22,10 @@ D13 [1:22–1:45] Ace leads: anything that needs her (install, a click) is one p
 
 ## Out of scope now
 Scanning (she said plans+photos suffice). Construction/permit accuracy of the deck (concept only; flag engineer).
+
+## Phase 3 (owner, 2026-12-13 ~19:08) — direct manipulation + voice
+D14 Surface selection: tap a surface on iPad / click or drag-lasso across surfaces with mouse; multi-select; selection highlighted; selection exposed as stable IDs. Test: drag across 3 floor tiles of different rooms selects exactly those surfaces.
+D15 Geometry edits on a selection: delete geometry, add geometry (wall, opening, shelf, island, built-in, box at given size), split/extend. Undo/redo. Test: delete a partition, add a 36" opening, undo restores.
+D16 Semantic labels: "this is <thing>" on a selection (marble island, window seat, beam, fireplace) → stored label + realism upgrade (proper material/shape preset, product match). Labels feed the training data (teach the pipeline what geometry is). Test: labeling a box "kitchen island" gives counter overhang + stone top.
+D17 Voice: mic button in the tool; speech → text (browser speech recognition, fallback upload to Ace) → same parser as Tell Ace, applied to the current selection ("make this walnut", "delete this"). Test: recorded audio fixture "make this walnut" on a selected floor changes its finish.
+D18 Unreal mirror: every edit (D14–D17 included) syncs to the Unreal level on her MacBook (stable IDs, idempotent), screenshot verified.
