@@ -316,6 +316,8 @@ def place_floors(topo,site,out):
     if roof and not roof_errors:
         placed=place_roof(roof,transform,floor-origin-parsed[0]['z'])
         shell.update(roof_facets=placed['facets'],roof_walls=placed['walls'])
+        if placed.get('members'):
+            shell['roof_members']=placed['members']
         for fl in floors:
             skins=[f for f in placed['facets'] if max(v[2] for v in f['vertices']) >= fl['z'] and
                    (fl is floors[-1] or max(v[2] for v in f['vertices']) <= floors[fl['level']+1]['z'])]

@@ -69,7 +69,7 @@ def project_facets(doc, key, xy):
     return out,tiers
 
 
-def hank_additions(xy, facets, upper_ffe):
+def hank_additions(doc, xy, facets, upper_ffe):
     """Shed dormers replace part of their host; canopies are independent lower skins."""
     parent = next(f for f in facets if f['name']=='east gable north')
     equation = plane(parent['vertices'])
@@ -81,6 +81,13 @@ def hank_additions(xy, facets, upper_ffe):
         return dict(name=name, src=src, pitch=pitch,
                     vertices=[(round(x,6),round(y,6),round(fn((x,y)),6)) for x,y in points])
     front, outer, back = 780.92, 783.92, 902.32
+    face = 792.92  # A6 path 71, registered to A2 jambs
+    members = []
+    def panel(name,a,b,lo,hi,material=None):
+        if hi<=lo:
+            return
+        cheeks.append(dict(name=name,src=source,vertices=[(*a,lo),(*b,lo),(*b,hi),(*a,hi)],
+                           **({'material':material} if material else {})))
     eave = (691.76-332.94)/18
     # The elevation's eave and the drawn pitch break control the shed plane.
     # The traced parent is provisional; join it at the actual plane intersection
@@ -92,6 +99,10 @@ def hank_additions(xy, facets, upper_ffe):
     join = front + (back-front)*z0/(z0-z1)
     if not outer < join <= back:
         raise ValueError('Dormer roof does not intersect the host within its A6 footprint')
+    right_paths={p['seqno']:p for p in doc[5].get_drawings()}
+    plan_paths={p['seqno']:p for p in doc[3].get_drawings()}
+    if abs(dormer(xy(0,join))-(691.76-right_paths[2787]['rect'].y0)/18)>.03:
+        raise ValueError('Dormer pitch break does not match A4')
     intervals = [1425.50, *(v for pair in HANK_DORMERS for v in pair), 1791.50]
     for i,(x0,x1) in enumerate(zip(intervals,intervals[1:])):
         start = join if i%2 else front
@@ -101,17 +112,47 @@ def hank_additions(xy, facets, upper_ffe):
             continue
         n = (i+1)//2
         skins.append(skin(f'Shed dormer {n}',quad(x0,outer,x1,join),dormer,1/3,source))
+        lower=(691.76-420.74)/18
+        fascia_depth=7.51/18
         for x in (x0,x1):
-            a,b = xy(x,outer),xy(x,join)
-            lo,hi=height(equation,a),dormer(a)
-            # Triangle with one collapsed endpoint at the pitch break.
+            # A6 separates the overhang from the wall plane. The cheek
+            # meets the face down to its sill band and closes at the pitch break.
+            a,b=xy(x,face),xy(x,join)
+            z=dormer(b)
             cheeks.append(dict(name=f'Dormer cheek {n}',src=source,
-                               vertices=[(*a,lo),(*b,dormer(b)),(*b,dormer(b)),(*a,hi)]))
-        a,b=xy(x0,outer),xy(x1,outer)
-        # Measured 7.51 pt fascia on the right elevation, not a solid infill
-        # across the window locations. Window detailing is separate.
-        cheeks.append(dict(name=f'Dormer fascia {n}',src=source,
-                           vertices=[(*a,eave-7.51/18),(*b,eave-7.51/18),(*b,eave),(*a,eave)]))
+                               vertices=[(*a,lower),(*b,z),(*b,z),(*a,dormer(a))]))
+            p=xy(x,outer)
+            cheeks.append(dict(name=f'Dormer fascia return {n}',src=source,material='roof',
+                               vertices=[(*p,eave-fascia_depth),(*a,dormer(a)-fascia_depth),
+                                         (*a,dormer(a)),(*p,eave)]))
+        a,b,c,d=quad(x0,outer,x1,face)
+        panel(f'Dormer fascia {n}',a,b,eave-fascia_depth,eave,'roof')
+        cheeks.append(dict(name=f'Dormer soffit {n}',src=source,material='roof',
+                           vertices=[(*p,dormer(p)-fascia_depth) for p in (a,b,c,d)]))
+        # The full-height wall parser cannot represent windows that span the
+        # parent eave. Model the actual raised face at the A6 wall plane,
+        # using the A2 jamb span and independently matched A4 frame heights.
+        frame_rect=right_paths[(2803,2784,2786)[n-1]]['rect']
+        plan_rect=plan_paths[(239,250,165)[n-1]]['rect']
+        left=x0+frame_rect.x0-(478.72+108*(n-1))
+        right=left+plan_rect.width
+        if abs(plan_rect.width-frame_rect.width)>.12:
+            raise ValueError('Dormer plan jambs and A4 frame disagree')
+        sill,head=(691.76-409.39)/18,(691.76-346.01)/18
+        peak=dormer(xy(0,face))
+        points=[xy(x,face) for x in (x0,left,right,x1)]
+        a,l,r,b=points
+        panel(f'Dormer face {n}',a,l,lower,peak)
+        panel(f'Dormer face {n}',r,b,lower,peak)
+        panel(f'Dormer sill {n}',l,r,lower,sill)
+        panel(f'Dormer lintel {n}',l,r,head,peak)
+        panel(f'Dormer window {n}',l,r,sill,head,'glass')
+        frame=3/18
+        for edge in (l,r):
+            other=(edge[0]+(frame if edge==l else -frame),edge[1])
+            panel(f'Dormer jamb {n}',edge,other,sill,head,'metal_black')
+        for lo,hi in ((sill,sill+frame),(head-frame,head),((sill+head)/2-.036,(sill+head)/2+.036)):
+            panel(f'Dormer rail {n}',(l[0]+frame,l[1]),(r[0]-frame,r[1]),lo,hi,'metal_black')
     # A6 path 54: the 3:12 cricket replaces the low corner of the master
     # slope. Share the traced diagonal valley at the exact parent elevations.
     master = next(f for f in facets if f['name']=='master gable west')
@@ -173,6 +214,23 @@ def hank_additions(xy, facets, upper_ffe):
                 if key not in returns or j+l > sum(v[2] for v in returns[key]['vertices'][:2]):
                     returns[key] = dict(name='Side eave return',src=side['src'],vertices=[(*p,j),(*q,l),(*q,k),(*p,h)])
     cheeks.extend(returns.values())
+    # The three-window bay is recessed to the A2 outline, not the eave
+    # edge. Close above the A4 window heads without covering the glazing.
+    side_paths={p['seqno']:p['rect'] for p in doc[5].get_drawings()}
+    head=upper_ffe+(1186.90-min(side_paths[n].y0 for n in (465,467,469)))/18
+    a,b=xy(1210.25,1151.42),xy(1408.25,1151.42)
+    top=height(side_eq,a)-side['thickness']
+    cheeks.append(dict(name='Side bay header',src='pdf:p4:A2 path 87; pdf:p6:A4 paths 450,465,467,469; pdf:p8:A6 path 71',
+                       vertices=[(*a,head),(*b,head),(*b,top),(*a,top)]))
+    # A6 path 54 and A4 path 2794: short shed over the master-side
+    # projection. Section arrows indicate an 8:12 fall toward sheet north.
+    strip_src='pdf:p8:A6 path 54 and 8:12 arrow; pdf:p6:A4 path 2794 and FFE'
+    # The part under the main roof is interior to the roof union; terminate
+    # the visible skin at the host rake, not inside the occupied attic.
+    strip_y=390.92  # A1 outer wall face (path 566) beneath the rake above
+    z_eave=(691.76-547.01)/18
+    faceted.append({**skin('Master lower shed',quad(968,363.98,1098.55,strip_y),
+        lambda p:z_eave+(xy(0,363.98)[1]-p[1])*2/3,2/3,strip_src),'thickness':8.56/18})
     for name, bounds, (gx,gy), station, z in HANK_CANOPIES:
         anchor = xy(station,0)[0]
         canopy = skin(name,quad(*bounds),lambda p:z+gx*(p[0]-anchor),abs(gx),
@@ -181,10 +239,62 @@ def hank_additions(xy, facets, upper_ffe):
         # Preserve the top skin and build down to the drawn underside; that
         # underside at the high edge overlaps the existing ground-floor wall.
         faceted.append({**canopy, 'thickness':8.56/18})
-    return faceted, cheeks
+        # A6 paths 57/59 and 65/67 draw the two transverse supports for
+        # these window awnings. Use the A4 side profile, not ground posts.
+        rear = gx>0
+        band = ((807.88,813.13),(999.17,1004.42)) if rear else ((909.92,915.17),(1101.17,1106.42))
+        if rear:
+            band=(band[0] if name.endswith('1') else band[1],)*2
+            # A3 shows a short support at both ends of each window canopy;
+            # A6 transverse witness marks only show the porch-facing pair.
+            band=(band[0],(bounds[3]-12.34,bounds[3]-7.09)) if name.endswith('1') else ((bounds[1]+7.09,bounds[1]+12.34),band[0])
+        wall = bounds[2] if rear else bounds[0]
+        run = -1 if rear else 1
+        for p,q in band:
+            x1=wall+run*1.36*18
+            center=(p+q)/2
+            a,b=xy(wall,center),xy(x1,center)
+            canopy_plane=plane(canopy['vertices'])
+            top=height(canopy_plane,b)-8.56/18
+            profile=[(*a,top-2.7),(*b,top-.41),(*b,top),(*a,top-2.17)]
+            members.append(dict(name=name+' knee brace',src='pdf:p8:A6 paths 57–68; pdf:p6:A4 paths 263/481 and 1602/2859; pdf:p5:A3 end stations',
+                                vertices=profile,width=(q-p)/18,material='wood_black'))
+    # A3 draws an additional pair over the upper window groups. The front
+    # shares its lower awning's A6 outline; the rear uses the 222-point run
+    # also shown on A6 path 54. A3 controls the top and underside elevations.
+    for name,bounds,gx,anchor,z in (
+        ('Rear upper awning',(388.25,795.17,433.25,1017.17),2/3,388.25,(1364.42-1004.98)/18),
+        ('Front upper awning',(1782.50,900.92,1827.50,1115.42),-2/3,1827.50,(627.19-267.76)/18),
+    ):
+        x=xy(anchor,0)[0]
+        faceted.append({**skin(name,quad(*bounds),lambda p:z+gx*(p[0]-x),abs(gx),
+          'pdf:p5:A3 upper awning profiles 2467/3860; pdf:p8:A6 path 54'),'thickness':8.56/18})
+    return faceted, cheeks, members
 
 
-def roof_closures(facets, tiers, floors):
+def wall_roof_returns(segment, skins, bottom, src):
+    """Close a documented wall station against each crossing roof plane."""
+    for shape,eq,roof_src in skins:
+        hit=segment.intersection(shape)
+        for edge in getattr(hit,'geoms',[hit]):
+            if edge.geom_type!='LineString' or edge.length<.02:
+                continue
+            a,b=edge.coords[0],edge.coords[-1]
+            za,zb=(height(eq,p) for p in (a,b))
+            if max(za,zb)<=bottom+.005:
+                continue
+            if min(za,zb)<bottom:
+                t=(bottom-za)/(zb-za)
+                cross=tuple(x+(y-x)*t for x,y in zip(a,b))
+                if za<bottom:
+                    a,za=cross,bottom
+                else:
+                    b,zb=cross,bottom
+            yield dict(vertices=[(*a,bottom),(*b,bottom),(*b,zb),(*a,za)],
+                       src=f'{src}; {roof_src}',name='Upper wall to roof')
+
+
+def roof_closures(facets, tiers, floors, reviewed_runs=()):
     """Close documented faces against the same planes used for the roof skin."""
     shapes=[Polygon([(x,y) for x,y,_ in f['vertices']]) for f in facets]
     eqs=[plane(f['vertices']) for f in facets]
@@ -228,6 +338,9 @@ def roof_closures(facets, tiers, floors):
                     else:b,zb=cross,z0
                 walls.append(dict(vertices=[(*a,z0),(*b,z0),(*b,zb),(*a,za)],
                                   src=f"{wall['src']}; {facets[j]['src']}",name='Upper wall to roof'))
+    for segment,src in reviewed_runs:
+        walls.extend(wall_roof_returns(segment,[(shape,eq,f['src']) for shape,eq,f in zip(shapes,eqs,facets)],
+                                       floors[-1]['z']+floors[-1]['ceiling'],src))
     return walls,steps
 
 
@@ -265,19 +378,57 @@ def compile_permit_roof(file, house):
             raise ValueError('Roof registration: expected floor sheet unavailable')
         x0,y0=sheet_origin(doc,cfg,floor); xy=lambda x,y: ((x-x0)/18,(y0-y)/18)
         facets,tiers=project_facets(doc,key,xy)
-        walls,steps=roof_closures(facets,tiers,house['floors'])
+        reviewed_runs=[]
+        if key==HANK:
+            # The A2 envelope and wall faces 148/533 establish both end
+            # walls. They are parsed as interior alongside the triple windows.
+            for u,v,w,path in [(435.87,732.92,1079.42,148),(1779.87,792.92,1151.42,533)]:
+                reviewed_runs.append((LineString([xy(u,v),xy(u,w)]),f'pdf:p4:A2 outline 87 and end-wall faces {path}; pdf:p5:A3 gable profiles'))
+        walls,steps=roof_closures(facets,tiers,house['floors'],reviewed_runs)
         outline=unary_union([Polygon([(x,y) for x,y,_ in f['vertices']]) for f in facets])
         if outline.geom_type!='Polygon':raise ValueError('Disconnected roof plan')
         errors=check_shell(list(outline.exterior.coords),facets,walls,step_seams=steps)
         limitations=[]
         wall_conflicts = wall_poke_checks(facets, tiers, house['floors'])
+        members=[]
         if key==HANK:
-            facets, dormer_walls = hank_additions(xy, facets, house['floors'][1]['z'])
+            facets, dormer_walls, members = hank_additions(doc, xy, facets, house['floors'][1]['z'])
             walls.extend(dormer_walls)
-            canopy_names = {row[0] for row in HANK_CANOPIES}
+            canopy_names = {row[0] for row in HANK_CANOPIES} | {'Master lower shed','Rear upper awning','Front upper awning'}
             errors.extend(roof_fragments(facets, step_seams=steps,
                                         supported=[i for i,f in enumerate(facets) if f['name'] in canopy_names]))
-            limitations.append('Hank: dormer pitch-break station and other lower roof profiles not fully reconciled to A6')
+            # A1 path 97 defines the tall master-wing wall independently of
+            # A2's conditioned floor outline. Follow its documented runs;
+            # the lower shed replaces the infill under its own span.
+            master_skins=[(Polygon([p[:2] for p in f['vertices']]),plane(f['vertices']),f['src'])
+                          for f in facets if f['name'].startswith(('master','Balcony cricket'))]
+            master_src='pdf:p3:A1 exterior run 97; pdf:p6:A4 master gable and walls'
+            # At the cricket, A6 draws the roof endpoint 5.25 pt inside
+            # the structural face. Continue the wall to the underside and
+            # return the horizontal soffit across that narrow registration.
+            from shapely.affinity import translate
+            dx=5.25/18
+            west=[]
+            for poly,eq,src in master_skins:
+                west.append((translate(poly,xoff=-dx), (eq[0],eq[1],eq[2]+eq[0]*dx),src))
+            start=house['floors'][0]['z']+house['floors'][0]['ceiling']
+            run=LineString([xy(853.25,402.92),xy(853.25,732.92)])
+            for row in wall_roof_returns(run,west,start,master_src):
+                walls.append(row)
+                a,b=row['vertices'][3],row['vertices'][2]
+                walls.append(dict(name='Master eave soffit',src=master_src,
+                    material='roof',vertices=[a,b,(b[0]+dx,b[1],b[2]),(a[0]+dx,a[1],a[2])]))
+            # Across the projecting shed, bring the upper gable face down to
+            # the shed head, not down through the projection's eave/window.
+            shed=next(f for f in facets if f['name']=='Master lower shed')
+            shed_head=height(plane(shed['vertices']),xy(968,390.92))
+            for a,b,base in [((858.5,390.92),(968,390.92),start),
+                             ((968,390.92),(1098.55,390.92),shed_head),
+                             ((1098.55,390.92),(1213.25,390.92),start),
+                             ((1213.25,390.92),(1213.25,548.42),start),
+                             ((1213.25,548.42),(1293.5,548.42),start)]:
+                walls.extend(wall_roof_returns(LineString([xy(*a),xy(*b)]),master_skins,base,master_src))
+            limitations.append('Hank: A3/A4 upper awning details, dormer face returns and balcony parapet not fully reconciled')
             # Keep the parent roof available for review, not as an accepted
             # shell. Some contacts depend on the missing subsidiary roofs.
             limitations.extend(wall_conflicts)
@@ -290,7 +441,7 @@ def compile_permit_roof(file, house):
             if abs(ridge-peak)>.25:
                 errors.append(f'Ridge height differs from p11 by {abs(ridge-peak)*12:.2f} in')
         areas=area_diagram(doc[2],4.5) if key==BANISTER else []
-    return dict(facets=facets,walls=walls,errors=errors,limitations=limitations,areas=areas)
+    return dict(facets=facets,walls=walls,members=members,errors=errors,limitations=limitations,areas=areas)
 
 
 def registered_area(row, floor):
@@ -358,6 +509,6 @@ def reconcile_ground(areas, floor, to_site, site_shape):
 
 def place_roof(evidence, transform, dz):
     evidence=deepcopy(evidence)
-    for row in evidence['facets']+evidence['walls']:
+    for row in evidence['facets']+evidence['walls']+evidence.get('members',[]):
         row['vertices']=[[*transform((x,y)),round(z+dz,6)] for x,y,z in row['vertices']]
     return evidence

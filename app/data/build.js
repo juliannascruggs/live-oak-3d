@@ -233,13 +233,24 @@ export function buildHouse(THREE, data, opts = {}) {
       mesh.name=name??'';
     }
   }else for (const fl of floors) add(rg, slab(fl.outline, fl.z + fl.ceiling, fl.z + fl.ceiling + 0.5, mat(PALETTE.roof)), fl.outline_src || fl.walls[0]?.src, 'roof');
-  for(const {vertices,src,name} of house.roof_walls || []){
+  for(const {vertices,src,name,material} of house.roof_walls || []){
     if(!src || vertices.length!==4 || vertices.some(p=>p.length!==3||!p.every(Number.isFinite))) throw Error('Invalid sourced roof wall');
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices.flat(),3));
     geometry.setIndex([0,1,2,0,2,3]);geometry.computeVertexNormals();
-    const mesh=add(rg,new THREE.Mesh(geometry,mat(PALETTE.stucco_white,{side:THREE.DoubleSide})),src,'roof-wall');
+    const glass=material==='glass';
+    const mesh=add(rg,new THREE.Mesh(geometry,mat(col(material),glass
+      ? {side:THREE.DoubleSide,transparent:true,opacity:.55,depthWrite:false}
+      : {side:THREE.DoubleSide})),src,glass?'roof-glass':'roof-wall');
     mesh.name=name;
+  }
+  for(const {vertices,src,name,material,width} of house.roof_members || []){
+    const d=new THREE.Vector2(vertices[1][0]-vertices[0][0],vertices[1][1]-vertices[0][1]).normalize();
+    if(!src||vertices.length!==4||!Number.isFinite(width)||width<=0||!d.lengthSq())throw Error('Invalid sourced roof member');
+    const p=[-.5,.5].flatMap(s=>vertices.flatMap(([x,y,z])=>[x-s*d.y*width,y+s*d.x*width,z]));
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+    g.setIndex([0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0]);g.computeVertexNormals();
+    add(rg,new THREE.Mesh(g,mat(col(material),{side:THREE.DoubleSide,flatShading:true})),src,'roof-member').name=name;
   }
   rg.visible = !opts.hideRoof;
   // ledges
@@ -281,6 +292,10 @@ export function buildHouse(THREE, data, opts = {}) {
     const priority=m=>({floor:0,wall:m.userData.exterior?1:2,'story-band':3})[m.userData.kind];
     for(const fl of floors)assignSharedSurfaces(THREE,grp('floor'+fl.level).children
       .filter(m=>priority(m)!==undefined).sort((a,b)=>priority(a)-priority(b)));
+    if(house.roof_members?.length)assignSharedSurfaces(THREE,[
+      ...rg.children.filter(m=>m.userData.kind!=='roof-glass'),
+      ...floors.flatMap(fl=>grp('floor'+fl.level).children.filter(m=>priority(m)!==undefined)),
+      ...rg.children.filter(m=>m.userData.kind==='roof-glass')]);
   }
   return root;
 }

@@ -54,6 +54,26 @@ test('Hank reviewed apertures transmit a ray through the facade thickness',()=>{
   assert.equal(verified.length,7);
 });
 
+test('Hank upper awnings and master shed attach along their high edges',()=>{
+  const root=buildHouse(T,{house}); root.updateMatrixWorld(true);
+  const roof=root.getObjectByName('roof');
+  const walls=root.children.filter(g=>g.name.startsWith('floor')).flatMap(g=>g.children)
+    .filter(o=>o.userData.kind==='wall').concat(roof.children.filter(o=>o.userData.kind==='roof-wall'));
+  const joined=(f,lift)=>{
+    const [a,b,c,d]=f.vertices.map(p=>roof.localToWorld(new T.Vector3(...p))).sort((p,q)=>q.y-p.y);
+    const inward=a.clone().lerp(b,.5).sub(c.clone().lerp(d,.5)).setY(0).normalize();
+    return Array.from({length:19},(_,i)=>a.clone().lerp(b,(i+1)/20)).every(p=>{
+      p.addScaledVector(inward,-.06); p.y+=lift-f.thickness/2;
+      return new T.Raycaster(p,inward,0,.22).intersectObjects(walls).length>0;
+    });
+  };
+  for(const name of ['Front upper awning','Rear upper awning','Master lower shed']){
+    const f=house.roof_facets.find(f=>f.name===name);
+    assert.ok(f&&joined(f,0),`${name}: open roof/wall joint`);
+    assert.ok(!joined(f,25),`${name}: detached assembly not detected`);
+  }
+});
+
 test('Hank walls, slabs, rim and roof assembly have no competing surfaces',()=>{
   const root=buildHouse(T,{house});
   assert.equal(check(root,{planeIn:.1,filter:wide}).conflicts,0);
@@ -69,7 +89,8 @@ test('Banister permit scene passes the same whole-shell overlap check',()=>{
 
 test('Hank roof skin, returns and story band have no same-facing coplanar overlap',()=>{
   assert.equal(check(buildHouse(T,{house}),{planeIn:.1,filter}).conflicts,0);
-  const mutant=structuredClone(house);
-  mutant.roof_walls.push(structuredClone(mutant.roof_walls.find(w=>w.name==='Side eave return')));
-  assert.ok(check(buildHouse(T,{house:mutant}),{planeIn:.1,filter}).conflicts>0);
+  const model=buildHouse(T,{house});
+  const roof=model.getObjectByName('roof');
+  roof.add(roof.getObjectByName('Side eave return').clone());
+  assert.ok(check(model,{planeIn:.1,filter}).conflicts>0);
 });

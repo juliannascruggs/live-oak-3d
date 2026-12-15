@@ -76,7 +76,7 @@ def test_banister_area_diagram_is_not_site_coverage():
 
 
 @pytest.mark.parametrize(('address', 'facets', 'partial'), [
-    ('4513-hank-ave', 23, True), ('4700-banister-ln', 21, False),
+    ('4513-hank-ave', 26, True), ('4700-banister-ln', 21, False),
 ])
 def test_record_set_roof_build(address, facets, partial):
     import json
