@@ -5,7 +5,7 @@ import {terrainHeight} from '../site-terrain.js';
 export const PALETTE = {
   stucco_white:'#ece8de', cmu_gray:'#8d8f8c', wood_black:'#2b2723', wood_light:'#c49a62',
   glass:'#9fc4d6', metal_black:'#2f3335', interior:'#e9e4d8', floor:'#b89a72', roof:'#4a4d4f',
-  door:'#6b4a2e', ground_gravel_orange:'#c98a4b', ground_grass:'#6f9a4f', driveway:'#9a9791',
+  awning_metal:'#767b7a', door:'#6b4a2e', ground_gravel_orange:'#c98a4b', ground_grass:'#6f9a4f', driveway:'#9a9791',
   neighbor:'#bdb6aa', trunk:'#5a4026', leaf:'#4f7f3a', stair:'#a97343'
 };
 const FIX = { toilet:[1.3,'#f4f4f4'], tub:[1.8,'#fafafa'], shower:[7,'#cfe3ea'], vanity:[2.8,'#8a6a48'], sink:[3,'#e8e8e8'],
@@ -212,7 +212,7 @@ export function buildHouse(THREE, data, opts = {}) {
   // roof: one slab per floor outline at its ceiling, covers union; no holes
   const rg = grp('roof'); rg.userData.roof = true;
     if(house.roof_facets?.length){
-    for(const {vertices,src,name,thickness=0} of house.roof_facets){
+    for(const {vertices,src,name,thickness=0,material='roof'} of house.roof_facets){
       if(!src || vertices.length<3 || vertices.some(p=>p.length!==3||!p.every(Number.isFinite)) || !Number.isFinite(thickness) || thickness<0) throw Error('Invalid sourced roof facet');
       const xy=vertices.map(([x,y])=>new THREE.Vector2(x,y));
       const triangles=THREE.ShapeUtils.triangulateShape(xy,[]);
@@ -229,7 +229,7 @@ export function buildHouse(THREE, data, opts = {}) {
       }
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
       geometry.setIndex(indices);geometry.computeVertexNormals();
-      const mesh=add(rg,new THREE.Mesh(geometry,mat(PALETTE.roof,thickness
+      const mesh=add(rg,new THREE.Mesh(geometry,mat(col(material),thickness
         ? {side:THREE.DoubleSide,flatShading:true} : {side:THREE.DoubleSide})),src,'roof');
       mesh.name=name??'';
     }

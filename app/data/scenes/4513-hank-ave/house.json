@@ -9368,7 +9368,8 @@
           9.936593
         ]
       ],
-      "thickness": 0.47555555555555556
+      "thickness": 0.47555555555555556,
+      "material": "awning_metal"
     },
     {
       "name": "Rear lower canopy 2",
@@ -9396,7 +9397,8 @@
           9.936593
         ]
       ],
-      "thickness": 0.47555555555555556
+      "thickness": 0.47555555555555556,
+      "material": "awning_metal"
     },
     {
       "name": "Front lower canopy",
@@ -9424,11 +9426,12 @@
           11.602704
         ]
       ],
-      "thickness": 0.47555555555555556
+      "thickness": 0.47555555555555556,
+      "material": "awning_metal"
     },
     {
       "name": "Rear upper awning",
-      "src": "pdf:p5:A3 upper awning profiles 2467/3860; pdf:p8:A6 path 54",
+      "src": "pdf:p5:A3 upper metal awning profiles 2467/3860; pdf:p8:A6 path 54",
       "pitch": 0.6666666666666666,
       "vertices": [
         [
@@ -9452,11 +9455,12 @@
           21.123815
         ]
       ],
-      "thickness": 0.47555555555555556
+      "thickness": 0.47555555555555556,
+      "material": "awning_metal"
     },
     {
       "name": "Front upper awning",
-      "src": "pdf:p5:A3 upper awning profiles 2467/3860; pdf:p8:A6 path 54",
+      "src": "pdf:p5:A3 upper metal awning profiles 2467/3860; pdf:p8:A6 path 54",
       "pitch": 0.6666666666666666,
       "vertices": [
         [
@@ -9480,7 +9484,8 @@
           22.789926
         ]
       ],
-      "thickness": 0.47555555555555556
+      "thickness": 0.47555555555555556,
+      "material": "awning_metal"
     }
   ],
   "roof_walls": [

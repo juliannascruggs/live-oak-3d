@@ -238,7 +238,7 @@ def hank_additions(doc, xy, facets, upper_ffe):
         # A3 outer fascia: rear y=1206.35–1214.91, front y=469.13–477.69.
         # Preserve the top skin and build down to the drawn underside; that
         # underside at the high edge overlaps the existing ground-floor wall.
-        faceted.append({**canopy, 'thickness':8.56/18})
+        faceted.append({**canopy, 'thickness':8.56/18, 'material':'awning_metal'})
         # A6 paths 57/59 and 65/67 draw the two transverse supports for
         # these window awnings. Use the A4 side profile, not ground posts.
         rear = gx>0
@@ -268,7 +268,8 @@ def hank_additions(doc, xy, facets, upper_ffe):
     ):
         x=xy(anchor,0)[0]
         canopy = {**skin(name,quad(*bounds),lambda p:z+gx*(p[0]-x),abs(gx),
-          'pdf:p5:A3 upper awning profiles 2467/3860; pdf:p8:A6 path 54'),'thickness':8.56/18}
+          'pdf:p5:A3 upper metal awning profiles 2467/3860; pdf:p8:A6 path 54'),
+          'thickness':8.56/18,'material':'awning_metal'}
         faceted.append(canopy)
         if gx>0:
             # Rear elevation projects the pair in reverse plan order. A4
