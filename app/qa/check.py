@@ -120,8 +120,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         ground = overlay_page.evaluate("import('./qa/ground_contact.js').then(m => m.check(qaScene.children.find(o=>o.userData.sourceUnits==='feet')))")
         print('Ground contact:', {k:v for k,v in ground.items() if k!='facades'}, flush=True)
         assert ground['pass'], ground
-        report, source, rows = run_overlay(overlay_page, save=not os.environ.get('QA_NO_WRITE'), with_rows=True,
-                                           photo_openings=openings)
+        report, source, rows = run_overlay(overlay_page, save=not os.environ.get('QA_NO_WRITE'), with_rows=True)
         overlay = overlay_checks(report)
         from elevation_checks import check as check_elevation
         elevation = check_elevation(rows)

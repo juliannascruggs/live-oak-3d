@@ -1,0 +1,64 @@
+"""Cold-editor QA target controls; change captured world geometry, never the model files.
+
+Run with: uv run --with pytest --with playwright --with ezdxf --with shapely --with pillow pytest -q app/qa/test_owner_targets.py
+"""
+import os
+from copy import deepcopy
+
+import pytest
+from playwright.sync_api import sync_playwright
+
+from design_tool_outdoor import editor, serve
+from plan_overlay import APP, CAPTURE, Source, measure
+
+
+@pytest.fixture(scope='module')
+def scene():
+    with sync_playwright() as p, serve(APP) as url:
+        browser = p.chromium.launch(executable_path=os.getenv('QA_CHROMIUM'), args=[
+            '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+        with editor(browser, url) as page:
+            rows = page.evaluate(CAPTURE, dict(bounds=[-5, -27, 66, 5], width=640, height=400))['rows']
+        browser.close()
+    return Source(), rows
+
+
+def patio(rows):
+    matches = [r for r in rows[0] if r['kind'] == 'glazing' and r.get('facadeWall') == 'Facade 12'
+               and set(r.get('planIds') or ()) == {'F1-W11-45', 'F1-W11-117'}]
+    assert len(matches) == 1
+    return matches[0]
+
+
+def patio_results(source, rows):
+    details = measure(source, rows)[0][0]['doors']['details']
+    return [details[k] for k in ('465:467', '471:473')]
+
+
+def test_patio_matches_both_raw_spans_without_photo_waiver(scene):
+    source, rows = scene
+    results = patio_results(source, rows)
+    assert all(r['pass'] for r in results), results
+
+
+@pytest.mark.parametrize('mistake', ['136-inch span', 'four-inch shift', 'one panel', 'solid wall at shared jamb', 'missing slider'])
+def test_patio_rejects_real_mistakes(scene, mistake):
+    source, original = scene
+    rows = deepcopy(original)
+    slider = patio(rows)
+    pts = slider['pts']
+    end = max(z for _, _, z in pts)
+    if mistake == 'missing slider':
+        rows[0].remove(slider)
+    elif mistake == 'solid wall at shared jamb':
+        # An obstruction at the seams of the two old per-half clearance masks.
+        rows[0].append({'kind': 'wall', 'pts': [(x, y, z) for x in (0, .58) for y in (0, 8)
+                                              for z in (-6.6, -6.56)]})
+    else:
+        slider['pts'] = [(x, y, z + 4/12 if mistake == 'four-inch shift' else
+                          end + (z-end) * (136/144 if mistake == '136-inch span' else .5))
+                         for x, y, z in pts]
+    results = patio_results(source, rows)
+    assert all(not r['pass'] for r in results), results
+    if mistake == 'solid wall at shared jamb':
+        assert all(r['blocked'] and r['offsetIn'] <= 3 for r in results), results

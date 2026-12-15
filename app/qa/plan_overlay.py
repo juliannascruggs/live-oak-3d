@@ -35,6 +35,8 @@ DOORS = (
     '280:282 2A2:2A4 2AC:2AE 25F:261 28A:28C 272:274 294:296 465:467 471:473',
     '79E:7A0 7B6:7B8 835:837 8AA:8AC 9B8:9BA 9C7:9C9 A28:A2A A32:A34 A46:A48',
 )
+PATIO_SPANS = ('465:467', '471:473')
+PATIO_PLAN_IDS = {'F1-W11-45', 'F1-W11-117'}
 # Source glazing interrupts the full-length reference wall faces. Mask
 # these spans only for the wall score; they do not count as doors.
 GLAZING = (
@@ -112,6 +114,7 @@ CAPTURE = """({bounds, width, height}) => {
      for(let i=0;i<attr.count;i++) pts.push(v.fromBufferAttribute(attr,i).applyMatrix4(o.matrixWorld).toArray());
      meshes.push({kind, interiorObject:interior || kind==='fixture' && !/^Facade [0-9]+$/.test(o.parent.name), cabinet:!!d.cabinet, name:o.name, source:d.src, facade:o.parent.userData.facade,
                   openingId:o.parent.userData.openingId, planIds:o.parent.userData.planIds,
+                  openingKind:o.parent.userData.openingKind,
                   openingSource:o.parent.userData.openingSource, factId:o.parent.userData.factId,
                   wallName:o.parent.name, facadeWall:kind==='glazing'?o.parent.parent.name:null,
                   level:level.position.y, pts});
@@ -132,7 +135,7 @@ def ratio(a,b):
     return a.intersection(b.buffer(TOL)).length/a.length if a.length and b.length else 0
 
 
-def measure(source, rows, photo_openings=None):
+def measure(source, rows):
     reports, layers = [], []
     stair = [r for r in rows[0] if r['kind']=='tread']
     for floor, objects in enumerate(rows):
@@ -154,9 +157,7 @@ def measure(source, rows, photo_openings=None):
         wall['pass'] = min(wall.values()) >= .95
         wall['missedIn'] = {h: round(miss*12,2) for p in WALLS[floor].split() for h in p.split(':')
                             if (miss := LineString(source.line(h,floor)).difference(masks).difference(measured.buffer(TOL)).length) > TOL}
-        gap_errors = {}
-        leaves = [footprint(r) for r in objects if r['kind'] in ('door','glazing')]
-        for key, opening in doors.items():
+        def score_door(opening, candidates):
             x,z,X,Z = opening.bounds
             horizontal = X-x>Z-z
             # Trim allowance at jambs, not along the wall normal. A blocked
@@ -174,18 +175,25 @@ def measure(source, rows, photo_openings=None):
                 return max(abs((a if horizontal else b)-(x if horizontal else z)),
                            abs((c if horizontal else d)-(X if horizontal else Z)),
                            p.distance(center))
-            offset = min((error(p) for p in leaves), default=float('inf'))
-            gap_errors[key] = {'offsetIn': round(offset*12,3) if offset != float('inf') else None,
+            offset = min((error(p) for p in candidates), default=float('inf'))
+            return {'offsetIn': round(offset*12,3) if offset != float('inf') else None,
                                'blocked': walls.intersection(clear).area>1e-5,
                                'pass': offset<=TOL and walls.intersection(clear).area<=1e-5}
-        # R38: these two as-drawn leaves are one photographed exterior assembly.
-        # Preserve raw offsets/blocked flags; never waive interior doors.
-        patio = (photo_openings or {}).get('1:12', {})
-        if floor == 0 and patio.get('issues') == [] and patio.get('photo') == patio.get('model') == ['door'] and patio.get('matched') == 1:
-            for key in ('465:467', '471:473'):
-                d = gap_errors[key]
-                d.update(rawPlanPass=d['pass'], supersededBy='R38 1:12: P37/P41 continuous slider')
-                d['pass'] = True
+
+        leaves = [footprint(r) for r in objects if r['kind'] in ('door','glazing')]
+        gap_errors = {key: score_door(opening, leaves) for key, opening in doors.items()}
+        if floor == 0:
+            # P37/P41 identify one patio slider; the two FPG spans meet at
+            # a shared station. Apply the same jamb tolerance to its outer
+            # ends, and check clearance across the seam as well.
+            opening = unary_union([doors[key] for key in PATIO_SPANS])
+            sliders = [footprint(r) for r in objects if r['kind'] == 'glazing'
+                       and r.get('facadeWall') == 'Facade 12' and r.get('openingKind') == 'door'
+                       and set(r.get('planIds') or ()) == PATIO_PLAN_IDS]
+            contiguous = opening.symmetric_difference(box(*opening.bounds)).area < 1e-6
+            score = score_door(opening, sliders if contiguous and len(sliders) == 1 else [])
+            for key in PATIO_SPANS:
+                gap_errors[key] = {**score, 'assemblySpans': PATIO_SPANS}
         edges = []
         for r in stair:
             x,z,X,Z = footprint(r).bounds
@@ -202,7 +210,7 @@ def measure(source, rows, photo_openings=None):
     return reports, layers
 
 
-def run(page, save=False, with_rows=False, photo_openings=None):
+def run(page, save=False, with_rows=False):
     import base64
     from io import BytesIO
     source = Source()
@@ -210,7 +218,7 @@ def run(page, save=False, with_rows=False, photo_openings=None):
     bounds = [-5,-27,66,5]
     width,height = 1420,640
     result = page.evaluate(CAPTURE,dict(bounds=bounds,width=width,height=height))
-    reports, layers = measure(source,result['rows'],photo_openings)
+    reports, layers = measure(source,result['rows'])
     if save:
         OUT.mkdir(parents=True,exist_ok=True)
         for i, (encoded, lines) in enumerate(zip(result['view'], layers, strict=True)):
@@ -244,8 +252,7 @@ def main():
             page = browser.new_page()
             page.goto(f'http://127.0.0.1:{server.server_port}/index.html?qa')
             page.locator('[data-ready="true"]').wait_for()
-            from opening_inventory import check as check_photo_openings
-            report = run(page, save=not os.environ.get('QA_NO_WRITE'), photo_openings=check_photo_openings(page))
+            report = run(page, save=not os.environ.get('QA_NO_WRITE'))
             print(json.dumps(report,indent=2))
             browser.close()
     return 0 if all(category['pass'] for floor in report['floors'] for category in floor.values()) else 1
