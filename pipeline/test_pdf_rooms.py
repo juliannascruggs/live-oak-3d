@@ -3,7 +3,7 @@ import unittest
 import pymupdf
 from shapely.geometry import Point, Polygon
 
-from parse_plan_pdf import parse_sheet, reject_incomplete_stairs
+from parse_plan_pdf import apply_room_controls, parse_sheet, reject_incomplete_stairs
 
 
 class PermitRoomsTest(unittest.TestCase):
@@ -19,6 +19,34 @@ class PermitRoomsTest(unittest.TestCase):
         self.assertEqual([r['labels'] for r in floor['rooms']], [['KITCHEN','DINING','LIVING']])
         for label in floor['labels']:
             self.assertTrue(Polygon(floor['rooms'][0]['poly']).covers(Point(label['at'])))
+
+    def test_room_area_reference_needs_explicit_room_binding(self):
+        with pymupdf.open() as pdf:
+            page = pdf.new_page(width=600, height=400)
+            for r in [(60,60,360,69),(60,300,360,309),(60,69,69,300),(351,69,360,300)]:
+                page.draw_rect(r, width=.8)
+            page.insert_text((120,120), 'BEDROOM', fontsize=8)
+            page.insert_text((120,135), 'BEDROOM 15\' x 12\'', fontsize=8)
+            page.insert_text((310,235), '12\'x8\'', fontsize=8)  # slider note, not a room
+            floor = parse_sheet(page, 0, 18, 0, ())
+        self.assertEqual([d['area'] for d in floor['dims_key']], [180])
+        self.assertEqual(floor['rooms'][0]['key_area_sf'], 180)
+
+    def test_independent_control_scores_only_the_matching_room(self):
+        control = dict(page=5, label='BED 3', anchor_pt=[180,180], ppf=18,
+                       face_rects_pt=[[90,90,270,180],[90,180,180,270]])
+        room = dict(id='r1_0', labels=['BED 3'], area_sf=80, poly=[[0,0],[10,0],[10,10],[0,10]])
+        floor = dict(_page=4, _ppf=18, _org=(5,-15), rooms=[room], dims_key=[])
+        apply_room_controls(floor, [control])
+        check, = floor['room_size_checks']
+        self.assertEqual((check['area'], check['model_area_sf'], check['area_error']), (75,80,.0667))
+        self.assertEqual(check['room_id'], 'r1_0')
+        room['labels'].append('CLOSET')
+        floor['dims_key'].clear()
+        floor['room_size_checks'].clear()
+        apply_room_controls(floor, [control])
+        self.assertIsNone(floor['room_size_checks'][0]['room_id'])
+        self.assertEqual(floor['dims_key'], [])
 
     def test_ceiling_height_suffix_is_not_part_of_room_name(self):
         with pymupdf.open() as pdf:

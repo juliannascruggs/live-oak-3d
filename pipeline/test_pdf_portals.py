@@ -45,6 +45,24 @@ class PortalTest(unittest.TestCase):
                 doors = [o for o in floor['openings'] if o['kind']=='door']
                 self.assertEqual([o['width'] for o in doors], [4.5] if has_jamb else [])
 
+    def test_tagged_door_without_swing_cuts_only_its_measured_jambs(self):
+        for width in (2.5, 3):
+            with self.subTest(width=width), pymupdf.open() as pdf:
+                page = pdf.new_page(width=480, height=400)
+                for r in [(60,60,300,69),(60,240,300,249),(60,69,69,240),(291,69,300,240),
+                          (69,150,156,157),(201,150,291,157)]:
+                    page.draw_rect(r, width=1.44)
+                page.draw_rect((156,151,201,152), width=.4)
+                page.draw_rect((156,156,201,162), width=.4)
+                page.insert_text((175,144), '18', fontsize=7)
+                sheet = pdf.new_page(width=480, height=400)
+                sheet.insert_text((70,80), 'DOOR SCHEDULE', fontsize=8)
+                sheet.insert_text((70,100), f'18       {int(width)}\'{round(width%1*12)}"X8\'0"       INT     BARN DOOR', fontsize=8)
+                from parse_plan_pdf import garage_schedule
+                floor = parse_sheet(pdf[0], 0, 18, 0, garage_schedule(pdf))
+                doors = [o for o in floor['openings'] if 'door-schedule' in o['src']]
+                self.assertEqual([o['width'] for o in doors], [2.5] if width==2.5 else [])
+
     def test_entry_door_annotation_is_not_a_room(self):
         self.assertIsNone(classify_room('4\'6" ENTRY DOOR'))
         self.assertEqual(classify_room('ENTRY'), 'hall')

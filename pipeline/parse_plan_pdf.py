@@ -5,7 +5,8 @@ Method: classify floor-plan sheets from title-block/viewport text; scale from te
 axis-aligned parallel line pairs 3-11in apart (+ thin filled rects); openings = door-swing arcs + wall gaps +
 mid-wall glass lines; rooms = faces of gap-closed wall union, named from label text; floors aligned by bbox center.
 Limits: only axis-aligned walls; rooms bounded by gap closing (open plans merge)."""
-import sys, os, re, json, time, math, collections, statistics
+import sys, os, re, json, time, math, collections, statistics, hashlib
+from pathlib import Path
 import pymupdf
 from shapely.geometry import Polygon, box, LineString, Point
 from shapely.ops import unary_union
@@ -333,6 +334,48 @@ def swing_returns(lo, hi, side1, side2, faces, ppf):
             yield jamb, jamb + direction * length
 
 
+def callout_doors(page):
+    """Door callouts like 2680 when the sheet says callouts are feet/inches (W ft,W in,H ft,H in)."""
+    if not re.search(r'CALLOUTS\s+ARE\s+IN\s+FEET\s*/\s*INCHES', page.get_text(), re.I):
+        return []
+    rows = {}
+    for *_, text, _, _, _ in page.get_text('words'):
+        m = re.fullmatch(r'(\d)(\d)(\d)(\d)', text)
+        if not m or int(m[2]) > 11 or int(m[4]) > 11: continue
+        width, head = int(m[1])+int(m[2])/12, int(m[3])+int(m[4])/12
+        if 2 <= width <= 6 and head >= 6.5: rows[text] = dict(tag=text, width=width, head=head, kind='door', src=f'pdf:p{page.number+1}:door-callout')
+    return list(rows.values())
+
+
+def tagged_portals(page, H, V, ppf, schedule):
+    """A numbered schedule row must match both structural jambs and returns."""
+    eps = .035 * ppf
+    for entry in schedule:
+        for x0,y0,x1,y1,tag,*_ in page.get_text('words'):
+            if tag != entry['tag']:
+                continue
+            matches = set()
+            for axis,jambs,faces in ((0,V,H),(1,H,V)):
+                u,v = ((x0+x1)/2,(y0+y1)/2) if axis==0 else ((y0+y1)/2,(x0+x1)/2)
+                pairs = {(round(c,3),round(a,3),round(b,3)) for c,a,b,ink in jambs
+                         if ink>=.7 and .25*ppf <= b-a <= .95*ppf
+                         and abs((a+b)/2-v)<.8*ppf and abs(c-u)<(entry['width']+.3)*ppf}
+                for l,a,b in pairs:
+                    for r,c,d in pairs:
+                        if not l-eps <= u <= r+eps or abs(r-l-entry['width']*ppf) > .08*ppf or max(abs(a-c),abs(b-d))>eps:
+                            continue
+                        def continues(at, end, sign):
+                            return all(any(ink>=.7 and abs(n-side)<eps and lo-eps<=at<=hi+eps
+                                           and (at-lo if sign<0 else hi-at)>=.20*ppf
+                                           and (hi if sign<0 else lo) * sign >= end * sign - eps
+                                           for n,lo,hi,ink in faces) for side in (a,b))
+                        if continues(l,l,-1) and continues(r,r,1):
+                            matches.add((axis,l,r,a,b))
+            # Coincident finish and frame variants must not choose a different gap.
+            if len(matches)==1:
+                yield next(iter(matches)), entry
+
+
 def parse_sheet(page, pno, ppf, level, garage_bays):
     t0 = time.time()
     H, V, FILLW, ARCS = segments(page, ppf)
@@ -362,7 +405,7 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
         walls = [w for w in walls if w[0] != o] + keep
     if not walls: return None
     garage_heads = {}
-    for o,c,a,b,t,src,head in garage_portals(page,H,V,ppf,garage_bays or ()):
+    for o,c,a,b,t,src,head in garage_portals(page,H,V,ppf,[d for d in garage_bays or () if d.get('kind','garage')=='garage']):
         # A scheduled garage bay joins its wall cluster, but cannot cut a
         # continuous wall inferred from unrelated parallel strokes.
         if any(w[0]==o and abs(w[1]-c)<(w[4]+t)/2 and min(w[3],b)-max(w[2],a)>.15*ppf for w in walls):
@@ -485,6 +528,42 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
         if any(x['wall']==w['id'] and abs(x['at']-at)<.1 for x in ops): continue
         ops.append(dict(wall=w['id'], kind='door', at=round(at, 4), width=round(high-low, 4), hinge=None,
                         swing='left' if side>0 else 'right', sill=None, head=6.67, src=f"pdf:p{pno + 1}:arc"))
+    for (axis, lo, hi, side1, side2), entry in tagged_portals(
+            page, H, V, ppf, [d for d in (garage_bays or ()) if d.get('kind')=='door']+callout_doors(page)):
+        c = (side1+side2)/2
+        a,b = (P(lo,c), P(hi,c)) if axis==0 else (P(c,lo),P(c,hi))
+        low,high = sorted((a[axis],b[axis]))
+        station = a[1-axis]
+        thickness = (side2-side1)/ppf
+        if any(o['wall']==w['id'] and o['kind']=='door'
+               and abs(w['a'][1-axis]-w['b'][1-axis])<.001
+               and abs(w['a'][1-axis]-station)<.16
+               and abs(min(w['a'][axis],w['b'][axis])+o['at']-low)<.18
+               and abs(o['width']-(high-low))<.18 for w in W for o in ops):
+            continue
+        updated = []
+        for w in W:
+            first,last = sorted((w['a'][axis],w['b'][axis]))
+            if (abs(w['a'][1-axis]-w['b'][1-axis])>.001 or
+                    abs(w['a'][1-axis]-station)>(w['t']+thickness)/2 or
+                    min(last,high)-max(first,low)<.025 or any(o['wall']==w['id'] for o in ops)):
+                updated.append(w)
+                continue
+            for j,(start,end) in enumerate(((first,min(low,last)),(max(high,first),last))):
+                if end-start>=.025:
+                    u,v=w['a'].copy(),w['b'].copy()
+                    u[axis],v[axis]=(start,end) if w['a'][axis]<w['b'][axis] else (end,start)
+                    updated.append(dict(w,id=f"{w['id']}.tag{len(ops)}.{j}",a=u,b=v))
+        W = updated
+        src = f"pdf:p{pno+1}:tag-{entry['tag']}+jambs;{entry['src']}"
+        w = dict(id=f'tag{level}_{len(ops)}',a=list(a),b=list(b),t=thickness,exterior=False,src=src)
+        W.append(w)
+        for j,(start,end) in enumerate(swing_returns(lo,hi,side1,side2,H if axis==0 else V,ppf)):
+            u,v = (P(start,c), P(end,c)) if axis==0 else (P(c,start), P(c,end))
+            line = LineString([u,v])
+            if not any(line.difference(LineString([z['a'],z['b']]).buffer(.09)).length<.025 for z in updated if z is not w):
+                W.append(dict(w,id=f"{w['id']}.return{j}",a=list(u),b=list(v)))
+        ops.append(dict(wall=w['id'],kind='opening',at=0,width=round(high-low,4),sill=0,head=entry['head'],src=src))
     # A dimensioned arch note identifies an opening only when two cross-wall
     # jamb strokes of the same span and orientation agree with the note.
     for b in page.get_text('blocks'):
@@ -575,18 +654,26 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
                 # label to its own glyphs rather than the entire note.
                 x = x0 + (x1-x0)*len(label)/(2*len(txt))
                 words.append((label, x, (y0+y1)/2))
+    room_names = {t.casefold() for t, _, _ in words if classify_room(t)}
     lab = []
     dims = []
     for txt, x, y in words:
         fx_, fy_ = P(x, y)
         if not Point(fx_, fy_).buffer(3).intersects(outline): continue
-        n = classify_room(txt)
-        if n: lab.append(dict(text=txt, name=n, at=[round(fx_, 2), round(fy_, 2)], src=f"pdf:p{pno + 1}:text"))
         m = DIM_RE.search(txt)
-        if m:
-            g = m.groups(); f1 = int(g[0]) + int(g[1] or 0) / 12 + (int(g[2]) / int(g[3]) / 12 if g[2] else 0)
+        n = classify_room(txt) if not m else None
+        if n: lab.append(dict(text=txt, name=n, at=[round(fx_, 2), round(fy_, 2)], src=f"pdf:p{pno + 1}:text"))
+        # A bare WxH anywhere in a room polygon is not a room dimension:
+        # opening sizes are printed on either side of their wall and can be
+        # very large (e.g. a 12' x 8' glazed slider). Require a room claim.
+        room_name = txt[:m.start()].strip(' :-\t') if m else ''
+        if m and room_name.casefold() in room_names and not txt[m.end():].strip():
+            g = m.groups()
+            if any(g[i] and not int(g[i+1]) for i in (2,6)):
+                continue
+            f1 = int(g[0]) + int(g[1] or 0) / 12 + (int(g[2]) / int(g[3]) / 12 if g[2] else 0)
             f2 = int(g[4]) + int(g[5] or 0) / 12 + (int(g[6]) / int(g[7]) / 12 if g[6] else 0)
-            dims.append(dict(text=txt, w=round(f1, 2), d=round(f2, 2), area=round(f1 * f2, 1), at=[round(fx_, 2), round(fy_, 2)], src=f"pdf:p{pno + 1}:text"))
+            dims.append(dict(text=txt, w=round(f1, 2), d=round(f2, 2), area=round(f1 * f2, 1), room_label=room_name, at=[round(fx_, 2), round(fy_, 2)], src=f"pdf:p{pno + 1}:text"))
     seen = set(); l2 = []
     for l in lab:
         k = (l['text'], round(l['at'][0]), round(l['at'][1]))
@@ -697,11 +784,12 @@ def room_faces(outline,W,lab,dims,pno,level):
         simplified = f.simplify(0.05)
         if isinstance(simplified, Polygon) and all(simplified.covers(Point(l['at'])) for l in ls):
             f = simplified
-        ds = [d for d in dims if f.contains(Point(d['at']))]
+        ds = [d for d in dims if f.contains(Point(d['at'])) and
+              sum(l['text'].casefold() == d['room_label'].casefold() for l in ls) == 1]
         pri = ['kitchen', 'bedroom', 'bath', 'powder', 'closet', 'laundry', 'living', 'hall', 'stair', 'carport', 'other']
         nm = sorted((l['name'] for l in ls), key=pri.index)[0] if ls else 'other'
         rooms.append(dict(name=nm, labels=[l['text'] for l in ls], dims=[d['text'] for d in ds], area_sf=round(f.area, 1),
-                          key_area_sf=ds[0]['area'] if ds else None, poly=[[round(x, 3), round(y, 3)] for x, y in f.exterior.coords[:-1]],
+                          key_area_sf=ds[0]['area'] if len(ds)==1 and len(ls)==1 else None, poly=[[round(x, 3), round(y, 3)] for x, y in f.exterior.coords[:-1]],
                           src=f"pdf:p{pno + 1}:face" + (":label" if ls else "")))
         if repaired:
             rooms[-1]['boundary_status'] = 'provisional: discontinuous wall ink; verify access against jambs'
@@ -797,23 +885,61 @@ def apply_story_datums(doc, floors, pages):
 
 
 def garage_schedule(doc):
-    """Read tabular garage rows, preserving the explicit door tag."""
+    """Read explicit garage bays and numbered non-swing/interior door rows."""
     result = {}
+    size = re.compile(r'''(\d+)'(\d{0,2})"?X(\d+)'(\d{0,2})"?''',re.I)
     for page in doc:
         if 'DOOR SCHEDULE' not in page.get_text().upper(): continue
         words = page.get_text('words')
-        for x0,y0,_,y1,text,*_ in words:
-            if text.upper()!='GARAGE': continue
+        for x0,y0,_,y1,code,*_ in words:
+            code = code.upper()
+            if code not in ('INT','EX'): continue
             y=(y0+y1)/2
-            cells = sorted((x,t) for x,a,_,b,t,*_ in words if x<x0 and abs((a+b)/2-y)<2.5)
-            if len(cells)<3 or cells[-1][1].upper()!='EX': continue
-            dim=re.fullmatch(r'''(\d+)'(\d{0,2})"?X(\d+)'(\d{0,2})"?''',cells[-2][1],re.I)
-            tag=cells[-3][1]
+            nearby = sorted((x,t) for x,a,_,b,t,*_ in words if abs((a+b)/2-y)<2.5)
+            cells = [t for x,t in nearby if x<x0]
+            comments = ' '.join(t for x,t in nearby if x0<x<x0+240).upper()
+            if len(cells)<2: continue
+            tag, dim = cells[-2],size.fullmatch(cells[-1])
             if not dim or not re.fullmatch(r'\d+[A-Z]?',tag): continue
+            if code=='EX' and comments.startswith('GARAGE'):
+                kind='garage'
+            elif code=='INT' and re.match(r'BARN DOOR|POCKET DOOR', comments):
+                kind='door'
+            else:
+                continue
             w,wi,h,hi=dim.groups()
-            row=dict(tag=tag,width=int(w)+int(wi or 0)/12,head=int(h)+int(hi or 0)/12,src=f'pdf:p{page.number+1}:garage-schedule')
+            width,head=int(w)+int(wi or 0)/12,int(h)+int(hi or 0)/12
+            if not 2<=width<=18 or not 6<=head<=12: continue
+            row=dict(tag=tag,width=width,head=head,kind=kind,src=f'pdf:p{page.number+1}:{kind}-schedule')
             result.setdefault(tag,[]).append(row)
     return [rows[0] for rows in result.values() if len(rows)==1]
+
+
+def apply_room_controls(floor, controls):
+    """Check model faces against a separately traced, revision-pinned PDF outline."""
+    sx, sy = (-v for v in floor['_org'])
+    ppf = floor['_ppf']
+    for c in controls:
+        if c['page'] != floor['_page'] + 1 or not math.isclose(c['ppf'], ppf):
+            continue
+        x, y = c['anchor_pt']
+        at = [x/ppf+sx, -y/ppf+sy]
+        trace = unary_union([box(*rect) for rect in c['face_rects_pt']])
+        area = trace.area / ppf**2
+        rooms = [r for r in floor['rooms'] if Polygon(r['poly'], r.get('holes', [])).covers(Point(at))]
+        room = rooms[0] if len(rooms)==1 and rooms[0]['labels']==[c['label']] else None
+        # w/d are PDF envelope spans, not the sides of an equivalent-area rectangle.
+        x0,y0,x1,y1 = trace.bounds
+        ref = dict(text=c['label']+' (traced interior faces)', room_label=c['label'],
+                   w=round((x1-x0)/ppf,3), d=round((y1-y0)/ppf,3), area=round(area,2), at=at,
+                   src=f"pdf:p{c['page']}:independent-face-trace")
+        if room:
+            room['key_area_sf'] = ref['area']
+        floor.setdefault('room_size_checks', []).append(dict(ref, **c, room_id=room['id'] if room else None,
+                    model_area_sf=room['area_sf'] if room else None,
+                    area_error=round(abs(room['area_sf']-area)/area,4) if room else None))
+        if room:
+            floor['dims_key'].append(ref)
 
 
 def main(pdf, outdir, pages=None, datum_pages=()):
@@ -829,7 +955,7 @@ def main(pdf, outdir, pages=None, datum_pages=()):
         ppf = inf['scale'] or 18.0
         if ppf < 5 or ppf > 80: ppf = 18.0
         lvl = level_of(inf, order)
-        fl = parse_sheet(doc[i], i, ppf, lvl, garage_bays if lvl == 0 else ())
+        fl = parse_sheet(doc[i], i, ppf, lvl, [d for d in garage_bays if lvl == 0 or d.get('kind')=='door'])
         log.append(dict(page=i + 1, title=inf['title'], vp=inf['vp'], scale_ppf=ppf, scale_src=inf['scale_src'] or 'ASSUMED 1/4"=1\'', level=lvl, ok=fl is not None))
         if fl: floors.append(fl)
     # dedupe levels (keep sheet with most wall length), sort
@@ -885,8 +1011,13 @@ def main(pdf, outdir, pages=None, datum_pages=()):
         # overlay draws in plan feet -> page pts: pt = (ft + org) * ppf  => pass org so that Q(p)=(p-org)*ppf with org=-shift
         overlay(doc, f, ovp, ppf, (-(-f['_org'][0]), f['_org'][1] * 0 + 0)) if False else None
     out = dict(source=os.path.basename(pdf), units_per_ft=12, scale_log=log, floors=[], carport=None, answer_key=[])
+    if floors:
+        with open(pdf, 'rb') as source:
+            digest = hashlib.file_digest(source, 'sha256').hexdigest()
+        controls = json.loads(Path(__file__).with_name('permit_room_controls.json').read_text())
+        for f in floors:
+            apply_room_controls(f, controls.get(digest, {}).get('rooms', []))
     for f in floors:
-        for r in f['rooms']: pass
         out['answer_key'] += [dict(level=f['level'], **d) for d in f['dims_key']]
         out['floors'].append({k: v for k, v in f.items() if not k.startswith('_') and k not in ('dims_key', 'overlay')})
         out['floors'][-1]['label_count'] = len(f['labels'])

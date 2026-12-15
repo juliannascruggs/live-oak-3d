@@ -1,0 +1,23 @@
+{
+  "f040cb15368a0e1e8647da3b4fc3f2b238038078a1b684b1cdf38a235f1d2893": {
+    "house": "Hank",
+    "rooms": [
+      {"page":4,"label":"BDRM  2","anchor_pt":[1309.32,1080],"ppf":18,"face_rects_pt":[[1220.45,985.67,1432.70,1218.17]],"note":"A2 quarter scale. Main clear rectangle: inside faces of west/east partitions, inside north partition and south exterior wall across the window. Excludes the door recess."},
+      {"page":4,"label":"W.I.C.","anchor_pt":[1042.02,930.42],"ppf":18,"face_rects_pt":[[942.20,887.42,1164.20,957.92],[942.20,957.92,1107.95,1022.42]],"note":"A2 quarter scale. Trace the two parts of the closet around the southeast step at the face of the partition; close at the barn-door jamb plane."}
+    ]
+  },
+  "87f2a3731e79f2dbb1be1365c3aedae0b95c563121b6a0aa94947c4d8afc29c7": {
+    "house": "Herndon",
+    "rooms": [
+      {"page":5,"label":"BED 3","anchor_pt":[1531.08,761.58],"ppf":18,"face_rects_pt":[[1393.31,686.04,1663.13,833.70],[1406.26,833.70,1663.13,881.85]],"note":"A2.2 quarter scale. Main west face steps at the southwest jamb return; north and east exterior/interior faces and south partition close the bedroom."},
+      {"page":5,"label":"CLOSET","anchor_pt":[1158.66,899.64],"ppf":18,"face_rects_pt":[[1113.61,881.17,1201.41,971.68]],"note":"A2.2 quarter scale. Interior face rectangle of the closet next to Bath 2, across its door opening. Does not subtract fittings."}
+    ]
+  },
+  "95c886591dbfb3accbe61a76f7fa1ab51885f6ebd21dcfd03d5470a6b8ee1324": {
+    "house": "Banister",
+    "rooms": [
+      {"page":6,"label":"CLOSET","anchor_pt":[1362.42,606.24],"ppf":18,"face_rects_pt":[[1311.56,548.96,1415.00,694.40]],"note":"A2.1. Upper closet at x1362/y606, clear faces closed at jambs. Scale confirmed by written 51'-3\" and 39'-11 1/2\" dimension spans."},
+      {"page":6,"label":"LAUNDRY","anchor_pt":[1463.76,1045.98],"ppf":18,"face_rects_pt":[[1406.84,1001.96,1514.84,1116.92]],"note":"A2.1. Interior wall faces, including fixed fittings; the modeled usable footprint may omit them. Scale confirmed by both dimension spans."}
+    ]
+  }
+}
