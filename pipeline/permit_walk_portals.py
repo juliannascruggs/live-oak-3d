@@ -42,6 +42,32 @@ def cut_measured_jamb(floor, drawings, *, caps, span, faces, leaf, target):
     return True
 
 
+def trim_portal_edge_pair(floor, host, door, *, pair_faces):
+    """Trim a reviewed parallel edge pair only over an independent vertical door cut."""
+    from math import isclose
+    ppf = floor['_ppf']
+    faces = [x/ppf-floor['_org'][0] for x in pair_faces]
+    x,y = host['a']
+    u,v = host['b']
+    if abs(x-u)>.002 or y<=v:
+        return
+    hi, lo = y-door['at'], y-door['at']-door['width']
+    protected = {o['wall'] for o in floor['openings']}
+    for w in list(floor['walls']):
+        a,b = w['a'],w['b']
+        if (w['id'] in protected or not w['src'].endswith(':pairs') or
+                abs(a[0]-b[0])>.002 or not all(isclose(a[0]+s*w['t']/2,f,abs_tol=.012)
+                for s,f in zip((-1,1),faces))):
+            continue
+        bottom,top = sorted((a[1],b[1]))
+        if bottom>=hi or top<=lo:
+            continue
+        floor['walls'].remove(w)
+        for i,(start,end) in enumerate(((bottom,min(top,lo)),(max(bottom,hi),top))):
+            if end-start>.01:
+                floor['walls'].append(dict(w,id=f"{w['id']}.edge{i}", a=[a[0],end],b=[a[0],start]))
+
+
 def measured_slider(floor, drawings, panels, jambs, arrow, *, x_faces, stations, size_word, target, head):
     ppf = floor['_ppf']
     xl,xr = x_faces

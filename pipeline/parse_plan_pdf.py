@@ -1245,7 +1245,8 @@ def open_porch_swings(floor):
     hosts = {w['id']: w for w in floor['walls']}
     rooms = [(r, Polygon(r['poly'],r.get('holes'))) for r in floor['rooms']]
     for o in floor['openings']:
-        if o['kind']!='door' or not o['src'].endswith(':swing+jambs') or o.get('floor_offset'):
+        if (o['kind']!='door' or not o['src'].endswith(':swing+jambs') or
+                o.get('floor_offset') or o.get('open_to')):
             continue
         w = hosts[o['wall']]
         n = math.dist(w['a'],w['b'])
@@ -1750,10 +1751,11 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
     # Reconcile both sides of every stair before adding reviewed floor traces:
     # the stair pass can rebuild the room faces of the preceding story.
     if floors:
-        from permit_floor_recovery import compile_herndon_bath, compile_herndon_decks
+        from permit_floor_recovery import compile_herndon_bath, compile_herndon_decks, open_herndon_south_deck
         for f in floors:
             compile_herndon_bath(f, doc[f['_page']], digest)
             compile_herndon_decks(f, doc[f['_page']], digest)
+            open_herndon_south_deck(f, digest)
             recover_traced_floors(f, digest, origin=f['_org'])
     for f in floors:
         for lst in (f['walls'], f['openings'], f['rooms']):

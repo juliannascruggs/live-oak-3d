@@ -88,7 +88,6 @@ def correct_paired_ink(floor, digest):
         return False
     rect = raleigh_rect
     walls = floor['walls']
-    labels = floor['labels']
     openings = floor['openings']
     # The real wall stops at the east side of the WC. Two dimensions over
     # the SW3 approach are picked up as wall faces. Independent WC/lining
@@ -99,12 +98,16 @@ def correct_paired_ink(floor, digest):
     # structural fill or a scheduled opening. Trim the dining dimension
     # chain that lies beyond the actual east glazing, not the glazing itself.
     false_dining = rect(660.0,373.5,773.0,379.0)
+    # P8: the ticked 11′–10½″ baseline at y458.64 (seq 22380) was
+    # paired with the light projection at y461.64 (seq 14333), not a rail.
+    false_stair = rect(176.45,458.59,283.50,461.69)
     cut = set()
     hosts = {o['wall'] for o in openings if o['kind']!='window'}
     for w in walls:
         ln = LineString([w['a'],w['b']])
         if w['id'] not in hosts and w['src'].endswith(':pairs') and (
-            false_closet.buffer(.01).covers(ln) or false_dining.buffer(.01).covers(ln)
+            false_closet.buffer(.01).covers(ln) or false_dining.buffer(.01).covers(ln) or
+            false_stair.buffer(.01).covers(ln)
         ):
             cut.add(w['id'])
     if cut:
@@ -142,14 +145,17 @@ FLOOR_TRACES = {
 }
 
 
-def clear_deck_board_pairs(floor, page, trace, board_seq):
-    """Reject only pairs for which both supposed faces are actual deck boards."""
+def clear_deck_board_pairs(floor, page, trace, board_seq, *, edge_seq=()):
+    """Reject pairs of deck boards or a board paired to a traced slab/nosing edge."""
     from math import isclose
     seqs = {board_seq} if isinstance(board_seq, int) else set(board_seq)
-    boards = [d for d in page.get_drawings() if d['seqno'] in seqs and d['fill'] is None]
     ppf = floor['_ppf']
-    rows = [(a.y, *sorted((a.x,b.x))) for board in boards for kind,*pts in board['items'] if kind=='l'
-            for a,b in [pts] if abs(a.y-b.y)<.02 and abs(a.x-b.x)>2*ppf]
+    draws = {d['seqno']: d for d in page.get_drawings()}
+    def strokes(ids):
+        return [(a.y, *sorted((a.x,b.x))) for i in ids if i in draws and draws[i]['fill'] is None
+                for kind,*pts in draws[i]['items'] if kind=='l' for a,b in [pts]
+                if abs(a.y-b.y)<.02 and abs(a.x-b.x)>2*ppf]
+    rows, edges = strokes(seqs), strokes(edge_seq)
     if len(rows)<10:
         return
     protected = {o['wall'] for o in floor['openings']}
@@ -161,8 +167,10 @@ def clear_deck_board_pairs(floor, page, trace, board_seq):
         if abs(y-v)>.002 or not trace.buffer(.2).covers(LineString([w['a'],w['b']])):
             return False
         lo,hi = sorted([(x+ox)*ppf,(u+ox)*ppf])
-        return all(any(isclose(c,face,abs_tol=.15) and a<=lo+.25 and b>=hi-.25
-                       for c,a,b in rows) for face in [(-y-oy-w['t']/2)*ppf,(-y-oy+w['t']/2)*ppf])
+        def match(face, ink):
+            return any(isclose(c,face,abs_tol=.15) and a<=lo+.25 and b>=hi-.25 for c,a,b in ink)
+        faces = [(-y-oy-w['t']/2)*ppf,(-y-oy+w['t']/2)*ppf]
+        return any(match(a, rows) and match(b, rows+edges) for a,b in (faces, faces[::-1]))
     rejected = {w['id'] for w in floor['walls'] if is_board_pair(w)}
     floor['walls'] = [w for w in floor['walls'] if w['id'] not in rejected]
     floor['dimension_walls_rejected'].extend(sorted(rejected))
@@ -190,12 +198,49 @@ def compile_herndon_decks(floor, page, digest):
         return False
     before = len(floor['walls'])
     ox, oy = floor['_org']
-    for (_, coords, _), seqs in zip(FLOOR_TRACES[(HERNDON,4)],
-            (range(6180,6192), (*range(6314,6319), *range(6461,6472), *range(6476,6480)))):
+    # P4's 7′–8¾″ vertical dimension backing next to the porch door
+    # contributed a phantom return across the walking approach.
+    mask = box(1359.49/18-ox,-1293.94/18-oy,1371.24/18-ox,-1252.34/18-oy)
+    hosts = {o['wall'] for o in floor['openings']}
+    rejected = {w['id'] for w in floor['walls'] if w['id'] not in hosts and
+                w['src'].endswith(':pairs') and abs(w['t']*18-6.88)<.1 and
+                mask.covers(LineString([w['a'],w['b']]))}
+    floor['walls'] = [w for w in floor['walls'] if w['id'] not in rejected]
+    floor['dimension_walls_rejected'].extend(sorted(rejected))
+    records = zip(FLOOR_TRACES[(HERNDON,4)], (
+        (range(6180,6192), (7020,8711,8198)),
+        ((*range(6314,6319), *range(6461,6476), *range(6476,6480)),
+         (7630,7628,8582,8586,23330))))
+    for (_, coords, _), (boards, edges) in records:
         native = box(*coords) if isinstance(coords, tuple) else Polygon(coords)
         trace = Polygon([(x/18-ox,-y/18-oy) for x,y in native.exterior.coords])
-        clear_deck_board_pairs(floor, page, trace, seqs)
+        clear_deck_board_pairs(floor, page, trace, boards, edge_seq=edges)
     return len(floor['walls']) != before
+
+
+def open_herndon_south_deck(floor, digest):
+    if digest != HERNDON or floor['_page'] != 3 or floor['_ppf'] != 18:
+        return
+    ox, oy = floor['_org']
+    hosts = {w['id']:w for w in floor['walls']}
+    for door in floor['openings']:
+        host = hosts[door['wall']]
+        if door['kind']!='door' or not door['src'].endswith(':swing+jambs'):
+            continue
+        # The porch-side swing connects exterior spaces. This is not the
+        # separate south-facing door off the 18-inch raised interior hall.
+        x,y = host['a']
+        u,v = host['b']
+        if (abs(x-u)<.002 and abs((x+ox)*18-1385.3)<.10 and
+                abs(-(y+oy)*18-1237.73)<.15 and abs(-(v+oy)*18-1291.81)<.15):
+            door.update(open_to='SOUTH DECK', open_angle_deg=90,
+                        swing='left' if door['swing']=='right' else 'right',
+                        threshold_extension_ft=1.4)
+            # Same vertical band pairs the deck-side jamb edge with the deck
+            # boundary, spanning the actual open jambs. Leave both returns.
+            from permit_walk_portals import trim_portal_edge_pair
+            trim_portal_edge_pair(floor, host, door, pair_faces=(1366.42,1378.07))
+            return
 
 
 def compile_herndon_bath(floor, page, digest):
@@ -244,7 +289,10 @@ def recover_traced_floors(floor, digest, *, origin=(0,0)):
                         floor['rooms'].append(room)
                     break
         else:
+            before = len(floor['rooms'])
             add_traced_face(floor,label,trace,f'pdf:p{page}:{kind}')
+            if digest == HERNDON and kind == 'south-deck-board-terminations' and len(floor['rooms']) > before:
+                floor['rooms'][-1].update(floor_offset=-.25, floor_offset_src='pdf:p2:602ft9in-deck;603ft-entry')
 
 
 def recover_named_floors(floor, digest, schedule):
