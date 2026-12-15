@@ -53296,7 +53296,7 @@
   "placement": {
     "label": "LOT PREVIEW \u00b7 GRADE ESTIMATED FROM TERRAIN",
     "status": "preview",
-    "reason": "6 opening spans need permit jamb reconciliation; Grade estimated from terrain",
+    "reason": "Grade estimated from terrain",
     "foundation_status": "Terrain-contact envelope, not structural or as-built verification",
     "permit": "2024-110348 PR"
   }

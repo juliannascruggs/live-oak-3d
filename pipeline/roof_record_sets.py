@@ -39,9 +39,9 @@ BANISTER_LOWER = (
 # A6 path 54 roof outlines; A3 rear FFE 1364.42 and A3 front FFE 627.19.
 # Heights are upper skin edges, not the lower fascia or beam edges.
 HANK_CANOPIES = (
-    ('Rear lower canopy 1', (388.25,800.80,424.25,902.05), (8/12,0), 388.25, (1364.42-1206.35)/18),
-    ('Rear lower canopy 2', (388.25,977.80,424.25,1079.05), (8/12,0), 388.25, (1364.42-1206.35)/18),
-    ('Front lower canopy', (1791.50,900.92,1827.50,1115.42), (-8/12,0), 1827.50, (627.19-469.13)/18),
+    ('Rear lower canopy 1', (388.25,800.80,433.25,902.05), (8/12,0), 388.25, (1364.42-1206.35)/18),
+    ('Rear lower canopy 2', (388.25,977.80,433.25,1079.05), (8/12,0), 388.25, (1364.42-1206.35)/18),
+    ('Front lower canopy', (1782.50,900.92,1827.50,1115.42), (-8/12,0), 1827.50, (627.19-469.13)/18),
 )
 
 # A4 right elevation: 90-point eaves (5 ft), top line 332.94, datum 691.76.

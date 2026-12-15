@@ -191,6 +191,22 @@ def place_floors(topo,site,out):
                                                'missing_sqft':round(shape.difference(xy).area,2)}
         result['checks']['floor_to_site_wall_faces']=audit
     from roof_compile import compile_permit_roof, place_roof, reconcile_ground
+    from permit_windows import reconcile_windows
+    from roof_record_sets import HANK
+    with pymupdf.open(found[0][1]) as doc:
+        if house['permit_source']['sha256']==HANK:
+            from roof_compile import sheet_origin
+            from hank_upper_envelope import source_envelopes, restrict_upper_ink
+            upper=parsed[1]
+            x,y=sheet_origin(doc,dict(floor_page=4, labels=('LOFT','M. BATH'), sheet_delta=(0,0)),upper)
+            conditioned,balcony=source_envelopes(doc[3],lambda u,v:((u-x)/18,(y-v)/18),(87,89))
+            result['checks']['upper_envelope']=restrict_upper_ink(upper,conditioned,balcony)
+        try:
+            window_audit = reconcile_windows(doc, house['permit_source']['sha256'], house)
+        except ValueError as exc:
+            window_audit = {'error': str(exc)}
+    if window_audit is not None:
+        result['checks']['windows'] = window_audit
     roof = None
     try:
         roof = compile_permit_roof(found[0][1], house)
@@ -283,11 +299,21 @@ def place_floors(topo,site,out):
                                               'depth_in':round((floors[1]['z']-floors[0]['z']-floors[0]['ceiling'])*12,2)}
         except ValueError as exc:
             result['checks']['story_band'] = dict(error=str(exc))
+    if 'upper_envelope' in result['checks']:
+        from roof_compile import story_band
+        upper_outline=Polygon(floors[1]['outline'])
+        shell['story_bands']=[story_band(floors[0],floors[1],upper_outline,'pdf:p4:upper enclosed perimeter')]
     roof_errors = result['checks'].get('roof',{}).get('errors',[])
     if roof and not roof_errors:
         placed=place_roof(roof,transform,floor-origin-parsed[0]['z'])
         shell.update(roof_facets=placed['facets'],roof_walls=placed['walls'])
-    unresolved = []
+        for fl in floors:
+            skins=[f for f in placed['facets'] if max(v[2] for v in f['vertices']) >= fl['z'] and
+                   (fl is floors[-1] or max(v[2] for v in f['vertices']) <= floors[fl['level']+1]['z'])]
+            if skins:
+                from roof_wall_clip import clip_story_walls
+                result['checks'].setdefault('roof_clipped_walls',{})[fl['level']]=clip_story_walls(fl,skins)
+    unresolved = list(result['checks'].get('upper_envelope',{}).get('unresolved_opening_ids',[]))
     for fl in floors:
         lengths = {w['id']:math.dist(w['a'],w['b']) for w in fl['walls']}
         for opening in fl['openings']:
@@ -297,6 +323,7 @@ def place_floors(topo,site,out):
     result['checks']['unresolved_opening_hosts'] = unresolved
     notes = list(filter(None, (
         f'{len(unresolved)} opening spans need permit jamb reconciliation' if unresolved else None,
+        'Permit window schedule unresolved' if isinstance(window_audit,dict) else None,
         'Interstory band unresolved' if 'error' in result['checks'].get('story_band',{}) else None,
         'Grade estimated from terrain' if grade['estimated'] else None,
         'Floor shell differs from the site footprint' if wall_fit and ground_source == structure['src'] else None,

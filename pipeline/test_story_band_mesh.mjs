@@ -73,6 +73,29 @@ test('Banister snapshot seals the permit-derived perimeter at both datums', (t)=
   t.diagnostic(`${shots} perimeter rays`);
 });
 
+test('Banister renders every scheduled window at its permitted wall span and height',()=>{
+  const file=new URL('../app/data/scenes/4700-banister-ln/house.json',import.meta.url);
+  const house=JSON.parse(readFileSync(file,'utf8'));
+  const root=buildHouse(T,{house});root.updateMatrixWorld(true);
+  for(const fl of house.floors){
+    const group=root.getObjectByName('floor'+fl.level);
+    const windows=fl.openings.filter(o=>o.kind==='window');
+    assert.equal(windows.length,fl.level?15:10);
+    for(const o of windows){
+      const sash=group.children.find(m=>m.userData.openingId===o.id);
+      assert.ok(sash,`Missing sash ${o.id}`);
+      const w=fl.walls.find(w=>w.id===o.wall),len=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]);
+      const ux=(w.b[0]-w.a[0])/len,uy=(w.b[1]-w.a[1])/len, u=o.at+o.width/2;
+      const center=new T.Vector3(w.a[0]+ux*u,fl.z+(o.sill+o.head)/2,-w.a[1]-uy*u);
+      assert.ok(sash.getWorldPosition(new T.Vector3()).distanceTo(center)<.001);
+      assert.equal(sash.geometry.parameters.width,o.width);
+      const bounds=new T.Box3().setFromObject(sash);
+      assert.ok(Math.abs(bounds.max.y-fl.z-(fl.level?8:9))<.001);
+      assert.ok(Math.abs(bounds.min.y-fl.z-o.sill)<.001);
+    }
+  }
+});
+
 test('saved Hank scene renders three shed dormers and three lower canopies',()=>{
   const file = new URL('../app/data/scenes/4513-hank-ave/house.json',import.meta.url);
   const house=JSON.parse(readFileSync(file,'utf8'));

@@ -1,4 +1,5 @@
 // Generic JSON -> three.js house builder. Plan x east, y north, z up (group is rotated so z is world-up).
+import {roofWallPiece} from './roof-wall-mesh.js';
 export const PALETTE = {
   stucco_white:'#ece8de', cmu_gray:'#8d8f8c', wood_black:'#2b2723', wood_light:'#c49a62',
   glass:'#9fc4d6', metal_black:'#2f3335', interior:'#e9e4d8', floor:'#b89a72', roof:'#4a4d4f',
@@ -95,7 +96,11 @@ export function buildHouse(THREE, data, opts = {}) {
           // BoxGeometry face order: +x,-x,+y,-y,+z,-z ; local +y = left normal
           const m6 = [inner, inner, outSign > 0 ? outer : inner, outSign > 0 ? inner : outer, inner, inner];
           const cx = w.a[0] + ux * um, cy = w.a[1] + uy * um;
-          const mesh = add(g, box(cx, cy, (z0 + z1) / 2, b - a, w.t, z1 - z0, ang, m6), w.src, 'wall');
+          const solid = w.roof_clip ? roofWallPiece(THREE,w.roof_clip,a,b,z0-fl.z,z1-fl.z,m6)
+            : box(cx, cy, (z0 + z1) / 2, b - a, w.t, z1 - z0, ang, m6);
+          if(!solid)continue;
+          if(w.roof_clip){solid.position.set(...w.a,fl.z);solid.rotation.z=ang;}
+          const mesh = add(g,solid,w.src,'wall');
           if (mesh) {
             mesh.userData.renderWallId=w.id;
             if(z0===fl.z)mesh.userData.renderWallBase=[a,b,z1-z0];
@@ -135,7 +140,7 @@ export function buildHouse(THREE, data, opts = {}) {
         }
         if (o.kind === 'window' || o.kind === 'slider') {
           const sash=add(g, box(cx, cy, fl.z + (sill + head) / 2, o.width, 0.08, head - sill, ang, mat(PALETTE.glass, { transparent: true, opacity: .35, roughness: .1 })), o.src, 'glass');
-          if(sash)sash.userData.compassSide=compassSide;
+          if(sash){sash.userData.compassSide=compassSide;sash.userData.openingId=o.id;}
         } else if (o.kind === 'garage') {
           const panel=add(g,box(cx,cy,fl.z+(sill+head)/2,o.width,.15,head-sill,ang,mat(PALETTE.metal_black)),o.src,'garage-door');
           if(panel)panel.userData.wallSolid=true;
