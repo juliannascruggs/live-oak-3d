@@ -530,6 +530,32 @@ def compile_permit_roof(file, house):
             upper=house['floors'][1]['z']
             walls.append(dict(name='Recessed wall at floor rim',src='pdf:p3:A1 outer face 97; pdf:p6:A4 interstory datums',
                               vertices=[(*p,start),(*q,start),(*q,upper),(*p,upper)]))
+            # Close the lower wall to the central eave where A4 shows stucco
+            # on that wall face. At the bay the upper face is recessed; close
+            # below the window sills, keeping the three apertures clear.
+            recess_src='pdf:p3:A1 outer face 97; pdf:p4:A2 bay outline 87; pdf:p6:A4 eave 450 and bay sills 465/467/469'
+            central=next(f for f in facets if f['name']=='central gable south')
+            middle=xy(1219.25,1151.42)
+            walls.extend({**row,'name':'Central wall below eave'} for row in wall_roof_returns(
+                LineString([xy(853.25,1151.42),middle]),
+                [(Polygon([v[:2] for v in central['vertices']]),plane(central['vertices']),central['src'])],
+                upper,recess_src,clearance=0))
+            sills=[d['rect'].y1 for d in doc[5].get_drawings() if d['seqno'] in (465,467,469)]
+            bay_bottom=upper+(1186.896-max(sills))/18
+            walls.append(dict(name='Wall below bay sills',src=recess_src,
+                              vertices=[(*middle,upper),(*q,upper),(*q,bay_bottom),(*middle,bay_bottom)]))
+            # The paired front entry caps on A1 bound the exterior face,
+            # including the plate-to-roof section over the double door.
+            entry_run, = [(a,b) for kind,*pts in a1['items'] if kind=='l'
+                          for a,b in [pts] if abs(a.x-1293.5)<.01 and abs(a.x-b.x)<.01
+                          and abs(a.y-b.y)>150]
+            entry_skins=[(Polygon([v[:2] for v in f['vertices']]),
+                          (eq[0],eq[1],eq[2]-f.get('thickness',0)),f['src'])
+                         for f in facets if f['name']=='central gable north'
+                         for eq in [plane(f['vertices'])]]
+            walls.extend({**row,'name':'Front entry wall to roof'} for row in wall_roof_returns(
+                LineString([xy(*p) for p in entry_run]),entry_skins,start,
+                'pdf:p3:A1 outside face 97 and door caps 238/239; pdf:p8:A6 central roof',clearance=0))
             fascia_src='pdf:p8:A6 outer gable edges; pdf:p6:A4 fascia profile 450'
             for a,b in zip(eave['vertices'],eave['vertices'][1:]+eave['vertices'][:1]):
                 # Only the long outer eave (A6 y=1235.42) in this repair.

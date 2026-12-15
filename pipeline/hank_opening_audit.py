@@ -148,6 +148,58 @@ def reviewed_openings(doc, floors, original):
             pt=lambda u,v:[(u-x)/18,(y-v)/18]
             floor['walls'].append(dict(id='hank-garage-return',a=pt(mid,1151.418),
                 b=pt(mid,r.y1),t=r.width/18,exterior=True,src='pdf:p3:A1 wall faces 378/382'))
+            # The parsed partition absorbed the garage return and used the
+            # wrong outer face. Keep the extent on the interior side only;
+            # the measured exterior host now owns the full return.
+            partition=walls.get('w0_157')
+            if partition and not any(o['wall']==partition['id'] for o in floor['openings']):
+                end=pt(r.x0,1151.418)[1]
+                if min(p[1] for p in (partition['a'],partition['b']))<end<max(p[1] for p in (partition['a'],partition['b'])):
+                    for side in ('a','b'):
+                        if partition[side][1]<end:
+                            partition[side]=[partition[side][0],end]
+            # Drawn exterior face continues through the laundry glazing to
+            # the garage return. Extend the host without shifting its first
+            # opening; read the second rough jamb on A1 and heights from A4.
+            w=walls.get('w0_0')
+            if w:
+                jamb,glass=paths[1667]['rect'],paths[1664]['rect']
+                if not jamb.contains(glass):
+                    raise ValueError('Laundry window jamb and glass disagree')
+                elev=next(d['rect'] for d in doc[5].get_drawings() if d['seqno']==463)
+                if abs(elev.width-jamb.width)>.05:
+                    raise ValueError('Laundry window plan and elevation widths disagree')
+                w['b']=pt(r.x0,(jamb.y0+jamb.y1)/2)
+                w['t']=jamb.height/18
+                w['src']='pdf:p3:A1 face 97 and laundry wall fill 1647–1650'
+                floor['openings'].append(dict(id='hank-laundry-window',kind='window',wall=w['id'],
+                    at=(jamb.x0-x)/18-w['a'][0],width=jamb.width/18,
+                    sill=(1397.272-elev.y1)/18,head=(1397.272-elev.y0)/18,
+                    src='pdf:p3:A1 laundry jamb 1667 and glazing 1664; pdf:p6:A4 outer frame 463'))
+            # A black symbol printed entirely outside the measured wall
+            # (A1 1700/1701) was paired as a full-height partition.
+            mark=paths[1700]['rect']
+            wall=walls.get('w0_125')
+            if wall and not wall['exterior'] and not any(o['wall']==wall['id'] for o in floor['openings']):
+                a,b=[(x+18*u,y-18*v) for u,v in (wall['a'],wall['b'])]
+                lo,hi=sorted((a[0],b[0]))
+                overlap=min(hi,mark.x1)-max(lo,mark.x0)
+                if overlap>.85*(hi-lo) and all(abs(v-(mark.y0+mark.y1)/2)<.1 for _,v in (a,b)):
+                    floor['walls'].remove(wall)
+            # A1 closes both ends of the recessed double-door wall. The
+            # short parsed host began and ended at the door symbol itself.
+            entry=walls.get('w0_170')
+            if entry:
+                endcaps=[paths[i]['rect'] for i in (238,239)]
+                start=min(p.y0 for p in endcaps)
+                end=max(p.y1 for p in endcaps)
+                delta=y-18*entry['a'][1]-start
+                entry['a'][1]=(y-start)/18
+                entry['b'][1]=(y-end)/18
+                entry['src']+='; pdf:p3:A1 entry wall caps 238/239'
+                for opening in floor['openings']:
+                    if opening['wall']==entry['id']:
+                        opening['at']+=delta/18
             # Complete the short ends beyond the framed centerline run.
             # The face continues across both corner joins on A1 path 237.
             w=walls.get('w0_2')

@@ -116,12 +116,12 @@
             18.1289
           ],
           "b": [
-            -1.3307,
-            29.8053
+            -6.699,
+            32.7553
           ],
-          "t": 0.292,
+          "t": 0.2916666666666667,
           "exterior": true,
-          "src": "pdf:p3:pairs"
+          "src": "pdf:p3:A1 face 97 and laundry wall fill 1647\u20131650"
         },
         {
           "id": "w0_1",
@@ -1036,20 +1036,6 @@
           "src": "pdf:p3:pairs"
         },
         {
-          "id": "w0_125",
-          "a": [
-            0.014,
-            29.4762
-          ],
-          "b": [
-            -1.4637,
-            30.288
-          ],
-          "t": 0.375,
-          "exterior": false,
-          "src": "pdf:p3:pairs"
-        },
-        {
           "id": "w0_140",
           "a": [
             19.0066,
@@ -1196,8 +1182,8 @@
             24.6992
           ],
           "b": [
-            -4.9765,
-            36.1929
+            -6.7563,
+            32.9532
           ],
           "t": 0.625,
           "exterior": false,
@@ -1328,20 +1314,6 @@
           "t": 0.458,
           "exterior": false,
           "src": "pdf:p3:fill"
-        },
-        {
-          "id": "w0_170",
-          "a": [
-            -16.2804,
-            1.7708
-          ],
-          "b": [
-            -13.3114,
-            7.1749
-          ],
-          "t": 0.292,
-          "exterior": true,
-          "src": "pdf:p3:pairs"
         },
         {
           "id": "w0_171",
@@ -2086,30 +2058,6 @@
           "id": "o0_0"
         },
         {
-          "wall": "w0_170",
-          "kind": "door",
-          "at": 3.0833,
-          "width": 2.8542,
-          "hinge": null,
-          "swing": "right",
-          "sill": null,
-          "head": 6.67,
-          "src": "pdf:p3:arc",
-          "id": "o0_1"
-        },
-        {
-          "wall": "w0_170",
-          "kind": "door",
-          "at": 0.2291,
-          "width": 2.8542,
-          "hinge": null,
-          "swing": "right",
-          "sill": null,
-          "head": 6.67,
-          "src": "pdf:p3:arc",
-          "id": "o0_2"
-        },
-        {
           "wall": "w0_34",
           "kind": "door",
           "at": 0.198,
@@ -2276,6 +2224,16 @@
           "head": 8,
           "src": "pdf:p3:outer jamb 396, glazed insert 397; nominal window callout",
           "id": "o0_18"
+        },
+        {
+          "id": "hank-laundry-window",
+          "kind": "window",
+          "wall": "w0_0",
+          "at": 24.979537651909723,
+          "width": 2.541720920138889,
+          "sill": 2.999987955729163,
+          "head": 8.020929796006941,
+          "src": "pdf:p3:A1 laundry jamb 1667 and glazing 1664; pdf:p6:A4 outer frame 463"
         }
       ],
       "stairs": [
@@ -12212,6 +12170,84 @@
           12.842926
         ]
       ]
+    },
+    {
+      "vertices": [
+        [
+          20.3951,
+          18.0369,
+          12.842926
+        ],
+        [
+          2.574,
+          27.8274,
+          12.842926
+        ],
+        [
+          2.574,
+          27.8274,
+          22.560484
+        ],
+        [
+          20.3951,
+          18.0369,
+          22.560484
+        ]
+      ],
+      "src": "pdf:p3:A1 outer face 97; pdf:p4:A2 bay outline 87; pdf:p6:A4 eave 450 and bay sills 465/467/469; pdf:p8:roof plan; pdf:p5,6:elevations",
+      "name": "Central wall below eave"
+    },
+    {
+      "name": "Wall below bay sills",
+      "src": "pdf:p3:A1 outer face 97; pdf:p4:A2 bay outline 87; pdf:p6:A4 eave 450 and bay sills 465/467/469",
+      "vertices": [
+        [
+          2.574,
+          27.8274,
+          12.842926
+        ],
+        [
+          -6.6286,
+          32.8832,
+          12.842926
+        ],
+        [
+          -6.6286,
+          32.8832,
+          17.342913
+        ],
+        [
+          2.574,
+          27.8274,
+          17.342913
+        ]
+      ]
+    },
+    {
+      "vertices": [
+        [
+          -12.9585,
+          8.1215,
+          11.246926
+        ],
+        [
+          -16.8666,
+          1.008,
+          11.246926
+        ],
+        [
+          -16.8666,
+          1.008,
+          12.94293
+        ],
+        [
+          -12.9585,
+          8.1215,
+          21.059275
+        ]
+      ],
+      "src": "pdf:p3:A1 outside face 97 and door caps 238/239; pdf:p8:A6 central roof; pdf:p8:roof plan; pdf:p5,6:elevations",
+      "name": "Front entry wall to roof"
     },
     {
       "name": "East gable eave fascia",
