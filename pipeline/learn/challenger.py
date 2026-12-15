@@ -33,7 +33,12 @@ def routed_review(packet, baseline):
     try:
         record['proposer'] = call('work','Propose one testable explanation for the dominant failures. Distinguish hypothesis from evidence, propose a deterministic test, and avoid inferring geometry from aggregate statuses.',{'counts':evidence,'baseline':baseline})
         primary_is_gpt = bool(re.search(r'\bgpt[.-]', record['proposer']['model'], re.I))
-        alias, family = ('gemini', r'\bgemini[.-]') if primary_is_gpt else ('chatgpt', r'\bgpt[.-]')
+        # GPT proposer already verified: use the pinned local Qwen route, not a
+        # second GPT alias or the intermittently unavailable Gemini route.
+        if primary_is_gpt:
+            record['reason'] = 'using pinned local challenger for GPT proposer'
+            return record
+        alias, family = 'chatgpt', r'\bgpt[.-]'
         record['challenger'] = call(alias,'Challenge the competing explanation, suggest a different plausible cause and a discriminating test. Do not claim an unmeasured defect or treat UNKNOWN as passing.',{'counts':evidence,'proposal':record['proposer']['text']})
         if not re.search(family, record['challenger']['model'], re.I) or not re.search(r'claude|gemini|\bgpt[.-]', record['proposer']['model'], re.I):
             record['reason'] = 'distinct effective model families not verified'
