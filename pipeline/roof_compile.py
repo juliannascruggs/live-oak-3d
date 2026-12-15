@@ -177,7 +177,18 @@ def hank_additions(doc, xy, facets, upper_ffe):
                             (1006.62,693.92),(933.50,693.92)]]
     trimmed_master = skin(master['name'],[*ring,d,a],lambda p:height(master_eq,p),1,master['src'])
     faceted = [trimmed_master if f is master else f for f in facets if f is not parent] + skins
-    faceted.append(skin('Balcony cricket',[a,b,c,d],cricket,.25,'pdf:p8:A6 path 54 and 3:12 cricket callout'))
+    cricket_src='pdf:p8:A6 path 54 and 3:12 cricket callout; pdf:p6:A4 master roof profile'
+    faceted.append(skin('Balcony cricket',[a,b,c,d],cricket,.25,cricket_src))
+    # A6 draws the cricket ending across the lower central roof. The
+    # horizontal footprints overlap here, so a shared-boundary detector
+    # cannot emit the vertical transition between these two roof tiers.
+    central=next(f for f in facets if f['name']=='central gable north')
+    central_eq=plane(central['vertices'])
+    lower=[height(central_eq,v) for v in (b,c)]
+    upper=[cricket(v) for v in (b,c)]
+    if min(h-l for h,l in zip(upper,lower))>0:
+        cheeks.append(dict(name='Cricket end return',src=cricket_src,
+                           vertices=[(*b,lower[0]),(*c,lower[1]),(*c,upper[1]),(*b,upper[0])]))
     # A6 path 54 jog over the three-window bay; A4 left elevation path
     # 450 gives the outer eave and the 10.08 pt vertical fascia.
     projection = [(1219.25,1091.42),(1399.25,1091.42),(1399.25,1097.42),

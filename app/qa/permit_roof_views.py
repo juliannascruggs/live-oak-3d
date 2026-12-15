@@ -18,7 +18,7 @@ def main():
     args.output.mkdir(parents=True,exist_ok=True)
     # Temporary ratchets for saved permit scenes; a passing ratchet does not
     # mean the strict (zero-leak) enclosure check passed.
-    budgets={'4513-hank-ave':136,'4700-banister-ln':31640}
+    budgets={'4513-hank-ave':29,'4700-banister-ln':31640}
     failed=[]
     with sync_playwright() as api, serve(APP) as url:
         browser=api.chromium.launch(channel='chromium',args=['--enable-unsafe-swiftshader'])

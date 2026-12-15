@@ -9801,7 +9801,7 @@
     },
     {
       "name": "Balcony cricket",
-      "src": "pdf:p8:A6 path 54 and 3:12 cricket callout",
+      "src": "pdf:p8:A6 path 54 and 3:12 cricket callout; pdf:p6:A4 master roof profile",
       "pitch": 0.25,
       "vertices": [
         [
@@ -12265,6 +12265,32 @@
       "material": "metal_black"
     },
     {
+      "name": "Cricket end return",
+      "src": "pdf:p8:A6 path 54 and 3:12 cricket callout; pdf:p6:A4 master roof profile",
+      "vertices": [
+        [
+          8.9446,
+          -2.2,
+          22.559371
+        ],
+        [
+          4.8546,
+          0.047,
+          22.559371
+        ],
+        [
+          4.8546,
+          0.047,
+          27.21326
+        ],
+        [
+          8.9446,
+          -2.2,
+          26.778674
+        ]
+      ]
+    },
+    {
       "name": "Side eave return",
       "src": "pdf:p8:A6 path 54, 12:12 slope; pdf:p6:A4 left elevation eave and fascia",
       "vertices": [
@@ -12523,7 +12549,7 @@
           22.526594
         ]
       ],
-      "src": "pdf:p3:A1 exterior run 97; pdf:p6:A4 master gable and walls; pdf:p8:A6 path 54 and 3:12 cricket callout",
+      "src": "pdf:p3:A1 exterior run 97; pdf:p6:A4 master gable and walls; pdf:p8:A6 path 54 and 3:12 cricket callout; pdf:p6:A4 master roof profile",
       "name": "Upper wall to roof"
     },
     {

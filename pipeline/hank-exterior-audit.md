@@ -33,7 +33,7 @@
 
 | Build | Before | After |
 |---|---:|---:|
-| Hank | 188 | 136 |
+| Hank | 188 | 29 |
 | Banister | 34,407 | 31,640 |
 | Live Oak generated control (not saved default editor) | 37,522 | — |
 | Herndon | 44,656 | — |
