@@ -176,7 +176,7 @@ def lift(depth_pass, render_px, calibration):
 
 
 class Models:
-    def __init__(self, matcher='loftr'):
+    def __init__(self, matcher='loftr', *, retrieval=True):
         import torch
         from transformers import Dinov2Model
         self.matcher = matcher
@@ -184,7 +184,7 @@ class Models:
         self.torch = torch
         torch.set_num_threads(5)
         self.device = 'mps' if torch.backends.mps.is_available() else 'cpu'
-        self.dino = Dinov2Model.from_pretrained('facebook/dinov2-small',local_files_only=True).eval().to(self.device)
+        self.dino = Dinov2Model.from_pretrained('facebook/dinov2-small',local_files_only=True).eval().to(self.device) if retrieval else None
         if matcher == 'roma':
             from romatch import roma_outdoor
             self.roma = roma_outdoor(device=self.device, coarse_res=392, upsample_res=(448,672),

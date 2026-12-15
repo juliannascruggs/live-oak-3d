@@ -1,5 +1,29 @@
 # Live Oak camera evidence
 
+## Joint photo reconstruction and a single model registration
+
+The local research runner feeds all 38 hash-verified listing exports into one VGGT-1B attention sequence. Its per-view depth maps and OpenCV poses represent a dense reconstruction in one arbitrary frame. The lens output is a centered, zero-distortion **effective pinhole estimate**, mapped back through each photo's padding and resize; it is not EXIF, a distortion calibration, or proof of connected interiors and exteriors. Chunking query rows and DPT decoding limits memory without subdividing the global image attention. The ungated weights are noncommercial; keep this run internal. No listing photos go to an inference service.
+
+On an Apple Silicon ML environment (PyTorch, torchvision, huggingface-hub, Pillow, NumPy, SciPy, OpenCV, RoMa, transformers, kornia and Playwright), pin upstream VGGT to `a288dd0f14786c93483e45524328726ab7b1b4ce` and download `facebook/VGGT-1B` `model.pt` at `860abec7937da0a4c03c41d3c269c366e82abdf9` using `hf download` / `hf_hub_download` (Xet). Keep larger inputs out of concurrent GPU jobs; the tested lower-memory input is 392px. Set `QA_CHROMIUM` to an installed browser and run from the repo root:
+
+```sh
+export PYTHONDONTWRITEBYTECODE=1 PYTORCH_ENABLE_MPS_FALLBACK=1
+export PYTHONPATH=/path/to/pinned/vggt
+OUT=build/joint-vggt-new
+GLB=build/baked/photo-vs-model/kitchen-r2/baked.glb
+PREVIOUS=build/camera-contract/gallery
+python3 app/qa/joint_reconstruct.py --weights /path/to/model.pt --out "$OUT/reconstruction"
+python3 app/qa/joint_listing.py collect --glb "$GLB" --seeds "$PREVIOUS/results.json" --out "$OUT/matches"
+python3 app/qa/joint_listing.py align --glb "$GLB" --reconstruction "$OUT/reconstruction/reconstruction.npz" \
+  --matches "$OUT/matches" --out "$OUT/alignment" --log "$OUT/alignment/journal.jsonl"
+python3 app/qa/listing_bake_audit.py "$GLB" "$OUT/strict" --debate "$OUT/alignment/cameras.json" \
+  --masks "$PREVIOUS/masks.json" --gate
+```
+
+The cached render proposals supply only correspondence search locations. Lift the same matches through VGGT depth and frozen model depth; reserve held tiles and exclude model/photo neighborhoods around named validation junctions. Fit **one** proper similarity (uniform scale, rotation, translation) with per-view capped votes and robust optimization. Apply it to every camera, including photos with no matching support. Per-view refinements are bounded, require spatial support, and keep the inferred lens fixed. `registration.json` distinguishes registration support, withheld tiles, and independent named controls per view. A low residual on a coherent room cluster is not an all-house fit; look at which views support the transform and do not publish against a blocked strict gate. A missing named junction, implausible camera, or any independent reprojection over 5 native pixels blocks that photo before strict raster metrics. Neither rejected views nor partial-match diagnostics certify a camera.
+
+**Live Oak result:** the 392px run jointly produced cameras and dense depth for P05–P42 in 69.1 s. Native effective `fx` ranged 464–1,225 px, `fy` 627–1,625 px; the systematic ~1.33 `fy/fx` imbalance makes these provisional lens estimates. The one transform had 1,068 fitting inliers (14,600 fit matches), supported by nine kitchen/dining/living/entry views and no exterior views. Inlier median/p90 were 0.658/1.021 ft. This is an interior-cluster fit, not verified registration of the whole house. Named holdouts exceeded 5 px in all six photos with recipes (worst per photo 109–611 px); 32 lacked independent named controls. The unchanged strict gate rejected all 38 before raster scoring (exit 1); the 280px control also verified 0/38. No geometry discrepancy can be isolated from the rejected poses. Main artifacts: `build/joint-vggt/reconstruction-392/reconstruction.{json,npz}`, `build/joint-vggt/final-392/{registration.json,cameras.json,strict/manifest.json}`.
+
 ## Render-and-compare localization
 
 `app/qa/render_localization.py` uses the frozen baked GLB with all house layers visible. It samples cameras inside plan-room polygons (consensus room if available, all rooms otherwise), retrieves with DINOv2, and matches the shortlist with LoFTR or RoMa. RGB is rendered for retrieval; shortlisted views additionally get depth and mesh-ID passes. Correspondences are lifted from depth in scene feet and spatially deduplicated. Before pose fitting, native photo lines determine a fixed focal length and vertical principal point under a centered-horizontal, square-pixel, zero-distortion model. The lens is rejected if three orthogonal line families cannot independently pin compatible intrinsics across split line sets. Pose uses fixed-intrinsic PnP-RANSAC and joint refinement on dense points and nearby structural edges, excluding the named junctions and their line support. Two well-spread nonparallel architectural planes must support the matches both before RANSAC and among its final inliers. Whole photo tiles are excluded from the dense residual; their scores are not independent of full-photo line calibration or retrieval. Iterations and shortlisted cameras are ranked only on fitting data; named controls aren't used to fit or select either. Hundreds of dense matches can still describe one badly localized wall, so they do not replace the independent named controls. The strict raster checker is unchanged.
