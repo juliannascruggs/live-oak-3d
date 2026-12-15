@@ -67,6 +67,8 @@ export function buildHouse(THREE, data, opts = {}) {
     }
     // walls
     for (const w of fl.walls) {
+      // A reviewed exterior exclusion suppresses attached leaves and frames too.
+      if(w.preview_excluded)continue;
       const dx = w.b[0] - w.a[0], dy = w.b[1] - w.a[1], L = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
       const ux = dx / L, uy = dy / L, nx = -uy, ny = ux; // left normal
       let side = null, outSign = 1;
@@ -242,7 +244,7 @@ export function buildHouse(THREE, data, opts = {}) {
   // roof: one slab per floor outline at its ceiling, covers union; no holes
   const rg = grp('roof'); rg.userData.roof = true;
     if(house.roof_facets?.length){
-    for(const {vertices,src,name,thickness=0,material='roof',panel_seams=[]} of house.roof_facets){
+    for(const {vertices,src,name,thickness=0,material='roof',panel_seams=[],kind} of [...house.roof_facets,...(house.roof_details||[])]){
       if(!src || vertices.length<3 || vertices.some(p=>p.length!==3||!p.every(Number.isFinite)) || !Number.isFinite(thickness) || thickness<0) throw Error('Invalid sourced roof facet');
       const xy=vertices.map(([x,y])=>new THREE.Vector2(x,y));
       const triangles=THREE.ShapeUtils.triangulateShape(xy,[]);
@@ -268,7 +270,7 @@ export function buildHouse(THREE, data, opts = {}) {
         geometry.addGroup(triangles.length*3,indices.length-triangles.length*3,1);
         materials=[mat(PALETTE.awning_metal,{...finish,roughness:.78}),mat(PALETTE.awning_fascia,finish)];
       }
-      const mesh=add(rg,new THREE.Mesh(geometry,materials),src,glass?'roof-glass':'roof');
+      const mesh=add(rg,new THREE.Mesh(geometry,materials),src,glass?'roof-glass':kind==='roof-detail'?'roof-detail':'roof');
       mesh.name=name??'';
       if(material==='awning_metal' && n===4){
         const [a,b,c,d]=vertices.map(p=>new THREE.Vector3(...p));

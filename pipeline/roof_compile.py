@@ -686,7 +686,7 @@ def reconcile_ground(areas, floor, to_site, site_shape):
 
 def place_roof(evidence, transform, dz):
     evidence=deepcopy(evidence)
-    for row in evidence['facets']+evidence['walls']+evidence.get('members',[]):
+    for row in evidence['facets']+evidence['walls']+evidence.get('members',[])+evidence.get('details',[]):
         row['vertices']=[[*transform((x,y)),round(z+dz,6)] for x,y,z in row['vertices']]
     for band in evidence.get('story_bands',[]):
         band['bottom']+=dz; band['top']+=dz

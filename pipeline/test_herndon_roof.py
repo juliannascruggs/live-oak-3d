@@ -39,6 +39,25 @@ def test_herndon_installs_distinct_permit_roof_tiers(tmp_path):
     assert ridge['tent_label_conflict_in'] == pytest.approx(8.625)
     assert not ridge['field_verified']
 
+    assert roof.get('envelopes'), 'require registered wall containment'
+    assert any(r['name']=='Permit fascia' for r in roof['walls'])
+    assert any(r['name']=='Permit soffit' for r in roof['details'])
+    from shapely.geometry import shape
+    from roof_wall_clip import clip_story_walls
+    upper = house['floors'][1]
+    skins = [r for r in roof['facets'] if r['wall_level']==1]
+    envelope = shape(roof['envelopes'][1])
+    x0, y0, _, _ = envelope.bounds
+    fake = dict(id='detached-control', a=(x0-2,y0), b=(x0-2,y0+3), t=.5,
+                exterior=True, src='fixture: stray exterior post')
+    upper['walls'].append(fake)
+    clip_story_walls(upper, skins, envelope, contain_exterior=True)
+    assert fake['roof_clip']==[]
+    assert any(w.get('roof_clip') != [] for w in upper['walls'] if w.get('exterior'))
+    from stepped_permit_roof import choose_ridge
+    with pytest.raises(ValueError,match='not corroborated'):
+        choose_ridge(24+11/12, 628+7.625/12, 627+11/12, 603)
+
     # A changed crest pick must abort the assembly, not silently shift its eave.
     import pymupdf
     from stepped_permit_roof import (compile_stepped, HERNDON_TIERS,

@@ -157,6 +157,23 @@ def choose_ridge(pitched_ft, architectural, zoning, ffe):
                 tent_label_conflict_in=round(abs(architectural-zoning)*12,3), field_verified=False)
 
 
+def detached_pairs(floor, roof_outline, reviewed_ids):
+    """Only suppress reviewed, unsheltered unhosted plan-line pairs."""
+    from shapely.geometry import LineString
+    hosted = {o['wall'] for o in floor.get('openings', [])}
+    return sorted(w['id'] for w in floor['walls'] if w['id'] in reviewed_ids
+                  and w['id'] not in hosted and w['src'].endswith(':pairs')
+                  and LineString([w['a'], w['b']]).distance(roof_outline) > w['t']/2+.08)
+
+
+def apply_wall_exclusions(floor, roof):
+    ids = set(roof.get('wall_exclusions', {}).get(floor['level'], ()))
+    for wall in floor['walls']:
+        if wall['id'] in ids:
+            wall['preview_excluded'] = True
+    return sorted(ids)
+
+
 def compile_herndon(doc,house):
     out = compile_stepped(doc,house,tiers=HERNDON_TIERS,unmarked=HERNDON_UNMARKED,
                           roof_page=6,floor_page=5,plane_stations=HERNDON_PLANE_STATIONS)
@@ -170,6 +187,29 @@ def compile_herndon(doc,house):
         # gap to the independently sourced upper finished floor.
         out['story_bands'] = [story_band(lower, upper, perimeter, src)]
         out['audit']['upper_perimeter'] = {**audit, 'area_sqft': round(perimeter.area,2)}
+        from permit_eaves import finish_eaves
+        # The upper area diagram excludes balcony/deck ink. At grade the
+        # intersection is a provisional soffit return limit only; it is not
+        # independent wall evidence and must not be used to remove walls.
+        roof_outline = unary_union([Polygon([p[:2] for p in f['vertices']]) for f in out['facets']])
+        ground = roof_outline.intersection(Polygon(lower['outline']).buffer(0))
+        envelopes = {1:perimeter}
+        out['envelopes'] = {level:shape.__geo_interface__ for level,shape in envelopes.items()}
+        # Object-ID picks on the p4 preview resolve to paired site/landscape
+        # ink outside all roof shadows, not the drawn carport bearing line.
+        out['wall_exclusions'] = {0: detached_pairs(lower, roof_outline,
+            {'w0_252','w0_259','w0_286','w0_301','w0_302','w0_308',
+             'w0_348','w0_349','w0_351','w0_353','w0_354','w0_355','w0_358','w0_359'})}
+        fascia, soffits = finish_eaves(out['facets'], {0:ground, **envelopes}, 5.5/12,
+            'A2.3 p6 outside roof line; A3.1/A3.2 pp7–8 drawn eave edges; nominal 5.5 in finish depth')
+        from permit_envelope import facade_skin, trim_skin
+        from shapely.geometry.polygon import orient
+        upper_skins = [f for f in out['facets'] if f['wall_level']==1]
+        out['walls'].extend(trim_skin(facade_skin(list(orient(perimeter).exterior.coords), upper,
+            max(v[2] for f in upper_skins for v in f['vertices']), src), upper_skins, require_roof=True))
+        out['walls'].extend(fascia)
+        out['details'] = soffits
+        out['audit']['eave_finish'] = dict(fascia=len(fascia), soffits=len(soffits), depth_in=5.5)
         out['audit']['ridge_decision'] = choose_ridge(
             out['audit']['assemblies'][0]['peak_ft'], 628+7.625/12, 627+11/12, 603)
         out['limitations'].append('Main ridge uses A3.1 architectural callout and corroborating pitched profile; A3.3 zoning label conflicts; field verification required')

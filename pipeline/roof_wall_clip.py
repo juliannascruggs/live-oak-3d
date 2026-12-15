@@ -7,7 +7,7 @@ from shapely.ops import unary_union
 from permit_roof import height, plane
 
 
-def clip_story_walls(floor, facets, envelope=None):
+def clip_story_walls(floor, facets, envelope=None, *, contain_exterior=False):
     skins=[(Polygon([p[:2] for p in f['vertices']]),plane(f['vertices'])) for f in facets]
     caps=unary_union([p for p,_ in skins])
     base,top=floor['z'],floor['z']+floor['ceiling']
@@ -40,8 +40,10 @@ def clip_story_walls(floor, facets, envelope=None):
         ring=[(x+u*ux-v*uy,y+u*uy+v*ux) for u,v in [(0,-t),(L,-t),(L,t),(0,t)]]
         shape=Polygon(ring)
         sections=[]; found=False
-        if envelope is not None and not w.get('exterior'):
-            trimmed=shape.intersection(envelope.buffer(-.002,join_style=2)).difference(reveal_union)
+        if envelope is not None and (contain_exterior or not w.get('exterior')):
+            trimmed=shape.intersection(envelope.buffer(.015 if contain_exterior else -.002,join_style=2))
+            if not contain_exterior and not w.get('exterior'):
+                trimmed=trimmed.difference(reveal_union)
             found=shape.area-trimmed.area>1e-7
             shape=trimmed
             if shape.is_empty:

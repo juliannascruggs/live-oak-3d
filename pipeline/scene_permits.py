@@ -324,6 +324,8 @@ def place_floors(topo,site,out):
             shell['story_bands']=placed['story_bands']
         if placed.get('members'):
             shell['roof_members']=placed['members']
+        if placed.get('details'):
+            shell['roof_details']=placed['details']
         if house['permit_source']['sha256']==HANK:
             from permit_envelope import cut_assembled_glazing
             cut_assembled_glazing(floors[1], [row for row in placed['walls']
@@ -343,7 +345,11 @@ def place_floors(topo,site,out):
                 source=upper_rows[0]['src']+'; '+registered_roofs[0]['src']
                 placed['walls'].extend(trim_skin(facade_skin(ring,attics,ridge,source),
                                                  registered_roofs,require_roof=True))
+        from stepped_permit_roof import apply_wall_exclusions
         for fl in floors:
+            exclusions = apply_wall_exclusions(fl, roof)
+            if exclusions:
+                result['checks'].setdefault('excluded_preview_walls', {})[fl['level']] = exclusions
             skins=[f for f in placed['facets'] if
                    (f['wall_level']==fl['level'] if 'wall_level' in f else (
                        max(v[2] for v in f['vertices']) >= fl['z'] and
@@ -351,6 +357,13 @@ def place_floors(topo,site,out):
             if skins:
                 from roof_wall_clip import clip_story_walls
                 enclosure = None
+                contain_exterior = False
+                if fl['level'] in roof.get('envelopes', {}):
+                    from shapely.geometry import shape as geo_shape
+                    from shapely.ops import transform as geo_transform
+                    enclosure = geo_transform(lambda xs, ys: tuple(zip(*(transform(p) for p in zip(xs,ys)))),
+                                              geo_shape(roof['envelopes'][fl['level']]))
+                    contain_exterior = True
                 if house['permit_source']['sha256']==HANK:
                     if fl['level']==0:
                         with pymupdf.open(found[0][1]) as doc:
@@ -360,7 +373,7 @@ def place_floors(topo,site,out):
                         foundation['perimeter']=[[x,y,z-origin] for x,y,z in terrain_perimeter(topo['terrain'],list(enclosure.exterior.coords)[:-1])]
                     else:
                         enclosure=Polygon(fl['outline'])
-                if enclosure is not None:
+                if enclosure is not None and not contain_exterior:
                     # Conditioned finish slabs must not peek through the face
                     # or show below the foundation; preserve the open balcony.
                     for room in fl['rooms']:
@@ -370,7 +383,8 @@ def place_floors(topo,site,out):
                         clipped=poly.intersection(enclosure.buffer(-.004,join_style=2))
                         if clipped.geom_type=='Polygon' and not clipped.is_empty:
                             room.update(poly=list(clipped.exterior.coords)[:-1],holes=[list(h.coords)[:-1] for h in clipped.interiors])
-                result['checks'].setdefault('roof_clipped_walls',{})[fl['level']]=clip_story_walls(fl,skins,enclosure)
+                result['checks'].setdefault('roof_clipped_walls',{})[fl['level']]=clip_story_walls(
+                    fl,skins,enclosure,contain_exterior=contain_exterior)
     unresolved = list(result['checks'].get('upper_envelope',{}).get('unresolved_opening_ids',[]))
     for fl in floors:
         lengths = {w['id']:math.dist(w['a'],w['b']) for w in fl['walls']}
