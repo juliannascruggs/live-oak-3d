@@ -35,7 +35,20 @@ def build(pdf, outdir, pages, datums):
     from round import read, dump, sha
     reviewed = sha(Path(pdf)) in REVIEWS
     original_shift = parser.shift_floor
+    original_swing = parser.swing_jambs
     offsets = []
+    if len(pages) == 2:
+        import pymupdf
+        from native_stair_notes import audit
+        with pymupdf.open(pdf) as doc:
+            notes = audit(doc, sorted(pages))
+        # A full stair specification identifies the native CAD family whose
+        # arcs terminate at finish faces inset from the structural jamb caps.
+        if notes and notes['status'] == 'RISE_VERIFIED':
+            def finish_swing(rect, h, v, ppf, *, finish_offset=False):
+                return (original_swing(rect, h, v, ppf) or
+                        original_swing(rect, h, v, ppf, finish_offset=True))
+            parser.swing_jambs = finish_swing
 
     def record_shift(floor, x, y):
         offsets.append((x, y))
@@ -69,6 +82,7 @@ def build(pdf, outdir, pages, datums):
     finally:
         parser.sheet_info, parser.measured_plan_scale = original_sheet_info, legacy
         parser.shift_floor = original_shift
+        parser.swing_jambs = original_swing
         from json import dumps
         (Path(outdir)/'native-scale.json').write_text(dumps(reports, indent=2)+'\n')
 
