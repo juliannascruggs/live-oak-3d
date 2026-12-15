@@ -44,8 +44,9 @@ def main():
     p.add_argument('--coverage',type=Path, required=True)
     p.add_argument('--geometry-overrides',type=Path)
     p.add_argument('--ledger',type=Path,required=True)
+    p.add_argument('--key',type=Path,default=HERE/'answer_key.json',help='Use the exact original key for archived split comparisons')
     a=p.parse_args()
-    key=(HERE/'answer_key.json').read_bytes()
+    key=a.key.read_bytes()
     key_sha=hashlib.sha256(key).hexdigest()
     labels=json.loads(key)['cases']
     regions=load(a.coverage)
@@ -53,14 +54,21 @@ def main():
         prior=load(folder/'score.json')
         split=prior['split']
         truth={}; raw={}; visual={}; geometry={}; combined={}; diagnostics={}; proven=clean=0
-        for label in labels:
-            if label['split']!=split: continue
+        selected = [label for label in labels if label['split']==split and not label.get('unscored')
+                    and f"{label['id']}-bad" in prior['per_state']]
+        expected = {f"{label['id']}-{state}" for label in selected for state in ('bad','control')}
+        if not expected or expected != set(prior['per_state']):
+            raise ValueError(f'{folder.name}: key and receipt states disagree')
+        for label in selected:
             case=label['id']
             for state in ('bad','control'):
                 ident=f'{case}-{state}'
                 r=load(folder/ident/'result.json')
                 original=a.replay/ident
                 override=a.geometry_overrides/ident/'geometry.json' if a.geometry_overrides else None
+                if override and override.is_file():
+                    if (override.parent/'source.txt').read_text() != (original/'source.txt').read_text():
+                        raise ValueError(f'{folder.name}: geometry source mismatch {ident}')
                 evidence=load(override if override and override.is_file() else original/'geometry.json')
                 for view,h in r['images'].items():
                     paths=[original/f'{view}.png',folder.parent/'replay'/ident/f'{view}.png']
@@ -68,7 +76,8 @@ def main():
                         raise ValueError(f'{folder.name}: image mismatch {ident}/{view}')
                 for record in evidence:
                     record['coverage']=regions.get(record['element'],{})
-                target={'element':ELEMENTS[case],'coverage':regions[ELEMENTS[case]]}
+                element=label.get('element') or ELEMENTS[case]
+                target={'element':element,'coverage':regions[element]}
                 test=next((g for g in evidence if g['element']==target['element']),{})
                 proven += state=='bad' and test.get('status')=='fail'
                 clean += state=='control' and test.get('status')=='pass'

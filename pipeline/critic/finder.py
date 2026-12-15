@@ -138,6 +138,7 @@ def main():
     ap.add_argument('--images',type=Path,required=True)
     ap.add_argument('--version',type=int,choices=range(len(GUIDES)),required=True)
     ap.add_argument('--split',choices=['tune','holdout'])
+    ap.add_argument('--only',nargs='+',help='Select replay cases; do not use a subset as a full-split score')
     ap.add_argument('--views',nargs='+')
     ap.add_argument('--focused',action='store_true',help='Use detail views from a focused replay')
     ap.add_argument('--workers',type=int,default=3,choices=range(1,7))
@@ -155,6 +156,11 @@ def main():
     key_bytes = key_path.read_bytes()
     config = json.loads(key_bytes)
     items = [r for r in config['cases'] if r['split']==args.split and not r.get('unscored')]
+    if args.only:
+        requested = set(args.only)
+        if not requested <= {r['id'] for r in items}:
+            ap.error('--only must name cases in the selected split')
+        items = [r for r in items if r['id'] in requested]
     jobs = []
     for row in items:
         for state in ('bad','control'):

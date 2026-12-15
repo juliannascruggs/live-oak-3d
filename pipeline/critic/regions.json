@@ -7,5 +7,6 @@
   "entry approach": {"arrival":[0,39,100,98],"approach-close":[0,39,100,100],"exterior-3":[20,47,100,98]},
   "desk": {"primary-side":[15,34,68,82],"primary":[5,30,92,95],"desk-close":[20,34,88,89]},
   "front fence": {"front-fence-close":[0,20,100,98],"exterior-3":[0,40,42,100]},
+  "stair wall head": {"courtyard-close":[12,18,80,60],"stair-side":[12,18,80,60],"courtyard":[15,25,70,60]},
   "hood ceiling": {"kitchen":[0,5,52,45],"kitchen-closed":[0,5,52,45]}
 }

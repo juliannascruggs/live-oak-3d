@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {checkContainment} from '../data/containment.js';
 import {check as overlap} from './overlap_check.js';
+import {buriedApproachPoints} from './critic_approach.js';
 
 const bounds=o=>new T.Box3().setFromObject(o,true);
 const down=new T.Vector3(0,-1,0);
@@ -92,14 +93,19 @@ export function run(root,plan,{overlaps=false}={}){
   if(car&&door){
    const d=bounds(door),c=bounds(car),x0=(d.min.x+d.max.x)/2,x1=c.min.x+.015;
    const z=(b.min.z+b.max.z)/2, walk=[...path,car];
-   const heights=[];const count=Math.ceil((x1-x0)*24);
-   for(let i=0;i<=count;i++)heights.push(cast(walk,vec(x0+(x1-x0)*i/count,100,z),down)?.point.y);
+   const points=[];const count=Math.ceil((x1-x0)*24);
+   for(let i=0;i<=count;i++){
+    const x=x0+(x1-x0)*i/count;
+    points.push({x,z,hit:cast(walk,vec(x,100,z),down)});
+   }
+   const heights=points.map(({hit})=>hit?.point.y);
    const missing=heights.filter(y=>y==null).length;
    const doorGapIn=heights[0]==null?null:12*(d.min.y-heights[0]);
    const maxRiseIn=12*Math.max(0,...heights.slice(1).map((y,i)=>y==null||heights[i]==null?0:Math.abs(y-heights[i])));
-   const buried=heights.filter((y,i)=>{const x=x0+(x1-x0)*i/count,s=cast(grade,vec(x,100,z),down);return x<c.min.x-.01&&y!=null&&s&&s.point.y-y>eps;}).length;
+   const buriedPoints=buriedApproachPoints(points,new Set(path),(x,z)=>cast(grade,vec(x,100,z),down),eps);
+   const buried=buriedPoints.length;
    const enough=count>10&&Number.isFinite(doorGapIn);
-   add('entry approach',!enough?'unscored':missing||maxRiseIn>6.1||doorGapIn>2.4||buried?'fail':'pass',path,{count,missing,maxRiseIn,doorGapIn,buried});
+   add('entry approach',!enough?'unscored':missing||maxRiseIn>6.1||doorGapIn>2.4||buried?'fail':'pass',path,{count,missing,maxRiseIn,doorGapIn,buried,buriedPoints});
   }
  }
  if(fence.length&&grade.length){

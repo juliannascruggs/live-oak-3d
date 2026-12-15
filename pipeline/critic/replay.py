@@ -17,7 +17,8 @@ def git(*args):
 
 FOCUSED = {'parapet':['roof-edge'], 'slab-edge':['story-edge'], 'foundation':['perimeter-base'],
            'landing':['courtyard-close','stair-interior'], 'fence':['parking-side','parking-rear'],
-           'approach':['approach-close'], 'desk':['desk-close']}
+           'approach':['approach-close'], 'desk':['desk-close'],
+           'fence-grade':['front-fence-close'], 'stair-wall-head':['courtyard-close']}
 
 def capture(job, output, *, focused=False):
     row,state=job
