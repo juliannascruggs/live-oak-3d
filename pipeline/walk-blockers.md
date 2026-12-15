@@ -58,6 +58,8 @@ The broader training scoreboard preserved mean label recall across Hank, Baniste
 |---|---:|---:|---:|
 | Banister total | 8/16 | 9/17 | 10/18 |
 | Banister upstairs | 6/9 | 7/10 | 7/10 |
+| Hank total | 8/26 | identical plan geometry | 8/26 |
+| Hank upstairs | 5/17 | identical plan geometry | 5/17 |
 | Live Oak default editor | 27/27 (17/17 upstairs) | unchanged code path | unchanged code path |
 
 Hank's parsed geometry was unchanged by the two rules (15/18 labels; no scoreable areas); Herndon retained 26/28 labels and the same wall-overlap and doorless counts (no scoreable areas). Live Oak's DXF validation bundle reran at 24/3/7. Browser acceptance is still red for the generated homes. Banister's current remaining polygons are `r0_2`, `r0_4`–`r0_7`, `r1_1.1` (stair-cut sliver), `r1_6` and `r1_7`; its eight unreached/unassigned labels are unchanged. Keep the source-label gate and do not interpret a newly separated polygon as an additional named room. No release.
