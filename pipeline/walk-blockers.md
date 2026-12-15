@@ -197,3 +197,22 @@ Fresh Chromium builds (`build/detector-suite/schedule-pass/`) from normal spawn.
 - Herndon pp. 4–5: the apparent 16-rise path has six terminal-inclusive station lines on the upper leg, not six intermediate treads. The line beyond DN at y 929.16 pt is the 3-ft-6-in width dimension (two witness lines and slash ticks), not another nose. The white turning landing shows no independently witnessed split rise. Elevations separately identify a bedroom level 18 in above Level 1, but that is not established as the start of this flight. Do not add a seventeenth rise merely to pass the height gate.
 - Merle B: p10 starts showing a five-line sequence at x 1276.04–1336.04 pt and p11 shows a 15-line bank and a cut at x 1132.29–1160.79. The 3-ft-2-in width and 10-in pitch match, but neither the dedicated nor composite sheets provide a verified full flight and the visible p12 exterior sections do not expose the missing stairs. Do not use the Unit A riser count or cut the Unit B slab on this evidence alone.
 - Hank: independently witnessed the full-width painted bypass knockout at p4 x 1776.20–1781.45 pt, y 1106.27–1199.27 pt, with gray end caps and offset slide leaves; the test detector recovered a 62-in rough aperture for the nominal 60-in callout. The candidate reached 16/29 (9/18 upstairs), but worsened Bedroom 3's traced area error from 7.88% to 8.09% (174.8 → 174.4 sq ft vs. 189.75 sq ft). Rejected under the per-room ratchet. Chase and seat outlines on the nearest other blocked routes are not doors.
+
+## Section evidence audit and bypass enclosure
+
+| Model | Spawn reach before → after | Upstairs before → after |
+|---|---:|---:|
+| Live Oak | 27/27 → 27/27 | 17/17 → 17/17 |
+| Hank | 15/28 → 16/29 | 8/17 → 9/18 |
+| Banister | 16/20 → 16/20 | 10/12 → 10/12 |
+| Herndon | 5/24 → 5/24 | 0/14 → 0/14 |
+| Merle A | 7/11 → 7/11 | 4/5 → 4/5 |
+| Merle B | 4/16 → 4/16 | 0/5 → 0/5 |
+| Raleigh | 2/34 → 2/34 | 0/14 → 0/14 |
+
+- **Hank:** p4's painted knockout, two caps, two offset leaves and 5080 callout identify the 62-in rough opening. Rendering the opening replaces offset wall pairs; reusing those replacement jamb caps for room boundaries caused the Bedroom 3 regression. Preserve the partition in the room-boundary pass only. Admit the separately enclosed, 12.0-sq-ft face adjacent to the aperture only if it does not overlap existing rooms. Chromium reached it from the normal spawn. Bedroom 3 remains 174.8 sq ft modeled vs. 189.75 traced (7.88% error); all four Hank controls and all extracted/assigned label counts are unchanged. Removing one painted leaf rejects the new portal. Hank's 19-equal-riser and 10-in tread callout (pp. 3–4) is a positive evidence control, not transferable to another house.
+- **Herndon:** pp. 7–9 give 10 ft 10 in between main levels and identify the separate bedroom datum. The OCR-visible stair detail on p14 is a concrete reinforcing detail, not a dimensioned profile tied to the interior quarter turn. No verified riser count/height pair or evidence tying the stair foot to the bedroom level; the earlier 16-rise candidate remains rejected.
+- **Merle B:** p12 includes dedicated east and west exterior sections/elevations, but neither supplies the stair start, riser count or full profile. The 11-ft-8-in written dimensions supported elsewhere on p12 do not establish Unit B's run; do not present the shared story-height inference as a Unit B-specific stair measurement. The dedicated plans still corroborate the 10-in pitch and 38-in bank width only. No Unit A count carried over.
+- **Raleigh:** p9's attic section and pp. 12–13 corroborate 11 ft 6 in to Level 2, but do not show the missing Level 1-to-2 flight/profile or riser schedule. OCR of the structural sheets did not yield a verified riser count. On the guest bath opening, p8 shows the SW3 swing and 21.12-pt structural span (y 570.36–591.48, x 388.56–392.16). At its north end the outer wall return is only 1.92 pt and terminates at a T; the axis stroke intake drops it, while a continuous gray fill remains across the door. The schedule matcher therefore cannot establish both returns and the fill survives as a solid. No guest-bath or stair route credited.
+
+Fresh browser reports: `build/detector-suite/section-final/` (controls) and `build/detector-suite/hank-keep/` (Hank). Live Oak DXF validation remained 24 pass / 3 fail / 7 skip. No publish.

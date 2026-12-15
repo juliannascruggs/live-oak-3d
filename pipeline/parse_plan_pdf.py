@@ -422,11 +422,7 @@ def callout_doors(page):
 
 
 def pocket_portals(page, ppf, schedule):
-    """Recognize a slender pocket-door knockout between two gray wall caps.
-
-    Paint may hide cap outlines from the stroke reader. Require a slide leaf
-    drawn on the same centerline and a matching nominal callout as well.
-    """
+    """Recognize painted pocket and bypass openings between gray wall caps."""
     gray, white, leaves = [], [], []
     for d in page.get_drawings():
         r, fill = d['rect'], d.get('fill')
@@ -445,14 +441,16 @@ def pocket_portals(page, ppf, schedule):
     for r in white:
         axis=0 if r.width>r.height else 1
         lo,hi,a,b=(r.x0,r.x1,r.y0,r.y1) if axis==0 else (r.y0,r.y1,r.x0,r.x1)
-        if not (2*ppf<=hi-lo<=4*ppf and .045*ppf<=b-a<=.105*ppf):
+        if not (2*ppf<=hi-lo<=7*ppf and .045*ppf<=b-a<=.38*ppf):
             continue
         def coords(rect):
             return (rect.x0,rect.x1,rect.y0,rect.y1) if axis==0 else (rect.y0,rect.y1,rect.x0,rect.x1)
         near=[coords(z) for z in gray]
+        near_white=[coords(z) for z in white]
+        slender = b-a<=.105*ppf
         caps=[(s,t) for x,y,s,t in near if abs(y-lo)<eps and .25*ppf<=t-s<=.95*ppf
-              and s-eps<=a<b<=t+eps and any(abs(x1-hi)<eps and abs(s-s1)<eps and abs(t-t1)<eps
-                                            for x1,y1,s1,t1 in near)]
+              and (s-eps<=a<b<=t+eps if slender else s-eps<=a<t and t-eps<=b<=t+.05*ppf)
+              and any(abs(x1-hi)<eps and abs(s-s1)<eps and abs(t-t1)<eps for x1,y1,s1,t1 in near)]
         # Some exports draw the far jamb as two cheeks around the pocket.
         if not caps:
             caps=[(s,t) for x,y,s,t in near if abs(y-lo)<eps and .25*ppf<=t-s<=.95*ppf
@@ -462,19 +460,33 @@ def pocket_portals(page, ppf, schedule):
         if len(set(caps))!=1:
             continue
         s,t=caps[0]
-        if not any(.07*ppf<=v-u<=.19*ppf and s+eps<u<v<t-eps and .78*(hi-lo)<=y-x<=hi-lo+eps
-                   and (abs(y-lo)<eps or abs(x-hi)<eps) for x,y,u,v in map(coords,leaves)):
-            continue
+        def slide_leaf(x, y, u, v):
+            return .07*ppf<=v-u<=.19*ppf and s-eps<=u<v<=t+.06*ppf
+        pocket = slender and any(.07*ppf<=v-u<=.19*ppf and s+eps<u<v<t-eps
+                                 and .78*(hi-lo)<=y-x<=hi-lo+eps
+                                 and (abs(y-lo)<eps or abs(x-hi)<eps) for x,y,u,v in map(coords,leaves))
+        panels = [(x,y,u,v) for x,y,u,v in near_white if slide_leaf(x,y,u,v)
+                  and lo<x<y<hi and .42*(hi-lo)<=y-x<=.58*(hi-lo)]
+        bypass = any(x<q<y<r and abs(v-j)<eps and x-lo<.23*(hi-lo) and hi-r<.23*(hi-lo)
+                     for x,y,u,v in panels for q,r,j,k in panels)
         entries=[]
         for entry in schedule:
-            if 'anchor' in entry or not -.03 <= (hi-lo)/ppf-entry['width'] <= .20:
+            style = entry.get('style')
+            if not -.03 <= (hi-lo)/ppf-entry['width'] <= .20:
+                continue
+            if style == 'bypass':
+                if bypass and lo<=entry['anchor'][axis]<=hi and abs(entry['anchor'][1-axis]-(s+t)/2)<1.4*ppf:
+                    entries.append(entry)
+                continue
+            if 'anchor' in entry or not pocket or hi-lo>4*ppf:
                 continue
             for x0,y0,x1,y1,tag,*_ in words:
                 u,v=((x0+x1)/2,(y0+y1)/2) if axis==0 else ((y0+y1)/2,(x0+x1)/2)
                 if tag==entry['tag'] and lo<=u<=hi and abs(v-(s+t)/2)<.95*ppf:
                     entries.append(entry)
         if len(entries)==1:
-            yield (axis,lo,hi,s,t),dict(entries[0],style='pocket',src=f"{entries[0]['src']};pocket-knockout")
+            style = 'bypass' if entries[0].get('style') == 'bypass' else 'pocket'
+            yield (axis,lo,hi,s,t),dict(entries[0],style=style,src=f"{entries[0]['src']};{style}-knockout")
 
 
 def tagged_portals(page, H, V, ppf, schedule):
@@ -695,7 +707,9 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
                       for axis,faces,jambs in ((0,H,V),(1,V,H)) for gap in structural_gaps(faces,jambs,ppf)
                       if not any(axis == other and max(abs(a-b) for a,b in zip(gap, old)) < .002*ppf
                                  for other, *old in known))
+    bypass_room_barriers = {}
     for (axis, lo, hi, side1, side2), entry in tagged:
+        painted_bypass = 'bypass-knockout' in entry['src']
         c = (side1+side2)/2
         a,b = (P(lo,c), P(hi,c)) if axis==0 else (P(c,lo),P(c,hi))
         low,high = sorted((a[axis],b[axis]))
@@ -708,6 +722,7 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
                and abs(o['width']-(high-low))<.18 for w in W for o in ops):
             continue
         updated = []
+        superseded = []
         for w in W:
             first,last = sorted((w['a'][axis],w['b'][axis]))
             if (abs(w['a'][1-axis]-w['b'][1-axis])>.001 or
@@ -715,11 +730,18 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
                     min(last,high)-max(first,low)<.025 or any(o['wall']==w['id'] for o in ops)):
                 updated.append(w)
                 continue
+            superseded.append(w)
             for j,(start,end) in enumerate(((first,min(low,last)),(max(high,first),last))):
                 if end-start>=.025:
                     u,v=w['a'].copy(),w['b'].copy()
                     u[axis],v[axis]=(start,end) if w['a'][axis]<w['b'][axis] else (end,start)
                     updated.append(dict(w,id=f"{w['id']}.tag{len(ops)}.{j}",a=u,b=v))
+        # A painted knockout changes the rendered aperture, not the measured
+        # partition used to delineate rooms. Keep that separator out of the
+        # render/collision wall list. Do not move the bedroom edge to the
+        # shorter, offset caps drawn around the sliding leaves.
+        if painted_bypass and superseded:
+            bypass_room_barriers[f'tag{level}_{len(ops)}'] = superseded
         W = updated
         style = entry.get('style')
         src = f"pdf:p{pno+1}:tag-{entry['tag']}+jambs;{entry['src']}" + (f';{style}' if style else '')
@@ -936,6 +958,7 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
                 W.append(carrier)
                 ops.append(dict(wall=carrier['id'],kind='opening',at=0,width=round(width,4),sill=0,head=None,src=src))
     for i, o in enumerate(ops): o['id'] = f"o{level}_{i}"
+    bypass_room_barriers = {host: rows for host, rows in bypass_room_barriers.items() if host in kept}
     from permit_annotations import dimension_spans, annotation_pairs
     dimensions = dimension_spans(page, page.get_drawings(), ppf)
     annotations = annotation_pairs(H,V,dimensions,ppf,pair_walls)
@@ -951,7 +974,7 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
                and lo-.1<=a and b<=hi+.1 for axis,center,lo,hi,t in annotations):
             rejected.append(w['id'])
     W = [w for w in W if w['id'] not in rejected]
-    rooms = room_faces(outline,W,lab,dims,pno,level)
+    rooms = rooms_with_bypass(outline, W, bypass_room_barriers, lab, dims, pno, level)
     up_markers = [(x,y) for txt,x,y in words if txt.upper() == 'UP']
     stairs = find_stairs(TREAD, ppf, P, pno, level, outline, up_markers)
     return dict(level=level, z=0.0, ceiling=9.0, outline=[[round(x, 3), round(y, 3)] for x, y in outline.exterior.coords[:-1]], walls=W, openings=ops,
@@ -960,7 +983,26 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
                 dimension_walls_rejected=rejected,
                 stairs=stairs, fixtures=[], rooms=rooms, labels=lab, dims_key=dims,
                 outline_src=f"pdf:p{pno+1}:wall-envelope" + (":provisional-gap-closure" if shell_provisional else ""),
-                _page=pno, _ppf=ppf, _stair_ink=stair_ink, _secs=round(time.time() - t0, 1))
+                _page=pno, _ppf=ppf, _stair_ink=stair_ink, _bypass_room_barriers=bypass_room_barriers,
+                _secs=round(time.time() - t0, 1))
+
+
+def rooms_with_bypass(outline, walls, bypass_barriers, labels, dims, page, level):
+    if not bypass_barriers:
+        return room_faces(outline, walls, labels, dims, page, level)
+    active = {w['id'] for w in walls} & bypass_barriers.keys()
+    original = [w for w in walls if w['id'].split('.return')[0] not in active] + [
+        w for host in sorted(active) for w in bypass_barriers[host]]
+    rooms = room_faces(outline, original, labels, dims, page, level)
+    occupied = unary_union([Polygon(r['poly']) for r in rooms])
+    hosts = [LineString([w['a'], w['b']]).buffer(w['t']/2+.2) for w in walls if w['id'] in active]
+    for room in room_faces(outline, walls, labels, dims, page, level):
+        face = Polygon(room['poly'])
+        if room['labels'] or face.intersection(occupied).area > .01 or not any(face.intersects(h) for h in hosts):
+            continue
+        rooms.append(dict(room, id=f'r{level}_{len(rooms)}', boundary_status='painted bypass enclosure'))
+        occupied = occupied.union(face)
+    return rooms
 
 
 def room_faces(outline,W,lab,dims,pno,level):
@@ -1022,7 +1064,8 @@ def room_faces(outline,W,lab,dims,pno,level):
 def shift_floor(fl, dx, dy):
     def S(p): return [round(p[0] + dx, 3), round(p[1] + dy, 3)]
     fl['outline'] = [S(p) for p in fl['outline']]
-    for w in fl['walls']: w['a'] = S(w['a']); w['b'] = S(w['b'])
+    for w in fl['walls'] + [w for rows in fl.get('_bypass_room_barriers', {}).values() for w in rows]:
+        w['a'] = S(w['a']); w['b'] = S(w['b'])
     for r in fl['rooms']: r['poly'] = [S(p) for p in r['poly']]
     for l in fl['labels']: l['at'] = S(l['at'])
     for d in fl['dims_key']: d['at'] = S(d['at'])
@@ -1340,8 +1383,9 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
                 removed = reconcile_stair_ink(side, assembly, upper)
                 if removed:
                     side['stair_ink_rejected'] = sorted(removed)
-                    side['rooms'] = room_faces(Polygon(side['outline']), side['walls'], side['labels'],
-                                               side['dims_key'], side['_page'], side['level'])
+                    side['rooms'] = rooms_with_bypass(Polygon(side['outline']),
+                                               side['walls'], side['_bypass_room_barriers'],
+                                               side['labels'], side['dims_key'], side['_page'], side['level'])
             cut_room_void(f,Polygon(assembly['poly']))
     for f in floors:
         for lst in (f['walls'], f['openings'], f['rooms']):
