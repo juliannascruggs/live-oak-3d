@@ -47,6 +47,13 @@ def build(pdf, outdir, pages, datums):
     try:
         parser.main(pdf, outdir, pages, datums)
         model = Path(outdir)/'house.json'
+        if model.is_file() and len(pages)==2 and all(reports.get(p, {}).get('status')=='PASS' for p in pages):
+            import pymupdf
+            from native_stair_notes import audit as audit_stair_notes
+            with pymupdf.open(pdf) as doc:
+                notes = audit_stair_notes(doc, sorted(pages))
+            if notes is not None:
+                dump(Path(outdir)/'native-stair-notes.json', notes)
         if reviewed and model.is_file():
             import pymupdf
             with pymupdf.open(pdf) as doc:

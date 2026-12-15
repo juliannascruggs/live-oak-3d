@@ -173,8 +173,12 @@ def assemble(doc, pdf, model, offsets):
         floor['labels'] = [l for l in labels if new.buffer(.08).covers(Point(l['at']))]
         protected = {o['wall'] for o in floor['openings'] if o['kind'] != 'window'}
         rejected = tread_pairs(floor['walls'],parts[0],protected) if floor is lower else set()
-        floor['walls'] = [w for w in floor['walls'] if w['id'] not in rejected]
-        floor['openings'] = [o for o in floor['openings'] if o['wall'] not in rejected]
+        from native_label_ink import false_label_pairs
+        label_pairs = false_label_pairs(doc[pno-1], floor['walls'], 9, (ox,oy), protected)
+        audit.setdefault('rejected_label_pairs', {})[pno] = sorted(label_pairs)
+        removed = rejected | label_pairs
+        floor['walls'] = [w for w in floor['walls'] if w['id'] not in removed]
+        floor['openings'] = [o for o in floor['openings'] if o['wall'] not in removed]
         if floor is lower:
             audit['rejected_tread_pairs'] = sorted(rejected)
         floor['rooms'] = room_faces(new,floor['walls'],floor['labels'],[],pno-1,floor['level'])
