@@ -73,6 +73,20 @@ test('Banister snapshot seals the permit-derived perimeter at both datums', (t)=
   t.diagnostic(`${shots} perimeter rays`);
 });
 
+test('saved Hank scene renders three shed dormers and three lower canopies',()=>{
+  const file = new URL('../app/data/scenes/4513-hank-ave/house.json',import.meta.url);
+  const house=JSON.parse(readFileSync(file,'utf8'));
+  const root=buildHouse(T,{house});root.updateMatrixWorld(true);
+  const skins=root.getObjectByName('roof').children.filter(o=>o.userData.kind==='roof');
+  const assemblies=house.roof_facets.filter(f=>/^(Shed dormer|.*lower canopy)/.test(f.name));
+  assert.equal(assemblies.length,6);
+  for(const f of assemblies){
+    const [x,y,z]=[0,1,2].map(i=>f.vertices.reduce((s,p)=>s+p[i],0)/f.vertices.length);
+    const ray=new T.Raycaster(new T.Vector3(x,z+.025,-y),new T.Vector3(0,-1,0),0,.05);
+    assert.equal(ray.intersectObjects(skins).length,1,`${f.name} must have one installed skin`);
+  }
+});
+
 test('lifting the band half an inch opens a detectable strip',()=>{
   const root=buildHouse(T,{house:source});
   for(const obj of root.getObjectByName('floor1').children)if(obj.userData.kind==='story-band')obj.position.z+=.5/12;
