@@ -107,7 +107,7 @@ SWING_LEGACY_MAX_FT = 4.2
 SWING_MEASURED_MAX_FT = 5.0
 
 
-def segments(page, ppf, *, keep_annotations=False):
+def segments(page, ppf, *, keep_annotations=False, exclude_masks=()):
     """axis-aligned segments (pt) as ('h'|'v', coord, lo, hi, width) + thin/solid filled rect walls + arcs"""
     H, V, FILLW, ARCS = [], [], [], []
     from permit_annotations import dimension_spans
@@ -127,6 +127,8 @@ def segments(page, ppf, *, keep_annotations=False):
     for d in drawings:
         w = d.get('width') or 0
         r0 = d['rect']
+        if exclude_masks and d.get('fill') == (1,1,1) and len(d['items']) == 1 and d['items'][0][0] == 're' and r0 in exclude_masks:
+            continue
         if d.get('dashes') and d['dashes'].strip() not in ('[] 0', ''): continue  # (a) dashed stroke
         if r0.width > 1500 or r0.height > 1100: continue
         hascurve = False
@@ -1100,7 +1102,10 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
     dims = []
     for txt, x, y in words:
         fx_, fy_ = P(x, y)
-        if not Point(fx_, fy_).buffer(3).intersects(outline): continue
+        # Explicit outdoor room labels may sit outside the conditioned shell.
+        # Keep them as unmatched source evidence, never extend the floor to fit.
+        reach = 12 if re.fullmatch(r'OUTDOOR LIVING|SCREENED PORCH|COVERED (?:PATIO|PORCH)', txt, re.I) else 3
+        if Point(fx_, fy_).distance(outline) > reach: continue
         m = DIM_RE.search(txt)
         n = classify_room(txt) if not m else None
         if n: lab.append(dict(text=txt, name=n, at=[round(fx_, 2), round(fy_, 2)], src=f"pdf:p{pno + 1}:text"))
@@ -1193,21 +1198,13 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
                            min(b,y)-max(a,x)>.15*ppf for z,x,y,th in clean):
                     mixed.append((axis,c,a,b,t))
     hosts = {o['wall'] for o in ops}
-    # A white text backing can look like paired wall faces. Only reject it
-    # here when it crosses a verified pocket aperture and contains a dimension.
-    from permit_annotations import DIMENSION
-    masks = []
-    pocket_hosts = [w for w in W if 'split-pocket-t-stop' in w['src'] and w['id'] in hosts]
-    if pocket_hosts:
-        for draw in page.get_drawings():
-            if draw.get('fill') != (1,1,1) or len(draw['items']) != 1 or draw['items'][0][0] != 're':
-                continue
-            r = draw['rect']
-            if not DIMENSION.fullmatch(' '.join(text for text,x,y in words if r.x0<=x<=r.x1 and r.y0<=y<=r.y1)):
-                continue
-            a,b = P(r.x0,r.y0),P(r.x1,r.y1)
-            if any(LineString([w['a'],w['b']]).intersection(box(*a,*b)).length > .15 for w in pocket_hosts):
-                masks.append((a,b))
+    # Classify every dimension knockout, not just those near one kind of door.
+    # Only discard a matching pair if independent ink does not reproduce it.
+    from permit_annotations import dimension_masks
+    rectangles = dimension_masks(page)
+    masks = [(P(r.x0,r.y0),P(r.x1,r.y1)) for r in rectangles]
+    clean_h,clean_v,_,_ = segments(page, ppf, keep_annotations=True, exclude_masks=rectangles) if masks else ([],[],[],[])
+    clean_pairs = {axis: pair_walls(lines, ppf, axis) for axis,lines in (('h',clean_h),('v',clean_v))}
     rejected = []
     for w in W:
         if w['id'] in hosts or not w['src'].endswith(':pairs'):
@@ -1215,10 +1212,12 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
         (x,y),(u,v) = w['a'],w['b']
         spec = ('h',-y*ppf,x*ppf,u*ppf) if y==v else ('v',x*ppf,-y*ppf,-v*ppf)
         o,c,a,b = spec
-        if any(abs(x-a[0])<.02 and abs(u-b[0])<.02 and abs(y-(a[1]+b[1])/2)<.02
-               and y==v and abs(w['t']-abs(a[1]-b[1]))<.02 or
-               abs(y-a[1])<.02 and abs(v-b[1])<.02 and abs(x-(a[0]+b[0])/2)<.02
-               and x==u and abs(w['t']-abs(a[0]-b[0]))<.02 for a,b in masks):
+        if (any(abs(x-lo[0])<.02 and abs(u-hi[0])<.02 and abs(y-(lo[1]+hi[1])/2)<.02
+                and y==v and abs(w['t']-abs(lo[1]-hi[1]))<.02 or
+                abs(y-lo[1])<.02 and abs(v-hi[1])<.02 and abs(x-(lo[0]+hi[0])/2)<.02
+                and x==u and abs(w['t']-abs(lo[0]-hi[0]))<.02 for lo,hi in masks)
+                and not any(abs(c-z)<.1 and abs(w['t']*ppf-t)<.02*ppf and lo-.1<=a and b<=hi+.1
+                            for z,lo,hi,t in clean_pairs[o])):
             rejected.append(w['id'])
             continue
         candidates = (annotations if not w['exterior'] else []) + mixed
@@ -1238,6 +1237,33 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
                 outline_src=f"pdf:p{pno+1}:wall-envelope" + (":provisional-gap-closure" if shell_provisional else ""),
                 _page=pno, _ppf=ppf, _stair_ink=stair_ink, _bypass_room_barriers=bypass_room_barriers,
                 _secs=round(time.time() - t0, 1))
+
+
+def open_porch_swings(floor):
+    """Open a measured swing serving a labeled porch across a floor seam."""
+    hosts = {w['id']: w for w in floor['walls']}
+    rooms = [(r, Polygon(r['poly'],r.get('holes'))) for r in floor['rooms']]
+    for o in floor['openings']:
+        if o['kind']!='door' or not o['src'].endswith(':swing+jambs') or o.get('floor_offset'):
+            continue
+        w = hosts[o['wall']]
+        n = math.dist(w['a'],w['b'])
+        if not n:
+            continue
+        ux,uy = [(b-a)/n for a,b in zip(w['a'],w['b'])]
+        at = o['at']+o['width']/2
+        x,y = w['a'][0]+at*ux,w['a'][1]+at*uy
+        sides = []
+        for sign in (-1,1):
+            q = Point(x-sign*uy*.85,y+sign*ux*.85)
+            sides.append([r for r,p in rooms if p.covers(q)])
+        is_porch = lambda r: any(re.search(r'\bPORCH\b',label,re.I) for label in r['labels'])
+        if all(len(side)==1 for side in sides) and sides[0][0] is not sides[1][0] and sum(is_porch(s[0]) for s in sides)==1:
+            # Keep the side the plan's arc occupies. Arc classification uses
+            # plan-space cross products; the renderer's legacy signs invert it.
+            o.update(open_to='PORCH', open_angle_deg=90,
+                     swing='left' if o['swing']=='right' else 'right',
+                     threshold_extension_ft=round(1.72-w['t'],4))
 
 
 def rooms_with_bypass(outline, walls, bypass_barriers, labels, dims, page, level):
@@ -1322,7 +1348,7 @@ def shift_floor(fl, dx, dy):
     for r in fl['rooms']: r['poly'] = [S(p) for p in r['poly']]
     for l in fl['labels']: l['at'] = S(l['at'])
     for d in fl['dims_key']: d['at'] = S(d['at'])
-    for st in fl['stairs']: st['poly'] = [S(p) for p in st['poly']]
+    for st in [*fl['stairs'], *fl.get('local_steps', [])]: st['poly'] = [S(p) for p in st['poly']]
 
 def overlay(doc, fl, path, ppf, org):
     page = doc[fl['_page']]
@@ -1562,6 +1588,20 @@ def classify_floor_inventory(floor):
             uncounted.append(dict(face, inventory_reason='no room label, independent trace or verified doorway approach'))
     floor['rooms'] = rooms
     floor['uncounted_floor_faces'] = uncounted
+    # Count source label occurrences independently of geometry. Unmatched
+    # and shared faces remain visible; neither proves a distinct room.
+    shapes = [(r, Polygon(r['poly'],r.get('holes'))) for r in rooms]
+    ledger = []
+    for label in floor.get('labels', []):
+        candidates = [r for r,p in shapes if label['text'] in r['labels'] and p.covers(Point(label['at']))]
+        ledger.append(dict(label, room_id=candidates[0]['id'] if len(candidates)==1 else None))
+    counts = collections.Counter(s['room_id'] for s in ledger if s['room_id'])
+    for row in ledger:
+        row['status'] = ('unassigned' if row['room_id'] is None else
+                         'shared face' if counts[row['room_id']]>1 else 'assigned')
+    floor['labeled_spaces'] = ledger
+    floor['labeled_space_count'] = len(ledger)
+    floor['unassigned_label_count'] = sum(s['room_id'] is None for s in ledger)
 
 
 UNIT_TITLE = re.compile(r'UNIT\s+([A-Z0-9]+)\s*[-–—]\s*LEVEL\s+([1-9]\d*)', re.I)
@@ -1648,6 +1688,9 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
     for f in floors:
         f['z'] = round(9.5 * f['level'], 2)
     apply_story_datums(doc, floors, datum_pages)
+    if floors:
+        from permit_split_levels import compile_local_steps
+        compile_local_steps(doc, floors[0])
     assemblies = {i: candidate for i in range(1,len(floors))
                   if (candidate := (upper_return(floors[i-1], floors[i]) or
                                     straight_stair(floors[i-1], floors[i]) or
@@ -1699,6 +1742,7 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
         for f in floors:
             apply_room_controls(f, controls.get(digest, {}).get('rooms', []))
     for f in floors:
+        open_porch_swings(f)
         classify_floor_inventory(f)
         out['answer_key'] += [dict(level=f['level'], **d) for d in f['dims_key']]
         out['floors'].append({k: v for k, v in f.items() if not k.startswith('_') and k not in ('dims_key', 'overlay')})

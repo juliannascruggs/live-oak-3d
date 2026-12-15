@@ -315,4 +315,22 @@ Raleigh p6 lists P1 as a nominal 36-in pocket door. P8 independently draws two p
 
 Upstairs: Raleigh's flex room, game room, Bedrooms 2 and 3, Baths 2 and 3, and two unlabeled door-adjacent faces share the missing verified Level 1–2 stair. Herndon's upstairs office/utility, Beds 2–4, Baths 2–3, shower, four closet faces and balcony are likewise behind its unresolved turn/landing. Merle B's Bedroom 3/closet, mechanical room, walk-in closet and Bath 3 share the unresolved stair registration; Primary Bath and balcony additionally lack assigned target faces. No stair geometry was changed. Banister and Hank reach all counted faces, but not all source labels are independently resolved; e.g. Banister's porch, ground bath, master closet and balcony labels remain on the unresolved ledger. Herndon's two unassigned deck labels are also separate from room reach.
 
-Fresh Chromium reports: `build/detector-suite/honest-base/` and `honest-mask/raleigh/`; first W ≥5.85 ft. Ten independent area controls held, with no lost assigned labels. Raleigh and Merle remain unscored for area; Live Oak DXF stayed 24 pass / 3 fail / 7 skip. No publish.
+Fresh Chromium reports: `build/detector-suite/honest-base/` and `honest-mask/raleigh/`; first W ≥5.85 ft. Ten independent area controls held, with no lost assigned labels. Raleigh and Merle remain unscored for area; Live Oak DXF stayed 24/3/7. No publish.
+
+## Dimension knockouts, split-level treads and source labels
+
+| Model | Ground reached before → after | All reached before → after | New dimension-mask walls rejected | Source labels / unassigned |
+|---|---:|---:|---:|---:|
+| Live Oak (DXF) | 10/10 → 10/10 | 27/27 → 27/27 | Not a PDF | Legacy path |
+| Hank | 8/8 → 8/8 | 17/17 → 18/18 | 80 | 19 / 1 |
+| Banister | 6/6 → 6/6 | 16/16 → 16/16 | 0 | 25 / 4 |
+| Herndon | 5/8 → 6/8 | 5/20 → 6/20 | 5 | 28 / 2 |
+| Merle A | 3/3 → 3/3 | 7/7 → 7/7 | 0 | 17 / 0 |
+| Merle B | 4/4 → 4/4 | 4/8 → 4/8 | 0 | 15 / 2 |
+| Raleigh | 11/12 → 10/11 | 11/20 → 10/18 | 134 | 22 / 2 |
+
+- The `take2-final` Chromium fixtures use the normal spawn and real first W press. Raleigh's reached mudroom label now shares a reached polygon with circulation; the one fewer ground polygon is not a lost named route. Dining and Outdoor Living are counted as source labels but not assigned a geometry target. Primary Closet remains blocked despite removal of `w0_106`. Do not trade a retained annotation wall for an apparently separate mudroom.
+- Dimension masks are white rectangles with an independently extracted dimension string. Match the wall footprint to the mask and check whether non-mask ink still produces the same pair before removing it. Keep shell selection independent. Existing dimension-chain exclusions are additional to the table. Seven of ten traced area errors were unchanged; three Hank errors improved. Live Oak still reaches every counted polygon; DXF validation remains 24 pass / 3 fail / 7 skip.
+- Herndon p4 witnesses two treads at the bedroom's `DN` side; pp7–9 put the bedroom 18 inches above Level 1. The mesh has two 6-inch rises plus the 6-inch rise to the raised threshold. A route from the normal interior spawn did not reach the bedroom, and the outer foot of this short run does not establish a continuous walk surface back to the house. Do not treat the exterior short run as evidence for the separate interior level change or the Level 1–2 flight.
+- The p4 porch swing is the 54.08-pt span at x 1551.15–1605.23. Both jambs and both floor approaches are present. The leaf opens 90° and the browser reaches the porch from inside; no additional gap was cut through `w0_2.j4.0` based on the nearest contact alone.
+- Keep each extracted room-label occurrence even when unassigned or sharing an open-plan face; do not move its anchor into a different room to make the denominator pass. No publication.

@@ -58,9 +58,10 @@ export function buildHouse(THREE, data, opts = {}) {
     const faces = [...(fl.rooms || []), ...(fl.uncounted_floor_faces || [])];
     const rooms = faces.length ? faces : [{ poly: fl.outline, src: fl.src || 'outline', id: 'outline'}];
     for (const r of rooms) {
+      const floorZ = fl.z + (r.floor_offset ?? 0);
       const exposed=/^(carport|garage|balcony|porch|patio|deck)$/i.test(r.name||'');
       const finish=mat(exposed&&house.permit_source?PALETTE.driveway:PALETTE.floor);
-      const m = add(g, slab(r.poly, fl.z - 0.4, fl.z,
+      const m = add(g, slab(r.poly, floorZ - 0.4, floorZ,
         house.story_bands?.length?[finish,mat(fl.level?PALETTE.interior:PALETTE.driveway)]:finish, r.holes), r.src, 'floor');
       if (m) {m.userData.room = r.name || r.id; m.userData.roomId=r.id; m.userData.stair=/^stairs?$/i.test(r.name||'');}
     }
@@ -129,7 +130,8 @@ export function buildHouse(THREE, data, opts = {}) {
       }).sort((a, b) => a.at - b.at);
       let cur = 0;
       for (const o of ops) {
-        const sill = o.sill ?? 0, head = o.head ?? (o.kind === 'window' ? 7 : 6.8);
+        const offset = o.floor_offset ?? 0;
+        const sill = (o.sill ?? 0) + offset, head = (o.head ?? (o.kind === 'window' ? 7 : 6.8)) + offset;
         piece(cur, o.at, fl.z, zTop, 'full');
         if (sill > 0) piece(o.at, o.at + o.width, fl.z, fl.z + sill, 'sill');
         piece(o.at, o.at + o.width, fl.z + head, zTop, 'lintel', [o.at,o.at+o.width,sill,head,o.kind]);
@@ -145,9 +147,9 @@ export function buildHouse(THREE, data, opts = {}) {
         const cx = w.a[0] + ux * (o.at + o.width / 2), cy = w.a[1] + uy * (o.at + o.width / 2);
         // Bridge the room-face floor seam only through documented interior portals.
         const lo=Math.max(0,o.at),hi=Math.min(L,o.at+o.width);
-        if(!w.exterior && !sill && hi>lo && ['door','opening'].includes(o.kind)){
+        if((!w.exterior || o.threshold_extension_ft) && !sill && hi>lo && ['door','opening'].includes(o.kind)){
           const mid=(hi+lo)/2;
-          add(g,box(w.a[0]+ux*mid,w.a[1]+uy*mid,fl.z-.2,hi-lo,w.t+.6,.4,ang,mat(PALETTE.floor)),o.src,'threshold');
+          add(g,box(w.a[0]+ux*mid,w.a[1]+uy*mid,fl.z-.2,hi-lo,w.t+(o.threshold_extension_ft ?? .6),.4,ang,mat(PALETTE.floor)),o.src,'threshold');
         }
         if (o.kind === 'window' || o.kind === 'slider') {
           const sash=add(g, box(cx, cy, fl.z + (sill + head) / 2, o.width, 0.08, head - sill, ang, mat(PALETTE.glass, { transparent: true, opacity: .35, roughness: .1 })), o.src, 'glass');
@@ -161,14 +163,16 @@ export function buildHouse(THREE, data, opts = {}) {
           const hx = w.a[0] + ux * hu, hy = w.a[1] + uy * hu;
           const dir = hingeA ? 1 : -1, s = (o.swing === 'out' || o.swing === 'left') ? -1 : 1;
           // swung leaf lies along the normal; closed-ish: lie at 60deg open for visibility
-          const a2 = Math.atan2(uy * dir, ux * dir) + s * Math.PI / 3 * 1;
+          const a2 = Math.atan2(uy * dir, ux * dir) + s * Math.PI * (o.open_angle_deg ?? 60) / 180;
           const cxl = hx + Math.cos(a2) * o.width / 2, cyl = hy + Math.sin(a2) * o.width / 2;
-          add(g, box(cxl, cyl, fl.z + head / 2, o.width, 0.13, head, a2, mat(PALETTE.door)), o.src, 'door');
+          add(g, box(cxl, cyl, fl.z + (head + sill) / 2, o.width, 0.13, head - sill, a2, mat(PALETTE.door)), o.src, 'door');
         }
         cur = o.at + o.width;
       }
       piece(cur, L, fl.z, zTop, 'full');
     }
+    for (const step of fl.local_steps || [])
+      add(g, slab(step.poly, fl.z, fl.z+step.rise, mat(PALETTE.stair)), step.src, 'stair');
     // stairs
     for (const s of fl.stairs || []) {
       if (s.flights) {

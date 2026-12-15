@@ -74,20 +74,25 @@ def run(args, browser, url):
                 const floors=plan?.floors??(await import('./legacy-rooms.js')).default.floors;
                 const {FF2}=await import('./model.js');
                 const rooms=floors.flatMap((f,level)=>f.rooms.map(r=>({...r,level,
-                    y:plan?f.z:level?FF2:0,
+                    y:plan?f.z+(r.floor_offset??0):level?FF2:0,
                     yMin:level?(plan?(floors[level-1].z+f.z)/2:FF2/2):0,
                     yMax:plan?floors[Math.min(floors.length-1,level+1)].z:FF2,
                     poly:plan?r.poly.map(([x,y])=>[x,-y]):r.poly})));
                 const route=walkRoute(qaWalk,rooms);
                 const reached=new Set(route.rooms.filter(r=>r.feet).map(r=>`${r.level}:${r.id}`));
-                route.unreached_labels=(plan?.floors??[]).flatMap((floor,level)=>(floor.labels??[])
-                    .filter(label=>!floor.rooms.some(room=>room.labels?.includes(label.text)
-                        && reached.has(`${level}:${room.id}`)
-                        && room.poly.reduce((inside,[x,y],i)=>{
-                            const [a,b]=room.poly[(i+1)%room.poly.length], [u,v]=label.at;
-                            return (y>v)!==(b>v)&&u<(a-x)*(v-y)/(b-y)+x?!inside:inside;
-                        },false)))
-                    .map(label=>({level,text:label.text,at:label.at,src:label.src})));
+                route.source_labels=(plan?.floors??[]).flatMap((floor,level)=>{
+                    const onRing=(ring,[u,v])=>ring.reduce((inside,[x,y],i)=>{
+                        const [a,b]=ring[(i+1)%ring.length];
+                        return (y>v)!==(b>v)&&u<(a-x)*(v-y)/(b-y)+x?!inside:inside;
+                    },false);
+                    const labels=floor.labeled_spaces??(floor.labels??[]).map(label=>{
+                        const matches=floor.rooms.filter(r=>r.labels?.includes(label.text)
+                            && onRing(r.poly,label.at)&&!r.holes?.some(h=>onRing(h,label.at)));
+                        return {...label,room_id:matches.length===1?matches[0].id:null};
+                    });
+                    return labels.map(label=>({...label,level,reached:!!label.room_id&&reached.has(`${level}:${label.room_id}`)}));
+                });
+                route.unreached_labels=route.source_labels.filter(label=>!label.reached);
                 return route;
             }''',plan)
             report.update(first_w_ft=round(moved,2), clearance_ft=clearance, spawn=start)

@@ -16,6 +16,8 @@ Upper floor coordinates use the ground-floor origin. Permit `registration_src` i
 
 A registered permit stair (straight or return) has `risers`, `up_to`, and `flights` (`poly`, unit `run_dir`, `steps` counting the two end risers, and `base_step` measured from the departure floor). `landings` give a `poly` and riser station `step` (including split landings). The destination floor records the actual aperture in `stair_openings`. Room polygons can have interior `holes` that must not render as walkable floor. `boundary_status` identifies provisional room boundaries recovered from discontinuous wall ink; it does not establish a doorway.
 
+Permit `labeled_spaces` counts individual extracted label anchors separately from `rooms`. A ledger entry records `room_id` or null and `status` (`assigned`, `shared face`, `unassigned`). `uncounted_floor_faces` still supply floor support but are not room targets. `local_steps` contains sourced tread/threshold polygons and their `rise` relative to the story datum, without opening the next story. A raised room and its associated doorway use `floor_offset` in feet. A measured porch swing can specify `open_angle_deg` and `threshold_extension_ft` between its two verified floor approaches.
+
 ## facades.json (from read_photos.py)
 { "sides": { "north|south|east|west": { "floors": { "0": {"zones":[{"material":"stucco_white|cmu_gray|wood_black|wood_light|glass|metal_black","from":0..1,"to":0..1,"src":"photo:img6#left"}],
                                                "openings_seen": n, "sconces": n },

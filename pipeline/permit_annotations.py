@@ -6,6 +6,19 @@ from bisect import bisect_left
 DIMENSION = re.compile(r"(\d+)\s*['′’]\s*[-–]?\s*(?:(\d+)\s*)?(?:(\d+)\s*/\s*(\d+)\s*)?[\"″”]?", re.ASCII)
 
 
+def dimension_masks(page):
+    """White PDF text knockouts containing only a complete dimension string."""
+    text = []
+    for block in page.get_text('dict')['blocks']:
+        for line in block.get('lines', []):
+            if DIMENSION.fullmatch(''.join(s['text'] for s in line['spans']).strip()):
+                x0,y0,x1,y1 = line['bbox']
+                text.append(((x0+x1)/2,(y0+y1)/2))
+    return [r for d in page.get_drawings()
+            if d.get('fill') == (1,1,1) and len(d['items']) == 1 and d['items'][0][0] == 're'
+            for r in [d['rect']] if any(r.x0<=x<=r.x1 and r.y0<=y<=r.y1 for x,y in text)]
+
+
 def dimension_spans(page, drawings, ppf):
     """Return the coordinates of measured baselines with two witnessed ticks.
 
