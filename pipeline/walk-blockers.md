@@ -217,6 +217,39 @@ Fresh Chromium builds (`build/detector-suite/schedule-pass/`) from normal spawn.
 
 Fresh browser reports: `build/detector-suite/section-final/` (controls) and `build/detector-suite/hank-keep/` (Hank). Live Oak DXF validation remained 24 pass / 3 fail / 7 skip. No publish.
 
+## Ground-floor door schedule audit
+
+| Model | Downstairs before → after | All parsed spaces before → after | Upstairs after |
+|---|---:|---:|---:|
+| Live Oak | 10/10 → 10/10 | 27/27 → 27/27 | 17/17 |
+| Hank | 7/11 → 7/11 | 16/29 → 16/29 | 9/18 |
+| Banister | 6/8 → 6/8 | 16/20 → 16/20 | 10/12 |
+| Herndon | 5/10 → 5/10 | 5/24 → 5/24 | 0/14 |
+| Merle A | 3/6 → 3/6 | 7/11 → 7/11 | 4/5 |
+| Merle B | 4/11 → 4/11 | 4/16 → 4/16 | 0/5 |
+| Raleigh | 3/20 → 8/20 | 3/34 → 8/34 | 0/14 |
+
+Chromium from normal spawn (`build/detector-suite/schedule-final/`): first W ≥5.86 ft. All extracted/assigned label totals and 10 independently traced room-area checks held. Raleigh and both Merle units remain unscored for area. Fresh Live Oak DXF: 24 pass / 3 fail / 7 skip, unchanged.
+
+- Raleigh p8 / p6: **17 recognized downstairs mark occurrences linked to schedule entries, 9 retained tag-backed apertures (4 new), 8 unresolved.** The new cuts are two SW1 and two SW2. The short painted SW1 returns restore mudroom/laundry access; the offset SW2 cut restores coat-closet access. The browser also reached the mechanical room and one unlabeled face for the first time. Unresolved: OG1 twice, P1, GS1, P2, BC2, west SW3 and SL.1. P1/P2 are split-jamb pocket symbols, not a full-depth swing-jamb pair; GS1 crosses a thicker exterior band. Do not invent complete jambs from a panel width.
+- Banister p5 / p2: **8 numeric bubbles recognized with schedule entries, 5 explicitly attributed cuts, 0 new cuts.** Marks 2, 7 and 8 lack an explicit schedule-to-retained-cut attribution; the count does not say whether they already have an untagged swing. The plain `1` outside the plan is not a door bubble. No separate readable schedule table in the selected Hank, Herndon or Merle permit sets; Hank has dimension callouts, and Live Oak uses measured DXF. Do not count those sources as zero doors or claim complete tag coverage.
+- The offset-tag and paint-backed short-return fixes are independent of the general wall filter. Numeric notes are excluded from the audit; repeated marks are counted separately. A schedule optical match never makes a route pass.
+
+### Remaining ground-floor probe triage
+
+These are nearest-frontier wall/support leads, not necessarily the intended doors. A single collider removal in the Node control did not open Merle B Kitchen or the original Raleigh Mudroom. IDs below refer to the fresh door pass or to the same geometry in `schedule-audit-v2` for unchanged houses.
+
+| Model | Still blocked: parsed face → first contact / suspected class |
+|---|---|
+| Raleigh | Primary bedroom `r0_1`, bath `r0_2`, powder `r0_12`: disconnected wing behind multiple partitions (including the SW2 north corridor; verify GS1/P1 and west SW3 before altering it); primary closet `r0_8`: fill/pairs beyond the reachable utility wing; `r0_4`: no nearest wall, support lead; `r0_5`: pair `w0_179`; `r0_6`: multiple walls/range; `r0_10`: pair `w0_1`; `r0_13`: fill `w0_194`; `r0_16`: multiple fill/pairs; `r0_17`: fill `w0_38`; `r0_18`: fill `w0_25`. Dining remains a separate envelope/label problem. |
+| Herndon | `r0_1` Bed 1/Closet: clear nearest ray, inspect threshold/floor support; `r0_2` Porch: exterior wall `w0_2.j4.0`; `r0_7`: pair `w0_7`; `r0_8`: pairs `w0_39/w0_40`; `r0_9`: pairs `w0_58/w0_129/w0_289`. |
+| Merle B | `r0_2` Kitchen: `w0_27` pairs a dimension baseline with nearby ink; removing collider alone gives 4/16, so support/envelope also needs verification; `r0_3`: pairs `w0_4/w0_38`; `r0_5`: `w0_13/w0_50`; `r0_6`: `w0_12/w0_43`; `r0_7`: `w0_16/w0_51`; `r0_8`: disconnected without a nearest wall contact; `r0_10`: `w0_23/w0_60`. |
+| Merle A | `r0_3`: pairs `w0_12/w0_46`; `r0_4`: `w0_9/w0_47`; `r0_5`: `w0_11/w0_45`. All unlabeled; don't treat apparent fixtures or thin enclosed slivers as verified rooms. |
+| Hank | `r0_3`: multiple pairs beyond frontier; `r0_6`: fill `w0_163`; `r0_7`: pair `w0_156`; `r0_8`: pairs `w0_24/w0_194`. All unlabeled. |
+| Banister | `r0_5`: pair `w0_70`; `r0_6`: pair `w0_58`. Both unlabeled. |
+
+No stair changes. Do not credit a source label, an inferred wall cut, and a walk as the same evidence.
+
 
 ## Short guest-bath jamb and quarter-turn winder evidence
 

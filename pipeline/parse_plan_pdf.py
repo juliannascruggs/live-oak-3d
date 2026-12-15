@@ -475,7 +475,8 @@ def pocket_portals(page, ppf, schedule):
             if not -.03 <= (hi-lo)/ppf-entry['width'] <= .20:
                 continue
             if style == 'bypass':
-                if bypass and lo<=entry['anchor'][axis]<=hi and abs(entry['anchor'][1-axis]-(s+t)/2)<1.4*ppf:
+                anchor = entry.get('anchor')
+                if anchor and bypass and lo<=anchor[axis]<=hi and abs(anchor[1-axis]-(s+t)/2)<1.4*ppf:
                     entries.append(entry)
                 continue
             if 'anchor' in entry or not pocket or hi-lo>4*ppf:
@@ -497,8 +498,12 @@ def tagged_portals(page, H, V, ppf, schedule):
     # Sub-threshold face returns are only evidence at a scheduled jamb
     # when they actually terminate on a perpendicular structural stroke.
     short = {'h': [], 'v': []}
+    paint = []
     if any(e.get('schedule_layout') == 'height-width' for e in schedule):
         for path in page.get_drawings():
+            fill = path.get('fill')
+            if fill and .1 < fill[0] < .85 and max(fill)-min(fill)<.01:
+                paint.extend(item[1] for item in path['items'] if item[0]=='re')
             ink = path.get('width') or 0
             if ink < .7 or path.get('dashes') not in (None, '', '[] 0'):
                 continue
@@ -512,6 +517,9 @@ def tagged_portals(page, H, V, ppf, schedule):
                         short[orientation].append((p[1-axis],lo,hi))
     for entry in schedule:
         style = entry.get('style')
+        column_swing = entry.get('schedule_layout') == 'height-width' and not style
+        if style == 'pocket' or style == 'bypass' and 'anchor' not in entry:
+            continue  # sliding leaf evidence belongs to the pocket/bypass detector
         anchors = [entry['anchor']] if 'anchor' in entry else [((x0+x1)/2,(y0+y1)/2)
                         for x0,y0,x1,y1,tag,*_ in words if tag==entry['tag']]
         for x,y in anchors:
@@ -520,7 +528,7 @@ def tagged_portals(page, H, V, ppf, schedule):
                 u,v = (x,y) if axis==0 else (y,x)
                 pairs = {(round(c,3),round(a,3),round(b,3)) for c,a,b,ink in jambs
                          if (ink>=.7 or style in ('bypass','slider')) and .25*ppf <= b-a <= .95*ppf
-                         and abs((a+b)/2-v)<(1.75 if style=='frsc' else .8)*ppf
+                         and abs((a+b)/2-v)<(2 if column_swing else 1.75 if style=='frsc' else .8)*ppf
                          and abs(c-u)<(entry['width']+.3)*ppf}
                 for l,a,b in pairs:
                     for r,c,d in pairs:
@@ -536,6 +544,11 @@ def tagged_portals(page, H, V, ppf, schedule):
                                 and l-eps<=other[axis]<=r+eps
                                 for first,_,__,last in curves for pt,other in ((first,last),(last,first)) for j in (l,r)):
                             continue
+                        points = ((l,(a+b)/2),(r,(a+b)/2))
+                        painted = column_swing and any(
+                            all((pt if axis == 0 else pt[::-1]) in rect for pt in points)
+                            and (rect.height if axis == 0 else rect.width) >= .65*(b-a)
+                            for rect in paint)
                         def continues(at, sign):
                             returns = [any(ink>=.7 and abs(n-side)<eps and lo-eps<=at<=hi+eps
                                            and (at-lo if sign<0 else hi-at)>=.20*ppf
@@ -550,14 +563,68 @@ def tagged_portals(page, H, V, ppf, schedule):
                                                 and z-m>=.5*ppf for k,m,z,ink in jambs)
                                         for n,lo,hi in short['h' if axis==0 else 'v']
                                         for start,end in [(hi,lo) if sign<0 else (lo,hi)])
+                            if painted and not all(returns):
+                                # A paint-backed stub can end at a corner rather than a T.
+                                # Require both drawn faces, even if one is below intake.
+                                returns = [have or any(abs(n-side)<eps and abs(start-at)<eps
+                                                        for n,lo,hi in short['h' if axis==0 else 'v']
+                                                        for start in [hi if sign<0 else lo])
+                                           for have,side in zip(returns,(a,b))]
                             # At a T junction the inner face can turn into the
                             # perpendicular partition rather than continue.
                             return any(returns) if style=='partial-swing' else all(returns)
                         if continues(l,-1) and continues(r,1):
-                            matches.add((axis,l,r,a,b))
+                            # A text mark farther from the wall is only a lead.
+                            # For an offset mark require matching painted wall ink
+                            # behind BOTH independently measured structural jambs.
+                            if not column_swing or abs((a+b)/2-v) < .8*ppf or painted:
+                                matches.add((axis,l,r,a,b))
             # Coincident finish and frame variants must not choose a different gap.
             if len(matches)==1:
                 yield next(iter(matches)), entry
+
+
+def audit_door_marks(page, ppf, schedule, walls, openings):
+    """One row per printed mark; report no cut where attribution is ambiguous."""
+    rows = {d['tag']: d for d in schedule}
+    if not rows:
+        return []
+    hosts = {w['id']: w for w in walls}
+    # Distinguish numeric door bubbles from bare keynote / drawing numbers.
+    bubbles = [p['rect'] for p in page.get_drawings()
+               if .45*ppf <= p['rect'].width <= 1.25*ppf
+               and .45*ppf <= p['rect'].height <= 1.25*ppf
+               and (p.get('closePath') or len(p['items']) >= 4)
+               and all(i[0] in ('l','c','re','qu') for i in p['items'])] if any(
+                   tag[0].isdigit() for tag in rows) else []
+    audit = []
+    for x0,y0,x1,y1,text,*_ in page.get_text('words'):
+        row = rows.get(text.upper())
+        center = ((x0+x1)/2, (y0+y1)/2)
+        if not row or (text[0].isdigit() and not any(center in b for b in bubbles)):
+            continue
+        x,y = center[0]/ppf, -center[1]/ppf
+        matches = []
+        # A recognized tag is not a cut. Require the cited row and a unique
+        # retained aperture whose measured span projects under the tag.
+        for op in openings:
+            if f"tag-{row['tag']}+jambs;{row['src']}" not in op['src']:
+                continue
+            w = hosts[op['wall']]
+            line = LineString([w['a'],w['b']])
+            pt = Point(x,y)
+            ax = 0 if abs(w['a'][0]-w['b'][0]) > abs(w['a'][1]-w['b'][1]) else 1
+            direction = 1 if w['b'][ax] > w['a'][ax] else -1
+            station = ((x,y)[ax]-w['a'][ax])*direction
+            if (op['at']-.08 <= station <= op['at']+op['width']+.08
+                    and line.distance(pt) <= 3 and abs(op['width']-row['width']) <= .25):
+                matches.append(op['id'])
+        audit.append(dict(tag=row['tag'], anchor_pt=[round(x*ppf,3),round(-y*ppf,3)],
+                          schedule=row['src'], width_ft=row['width'], head_ft=row['head'],
+                          style=row.get('style', row.get('kind', 'door')),
+                          opening=matches[0] if len(matches)==1 else None,
+                          status='modeled' if len(matches)==1 else 'ambiguous' if matches else 'unresolved'))
+    return audit
 
 
 def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
@@ -1006,6 +1073,7 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
                 stair_candidates=[dict(axis=axis, stations_pt=run, src=f'pdf:p{pno+1}:tread-candidate')
                                   for axis, run in TREAD['_runs']],
                 dimension_walls_rejected=rejected,
+                door_mark_audit=audit_door_marks(page, ppf, garage_bays or (), W, ops),
                 stairs=stairs, fixtures=[], rooms=rooms, labels=lab, dims_key=dims,
                 outline_src=f"pdf:p{pno+1}:wall-envelope" + (":provisional-gap-closure" if shell_provisional else ""),
                 _page=pno, _ppf=ppf, _stair_ink=stair_ink, _bypass_room_barriers=bypass_room_barriers,
@@ -1227,19 +1295,28 @@ def garage_schedule(doc):
     result = {}
     size = re.compile(r'''(\d+)'(\d{0,2})"?X(\d+)'(\d{0,2})"?''',re.I)
     feet_inches = r'''(\d+)['′]\s*-\s*(\d+)["″]'''
-    swing_row = re.compile(rf'\b([A-Z]{{1,3}}\d+)\s+(?:DOUBLE |GLASS )?SWING\s+\d+\s+{feet_inches}\s+{feet_inches}', re.I)
+    descriptions = {'BYPASS CLOSET': 'bypass', 'POCKET DOOR': 'pocket',
+                    'OVERHEAD GARAGE': 'garage'}
+    door_row = re.compile(rf'\b([A-Z]{{1,3}}\.?\d+)\s+((?:DOUBLE |GLASS )?SWING|'
+                          rf'BYPASS CLOSET|POCKET DOOR|OVERHEAD GARAGE|\d+ PANEL SLIDER)'
+                          rf'\s+\d+\s+{feet_inches}\s+{feet_inches}', re.I)
     for page in doc:
         if 'DOOR SCHEDULE' not in page.get_text().upper(): continue
         # Some schedules print separate height and width cells (in that
         # order) instead of the numeric mark followed by WIDTH X HEIGHT.
         for block in page.get_text('blocks'):
-            for tag, ft, inches, wf, wi in swing_row.findall(' '.join(block[4].split())):
+            for tag, desc, ft, inches, wf, wi in door_row.findall(' '.join(block[4].split())):
                 ft, inches, wf, wi = map(int, (ft, inches, wf, wi))
-                if inches>=12 or wi>=12 or not (6<=ft<=12 and 2<=wf<6):
+                style = descriptions.get(desc.upper(), 'slider' if 'SLIDER' in desc.upper() else None)
+                width = wf + wi/12
+                if inches>=12 or wi>=12 or not (6<=ft<=12 and 2<=width<=(18 if style else 5.99)):
                     continue
-                result.setdefault(tag.upper(), []).append(dict(tag=tag.upper(), width=wf+wi/12,
-                    head=ft+inches/12, kind='door', schedule_layout='height-width',
-                    src=f'pdf:p{page.number+1}:door-schedule'))
+                row = dict(tag=tag.upper(), width=width, head=ft+inches/12,
+                           kind='garage' if style=='garage' else 'door', schedule_layout='height-width',
+                           src=f'pdf:p{page.number+1}:door-schedule')
+                if style not in (None, 'garage'):
+                    row['style'] = style
+                result.setdefault(tag.upper(), []).append(row)
         words = page.get_text('words')
         for x0,y0,_,y1,code,*_ in words:
             code = code.upper()
