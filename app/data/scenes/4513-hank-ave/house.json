@@ -12396,7 +12396,8 @@
           -7.8994,
           10.749204
         ]
-      ]
+      ],
+      "grade_contact": true
     },
     {
       "name": "Balcony wrapped beam",
@@ -12452,7 +12453,8 @@
           -23.9677,
           10.749204
         ]
-      ]
+      ],
+      "grade_contact": true
     },
     {
       "name": "Balcony guard rail",

@@ -1,6 +1,7 @@
 // Generic JSON -> three.js house builder. Plan x east, y north, z up (group is rotated so z is world-up).
 import {roofWallPiece} from './roof-wall-mesh.js';
 import {assignSharedSurfaces} from './shared-surface.js';
+import {terrainHeight} from '../site-terrain.js';
 export const PALETTE = {
   stucco_white:'#ece8de', cmu_gray:'#8d8f8c', wood_black:'#2b2723', wood_light:'#c49a62',
   glass:'#9fc4d6', metal_black:'#2f3335', interior:'#e9e4d8', floor:'#b89a72', roof:'#4a4d4f',
@@ -237,20 +238,40 @@ export function buildHouse(THREE, data, opts = {}) {
     if(!src || vertices.length!==4 || vertices.some(p=>p.length!==3||!p.every(Number.isFinite))) throw Error('Invalid sourced roof wall');
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices.flat(),3));
-    geometry.setIndex([0,1,2,0,2,3]);geometry.computeVertexNormals();
+    const indices=[];
+    for(const [i,j,k] of [[0,1,2],[0,2,3]]){
+      const a=new THREE.Vector3(...vertices[i]), b=new THREE.Vector3(...vertices[j]), c=new THREE.Vector3(...vertices[k]);
+      if(b.sub(a).cross(c.sub(a)).lengthSq()>1e-14)indices.push(i,j,k);
+    }
+    if(!indices.length){geometry.dispose();continue;}
+    geometry.setIndex(indices);geometry.computeVertexNormals();
     const glass=material==='glass';
     const mesh=add(rg,new THREE.Mesh(geometry,mat(col(material),glass
       ? {side:THREE.DoubleSide,transparent:true,opacity:.55,depthWrite:false}
       : {side:THREE.DoubleSide})),src,glass?'roof-glass':'roof-wall');
     mesh.name=name;
   }
-  for(const {vertices,src,name,material,width} of house.roof_members || []){
+  for(const {vertices,src,name,material,width,grade_contact} of house.roof_members || []){
     const d=new THREE.Vector2(vertices[1][0]-vertices[0][0],vertices[1][1]-vertices[0][1]).normalize();
     if(!src||vertices.length!==4||!Number.isFinite(width)||width<=0||!d.lengthSq())throw Error('Invalid sourced roof member');
     const p=[-.5,.5].flatMap(s=>vertices.flatMap(([x,y,z])=>[x-s*d.y*width,y+s*d.x*width,z]));
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
     g.setIndex([0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0]);g.computeVertexNormals();
     add(rg,new THREE.Mesh(g,mat(col(material),{side:THREE.DoubleSide,flatShading:true})),src,'roof-member').name=name;
+    if(grade_contact && site?.terrain){
+      const [a,b]=vertices, x=(a[0]+b[0])/2, y=(a[1]+b[1])/2;
+      // A visualization plinth, not a footing design. Bury its bottom
+      // beneath all four sampled corners, including on sloping terrain.
+      const size=width+.25, half=size/2;
+      const grades=[-half,half].flatMap(u=>[-half,half].map(v=>terrainHeight(site.terrain,x+u,y+v)));
+      if(grades.every(z=>z!==null)){
+        const bottom=Math.min(...grades)-.05, top=a[2];
+        if(top>bottom){
+          const base=box(x,y,(top+bottom)/2,size,size,top-bottom,0,mat(PALETTE.cmu_gray));
+          add(rg,base,`${src}; LiDAR contact preview`,'roof-member').name='Balcony post base';
+        }
+      }
+    }
   }
   rg.visible = !opts.hideRoof;
   // ledges

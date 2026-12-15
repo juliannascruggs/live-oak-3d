@@ -14,6 +14,25 @@ const house = JSON.parse(readFileSync(new URL('../app/data/scenes/4513-hank-ave/
 import {assignSharedSurfaces} from '../app/data/shared-surface.js';
 const filter = o=>['roof','roof-wall','story-band'].includes(o.userData.kind);
 
+test('both balcony posts have continuous modeled contact down to LiDAR grade',async()=>{
+  const site=JSON.parse(readFileSync(new URL('../app/data/scenes/4513-hank-ave/site.json',import.meta.url),'utf8'));
+  const root=buildHouse(T,{house,site},{site:false});
+  const bases=root.getObjectsByProperty('name','Balcony post base');
+  assert.equal(bases.length,2);
+  const posts=root.getObjectsByProperty('name','Balcony post');
+  assert.equal(posts.length,2);
+  const {terrainHeight}=await import('../app/site-terrain.js');
+  for(const post of posts){
+    post.geometry.computeBoundingBox();const p=post.geometry.boundingBox;
+    const matching=bases.find(b=>Math.abs(b.position.x-(p.min.x+p.max.x)/2)<.001);
+    assert.ok(matching);
+    const {width,height,depth}=matching.geometry.parameters;
+    assert.ok(Math.abs(matching.position.z+depth/2-p.min.z)<.001);
+    for(const u of [-width/2,width/2])for(const v of [-height/2,height/2])
+      assert.ok(matching.position.z-depth/2<=terrainHeight(site.terrain,matching.position.x+u,matching.position.y+v));
+  }
+});
+
 test('partial surface join retains both uncovered regions and interpolated UVs',()=>{
   const root=new T.Group();
   const opaque=new T.Mesh(new T.PlaneGeometry(4,2),new T.MeshBasicMaterial());

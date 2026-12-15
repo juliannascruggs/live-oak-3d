@@ -306,6 +306,7 @@ def hank_balcony_members(doc, xy, upper_ffe):
                beam_bottom,slab_bottom,1,'stucco_white','pdf:p3:A1 post and beam stations; pdf:p6:A4 paths 1226/2288')
         member('post',(post.x0,center),(post.x1,center),0,beam_bottom,post.height/18,
                'wood_light',f'pdf:p3:A1 path {pick}; pdf:p5:A3 and pdf:p6:A4 6X6 PT post')
+        members[-1]['grade_contact']=True
     # A2 path 89 spans between these two edges, with a 36 in guard at
     # the open side and a 48 in capped stucco parapet at the master wing.
     a,b=402.92,732.92
