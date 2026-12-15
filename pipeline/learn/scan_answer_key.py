@@ -1,7 +1,13 @@
 """Private two-command scan benchmark: build sees PDF only, score sees reference later."""
 import argparse
+from collections import defaultdict
+import json
 from pathlib import Path
+import re
+import shutil
+import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import time
 
 import cv2
@@ -14,11 +20,318 @@ from city_plans import index_pdf
 from raster import extract
 from raster_benchmark import score as wall_score, draw_overlay, passes
 from raster_house import assemble
-from raster_plan import dominant_plan_runs, ocr
+from raster_plan import _plan_regions, dominant_plan_runs, metric_scale, ocr, printed_scales, read_wall_runs, wall_ink
 from round import dump, read, sha
 
 
+def normalize_label(text):
+    return re.sub(r'(?<=[A-Z])(?=\d)', ' ', ' '.join(text.upper().strip(' .:').split()))
+
+
+def room_labels(lines):
+    from parse_plan_pdf import classify_room
+    from room_audit import OUTDOOR
+    lines = [(normalize_label(t), b) for t,b in lines]
+    combined = []
+    for text, (a,b,c,d) in lines:
+        if text != 'RETREAT' or c-a < d-b:
+            continue
+        peers = [(u,v,w,z) for s,(u,v,w,z) in lines if s == "OWNER'S" and
+                 -.12*(d-b) <= b-z <= 1.5*(d-b) and min(c,w)-max(a,u) >= .75*(c-a)]
+        if len(peers)==1:
+            u,v,w,_ = peers[0]
+            combined.append(("OWNER'S RETREAT",[min(a,u),v,max(c,w),d]))
+    labels = []
+    for text, (a,b,c,d) in lines + combined:
+        if (c-a < d-b and text != "OWNER'S RETREAT") or len(text)>20 or OUTDOOR.search(text) or re.search(
+                r'\b(?:GARAGE ENTRY|DOOR|STAIRS|THRESHOLD|OPTION|AREA|DATA|SEE)\b',text):
+            continue
+        kind = 'bedroom' if text == "OWNER'S RETREAT" else classify_room(text)
+        if kind and re.fullmatch(r"[A-Z][A-Z0-9 .'/&-]+",text):
+            labels.append(dict(text=text,name=kind,at=[(a+c)/2,(b+d)/2],bbox_px=[a,b,c,d]))
+    return labels
+
+
+def sheet_candidate(lines):
+    from city_plans import LEVEL, classify
+    texts = [normalize_label(t) for t,_ in lines]
+    if any(re.fullmatch(r'(?:FLOOR|ROOF|WALL) FRAMING(?: PLAN)?',t) for t in texts):
+        return None
+    if any(re.fullmatch(r'(?:[A-Z0-9-]+ )?(?:ROOF|FRAMING|ELECTRICAL|SITE|FOUNDATION|BRACING|REFLECTED CEILING|LIGHTING|PLUMBING)(?: [A-Z]+){0,3} PLAN(?:S)?(?: [A-Z0-9]+)?',t) or
+           re.fullmatch(r'(?:[A-Z]+ )?(?:ELEVATIONS?|SECTIONS?|SHEET INDEX)', t) for t in texts):
+        return None
+    titles = [t for t in texts if re.fullmatch(rf'{LEVEL} FLOOR(?: ["“][A-Z0-9]+["”])?',t)]
+    evidence = classify('\n'.join(t if not re.fullmatch(rf'{LEVEL} FLOOR',t) else t+' PLAN'
+                                  for t in titles+texts),False)
+    labels = {normalize_label(t) for t,b in lines if room_labels([(t,[0,0,100,10])])}
+    if evidence['kind'] != 'floor_plan' or len(labels)<2:
+        return None
+    return dict(title=evidence['title'],level=evidence['level'],room_label_count=len(labels),
+                plan_sheet_id=any(re.fullmatch(r'(?:PLN[- ]?\d+|A\s*[12](?:\.\d+)?)',t.replace('PLN ','PLN')) for t in texts))
+
+
+def room_match(truth, predicted):
+    """One-to-one IoU matches. Spurious cells and misses stay in the denominator."""
+    options = []
+    for i,a in enumerate(truth):
+        for j,b in enumerate(predicted):
+            if not a.is_valid or not b.is_valid or not a.intersects(b):
+                continue
+            overlap = a.intersection(b).area
+            iou = overlap/(a.area+b.area-overlap) if a.area+b.area>overlap else 0
+            if iou >= .5:
+                options.append((iou,i,j))
+    used_truth, used_predictions, matches = set(), set(), []
+    for iou,i,j in sorted(options,reverse=True):
+        if i not in used_truth and j not in used_predictions:
+            used_truth.add(i); used_predictions.add(j)
+            matches.append(dict(reference=i,predicted=j,iou=iou,area_error_pct=100*(predicted[j].area/truth[i].area-1)))
+    return matches
+
+
+def scan_page(page):
+    rect=page.rect
+    return max(((rect & pymupdf.Rect(i['bbox'])).get_area()/rect.get_area()
+                for i in page.get_image_info()), default=0) >= .9
+
+
+def render(page, zoom, angle=0):
+    pix=page.get_pixmap(matrix=pymupdf.Matrix(zoom,zoom).prerotate(angle),colorspace=pymupdf.csGRAY)
+    return np.frombuffer(pix.samples,np.uint8).reshape(pix.height,pix.width)
+
+
+def local_read(images, native, scratch):
+    if native is None:
+        return [list(ocr(g,'tesseract',min_conf=25)) for g in images]
+    paths=[]
+    for i,g in enumerate(images):
+        path=scratch/f'ocr{i}.png'
+        if not cv2.imwrite(str(path),g):
+            raise OSError('Cannot write local OCR raster')
+        paths.append(str(path))
+    proc=subprocess.run([str(native),*paths],capture_output=True,text=True,check=True,timeout=90)
+    rows=proc.stdout.splitlines()
+    if len(rows)!=len(paths):
+        raise ValueError('Incomplete OCR output')
+    return [[(x['text'],x['box']) for x in json.loads(line)] for line in rows]
+
+
+def site_footprint(lines):
+    """Only a labeled building footprint, not living area, lot area or coverage %."""
+    pattern = re.compile(r'^\s*(?:TOTAL\s+)?BUILDING FOOTPRINT\s*[:=]?\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(?:S\.?F\.?|SQ\.?\s*FT\.?)\s*$',re.I)
+    values = {float(m[1].replace(',','')) for t,_ in lines if (m:=pattern.fullmatch(t))}
+    return next(iter(values)) if len(values)==1 and min(values)>0 else None
+
+
+def discover(doc, native, scratch):
+    from raster import deskew
+    candidates=[]; audit=[]
+    for page in doc:
+        if not scan_page(page):
+            continue
+        zoom=min(4,3900/max(page.rect.width,page.rect.height))
+        gray,_=deskew(render(page,zoom))
+        # Vision reads mixed orientations. On the portable path try both sheet axes.
+        frames=[gray] if native else [gray,cv2.rotate(gray,cv2.ROTATE_90_CLOCKWISE)]
+        try:
+            readings=local_read(frames,native,scratch)
+        except (OSError,subprocess.SubprocessError) as exc:
+            audit.append(dict(page=page.number+1,reason=type(exc).__name__))
+            continue
+        evidence=[(k*90,row) for k,lines in enumerate(readings) if (row:=sheet_candidate(lines))]
+        if evidence:
+            angle,row=max(evidence,key=lambda v:v[1]['room_label_count'])
+            candidates.append(dict(row,page=page.number+1,ocr_rotation=angle))
+        from city_plans import classify
+        areas = [site_footprint(lines) for lines in readings
+                 if classify('\n'.join(t for t,_ in lines),False)['kind']=='site_plan']
+        audit.append(dict(page=page.number+1,candidates=evidence,site_areas_sf=[a for a in areas if a is not None]))
+    # Do not silently choose between competing sheets for the same level.
+    by_level=defaultdict(list)
+    for sheet in candidates:
+        by_level[sheet['level']].append(sheet)
+    selected=[]
+    for group in by_level.values():
+        best=[s for s in group if s['plan_sheet_id']] or group
+        if len(best)==1:
+            selected.extend(best)
+    areas={area for row in audit for area in row.get('site_areas_sf',[])}
+    if len(areas)==1:
+        for sheet in selected:
+            if sheet['level']==1:
+                sheet['site_area_sf']=next(iter(areas))
+    return sorted(selected,key=lambda s:s['page']),audit
+
+
+def scan_model(page, sheet, out, native, scratch):
+    from raster import deskew
+    zoom = min(5, 6100/max(page.rect.width,page.rect.height))
+    rotation = sheet.get('ocr_rotation') or 0
+    gray,angle = deskew(render(page,zoom,rotation))
+    h,w = gray.shape
+    clockwise = cv2.rotate(gray,cv2.ROTATE_90_CLOCKWISE)
+    counter = cv2.rotate(gray,cv2.ROTATE_90_COUNTERCLOCKWISE)
+    readings = local_read([gray,clockwise,counter],native,scratch)
+    upright, cw, ccw = readings
+    rotations = [lambda b:b, lambda b:[b[1],h-b[2],b[3],h-b[0]],
+                 lambda b:[w-b[3],b[0],w-b[1],b[2]]]
+    lines = [(t,convert(b)) for group,convert in zip(readings,rotations) for t,b in group]
+    stated = printed_scales(lines,(page.rect.width/72,page.rect.height/72))
+    scale = metric_scale(gray,wall_ink(gray),upright,stated,zoom,'tesseract', vertical_readings=(cw,ccw))
+    ppf = scale.get('px_per_ft') or (stated[0] if len(stated)==1 else 9)*zoom
+    # Reconcile duplicate readouts in the same position, not different rooms with the same name.
+    labels=[]
+    for group,convert in zip(readings,rotations):
+        for label in room_labels(group):
+            a,b,c,d=convert(label['bbox_px']); at=[(a+c)/2,(b+d)/2]
+            if not any(l['text']==label['text'] and np.linalg.norm(np.subtract(l['at'],at))<.4*ppf for l in labels):
+                labels.append(label | dict(at=at,bbox_px=[a,b,c,d]))
+    # Keep wall segmentation on its existing render budget. Higher-resolution OCR
+    # must not change the wall detector's sampling or reported calibration frame.
+    wall_zoom=min(300/72,5500/max(page.rect.width,page.rect.height),zoom)
+    if wall_zoom!=zoom:
+        wall_gray,wall_angle=deskew(render(page,wall_zoom,rotation))
+        wh,ww=wall_gray.shape
+        t=cv2.invertAffineTransform(frame([w,h],angle))
+        s=frame([ww,wh],wall_angle)
+        def convert_point(p):
+            xy=t@[*p,1]*wall_zoom/zoom
+            return (s@[*xy,1]).tolist()
+        for label in labels:
+            label['at']=convert_point(label['at'])
+            a,b,c,d=label['bbox_px']
+            coords=[convert_point((x,y)) for x in (a,c) for y in (b,d)]
+            xs,ys=zip(*coords)
+            label['bbox_px']=[min(xs),min(ys),max(xs),max(ys)]
+        detector_ppf=ppf*wall_zoom/zoom
+        gray=wall_gray
+    else:
+        ww,wh,wall_angle,detector_ppf=w,h,angle,ppf
+    runs = dominant_plan_runs(read_wall_runs(gray,detector_ppf,[l['at'] for l in labels]),detector_ppf)
+    # A region crop reduces competition from schedules and notes during OCR.
+    for x0,y0,x1,y1 in _plan_regions(runs,detector_ppf):
+        pad=round(2*detector_ppf)
+        a,b=max(0,round(x0)-pad),max(0,round(y0)-pad)
+        c,d=min(ww,round(x1)+pad),min(wh,round(y1)+pad)
+        roi=gray[b:d,a:c]
+        if not roi.size:
+            continue
+        try:
+            cropped=local_read([roi,cv2.rotate(roi,cv2.ROTATE_90_CLOCKWISE)],native,scratch)
+        except (OSError,subprocess.SubprocessError):
+            continue
+        for j,group in enumerate(cropped):
+            for label in room_labels(group):
+                x,y,z,t=label['bbox_px']
+                box=[x+a,y+b,z+a,t+b] if j==0 else [y+a,d-z,t+a,d-x]
+                at=[(box[0]+box[2])/2,(box[1]+box[3])/2]
+                if not any(l['text']==label['text'] and np.linalg.norm(np.subtract(l['at'],at))<.9*detector_ppf for l in labels):
+                    labels.append(label | dict(at=at,bbox_px=box))
+    result = assemble(gray,runs,detector_ppf,[l['at'] for l in labels],allow_swing=True,
+                      site_area_sf=sheet.get('site_area_sf') if scale['status']=='PASS' else None)
+    def ring(poly):
+        return list(poly.exterior.coords)[:-1]
+    cells = []
+    if result:
+        for poly in result['cells']:
+            cells.append(dict(poly=ring(poly),holes=[list(r.coords) for r in poly.interiors],
+                              labels=[l['text'] for l in labels if poly.covers(Point(l['at']))]))
+    model=dict(runs=runs,outline=ring(result['shell']) if result else [],cells=cells,labels=labels,
+               virtual_seals=result['bridges'] if result else [], topology_px_per_ft_prior=detector_ppf)
+    image=f'raster-p{sheet["page"]}.png'
+    if not cv2.imwrite(str(out/image),gray):
+        raise OSError('Cannot save wall raster')
+    scale['measurement_zoom']=zoom
+    scale['measurement_deskew_deg']=angle
+    scale['measurement_size_px']=[w,h]
+    scale['floor_frame_px_per_ft']=detector_ppf if scale['status']=='PASS' else None
+    meta=dict(image=image, zoom=wall_zoom, rotation=rotation, deskew_deg=wall_angle,size_px=[ww,wh],
+              scale_control=scale, scale_verified=scale['status']=='PASS',status='READ',
+              printed_scale_candidates_ppf=stated)
+    return model,meta
+
+
+def metric_floor(model, meta):
+    scale=meta['scale_control']
+    if scale['status']!='PASS' or not model['outline'] or not model['cells']:
+        return None
+    ppf=scale.get('floor_frame_px_per_ft',scale['px_per_ft'])
+    page=meta['page']
+    from shapely.geometry import LineString, Polygon
+    def xy(p):
+        return [round(p[0]/ppf,5),round(-p[1]/ppf,5)]
+    def ring(points):
+        return [xy(p) for p in points]
+    shell=Polygon(model['outline'])
+    walls=[]
+    for axis,a,b,m,t in model['runs']:
+        u,v=((m,a),(m,b)) if axis else ((a,m),(b,m))
+        line=LineString([u,v]); overlap=shell.intersection(line).length
+        if overlap < .85*line.length:
+            continue
+        outside=shell.boundary.buffer(t*.75).intersection(line).length > .5*line.length
+        walls.append(dict(id=f'sw{page}_{len(walls)}',a=xy(u),b=xy(v),t=t/ppf,
+                          exterior=outside,src=f'raster:p{page}:wall-band'))
+    names={l['text']:l['name'] for l in model['labels']}
+    rooms=[dict(id=f'sr{page}_{i}',poly=ring(c['poly']),holes=[ring(h) for h in c['holes']],
+                labels=c['labels'],name=next(iter(kinds)) if len(kinds:={names[l] for l in c['labels']})==1 else 'other',
+                area_sf=round(Polygon(c['poly'],c['holes']).area/ppf**2,2),src=f'raster:p{page}:cell')
+           for i,c in enumerate(model['cells'])]
+    level=meta.get('level')
+    return dict(raster_page=page,level=level-1 if level is not None else None,z=None,ceiling=None,
+                outline=ring(model['outline']),rooms=rooms,walls=walls,openings=[],stairs=[],fixtures=[],
+                labels=[dict(text=l['text'],name=l['name'],at=xy(l['at'])) for l in model['labels']],
+                registration_src='unregistered raster page',boundary_status='provisional scan topology; seals are virtual')
+
+
+def automatic_build(pdf, out, pages):
+    start=time.monotonic()
+    out.mkdir(mode=0o700,parents=True)
+    source=sha(pdf)
+    sheets=[]; audit=[]; floors=[]
+    with TemporaryDirectory() as temp, pymupdf.open(pdf) as doc:
+        scratch=Path(temp); native=None
+        if sys.platform=='darwin' and shutil.which('swiftc'):
+            native=scratch/'scan-ocr'
+            try:
+                subprocess.run(['swiftc','-O',str(Path(__file__).with_name('scan_ocr.swift')),'-o',str(native)],
+                               capture_output=True,check=True,timeout=60)
+            except (OSError,subprocess.SubprocessError):
+                native=None
+        if not pages:
+            pages,audit=discover(doc,native,scratch)
+        for sheet in pages:
+            if not 1<=sheet['page']<=len(doc):
+                raise ValueError('Page number outside the PDF')
+            page=doc[sheet['page']-1]
+            if not scan_page(page):
+                raise ValueError('Not a page-dominant scan')
+            try:
+                model,meta=scan_model(page,sheet,out,native,scratch)
+            except (OSError,subprocess.SubprocessError) as exc:
+                sheets.append(sheet | dict(status='UNKNOWN',reason=type(exc).__name__))
+                continue
+            name=f'page-{sheet["page"]}-pixel-model.json'
+            dump(out/name,model)
+            meta=sheet | meta | dict(pixel_model=name,pixel_model_sha256=sha(out/name),page_rect=list(page.rect))
+            if (floor:=metric_floor(model,meta)) and floor['walls'] and any(c['labels'] for c in floor['rooms']):
+                meta['metric_floor']=f'page-{sheet["page"]}-metric.json'
+                dump(out/meta['metric_floor'],floor)
+                floors.append(floor)
+            sheets.append(meta)
+    if sha(pdf)!=source:
+        raise ValueError('Source changed during build')
+    if floors and len(floors)==len(sheets):
+        dump(out/'house.json',dict(source_sha256=source,floors=floors,units_per_ft=12,
+                                  raster_local_only=True,release_ready=False))
+    dump(out/'automatic.json',dict(provenance='automatic (scan only)',source_sha256=source,sheets=sheets,
+                                  discovery=audit,ocr_backend='apple_vision' if native else 'tesseract',
+                                  elapsed_s=round(time.monotonic()-start,2),release_ready=False))
+
+
 def build(pdf, out, pages, baseline):
+    if not baseline:
+        return automatic_build(pdf,out,pages)
     start = time.monotonic()
     out.mkdir(mode=0o700, parents=True)
     if not pages:
@@ -31,7 +344,7 @@ def build(pdf, out, pages, baseline):
                     for i in page.get_image_info()), default=0) < .9:
                 raise ValueError('Not a page-dominant scan')
             meta = extract(page, sheet, out, paired=True, unscaled_diagnostics=True,
-                           correct_tilt=not baseline)
+                           correct_tilt=False)
             if not meta.get('diagnostics'):
                 sheets.append(meta)
                 continue
@@ -39,8 +352,6 @@ def build(pdf, out, pages, baseline):
             runs = evidence['runs']
             gray = cv2.imread(str(out/meta['image']), cv2.IMREAD_GRAYSCALE)
             ppf = evidence['detector_prior_pt_per_ft']*meta['zoom']
-            if not baseline:
-                runs = dominant_plan_runs(runs, ppf)
             proposal = assemble(gray, runs, ppf, [])
             from reviewed_raster import room_lines
             from parse_plan_pdf import classify_room
@@ -77,7 +388,7 @@ def compare(out, guide, checks, reference, result):
         raise ValueError('Provenance or PDF mismatch')
     from reviewed_raster import calibrate, register_spans
     ppf = calibrate(key['ground_controls'])
-    factor,_,_ = register_spans(key['fit_corners'],ppf)
+    factor,upper_offset,_ = register_spans(key['fit_corners'],ppf)
     result.mkdir(mode=0o700, parents=True)
     sheets={s['page']:s for s in manifest['sheets']}
     rows=[]
@@ -123,13 +434,40 @@ def compare(out, guide, checks, reference, result):
                                     assigned=len(hit)==1 and mark['label'] in auto['cells'][hit[0]]['labels']))
         shell=Polygon([to_ref(p) for p in auto['outline']])
         # Pixel footprint IoU against the hand-traced topology model.
-        origin=np.asarray(key['fit_corners'][0][0]); off=np.asarray(register_spans(key['fit_corners'],ppf)[1]) if level else 0
+        origin=np.asarray(key['fit_corners'][0][0]); off=upper_offset if level else 0
         fac=factor if level else 1
-        ref_shell=Polygon([(np.asarray([x,-y])*ppf*fac+origin-off)/fac for x,y in ref['floors'][level]['outline']])
+        def ref_xy(p):
+            return (np.asarray([p[0],-p[1]])*ppf*fac+origin-off)/fac
+        ref_shell=Polygon([ref_xy(p) for p in ref['floors'][level]['outline']])
         iou=shell.intersection(ref_shell).area/shell.union(ref_shell).area if shell.is_valid else 0
+        ref_rooms=[Polygon([ref_xy(p) for p in room['poly']],
+                           [[ref_xy(p) for p in h] for h in room.get('holes',[])])
+                   for room in ref['floors'][level]['rooms']]
+        matches=room_match(ref_rooms,cells)
+        dims=[]
+        for span in control['dimensions']:
+            if span['level']==level:
+                calibration=meta.get('scale_control',{})
+                measured=calibration.get('px_per_ft')
+                scale_zoom=calibration.get('measurement_zoom',z)
+                dims.append(dict(axis=span['axis'],reference_ft=span['ft'],
+                    error_in=abs(abs(span['ticks'][1]-span['ticks'][0])*scale_zoom/rz/measured-span['ft'])*12 if measured else None))
+        matched={m['predicted']:m['reference'] for m in matches}
+        marks=[c for c in control['rooms'] if c['level']==level]
+        for mark,label_result in zip(marks,r['labels']):
+            point=Point(mark['at'])
+            predicted_hits=[i for i,p in enumerate(cells) if p.covers(point)]
+            reference_hits=[i for i,p in enumerate(ref_rooms) if p.covers(point)]
+            label_result['inside_cell']=label_result['assigned']
+            label_result['assigned']=(label_result['inside_cell'] and len(reference_hits)==1 and
+                                      matched.get(predicted_hits[0])==reference_hits[0] and
+                                      len(set(auto['cells'][predicted_hits[0]]['labels']) &
+                                          {m['label'] for m in marks if not ref_rooms[reference_hits[0]].covers(Point(m['at']))})==0)
         rows.append(r | metrics | dict(exterior_closed=bool(auto['outline']), footprint_iou=iou,
-                    automatic_rooms=len(cells), predicted_bands=len(found), reference_bands=len(truth),
-                    passed=bool(meta.get('scale_verified') and passes(metrics) and iou>=.90 and cells and
+                    automatic_rooms=len(cells), matched_rooms=len(matches), room_matches=matches,
+                    dimension_holdouts=dims, predicted_bands=len(found), reference_bands=len(truth),
+                    passed=bool(meta.get('scale_verified') and passes(metrics) and iou>=.90 and
+                                len(matches)==len(ref_rooms)==len(cells) and
                                 r['labels'] and all(m['assigned'] for m in r['labels']))))
     dump(result/'score.json',dict(provenance='automatic (scan only)', reference_provenance='reference (hand-traced)',
                                  source_sha256=digest, output_sha256=sha(out/'automatic.json'),

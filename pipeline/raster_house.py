@@ -23,7 +23,37 @@ def opening_ink(gray, ax, a, b, m, t, ppf):
     return len(np.split(rows,np.flatnonzero(np.diff(rows)>1)+1)) >= 2
 
 
-def opening_bridges(gray, runs, ppf):
+def swing_ink(gray, ax, a, b, mid):
+    """Look for a jamb-hinged leaf and a curved quarter-circle swing."""
+    image = gray.T if ax else gray
+    radius = b-a
+    theta = np.linspace(.22, 1.35, 18)
+    steps = np.linspace(.2,.8,14)
+    h,w = image.shape
+    def supported(x,y):
+        x,y = np.broadcast_arrays(x,y)
+        for dx,dy in ((0,0),(-2,0),(2,0),(0,-2),(0,2)):
+            xx,yy = np.rint(x+dx).astype(int),np.rint(y+dy).astype(int)
+            if min(xx)>=0 and min(yy)>=0 and max(xx)<w and max(yy)<h:
+                yield image[yy,xx]<170
+
+    def support(x,y):
+        votes = list(supported(x,y))
+        return np.logical_or.reduce(votes).mean() if votes else 0
+    for hinge, along in ((a,1),(b,-1)):
+        for face in (-1,1):
+            for dx in (-.04,0,.04):
+                for dy in (-.06,0,.06):
+                    x,y=hinge+dx*radius,mid+dy*radius
+                    if support(np.full_like(steps,x),y+face*radius*steps)<.72:
+                        continue
+                    if any(support(x+along*r*np.cos(theta), y+face*r*np.sin(theta))>=.72
+                           for r in radius*np.array([.94,1.,1.06])):
+                        return True
+    return False
+
+
+def opening_bridges(gray, runs, ppf, allow_swing=False):
     for first, second in combinations(runs,2):
         ax,a,b,m,t = first
         other,c,d,n,s = second
@@ -36,13 +66,43 @@ def opening_bridges(gray, runs, ppf):
         if any(o==ax and abs(mid-m)<.12*ppf and min(c,end)-max(b,start)>.25*ppf
                for o,start,end,mid,_ in runs):
             continue
-        if opening_ink(gray,ax,b,c,(m+n)/2,max(t,s),ppf):
-            yield (ax,b,c,(m+n)/2,min(t,s))
+        mid = (m+n)/2
+        if (opening_ink(gray,ax,b,c,mid,max(t,s),ppf) or
+                (allow_swing and c-b<=5*ppf and swing_ink(gray,ax,b,c,mid))):
+            yield (ax,b,c,mid,min(t,s))
 
 
-def assemble(gray, runs, ppf, anchors, reviewed_seals=()):
+def corner_bridges(gray, runs, ppf):
+    """Reconnect short perpendicular junctions only where a stroke spans the gap."""
+    horiz=[r for r in runs if r[0]==0]
+    vert=[r for r in runs if r[0]==1]
+    for _,a,b,m,t in horiz:
+        for _,c,d,n,s in vert:
+            x,y=max(a,min(n,b)),max(c,min(m,d))
+            distances=(abs(x-n),abs(y-m))
+            if not .04*ppf<max(distances)<=1.5*ppf:
+                continue
+            legs=[]
+            for ax,start,end,mid,thick,peer_thick in ((0,x,n,m,t,s),(1,y,m,n,s,t)):
+                if abs(start-end)<=max(.04*ppf,peer_thick/2):
+                    continue
+                im=gray.T if ax else gray
+                lo,hi=map(round,sorted((start,end)))
+                l,h=max(0,round(mid-thick/2)),min(im.shape[0],round(mid+thick/2)+1)
+                patch=im[l:h,lo:hi+1]
+                if not patch.size or np.max((patch<185).mean(axis=1))<.85:
+                    break
+                legs.append((ax,min(start,end),max(start,end),mid,thick))
+            else:
+                yield from legs
+
+
+def assemble(gray, runs, ppf, anchors, reviewed_seals=(), *, allow_swing=False, site_area_sf=None):
     """Find a supported shell. Unbounded or ambiguous anchor networks abstain."""
-    bridges = list(opening_bridges(gray,runs,ppf)) + list(reviewed_seals)
+    bridges = list(opening_bridges(gray,runs,ppf,allow_swing)) + list(reviewed_seals)
+    if allow_swing:
+        bridges.extend(corner_bridges(gray,runs,ppf))
+    bridges = list(dict.fromkeys(bridges))
     joint = .105*ppf
     solids = unary_union([band(r).buffer(joint,join_style='mitre') for r in (*runs,*bridges)])
     shapes = list(getattr(solids,'geoms',[solids]))
@@ -53,7 +113,10 @@ def assemble(gray, runs, ppf, anchors, reviewed_seals=()):
     if len(outer)!=1:
         return None
     shell = outer[0].buffer(-joint,join_style='mitre')
-    if not isinstance(shell,Polygon) or not all(shell.covers(Point(a)) for a in anchors):
+    if (not isinstance(shell,Polygon) or not shell.is_valid or
+            (site_area_sf is not None and (not np.isfinite(site_area_sf) or site_area_sf<=0 or
+             abs(shell.area/ppf**2/site_area_sf-1)>.15)) or
+            not all(shell.covers(Point(a)) for a in anchors)):
         return None
     cells=[]
     for p in shapes:

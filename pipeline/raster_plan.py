@@ -157,16 +157,16 @@ def dimension_hits(ink, lines, ppf):
     return hits
 
 
-def metric_scale(gray, ink, lines, stated, zoom, executable):
+def metric_scale(gray, ink, lines, stated, zoom, executable, *, vertical_readings=None):
     if len(stated)!=1:
         return dict(status='UNKNOWN',reason='No unique printed scale')
     nominal = stated[0]*zoom
     controls = dimension_hits(ink,lines,nominal)
     for c in controls:
         c['axis']='x'
-    for rotation in (cv2.ROTATE_90_CLOCKWISE, cv2.ROTATE_90_COUNTERCLOCKWISE):
-        upright = cv2.rotate(gray,rotation)
-        vertical = list(ocr(upright,executable,min_conf=25))
+    for i,rotation in enumerate((cv2.ROTATE_90_CLOCKWISE, cv2.ROTATE_90_COUNTERCLOCKWISE)):
+        vertical = (list(ocr(cv2.rotate(gray,rotation),executable,min_conf=25))
+                    if vertical_readings is None else vertical_readings[i])
         for c in dimension_hits(cv2.rotate(ink,rotation),vertical,nominal):
             c['axis']='y'
             a,b,d,e=c['bbox_px']

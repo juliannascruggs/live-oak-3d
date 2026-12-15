@@ -11,7 +11,7 @@ import sys
 sys.path.insert(0, str(PIPE))
 
 
-def scan(root, stretch=1, label_scale=True, reverse=False, open_outline=False):
+def scan(root, stretch=1, label_scale=True, reverse=False, open_outline=False, plan_title=False):
     with pymupdf.open() as source, pymupdf.open() as target:
         p = source.new_page(width=576, height=504)
         top = [(90,90,360,9)] if not open_outline else [(90,90,72,9),(360,90,90,9)]
@@ -19,6 +19,8 @@ def scan(root, stretch=1, label_scale=True, reverse=False, open_outline=False):
             p.draw_rect(pymupdf.Rect(x,y,x+w,y+h), color=None, fill=(0,0,0))
         p.insert_text((132,210),'BEDROOM',fontsize=13)
         p.insert_text((313,210),'LIVING',fontsize=13)
+        if plan_title:
+            p.insert_text((115,455),'FIRST FLOOR PLAN',fontsize=17)
         if label_scale:
             p.insert_text((96,414),'''SCALE 1/4" = 1'-0"''',fontsize=15)
         for x,y,axis,length,text in [(90,62,0,360,"20'-0\""),(480,90,1,270,"15'-0\"")]:
