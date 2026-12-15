@@ -41,13 +41,18 @@ export function buildHouse(THREE, data, opts = {}) {
   const bbox = poly => { const xs = poly.map(p => p[0]), ys = poly.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
 
   const floors = house.floors;
-  const envelope = exteriorEnvelope(house, {baseline:opts.shellBaseline});
+  const envelope = exteriorEnvelope(house, {baseline:opts.shellBaseline,foundation:site?.foundation});
   root.userData.envelope = {roof:envelope.roof, datumGaps:envelope.datumGaps, unmatched:envelope.unmatched};
   const envelopePanel = row => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(row.vertices.flat(),3));
     geometry.setIndex([0,1,2,0,2,3]);geometry.computeVertexNormals();
-    const m = add(grp('floor'+row.level),new THREE.Mesh(geometry,mat(PALETTE.interior,{side:THREE.DoubleSide})),row.src,row.kind);
+    // The permit facade is the visible face where it and a wall solid
+    // coincide. Give it depth priority rather than displacing the geometry
+    // or deleting the editable/collidable wall behind it.
+    const finish={side:THREE.DoubleSide,...(house.facade_depth_priority?{
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}: {})};
+    const m = add(grp('floor'+row.level),new THREE.Mesh(geometry,mat(PALETTE.interior,finish)),row.src,row.kind);
     m.userData.exterior=true;
     m.name = {'exterior-shell':'Plan exterior face','upper-shell':'Wall to roof underside','story-band':'Interstory rim'}[row.kind];
   };
@@ -338,12 +343,13 @@ export function buildHouse(THREE, data, opts = {}) {
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
     g.setIndex([0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0]);g.computeVertexNormals();
     add(rg,new THREE.Mesh(g,mat(col(material),{side:THREE.DoubleSide,flatShading:true})),src,'roof-member').name=name;
-    if(grade_contact && site?.terrain){
+    const terrain=opts.terrain??site?.terrain;
+    if(grade_contact && terrain){
       const [a,b]=vertices, x=(a[0]+b[0])/2, y=(a[1]+b[1])/2;
       // A visualization plinth, not a footing design. Bury its bottom
       // beneath all four sampled corners, including on sloping terrain.
       const size=width+.25, half=size/2;
-      const grades=[-half,half].flatMap(u=>[-half,half].map(v=>terrainHeight(site.terrain,x+u,y+v)));
+      const grades=[-half,half].flatMap(u=>[-half,half].map(v=>terrainHeight(terrain,x+u,y+v)));
       if(grades.every(z=>z!==null)){
         const bottom=Math.min(...grades)-.05, top=a[2];
         if(top>bottom){

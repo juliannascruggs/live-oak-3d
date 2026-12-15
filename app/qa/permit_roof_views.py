@@ -12,12 +12,12 @@ from scene_selector import ROOT, routes, serve, APP
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--snapshots',type=Path,required=True)
+    parser.add_argument('--snapshots',type=Path,help='Override saved scene data for a local comparison')
     parser.add_argument('--output',type=Path,default=ROOT/'build/quick')
     parser.add_argument('--scenes',nargs='+', choices=['hank','banister','herndon'], default=['hank','banister'])
     parser.add_argument('--render-only',action='store_true',help='Capture previews without claiming shell acceptance')
     args=parser.parse_args()
-    snapshots=args.snapshots.resolve()
+    snapshots=args.snapshots.resolve() if args.snapshots else APP/'data/scenes'
     args.output.mkdir(parents=True,exist_ok=True)
     # Temporary ratchets for saved permit scenes; a passing ratchet does not
     # mean the strict (zero-leak) enclosure check passed.
@@ -33,12 +33,14 @@ def main():
                 x,y=json.loads((snapshots/scene/'house.json').read_text())['orientation']['frontVector']
                 front=[x,-y]
             context=browser.new_context(viewport={'width':1100,'height':780}); routes(context)
-            for asset in ('house','site','facades'):
-                path=snapshots/scene/f'{asset}.json'
-                context.route(f'**/data/{asset}.json',lambda req,*,path=path: req.fulfill(
-                    path=path,content_type='application/json'))
+            if args.snapshots:
+                for asset in ('house','site','facades'):
+                    path=snapshots/scene/f'{asset}.json'
+                    context.route(f'**/data/{asset}.json',lambda req,*,path=path: req.fulfill(
+                        path=path,content_type='application/json'))
             page=context.new_page(); errors=[]; page.on('pageerror',lambda err:errors.append(str(err)))
-            page.goto(f"{url.split('?')[0]}?gen=1&qa")
+            query='gen=1' if args.snapshots else f'scene={scene}'
+            page.goto(f"{url.split('?')[0]}?{query}&qa")
             expect(page.locator('body')).to_have_attribute('data-ready','true',timeout=120000)
             page.locator('#both').click()
             info=page.evaluate('''async () => { const T=await import('three'),s=qaScene,
@@ -51,7 +53,16 @@ def main():
                 closures:roof.children.filter(o=>o.userData.kind==='roof-wall').length}; }''')
             assert info['terrainVisible'] and info['terrain'], f'{scene}: real terrain missing from editor scene'
             x,_,z=info['center']; span=info['span']; dx,dz=front
-            (args.output/f'lot-{name}.png').write_bytes(capture(page,[x+dx*span-dz*span*.47,span*.64,z+dz*span+dx*span*.47],[x,span*.17,z],46))
+            if not args.snapshots:
+                expect(page.locator('.edition')).to_contain_text('GRADE ESTIMATED FROM TERRAIN')
+                guide=page.locator('#parcel-guide')
+                expect(guide).to_have_attribute('aria-pressed','false')
+                guide.click()
+                expect(guide).to_have_attribute('aria-pressed','true')
+                guide.click()
+                expect(guide).to_have_attribute('aria-pressed','false')
+            for side, (a,b) in {'lot':(dx,dz), 'rear':(-dx,-dz)}.items():
+                (args.output/f'{side}-{name}.png').write_bytes(capture(page,[x+a*span*1.3-b*span*.47,span*.62,z+b*span*1.3+a*span*.47],[x,span*.12,z],46))
             elevation=Image.open(BytesIO(capture(page,[x+dx*320,15,z+dz*320],[x,15,z],max(11,span/6.3)))).convert('RGB')
             # The internal comparison is diagnostic only: the screenshot is a
             # long-lens view, not a scale-calibrated elevation overlay.

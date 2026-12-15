@@ -43,9 +43,9 @@ function hitsOnRun(a,u,len,ring){
 }
 const intervals=knots=>knots.sort((a,b)=>a-b).slice(1).flatMap((t,i)=>t-knots[i]>EPS?[[knots[i],t]]:[]);
 const exteriorKinds=new Set(['window','slider','door','garage','opening']);
-const sourceFor=f=>f.outline_src || (Number.isInteger(f.raster_page)&&`pdf:p${f.raster_page}: provisional raster outline`);
+const sourceFor=f=>f.exterior_outline_src || f.outline_src || (Number.isInteger(f.raster_page)&&`pdf:p${f.raster_page}: provisional raster outline`);
 
-export function exteriorEnvelope(house,{baseline=false}={}){
+export function exteriorEnvelope(house,{baseline=false,foundation}={}){
   const facets=house.roof_facets??[], planes=roofPlanes(facets), rows=[], caps=[], datumGaps=[], unmatched=[];
   if(baseline)return {rows,closedDoors:new Map(),datumGaps,unmatched,roof:planes.length?'sourced-facets':'legacy'};
   const floors=house.floors;
@@ -57,7 +57,7 @@ export function exteriorEnvelope(house,{baseline=false}={}){
     // Preserve independently reconciled facade skins instead of overlaying new planes.
     const installed=(house.roof_walls??[]).some(w=>w.name==='Permit exterior face'&&Math.abs(w.vertices[0][2]-slab)<.01);
     if(installed)continue;
-    const ring=f.outline, walls=new Map(f.walls.filter(w=>!w.preview_excluded).map(w=>[w.id,w]));
+    const ring=f.exterior_outline??f.outline, walls=new Map(f.walls.filter(w=>!w.preview_excluded).map(w=>[w.id,w]));
     const apertures=[];
     for(const o of f.openings??[]){
       const w=walls.get(o.wall);
@@ -72,7 +72,7 @@ export function exteriorEnvelope(house,{baseline=false}={}){
       if(!(head>sill))continue;
       apertures.push({o,w,a:other(w.a,d,lo/l),b:other(w.a,d,hi/l),len:hi-lo,sill,head,spans:[]});
     }
-    const supported=planes.filter(p=>p.wall_level!==undefined?p.wall_level===f.level:
+    const supported=f.exterior_outline_roof_limit==='plate'?[]:planes.filter(p=>p.wall_level!==undefined?p.wall_level===f.level:
       p.max>slab+.1&&(!next||p.max<=next.z+EPS));
     const hasBand=house.story_bands?.some(b=>b.level===f.level);
     const bandStart=prior&&prior.z+prior.ceiling;
@@ -118,7 +118,7 @@ export function exteriorEnvelope(house,{baseline=false}={}){
         };
         if(useBand)emit('story-band',bandStart,bandStart,slab,slab,`${src}; ${f.datum_src??f.registration_src}`);
         const baseCeiling=ceiling.map(z=>Math.min(z,plate));
-        let cursor=prior?slab:slab-.4; // match the generated ground floor slab edge
+        let cursor=prior||foundation?.replacesSlabEdge?slab:slab-.4; // only one face below the first-floor datum
         for(const o of cuts.filter(c=>c.lo<=mid&&mid<=c.hi).sort((r,s)=>r.sill-s.sill)){
           if(o.sill>cursor)emit('exterior-shell',cursor,cursor,...baseCeiling.map(z=>Math.max(cursor,Math.min(z,o.sill))));
           cursor=Math.max(cursor,o.head);

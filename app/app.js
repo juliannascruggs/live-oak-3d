@@ -37,7 +37,7 @@ import {wireWallStudio} from './wall-studio.js';
 import {findScene,sceneKey,sceneParts,sceneURL,showScenes} from './scenes.js';
 import {wireDesignTools} from './design-ui.js';
 import {viewBookmarks} from './view-bookmarks.js';
-import {addMeasuredSite,terrainHeight} from './site-terrain.js';
+import {addMeasuredSite,measuredTerrain,terrainHeight} from './site-terrain.js';
 
 const $=id=>document.getElementById(id), status=text=>$('status').textContent=text;
 const params=new URLSearchParams(location.search);
@@ -57,9 +57,11 @@ let G=null;
 let roomData=[];
 if(gen){try{
  const [{buildHouse},parts]=await Promise.all([import('./data/build.js'),sceneParts(selectedScene)]);
- const data={house:parts[0],facades:parts[1],site:parts[2]},built=buildHouse(T,data,{site:!data.site?.terrain});root.add(built);
- if(data.site?.terrain){
-  const line=addMeasuredSite(T,built,data.site), button=$('parcel-guide');
+ const data={house:parts[0],facades:parts[1],site:parts[2]};
+ const dem=data.site?.terrain?measuredTerrain(data.site):null;
+ const built=buildHouse(T,data,{site:!dem,terrain:dem});root.add(built);
+ if(dem){
+  const line=addMeasuredSite(T,built,data.site,dem), button=$('parcel-guide');
   button.hidden=false;
   button.onclick=()=>button.setAttribute('aria-pressed',String(line.visible=!line.visible));
  }
@@ -68,7 +70,7 @@ if(gen){try{
  const top=fl.at(-1),bb=p=>{const x=p.map(a=>a[0]),y=p.map(a=>a[1]);return [Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)];};
  const b0=bb(fl[0].outline),b1=bb((fl[1]||fl[0]).outline);
  for(const f of fl){const g=built.getObjectByName('floor'+f.level);g.traverse(o=>{if(!o.isMesh)return;const k=o.userData.kind;if(k==='floor'){if(!o.userData.stair)tag(o,'floors');o.userData.roomScope=`room:${fl.indexOf(f)}:${o.userData.roomId}`;}else if(k==='wall'){const ext=f.walls.find(w=>w.id===o.userData.wall)?.exterior;tag(o,'interior');o.userData.exteriorFaces=ext?[o.userData.outerFace]:[];}else if(o.userData.cabinet)tag(o,o.userData.fixture==='counter'?'counters':'cabinets');});}
- G={house:data.house,facades:data.facades,site:data.site,levels:fl.map(f=>built.getObjectByName('floor'+f.level)),roof:built.getObjectByName('roof'),FF2:(fl[1]||fl[0]).z,ROOF:top.z+top.ceiling+.5,
+ G={house:data.house,facades:data.facades,site:data.site,dem,levels:fl.map(f=>built.getObjectByName('floor'+f.level)),roof:built.getObjectByName('roof'),FF2:(fl[1]||fl[0]).z,ROOF:top.z+top.ceiling+.5,
   plan:{floors:fl.map(f=>({outline:f.outline.map(([x,y])=>[x,-y])})),frontSpan:[[b0[0],-b0[1]],[b0[2],-b0[1]]]},
   start:[[(b0[0]+b0[2])/2,-(b0[1]+b0[3])/2],[(b1[0]+b1[2])/2,-(b1[1]+b1[3])/2]],
   obstacles:l=>{const out=[];l.traverse(o=>{if(o.isMesh&&o.visible&&['wall','fixture'].includes(o.userData.kind))out.push(new T.Box3().setFromObject(o));});return out;}};
@@ -81,7 +83,7 @@ const {levels,roof}=G||createHouse(root);
 const roofDesign=roofDeckSpec(roof,P.floors.at(-1).outline);
 const siteDesign=G?{lot:G.site?.lot?.map(([x,y])=>[x,-y]),trees:G.site?.trees?.map(t=>({...t,at:[t.at[0],-t.at[1]]}))}:{lot:siteLayout.lot,trees:[siteLayout.referenceTree]};
 const treeReference=referenceTree(siteDesign);
-const grade=G?.site?.terrain?(x,z)=>terrainHeight(G.site.terrain,x,-z)??-2:G?()=>G.site?.grade??-2:terrainY;
+const grade=G?.dem?(x,z)=>terrainHeight(G.dem,x,-z)??-2:G?()=>G.site?.grade??-2:terrainY;
 if(G?.site?.terrain)document.querySelector('.edition').textContent=G.site.placement.label;
 const yardObjects=()=>design.objects.filter(o=>o.level==='yard');
 function updateTreeDistance(){

@@ -53291,13 +53291,14 @@
       ]
     ],
     "top_ft": 0.8212781213546805,
-    "src": "RECORD SET.pdf#page=3 + https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?f=image&bbox=3101861.388113737%2C10052815.390585124%2C3102058.8973611444%2C10053012.046815887&bboxSR=2277&imageSR=2277&size=60%2C59&format=tiff&pixelType=F32&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A+%22esriMosaicLockRaster%22%2C+%22lockRasterIds%22%3A+%5B26228%5D%7D"
+    "src": "RECORD SET.pdf#page=3 + https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?f=image&bbox=3101861.388113737%2C10052815.390585124%2C3102058.8973611444%2C10053012.046815887&bboxSR=2277&imageSR=2277&size=60%2C59&format=tiff&pixelType=F32&adjustAspectRatio=false&mosaicRule=%7B%22mosaicMethod%22%3A+%22esriMosaicLockRaster%22%2C+%22lockRasterIds%22%3A+%5B26228%5D%7D",
+    "replacesSlabEdge": true
   },
   "placement": {
     "label": "LOT PREVIEW \u00b7 GRADE ESTIMATED FROM TERRAIN",
     "status": "preview",
     "reason": "Grade estimated from terrain",
-    "foundation_status": "Terrain-contact envelope, not structural or as-built verification",
+    "foundation_status": "Conceptual foundation and localized cut grade; not a survey or structural design",
     "permit": "2024-110348 PR"
   }
 }
