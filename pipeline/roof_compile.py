@@ -271,19 +271,21 @@ def hank_additions(doc, xy, facets, upper_ffe):
           'pdf:p5:A3 upper metal awning profiles 2467/3860; pdf:p8:A6 path 54'),
           'thickness':8.56/18,'material':'awning_metal'}
         faceted.append(canopy)
-        if gx>0:
-            # Rear elevation projects the pair in reverse plan order. A4
-            # provides the side profile of the matching lower-awning brace.
-            paths={d['seqno']:d['rect'] for d in doc[4].get_drawings()}
-            edge=paths[2467].x1
-            for pick in (475,478):
-                brace=paths[pick]
-                y=bounds[1]+edge-(brace.x0+brace.x1)/2
-                a,b=xy(433.25,y),xy(433.25-1.36*18,y)
-                top=height(plane(canopy['vertices']),b)-canopy['thickness']
-                members.append(dict(name=name+' knee brace',material='wood_black',
-                    src=f'pdf:p5:A3 paths {pick}/2467; pdf:p6:A4 matching brace profile 481',
-                    width=brace.width/18,vertices=[(*a,top-2.7),(*b,top-.41),(*b,top),(*a,top-2.17)]))
+        # A3 fixes brace stations; A4 supplies the corresponding side profile.
+        paths={d['seqno']:d['rect'] for d in doc[4].get_drawings()}
+        rear=gx>0
+        elevation=2467 if rear else 3860
+        edge=paths[elevation].x1 if rear else paths[elevation].x0
+        wall=bounds[2] if rear else bounds[0]
+        for pick in ((475,478) if rear else (3373,3377)):
+            brace=paths[pick]
+            station=(brace.x0+brace.x1)/2
+            y=bounds[1]+(edge-station if rear else station-edge)
+            a,b=xy(wall,y),xy(wall+(-1 if rear else 1)*1.36*18,y)
+            top=height(plane(canopy['vertices']),b)-canopy['thickness']
+            members.append(dict(name=name+' knee brace',material='wood_black',
+                src=f'pdf:p5:A3 paths {pick}/{elevation}; pdf:p6:A4 matching lower brace profile',
+                width=brace.width/18,vertices=[(*a,top-2.7),(*b,top-.41),(*b,top),(*a,top-2.17)]))
     return faceted, cheeks, members
 
 

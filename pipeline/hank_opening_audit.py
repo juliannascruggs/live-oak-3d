@@ -140,6 +140,20 @@ def reviewed_openings(doc, floors, original):
             changes[oid]=replacement
             results.append({**row,'at_ft':at,'width_ft':width,'sill_ft':sill,'head_ft':head})
         floor['openings']=[o for o in floor['openings'] if o['id'] not in changes]+[o for o in changes.values() if o]
+        if level==0:
+            # A1 path 382 is the outer face of the garage return; the
+            # parser extended a nearby interior wall instead of this face.
+            r=paths[382]['rect']; walls={w['id']:w for w in floor['walls']}
+            mid=(r.x0+r.x1)*.5
+            pt=lambda u,v:[(u-x)/18,(y-v)/18]
+            floor['walls'].append(dict(id='hank-garage-return',a=pt(mid,1151.418),
+                b=pt(mid,r.y1),t=r.width/18,exterior=True,src='pdf:p3:A1 wall faces 378/382'))
+            # Complete the short ends beyond the framed centerline run.
+            # The face continues across both corner joins on A1 path 237.
+            w=walls.get('w0_2')
+            if w and not any(o['wall']==w['id'] for o in floor['openings']):
+                era=paths[237]['rect']; v=y-18*w['a'][1]
+                w.update(a=pt(r.x1,v),b=pt(era.x1,v),src='pdf:p3:A1 outer wall edge 237')
         if level==1:
             # This façade is one wall, not an alternating series of short
             # walls and window symbols. A2 path 87 fixes the end stations;

@@ -140,16 +140,16 @@
         {
           "id": "w0_2",
           "a": [
-            -5.1743,
-            36.4808
+            -5.175,
+            36.4811
           ],
           "b": [
-            -22.7401,
-            46.131
+            -22.9961,
+            46.2716
           ],
           "t": 0.292,
           "exterior": true,
-          "src": "pdf:p3:pairs"
+          "src": "pdf:p3:A1 outer wall edge 237"
         },
         {
           "id": "w0_3",
@@ -2056,6 +2056,20 @@
           "t": 0.4583333333333333,
           "exterior": false,
           "src": "pdf:p3:arch-note+jambs"
+        },
+        {
+          "id": "hank-garage-return",
+          "a": [
+            -6.8296,
+            32.9934
+          ],
+          "b": [
+            -4.9036,
+            36.4992
+          ],
+          "t": 0.4582790798611111,
+          "exterior": true,
+          "src": "pdf:p3:A1 wall faces 378/382"
         }
       ],
       "openings": [
@@ -12250,7 +12264,7 @@
     {
       "name": "Rear upper awning knee brace",
       "material": "wood_black",
-      "src": "pdf:p5:A3 paths 475/2467; pdf:p6:A4 matching brace profile 481",
+      "src": "pdf:p5:A3 paths 475/2467; pdf:p6:A4 matching lower brace profile",
       "width": 0.2917751736111111,
       "vertices": [
         [
@@ -12278,7 +12292,7 @@
     {
       "name": "Rear upper awning knee brace",
       "material": "wood_black",
-      "src": "pdf:p5:A3 paths 478/2467; pdf:p6:A4 matching brace profile 481",
+      "src": "pdf:p5:A3 paths 478/2467; pdf:p6:A4 matching lower brace profile",
       "width": 0.2916666666666667,
       "vertices": [
         [
@@ -12300,6 +12314,62 @@
           36.844,
           -0.4818,
           19.23826
+        ]
+      ]
+    },
+    {
+      "name": "Front upper awning knee brace",
+      "material": "wood_black",
+      "src": "pdf:p5:A3 paths 3373/3860; pdf:p6:A4 matching lower brace profile",
+      "width": 0.2916666666666667,
+      "vertices": [
+        [
+          -26.1254,
+          40.5755,
+          18.707704
+        ],
+        [
+          -27.3173,
+          41.2303,
+          20.997704
+        ],
+        [
+          -27.3173,
+          41.2303,
+          21.407704
+        ],
+        [
+          -26.1254,
+          40.5755,
+          19.237704
+        ]
+      ]
+    },
+    {
+      "name": "Front upper awning knee brace",
+      "material": "wood_black",
+      "src": "pdf:p5:A3 paths 3377/3860; pdf:p6:A4 matching lower brace profile",
+      "width": 0.2916666666666667,
+      "vertices": [
+        [
+          -31.2413,
+          31.2632,
+          18.707704
+        ],
+        [
+          -32.4333,
+          31.918,
+          20.997704
+        ],
+        [
+          -32.4333,
+          31.918,
+          21.407704
+        ],
+        [
+          -31.2413,
+          31.2632,
+          19.237704
         ]
       ]
     },
