@@ -189,9 +189,17 @@ def compile_straight(doc, model, offsets, notes):
     lower.update(preview_cap_faces=preview_cap_faces(lower['outline'],upper['stair_openings']),stairs=[stair])
     lower.update(complete_support(lower | dict(raster_page=pages[0])))
     upper.update(complete_support(upper | dict(raster_page=pages[1],floor_voids=upper['stair_openings'])))
-    from noted_clearance import landing_check, stair_headroom
+    from noted_clearance import landing_check, landing_wall_faces, stair_headroom
+    face_checks = []
+    if landings:
+        for i, part in enumerate(parts):
+            landing = landings[min(i, len(landings)-1)]
+            face_checks.append(dict(flight=i+1, by_sheet={str(p): landing_wall_faces(
+                part, landing, f['walls'], i==0, f['openings'])
+                for p,f in zip(pages,(lower,upper))}))
     clearance = dict(source_pages=[*pages, notes['section_page']],
                      landings=landing_check(turn,(c,d),pages,9) if turn else [],
+                     modeled_wall_faces=face_checks,
                      headroom=stair_headroom(stair,hole,Polygon(upper['outline'])))
     return model | dict(floors=[lower,upper],roofless_preview=True,release_ready=False,
                         stair_clearance=clearance)
