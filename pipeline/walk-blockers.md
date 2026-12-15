@@ -178,3 +178,22 @@ Fresh Chromium/production-collision routes from normal spawn (`build/detector-su
 - **Merle B:** The shared bank orientation and ~57-pt width agree; no rotation or mirror is needed to superimpose the stair axes. P10 has five visible stations at 15-pt pitch; p11 has the longer opposing view with a cut at x 1132.29–1160.79 pt. The visible lower span does not establish a unique along-flight correspondence or total risers. P12 has unit-specific sections, but no validated section-to-plan stair tie was used. No speculative whole-story offset or void cut.
 
 Extracted label counts/assignments and all existing traced area checks held relative to `connected-final`. Raleigh and both Merle units remain unscored for area. Fresh Live Oak DXF validation: 24 pass / 3 fail / 7 skip, unchanged. No release.
+
+## Scheduled swing doors on dimension-only plans
+
+Fresh Chromium builds (`build/detector-suite/schedule-pass/`) from normal spawn. Each moved at least 5.86 ft on the first real W press. Routes use production collisions. Totals are parsed spaces, not a permit room inventory.
+
+| Model | Total before → after | Upstairs before → after |
+|---|---:|---:|
+| Live Oak | 27/27 → 27/27 | 17/17 → 17/17 |
+| Hank | 15/28 → 15/28 | 8/17 → 8/17 |
+| Banister | 16/20 → 16/20 | 10/12 → 10/12 |
+| Herndon | 5/24 → 5/24 | 0/14 → 0/14 |
+| Merle A | 7/11 → 7/11 | 4/5 → 4/5 |
+| Merle B | 4/16 → 4/16 | 0/5 → 0/5 |
+| Raleigh | 1/34 → 2/34 | 0/14 → 0/14 |
+
+- Raleigh was not frozen at spawn. The normal kitchen spawn passed W before and after. The numeric-only door-schedule reader missed p6 alphanumeric tags and separate height/width cells. Binding those tags to p8 structural jambs and the wall returns opens the guest bedroom from spawn, notably at the SW2 aperture at x 501.60–506.64 pt, y 572.64–596.64 pt. The guest bath remains unreachable. The earlier Dining assignment and Outdoor Living extraction gaps remain; no existing label assignments or traced room-size scores were lost. Raleigh and both Merle units still lack independent area controls.
+- Herndon pp. 4–5: the apparent 16-rise path has six terminal-inclusive station lines on the upper leg, not six intermediate treads. The line beyond DN at y 929.16 pt is the 3-ft-6-in width dimension (two witness lines and slash ticks), not another nose. The white turning landing shows no independently witnessed split rise. Elevations separately identify a bedroom level 18 in above Level 1, but that is not established as the start of this flight. Do not add a seventeenth rise merely to pass the height gate.
+- Merle B: p10 starts showing a five-line sequence at x 1276.04–1336.04 pt and p11 shows a 15-line bank and a cut at x 1132.29–1160.79. The 3-ft-2-in width and 10-in pitch match, but neither the dedicated nor composite sheets provide a verified full flight and the visible p12 exterior sections do not expose the missing stairs. Do not use the Unit A riser count or cut the Unit B slab on this evidence alone.
+- Hank: independently witnessed the full-width painted bypass knockout at p4 x 1776.20–1781.45 pt, y 1106.27–1199.27 pt, with gray end caps and offset slide leaves; the test detector recovered a 62-in rough aperture for the nominal 60-in callout. The candidate reached 16/29 (9/18 upstairs), but worsened Bedroom 3's traced area error from 7.88% to 8.09% (174.8 → 174.4 sq ft vs. 189.75 sq ft). Rejected under the per-room ratchet. Chase and seat outlines on the nearest other blocked routes are not doors.

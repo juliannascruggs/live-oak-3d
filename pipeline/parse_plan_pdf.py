@@ -687,11 +687,14 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
     tagged = list(tagged_portals(page, H, V, ppf, schedule))
     if schedule:
         tagged.extend(pocket_portals(page, ppf, schedule))
-    if not ops and not tagged and re.search(r'\bDIMENSIONS? PLAN\b', page.get_text(), re.I):
+    if not ops and (not tagged or all(entry.get('schedule_layout') == 'height-width' for _, entry in tagged)) and re.search(r'\bDIMENSIONS? PLAN\b', page.get_text(), re.I):
         # Dimension-only plans sometimes omit swing symbols. Use actual
         # breaks in the structural pen, never a nearest-wall inference.
-        tagged = [((axis, *gap), dict(tag='structural-gap', head=None, src=f'pdf:p{pno+1}:wall-returns'))
-                  for axis,faces,jambs in ((0,H,V),(1,V,H)) for gap in structural_gaps(faces,jambs,ppf)]
+        known = [gap for gap, _ in tagged]
+        tagged.extend(((axis, *gap), dict(tag='structural-gap', head=None, src=f'pdf:p{pno+1}:wall-returns'))
+                      for axis,faces,jambs in ((0,H,V),(1,V,H)) for gap in structural_gaps(faces,jambs,ppf)
+                      if not any(axis == other and max(abs(a-b) for a,b in zip(gap, old)) < .002*ppf
+                                 for other, *old in known))
     for (axis, lo, hi, side1, side2), entry in tagged:
         c = (side1+side2)/2
         a,b = (P(lo,c), P(hi,c)) if axis==0 else (P(c,lo),P(c,hi))
@@ -1155,8 +1158,20 @@ def garage_schedule(doc):
     """Read explicit garage bays and numbered non-swing/interior door rows."""
     result = {}
     size = re.compile(r'''(\d+)'(\d{0,2})"?X(\d+)'(\d{0,2})"?''',re.I)
+    feet_inches = r'''(\d+)['′]\s*-\s*(\d+)["″]'''
+    swing_row = re.compile(rf'\b([A-Z]{{1,3}}\d+)\s+(?:DOUBLE |GLASS )?SWING\s+\d+\s+{feet_inches}\s+{feet_inches}', re.I)
     for page in doc:
         if 'DOOR SCHEDULE' not in page.get_text().upper(): continue
+        # Some schedules print separate height and width cells (in that
+        # order) instead of the numeric mark followed by WIDTH X HEIGHT.
+        for block in page.get_text('blocks'):
+            for tag, ft, inches, wf, wi in swing_row.findall(' '.join(block[4].split())):
+                ft, inches, wf, wi = map(int, (ft, inches, wf, wi))
+                if inches>=12 or wi>=12 or not (6<=ft<=12 and 2<=wf<6):
+                    continue
+                result.setdefault(tag.upper(), []).append(dict(tag=tag.upper(), width=wf+wi/12,
+                    head=ft+inches/12, kind='door', schedule_layout='height-width',
+                    src=f'pdf:p{page.number+1}:door-schedule'))
         words = page.get_text('words')
         for x0,y0,_,y1,code,*_ in words:
             code = code.upper()
