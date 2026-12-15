@@ -184,8 +184,11 @@ export function buildHouse(THREE, data, opts = {}) {
             const frame=mat(PALETTE.metal_black,{roughness:.58});
             for(const direction of [-1,1]){
               const u=direction*(o.width-band)/2;
-              add(g,box(cx+ux*u,cy+uy*u,z,band,.15,h,ang,frame),o.src,'opening-frame');
-              add(g,box(cx,cy,z+direction*(h-band)/2,o.width-2*band,.15,band,ang,frame),o.src,'opening-frame');
+              for (const member of [box(cx+ux*u,cy+uy*u,z,band,.15,h,ang,frame),
+                box(cx,cy,z+direction*(h-band)/2,o.width-2*band,.15,band,ang,frame)]) {
+                const mesh=add(g,member,o.src,'opening-frame');
+                if(mesh)mesh.userData.frameOpeningId=o.id;
+              }
             }
             // One two-sided surface, not a transparent box with two competing
             // depth layers. It physically joins the inside of the opaque frame.

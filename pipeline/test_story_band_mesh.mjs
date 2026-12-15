@@ -88,10 +88,24 @@ test('Banister renders every scheduled window at its permitted wall span and hei
       const ux=(w.b[0]-w.a[0])/len,uy=(w.b[1]-w.a[1])/len, u=o.at+o.width/2;
       const center=new T.Vector3(w.a[0]+ux*u,fl.z+(o.sill+o.head)/2,-w.a[1]-uy*u);
       assert.ok(sash.getWorldPosition(new T.Vector3()).distanceTo(center)<.001);
-      assert.equal(sash.geometry.parameters.width,o.width);
-      const bounds=new T.Box3().setFromObject(sash);
-      assert.ok(Math.abs(bounds.max.y-fl.z-(fl.level?8:9))<.001);
-      assert.ok(Math.abs(bounds.min.y-fl.z-o.sill)<.001);
+      // The permit measures the full assembly, not the glass inset.
+      const frames=group.children.filter(m=>m.userData.kind==='opening-frame' && m.userData.frameOpeningId===o.id);
+      assert.equal(frames.length,w.exterior?4:0,`${o.id}: frame ownership`);
+      const span=parts=>{
+        const u=[], y=[];
+        for(const m of parts){
+          const vertices=m.geometry.getAttribute('position');
+          for(let i=0;i<vertices.count;i++){
+            const p=m.localToWorld(new T.Vector3().fromBufferAttribute(vertices,i));
+            u.push((p.x-w.a[0])*ux-(p.z+w.a[1])*uy); y.push(p.y);
+          }
+        }
+        return [Math.min(...u),Math.max(...u),Math.min(...y),Math.max(...y)];
+      };
+      const actual=span([sash,...frames]), expected=[o.at,o.at+o.width,fl.z+o.sill,fl.z+(fl.level?8:9)];
+      const matches=a=>a.every((v,i)=>Math.abs(v-expected[i])<.001);
+      assert.ok(matches(actual),`${o.id}: ${actual} != ${expected}`);
+      if(w.exterior) assert.ok(!matches(span([sash])),`${o.id}: the inset alone cannot pass`);
     }
   }
 });
