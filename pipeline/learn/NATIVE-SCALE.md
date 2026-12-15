@@ -1,0 +1,5 @@
+# Native PDF dimension recovery
+
+Bind native dimension strings to marked stations before comparing widths: the same line must carry a slash and an extension witness at each station, and the text must be unambiguously centered between adjacent stations. CAD can split a slash in two or extend the baseline past the actual witness. Do not compare the ends of the PDF stroke or choose a line because its length fits the expected scale. Archive both endpoints, text box, written length, computed ratio and selected scale per sheet.
+
+Require both axes and all associated ratios to agree within 1%. With no readable legend, require at least three distinct spans on each axis before deriving scale from the drawing. A conflicting readable legend cannot be overridden by this reader. The legacy reader still serves already-supported sheets; the scan/outline scale and resize rules are unchanged. The shadow builder selects the scale before emitting geometry, never by resizing a finished mesh. A browser floor walk does not prove stairs or a complete house, and source dimensions are not an as-built survey or blind evaluation.

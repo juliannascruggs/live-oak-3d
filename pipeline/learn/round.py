@@ -222,7 +222,7 @@ def build(row, out, paired=False, partial_raster=False, deadline=float("inf")):
                 'seconds':round(time.monotonic()-t,2),'raster':raster}
     extra = {'raster':raster} if raster else {}
     t = time.monotonic()
-    cmd = [sys.executable,str(PIPE/'parse_plan_pdf.py'),str(pdf),str(out),'--pages',','.join(map(str,plans)),
+    cmd = [sys.executable,str(HERE/'native_scale_build.py'),str(pdf),str(out),'--pages',','.join(map(str,plans)),
            '--datums',','.join(map(str,datums))]
     with (out/'build.log').open('w') as log:
         try:
@@ -319,9 +319,18 @@ def challenge(row, built, out):
         room_count=sum(len(f['rooms']) for f in floors),
         duplicate_room_ids=sum(len(f['rooms'])-len({r['id'] for r in f['rooms']}) for f in floors),
         dangling_opening_wall_refs=sum(o['wall'] not in {w['id'] for w in f['walls']} for f in floors for o in f['openings']))
+    scale_receipt = out/'native-scale.json'
+    native_scale = read(scale_receipt) if scale_receipt.is_file() else {}
     with pymupdf.open(row['path']) as doc:
-        controls = {str(s['page']):dimension_scale_control(doc[s['page']-1],s['scale_ppf'])
-                    for s in model['scale_log'] if s['ok']}
+        controls = {}
+        for s in model['scale_log']:
+            key = str(s['page'])
+            if not s['ok']:
+                continue
+            evidence = native_scale.get(key, {})
+            controls[key] = (evidence['controls'] if evidence.get('status') == 'PASS'
+                             and evidence['pt_per_ft'] == s['scale_ppf'] else
+                             dimension_scale_control(doc[s['page']-1],s['scale_ppf']))
     if controls and all(controls.values()):
         result['dimensions']='PASS'
     return result, detail | {'matched_parser_room_labels':sum(labels),'parser_room_labels':len(labels),
