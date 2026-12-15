@@ -59,3 +59,22 @@ def base_room_labels(page, labels, origin, ppf, outline):
                 point.distance(Point(l['at'])) < .12 for l in kept):
             kept.append(label)
     return kept
+
+
+def annotate_option_references(page, floor, origin, ppf):
+    """A referenced optional patio is not a base-plan room or a failed walk target."""
+    x,y=origin
+    blocks = page.get_text('blocks')
+    captions = [(b[:4], b[4]) for b in blocks if len(b)>4 and isinstance(b[4], str)]
+    options = [b for b,t in captions if re.fullmatch(r"OPT\.\s+COV'D PATIO", t.strip(), re.I)]
+    removed=[]
+    for b,t in captions:
+        if not re.fullmatch(r"COV'D PATIO\s+AT SHEET A1\.2",t.strip(),re.I): continue
+        if not any(0<b[1]-o[1]<70 and abs((o[0]+o[2]-b[0]-b[2])/2)<110 for o in options): continue
+        a,c,u,_ = b
+        for label in floor['labels']:
+            if label['text'] == "COV'D PATIO" and abs(label['at'][0]-x-(a+u)/2/ppf)<.18 and abs(label['at'][1]-y+c/ppf)<.45:
+                removed.append(label)
+    floor['labels']=[l for l in floor['labels'] if l not in removed]
+    if removed:
+        floor['nonbase_room_callouts']=[l | {'reason':'Optional patio referenced on A1.2; no selected option'} for l in removed]

@@ -131,6 +131,11 @@ def compile_straight(doc, model, offsets, notes):
             rejected=tread_pairs(f['walls'],parts,protected) | annotations
         f['walls']=[w for w in f['walls'] if w['id'] not in rejected]
         f['openings']=[o for o in f['openings'] if o['wall'] not in rejected]
+        from noted_leaf_ink import remove_leaf_pairs
+        from noted_room_support import offplan_room_leaders
+        axes = (a,b) if f is lower else (c,d)
+        remove_leaf_pairs(page,f,(x,y),9,segments(page,9)[3],axes)
+        leaders = offplan_room_leaders(page,f,(x,y),9,outline)
         from painted_room_faces import backed_partitions
         f['walls'].extend(backed_partitions(page,(x,y),9,outline,f['walls']))
         from noted_room_portals import recover_clipped_portals
@@ -156,12 +161,16 @@ def compile_straight(doc, model, offsets, notes):
         if f is lower:
             from noted_entry_patio import restore_entry_patio
             outline, outdoor = restore_entry_patio(doc,f,outline)
+            if not outdoor:
+                from noted_room_text import annotate_option_references
+                annotate_option_references(page,f,(x,y),9)
         f['outline']=ring(outline)
         f['rooms']=room_faces(outline,f['walls'],[l for l in f['labels'] if l['name']!='porch'],[],p-1,f['level']) + outdoor
         f.pop('uncounted_floor_faces',None)
         if f is upper: cut_room_void(f,hole)
-        from noted_room_support import bind_closet_leaders
+        from noted_room_support import bind_closet_leaders, bind_offplan_leaders
         bind_closet_leaders(page,f,(x,y),9)
+        bind_offplan_leaders(f, leaders)
         classify_floor_inventory(f)
         f.pop('stair_unresolved',None)
     upper.update(z=rise/12, datum_src=source, registration_src=source, stair_openings=[dict(poly=ring(hole),src=source)])
@@ -170,4 +179,9 @@ def compile_straight(doc, model, offsets, notes):
     lower.update(preview_cap_faces=preview_cap_faces(lower['outline'],upper['stair_openings']),stairs=[stair])
     lower.update(complete_support(lower | dict(raster_page=pages[0])))
     upper.update(complete_support(upper | dict(raster_page=pages[1],floor_voids=upper['stair_openings'])))
-    return model | dict(floors=[lower,upper],roofless_preview=True,release_ready=False)
+    from noted_clearance import landing_check, stair_headroom
+    clearance = dict(source_pages=[*pages, notes['section_page']],
+                     landings=landing_check(turn,(c,d),pages,9) if turn else [],
+                     headroom=stair_headroom(stair,hole,Polygon(upper['outline'])))
+    return model | dict(floors=[lower,upper],roofless_preview=True,release_ready=False,
+                        stair_clearance=clearance)
