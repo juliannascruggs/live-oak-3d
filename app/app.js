@@ -37,6 +37,7 @@ import {wireWallStudio} from './wall-studio.js';
 import {findScene,sceneKey,sceneParts,sceneURL,showScenes} from './scenes.js';
 import {wireDesignTools} from './design-ui.js';
 import {viewBookmarks} from './view-bookmarks.js';
+import {addMeasuredSite,terrainHeight} from './site-terrain.js';
 
 const $=id=>document.getElementById(id), status=text=>$('status').textContent=text;
 const params=new URLSearchParams(location.search);
@@ -56,7 +57,9 @@ let G=null;
 let roomData=[];
 if(gen){try{
  const [{buildHouse},parts]=await Promise.all([import('./data/build.js'),sceneParts(selectedScene)]);
- const data={house:parts[0],facades:parts[1],site:parts[2]},built=buildHouse(T,data);root.add(built);built.updateMatrixWorld(true);
+ const data={house:parts[0],facades:parts[1],site:parts[2]},built=buildHouse(T,data,{site:!data.site?.terrain});root.add(built);
+ if(data.site?.terrain)addMeasuredSite(T,built,data.site);
+ built.updateMatrixWorld(true);
  const fl=data.house.floors;roomData=fl;root.name=data.house.name||'Generated house';document.querySelector('h1').textContent=root.name;document.title=`${root.name} · Design Studio`;document.querySelector('.edition').textContent='GENERATED HOUSE';
  const top=fl.at(-1),bb=p=>{const x=p.map(a=>a[0]),y=p.map(a=>a[1]);return [Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)];};
  const b0=bb(fl[0].outline),b1=bb((fl[1]||fl[0]).outline);
@@ -74,7 +77,8 @@ const {levels,roof}=G||createHouse(root);
 const roofDesign=roofDeckSpec(roof,P.floors.at(-1).outline);
 const siteDesign=G?{lot:G.site?.lot?.map(([x,y])=>[x,-y]),trees:G.site?.trees?.map(t=>({...t,at:[t.at[0],-t.at[1]]}))}:{lot:siteLayout.lot,trees:[siteLayout.referenceTree]};
 const treeReference=referenceTree(siteDesign);
-const grade=G?()=>G.site?.grade??-2:terrainY;
+const grade=G?.site?.terrain?(x,z)=>terrainHeight(G.site.terrain,x,-z)??-2:G?()=>G.site?.grade??-2:terrainY;
+if(G?.site?.terrain)document.querySelector('.edition').textContent=G.site.placement.label;
 const yardObjects=()=>design.objects.filter(o=>o.level==='yard');
 function updateTreeDistance(){
  const item=design.objects.find(o=>o.id===selected),p=item&&nodes.get(item.id)?.position;

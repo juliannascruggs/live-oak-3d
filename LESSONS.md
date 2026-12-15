@@ -186,3 +186,6 @@ Probe the production collision and floor support separately at each stopped rout
 
 ## R77 — Prove correction transfer with targeted mutations
 Freeze the source inventory, build a fresh control, then inject a single defect into the input or generated mesh. Require the expected new diagnostic at the mutated feature; an unrelated existing failure or no target earns no credit. A parsed inventory can test whether assembly dropped a room, not whether intake found it; distinguish supplied fixtures from independent evidence about a real address.
+
+## R78 — Compare equivalent footprints; keep horizontal placement separate from grade
+Reconcile the site hatch with the conditioned floor, garage and porch rows before comparing it to an inferred floor envelope. Use a rigid wall-face fit with withheld runs if the parser absorbed porch or other linework; report residuals and keep shell discrepancies provisional. Same-fill fragments need a connected assembly, an in-footprint label and an area check. Confirm unstated scale against dimension lines in both axes. Never deform the LiDAR or mark foundation contact verified without a vertical datum tie and independent foundation evidence.

@@ -9,7 +9,7 @@ from pathlib import Path
 import pymupdf
 from shapely.geometry import Polygon
 from city_plans import run, address, sha, split_address
-from scene_registration import SITE, FFE, lot_on_sheet, site_footprints, fit_footprint, story_rise, grade_contact
+from scene_registration import SITE, FFE, lot_on_sheet, site_footprints, fit_footprint, fit_floor_walls, dimension_scale_control, story_rise, grade_contact
 
 
 def load_permit(value, out, *, cached=False):
@@ -127,12 +127,21 @@ def place_floors(topo,site,out):
     if len(found)!=1 or found[0][0]['sha256']!=site['permit_sha256']:
         raise ValueError('Mixed or revised floor/elevation sheets need verified revision reconciliation')
     parsed=house.get('floors',[])
-    if not parsed or any(not x.get('ok') or x['scale_src'].startswith('ASSUMED') for x in house['scale_log']):
-        raise ValueError('No usable plans with confirmed sheet scale')
+    if not parsed or any(not x.get('ok') for x in house['scale_log']):
+        raise ValueError('No usable floor plan')
     manifest=json.loads((folder/'sheets.json').read_text())
-    result={'status':'blocked', 'reason':'No safely registered floor plan', 'permit_number':site['permit_number'],
+    result={'status':'blocked', 'reason':'No safely registered floor plan', 'address':topo['address'], 'permit_number':site['permit_number'],
             'site_generated_at':site['generated_at'],'checks':{}}
     with pymupdf.open(found[0][1]) as doc:
+        for row in house['scale_log']:
+            controls = dimension_scale_control(doc[row['page']-1], row['scale_ppf'])
+            if row['scale_src'].startswith('ASSUMED') and not controls:
+                raise ValueError(f'No dimension-verified scale for floor sheet p{row["page"]}')
+            if controls:
+                row['dimension_controls'] = controls
+                if row['scale_src'].startswith('ASSUMED'):
+                    row['scale_src'] = f'pdf:p{row["page"]}:written dimensions on both axes'
+        result['checks']['scale'] = house['scale_log']
         elev=[p['page'] for p in manifest['pages'] if p['kind'] in ('elevations','sections')]
         if len(parsed)==2:
             if parsed[1].get('datum_src'):
@@ -147,26 +156,37 @@ def place_floors(topo,site,out):
         result['checks']['design_ffe_ft_sheet']=ffe
         result['checks']['grade_if_same_datum']=grade_contact(topo['terrain'], structure['footprint'],ffe)
         result['checks']['grade_if_same_datum']['datum_verified']=False
+    shape=Polygon(structure['footprint'])
+    floor_area=Polygon(parsed[0]['outline']).area
+    result.update(floor_outline_sqft=round(floor_area,2),site_footprint_sqft=round(shape.area,2))
+    wall_fit=False
     try:
-        shape=Polygon(structure['footprint'])
         transform,error=fit_footprint(parsed[0]['outline'],shape)
+        result['checks']['floor_to_site_max_in']=round(error*12,2)
     except ValueError as exc:
-        return {**result,'reason':str(exc),'floor_outline_sqft':round(Polygon(parsed[0]['outline']).area,2),
-                'site_footprint_sqft':round(Polygon(structure['footprint']).area,2)}
-    result['checks']['floor_to_site_max_in']=round(error*12,2)
-    result['ground_preview']={'outline':[transform(p) for p in parsed[0]['outline']],
-                              'source':parsed[0]['outline_src']}
+        if 'ambiguous' in str(exc):
+            return {**result,'reason':str(exc)}
+        try:
+            transform,audit=fit_floor_walls(parsed[0]['walls'],shape)
+        except ValueError as wall_error:
+            return {**result,'reason':str(wall_error)}
+        wall_fit=True
+        xy=Polygon([transform(p) for p in parsed[0]['outline']])
+        result['checks']['shell_disagreement']={'extra_sqft':round(xy.difference(shape).area,2),
+                                               'missing_sqft':round(shape.difference(xy).area,2)}
+        result['checks']['floor_to_site_wall_faces']=audit
+    result['ground_preview']={'outline':structure['footprint'] if wall_fit else [transform(p) for p in parsed[0]['outline']],
+                              'source':structure['src'] if wall_fit else parsed[0]['outline_src']}
     if any(not level.get('registration_src') for level in parsed[1:]):
         return {**result,'reason':'Upper-floor horizontal registration is not independently supported; parser may center upper floors provisionally'}
     if any(not level.get('datum_src') for level in parsed[1:]):
         return {**result,'reason':'Not all upper floors have a source-backed vertical datum'}
     if ffe is None:
         return {**result,'reason':'No written finished floor elevation tied to the site footprint'}
-    if not site.get('benchmark_navd88'):
-        return {**result,'reason':'Permit benchmark not verified relative to NAVD88; cannot claim foundation contact'}
     if result['checks']['grade_if_same_datum']['below_grade']:
         return {**result,'reason':'Design finished floor falls below surveyed terrain at the perimeter'}
-    result['checks']['grade_if_same_datum']['datum_verified']=True
+    datum=site.get('benchmark_navd88')
+    result['checks']['grade_if_same_datum']['datum_verified']=bool(datum)
     floors=deepcopy(parsed)
     for fl in floors:
         fl['outline']=[transform(p) for p in fl['outline']]
@@ -177,6 +197,8 @@ def place_floors(topo,site,out):
                 for part in (obj,*obj.get('flights',[]),*obj.get('landings',[])):
                     if 'poly' in part:
                         part['poly']=[transform(p) for p in part['poly']]
+                    if 'holes' in part:
+                        part['holes']=[[transform(p) for p in ring] for ring in part['holes']]
                     if 'run_dir' in part:
                         zero, end=transform((0,0)), transform(part['run_dir'])
                         part['run_dir']=[b-a for a,b in zip(zero,end)]
@@ -186,6 +208,26 @@ def place_floors(topo,site,out):
         for label in fl.get('labels',[]):
             label['at']=transform(label['at'])
         fl['z']+=ffe-topo['terrain']['origin_elevation_ft']
-    floors[0]['datum_src']=site['benchmark_navd88']
-    return {**result,'status':'ready','reason':None,'house':{**house,'floors':floors},
-            'foundation_status':'Not modeled; permit FFE and terrain are in the same datum, not foundation bottom verification'}
+    if wall_fit:
+        from shapely.geometry import LineString
+        ground=floors[0]
+        # The site source bounds the enclosed slab preview, not the patio or
+        # roof footprint. Preserve the original inventory on disk for review.
+        ground['outline']=structure['footprint']
+        ground['outline_src']=structure['src']+':building footprint'
+        ground['walls']=[w for w in ground['walls'] if shape.buffer(.8).covers(LineString([w['a'],w['b']]))]
+        wall_ids={w['id'] for w in ground['walls']}
+        ground['openings']=[o for o in ground['openings'] if o['wall'] in wall_ids]
+        rooms=[]
+        for room in ground['rooms']:
+            clipped=Polygon(room['poly'],room.get('holes',[])).buffer(0).intersection(shape)
+            for i,p in enumerate(getattr(clipped,'geoms',[clipped])):
+                if p.geom_type=='Polygon' and p.area>1:
+                    rooms.append({**room,'id':room['id'] if not i else f'{room["id"]}-site-{i}',
+                                  'poly':list(p.exterior.coords)[:-1], 'holes':[list(r.coords)[:-1] for r in p.interiors]})
+        ground['rooms']=rooms
+        ground['fixtures']=[f for f in ground['fixtures'] if shape.covers(Polygon(f['poly']).representative_point())]
+    floors[0]['datum_src']=datum or f'{structure["src"]}: printed FFE; terrain datum tie unverified'
+    reason=None if datum and not wall_fit else ('Permit-to-LiDAR vertical datum unverified' if not datum else 'Floor shell differs from the site footprint')
+    return {**result,'status':'ready' if reason is None else 'preview','reason':reason,'house':{**house,'floors':floors},
+            'foundation_status':'Not verified or modeled','shell_source':'permit site footprint' if wall_fit else 'registered floor outline'}

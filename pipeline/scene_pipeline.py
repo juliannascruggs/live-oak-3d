@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.13"
-# dependencies = ["pillow", "shapely", "pymupdf", "playwright==1.66.0", "curl-cffi"]
+# dependencies = ["pillow", "shapely", "pymupdf", "playwright==1.66.0", "curl-cffi", "numpy"]
 # ///
 """Build address terrain, registered permit site and floor plans, in that order."""
 import argparse

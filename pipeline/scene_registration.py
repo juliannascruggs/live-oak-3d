@@ -205,9 +205,148 @@ def site_footprints(page, sheet_lot, ppf):
     # building. Do not claim the patch is the whole building.
     plan_text = page.get_text()
     areas = [float(s.replace(',','')) for s in re.findall(r'(?im)^\s*(?:1ST|FIRST|LOWER) FLOOR\s*\n\s*([\d,]+)\s*(?:SF|SQ\.?\s*FT\.?)\b', plan_text)]
-    filtered = [(label,poly) for label,poly in unique if not FFE.match(label) or (
-        len(set(areas))==1 and .9 <= poly.area/(ppf**2*areas[0]) <= 1.25)]
+    garage = [float(s.replace(',','')) for s in re.findall(r'(?im)^\s*GARAGE\s*\n\s*([\d,]+)\s*(?:SF|SQ\.?\s*FT\.?)\b', plan_text)]
+    def plausible(poly):
+        references = [areas[0]] if len(set(areas)) == 1 else []
+        if references and len(set(garage)) == 1:
+            references.append(areas[0] + garage[0])
+        return any(.9 <= poly.area/(ppf**2 * ref) <= 1.15 for ref in references)
+    filtered = [(label,poly) for label,poly in unique if not FFE.match(label) or plausible(poly)]
+    # Some PDF exporters tessellate one hatch into several identical-color
+    # polygons. Join only touching components with matching paint, retaining
+    # the unique component at the FFE and checking it against the area table.
+    if not filtered:
+        groups = {}
+        for draw in page.get_drawings():
+            for poly in path_polygons(draw):
+                if poly.area > 1 and inside.buffer(ppf).covers(poly):
+                    groups.setdefault(draw['fill'], []).append(poly)
+        matches = []
+        labels = [(' '.join(t.split()), Point((x+u)/2,(y+v)/2)) for x,y,u,v,t,*_ in page.get_text('blocks')
+                  if FFE.fullmatch(t.strip().rstrip("'"))]
+        for label,point in labels:
+            for patches in groups.values():
+                union = unary_union([p.buffer(.06, join_style=2) for p in patches]).buffer(-.06, join_style=2)
+                for p in getattr(union, 'geoms', [union]):
+                    if isinstance(p, Polygon) and p.is_valid and not p.interiors and p.covers(point) and plausible(p):
+                        matches.append((label,p))
+        if len(matches)==1:
+            return matches
     return filtered
+
+
+def dimension_scale_control(page, ppf):
+    """Require printed lengths centered on matching vector dimension lines in both axes."""
+    lines = [[], []]
+    for line in vector_lines(page):
+        a,b = line.coords
+        for axis in (0,1):
+            u,v = sorted((a[axis],b[axis]))
+            if v-u >= 7*ppf and abs(a[1-axis]-b[1-axis]) < .2:
+                lines[axis].append((u,v,a[1-axis]))
+    hits = {}
+    for block in page.get_text('dict')['blocks']:
+        for row in block.get('lines', []):
+            text = ' '.join(s['text'].strip() for s in row['spans'])
+            m = re.fullmatch(r'''(\d+)'\s*-\s*(\d+)(?:\s+(\d+)/(\d+))?"''', text.strip())
+            if not m:
+                continue
+            ft,inch,n,d = m.groups()
+            if n and not int(d):
+                continue
+            length = int(ft) + (int(inch)+(int(n)/int(d) if n else 0))/12
+            if length < 8:
+                continue
+            axis = 0 if abs(row['dir'][0]) > .99 else 1 if abs(row['dir'][1]) > .99 else None
+            if axis is None:
+                continue
+            x,y,u,v = row['bbox']; xy = ((x+u)/2,(y+v)/2)
+            choices = {(lo,hi,s) for lo,hi,s in lines[axis] if abs((hi-lo)/ppf-length) <= .07
+                       and abs((lo+hi)/2-xy[axis]) <= .16*(hi-lo) and abs(xy[1-axis]-s) <= 9}
+            if len(choices) == 1:
+                lo,hi,s = choices.pop()
+                hit = dict(axis='x' if axis==0 else 'y', written=text, line=[lo,hi,s], error_in=round(abs((hi-lo)/ppf-length)*12,3))
+                if axis not in hits or hits[axis][0] < length:
+                    hits[axis] = length,hit
+    return [hits[a][1] for a in (0,1)] if len(hits)==2 else None
+
+
+def fit_floor_walls(walls, target):
+    """Rigidly register architectural wall faces; the inferred slab is not a control.
+
+    Site perimeter runs withheld from fitting must agree as well. The fit does not
+    certify that every parsed wall belongs to the enclosed house.
+    """
+    from shapely import contains_xy
+    from shapely.geometry.polygon import orient
+    import numpy as np
+
+    boundary = list(orient(target.simplify(.065)).exterior.coords)
+    edges = [(a,b,math.dist(a,b)) for a,b in zip(boundary,boundary[1:]) if math.dist(a,b) > .25]
+    longest = sorted(edges, key=lambda e:e[2], reverse=True)
+    control = longest[1::3]
+    fit_edges = [e for e in edges if e not in control]
+    if len(control)<2:
+        raise ValueError('Insufficient independent footprint runs')
+    # Nearest approach between surveyed outside faces and a drawn wall solid.
+    solids = unary_union([LineString((w['a'],w['b'])).buffer(w['t']/2, cap_style=3) for w in walls])
+    wall_band = solids.buffer(.50)
+    def samples(rows):
+        return np.array([[(a[k]+(b[k]-a[k])*i/(n+1)) for k in (0,1)]
+                         for a,b,length in rows for n in [max(1,round(length))] for i in range(1,n+1)])
+    train,test = samples(fit_edges),samples(control)
+    wall_lines=[(w['a'],w['b']) for w in walls if math.dist(w['a'],w['b'])>=4]
+    u,v,_ = longest[0]
+    base = math.atan2(v[1]-u[1],v[0]-u[0])
+    attempts=[]
+    for turn in range(4):
+        a = base + turn*math.pi/2
+        c,s = math.cos(a),math.sin(a)
+        inv=np.array([[c,-s],[s,c]])
+        rotated = train@inv
+        offsets=[set(),set()]
+        for p,q,length in fit_edges:
+            if length < 5:
+                continue
+            x,y=np.array([p,q])@inv
+            axis=int(abs(x[0]-y[0])>abs(x[1]-y[1]))
+            if abs(x[axis]-y[axis]) > .12:
+                continue
+            for r,t in wall_lines:
+                if abs(r[axis]-t[axis]) < .12:
+                    offsets[axis].add(round(((x[axis]+y[axis])-(r[axis]+t[axis]))/.25)*.125)
+        if not all(offsets) or len(offsets[0])*len(offsets[1])>150000:
+            continue
+        shifts=np.array(list(itertools.product(*[sorted(o) for o in offsets])))
+        best=(0,None)
+        for start in range(0,len(shifts),512):
+            batch=shifts[start:start+512]
+            coords=rotated[None,:,:]-batch[:,None,:]
+            vals=contains_xy(wall_band,coords[:,:,0],coords[:,:,1]).mean(axis=1)
+            i=int(vals.argmax())
+            if vals[i]>best[0]: best=float(vals[i]),batch[i]
+        if best[1] is not None:
+            attempts.append((best[0],best[1],inv))
+    attempts.sort(key=lambda row:row[0], reverse=True)
+    if not attempts or attempts[0][0]<.92 or (len(attempts)>1 and attempts[0][0]-attempts[1][0]<.07):
+        raise ValueError('Floor walls do not support one unambiguous rigid footprint fit')
+    score,offset,inv=attempts[0]
+    # Resolve the centerline-to-exterior-face offset by minimizing distances,
+    # using fitting samples only. Holdouts participate only in acceptance.
+    def distances(points):
+        from shapely import distance, points as to_points
+        return distance(solids,to_points(points))
+    best=min((float(np.mean(distances(train@inv-offset-[i,j])**2)),i,j)
+             for i,j in itertools.product(np.arange(-.375,.376,.0625),repeat=2))
+    offset=offset+best[1:]
+    d=distances(test@inv-offset)
+    coverage=float(np.mean(d<=.5))
+    if coverage<.87 or np.quantile(d,.90)>.65:
+        raise ValueError(f'Withheld perimeter fails wall-face fit ({coverage:.0%} within 6 in)')
+    return (lambda p:[round(float(v),4) for v in (np.asarray(p)+offset)@inv.T]), dict(
+        wall_supported_fraction=round(coverage,4),fit_wall_supported_fraction=round(score,4),
+        withheld_wall_p90_in=round(float(np.quantile(d,.9)*12),2), withheld_wall_max_in=round(float(max(d)*12),2),
+        withheld_wall_samples=len(d), withheld_wall_runs=len(control))
 
 
 def fit_footprint(outline, target):

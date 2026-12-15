@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.13"
-# dependencies = ["pillow", "shapely", "pymupdf", "playwright==1.66.0", "curl-cffi"]
+# dependencies = ["pillow", "shapely", "pymupdf", "playwright==1.66.0", "curl-cffi", "numpy"]
 # ///
 """Serve the studio and its address jobs on loopback, with no cross-origin writes."""
 import argparse
@@ -16,7 +16,8 @@ from threading import Lock, Thread
 from urllib.parse import urlsplit
 
 from city_plans import address, write_json
-from scene_pipeline import ROOT
+from scene_pipeline import ROOT, run_topo, run_site_plan, run_placement
+from scene_bundle import editor_bundle
 
 STAGES = ('LiDAR topography', 'Permit site plan', 'Floor plans and elevations',
           'Placement on lot', 'Listing photos', 'Photo camera matching')
@@ -75,28 +76,33 @@ class Jobs:
                     log.write('\nStage timed out.\n')
         try:
             stage(0,'Finding parcel and terrain')
-            # The terrain adapter retains its own evidence. Unregistered topo must not be shown under the house.
-            run('scene_pipeline',[job['address'],'--stage','topo'],170)
-            topo_dir=ROOT/'build/scenes'/job['id']
-            topo=topo_dir/'topo.json'
-            terrain=topo.is_file() and json.loads(topo.read_text()).get('status')=='ready'
-            stage(0,'Terrain retrieved; not yet aligned' if terrain else 'Terrain not verified')
+            topo=run_topo(job['address'],root=self.directory)
+            terrain=topo['status']=='ready'
+            stage(0,'LiDAR terrain retrieved' if terrain else 'Terrain not verified')
             city=directory/'city';stage(1,'Looking for permit drawings');stage(2,'Looking for permit drawings')
-            run('city_plans',[job['address'],'--out',str(city)],720)
+            site=run_site_plan(job['address'],root=self.directory) if terrain else {}
+            if not terrain:
+                run('city_plans',[job['address'],'--out',str(city),'--refresh'],720)
             report=json.loads((city/'report.json').read_text()) if (city/'report.json').is_file() else {}
             counts=report.get('counts',{})
-            stage(1,'Site sheets found; not yet aligned' if counts.get('site_plan') else 'No verified site sheet found')
+            stage(1,'Permit site registered to parcel' if site.get('status')=='ready' else 'Site not verified on parcel')
             parsed=report.get('parser',{}).get('status')=='provisional'
             stage(2,('Permit preview built'+(' with elevation sheets' if counts.get('elevations') else '; no elevation sheets confirmed')) if parsed else 'No editable plan could be verified')
+            stage(3,'Checking permit placement')
+            placement=run_placement(job['address'],root=self.directory) if site.get('status')=='ready' else {}
+            aligned=editor_bundle(topo,site,placement)
+            stage(3,aligned['site']['placement']['label'] if aligned else 'Not placed — site alignment not verified')
             if not parsed:
                 job.update(state='failed',message='No editable permit model was generated for this address. No scene was added.')
                 return
             house=json.loads((city/'house.json').read_text());house['name']=job['address']
-            for name,data in [('house',house),('facades',{}),('site',{})]:
+            for name,data in (aligned or dict(house=house,facades={},site={})).items():
                 write_json(directory/f'{name}.json',data)
             write_json(directory/'sources.json',dict(address=job['address'],permit=report.get('selected'),sheets=counts,
-                       terrain='Retrieved, not registered' if terrain else 'Unverified'))
-            job.update(state='ready',message='Permit-based preview; the model is not yet aligned to the site.')
+                       terrain='Attached to placed model' if aligned else 'Retrieved, not registered' if terrain else 'Unverified'))
+            message=('Model and lot saved. Check the placement status for limitations.' if aligned else
+                     'Permit model saved without lot placement; the site could not be verified.')
+            job.update(state='ready',message=message)
         except Exception as error:
             print(f'Scene {job["id"]}: {error}',file=sys.stderr)
             job.update(state='failed',message='Could not finish building this scene. No scene was added.')

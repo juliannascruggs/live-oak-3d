@@ -83,7 +83,7 @@ export function showScenes($, notice=''){
    const job=await r.json();showStages(job.stages);
    if(job.state==='ready'){
     try{save(id,{address:job.address,deleted:false});}catch{status.textContent='The preview is built, but this browser could not save it.';break;}
-    input.value='';render();status.textContent='Preview saved. Open it from Saved scenes.';break;
+    input.value='';render();status.textContent=`${job.message} Open it from Saved scenes.`;break;
    }
    if(job.state==='failed'){status.textContent=job.message;break;}
    status.textContent='Looking up permit plans…';await new Promise(resolve=>setTimeout(resolve,1500));
