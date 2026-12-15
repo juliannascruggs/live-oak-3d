@@ -107,6 +107,24 @@ def test_rear_upper_awning_has_two_attached_elevation_braces(compiled):
         assert d[2]>a[2]
 
 
+def test_balcony_assembly_connects_a1_posts_to_a4_wrapped_beams(compiled):
+    roof, xy = compiled
+    from shapely.geometry import LineString
+    beams = [m for m in roof['members'] if m['name']=='Balcony wrapped beam']
+    posts = [m for m in roof['members'] if m['name']=='Balcony post']
+    assert len(beams)==len(posts)==2
+    for m, y in zip(posts, (737.42,407.42)):
+        a,b,c,d=m['vertices']
+        assert (a[0]+b[0])/2==pytest.approx(xy(641.75,y)[0],abs=.001)
+        assert a[1]==pytest.approx(xy(641.75,y)[1],abs=.001)
+        assert m['width']==pytest.approx(.5)
+        assert a[2]<.01
+        host=[b for b in beams if LineString([v[:2] for v in b['vertices'][:2]]).distance(Point(xy(641.75,y)))<b['width']/2-.01]
+        assert len(host)==1
+        assert c[2]==pytest.approx(host[0]['vertices'][0][2])
+        assert host[0]['vertices'][-1][2]==pytest.approx(11.688-.4)
+
+
 def test_side_bay_has_header_to_eave_above_a4_window_heads(compiled):
     roof,xy=compiled
     from shapely.geometry import LineString

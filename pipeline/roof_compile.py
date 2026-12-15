@@ -286,6 +286,40 @@ def hank_additions(doc, xy, facets, upper_ffe):
     return faceted, cheeks, members
 
 
+def hank_balcony_members(doc, xy, upper_ffe):
+    """A1 post stations and A4 deck/beam profile, not engineered framing."""
+    plan={r['seqno']:r['rect'] for r in doc[2].get_drawings()}
+    elev={r['seqno']:r['rect'] for r in doc[5].get_drawings()}
+    members=[]
+    def member(name, a, b, low, high, width, material, src):
+        a,b=xy(*a),xy(*b)
+        members.append(dict(name='Balcony '+name,src=src,material=material,width=width,
+                            vertices=[(*a,low),(*b,low),(*b,high),(*a,high)]))
+    slab_bottom=upper_ffe-.4  # same datum as the modeled room/deck slab
+    beam_bottom=upper_ffe-(elev[2288].y1-elev[1226].y0)/18
+    for pick,sign in ((581,-1),(583,1)):
+        post=plan[pick]
+        center=(post.y0+post.y1)/2
+        # Behind the outer post face, carry the wrapped beam into the wall
+        # and under the deck edge drawn on A2.
+        member('wrapped beam',(post.x0,center+sign*4.5),(853.25,center+sign*4.5),
+               beam_bottom,slab_bottom,1,'stucco_white','pdf:p3:A1 post and beam stations; pdf:p6:A4 paths 1226/2288')
+        member('post',(post.x0,center),(post.x1,center),0,beam_bottom,post.height/18,
+               'wood_light',f'pdf:p3:A1 path {pick}; pdf:p5:A3 and pdf:p6:A4 6X6 PT post')
+    # A2 path 89 spans between these two edges, with a 36 in guard at
+    # the open side and a 48 in capped stucco parapet at the master wing.
+    a,b=402.92,732.92
+    src='pdf:p4:A2 open balcony and guard callouts; pdf:p6:A4 paths 1226/1273'
+    for h in (.12,.46,.80,1.14,1.48,1.82,2.16,2.50,2.84):
+        member('guard rail',(638.75,a),(638.75,b),upper_ffe+h,upper_ffe+h+.10,.11,'metal_black',src)
+    for i in range(4):
+        y=a+1.5+(b-a-3)*i/3
+        member('guard upright',(638.75,y-1.5),(638.75,y+1.5),upper_ffe,upper_ffe+3,.17,'metal_black',src)
+    member('parapet',(853.25+2.625,a),(853.25+2.625,b),upper_ffe,upper_ffe+4,5.25/18,
+           'stucco_white','pdf:p4:A2 path 1386 and 4 ft wall callout')
+    return members
+
+
 def wall_roof_returns(segment, skins, bottom, src):
     """Close a documented wall station against each crossing roof plane."""
     for shape,eq,roof_src in skins:
@@ -408,6 +442,7 @@ def compile_permit_roof(file, house):
         if key==HANK:
             facets, dormer_walls, members = hank_additions(doc, xy, facets, house['floors'][1]['z'])
             walls.extend(dormer_walls)
+            members.extend(hank_balcony_members(doc, xy, house['floors'][1]['z']))
             canopy_names = {row[0] for row in HANK_CANOPIES} | {'Master lower shed','Rear upper awning','Front upper awning'}
             errors.extend(roof_fragments(facets, step_seams=steps,
                                         supported=[i for i,f in enumerate(facets) if f['name'] in canopy_names]))
