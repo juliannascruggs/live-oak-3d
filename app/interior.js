@@ -210,11 +210,20 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2,uppe
  const PB=group(G1,'Primary bedroom · registered built-in');
  const builtin=fixture(PB,'primaryBuiltin','Blocky built-in',6.5,y,MAT.oak,'cabinets');
  builtin.userData.src+=' + owner:BRIEF-v4#22 (height provisional)';
- const desk=group(upperFixtures,'Primary bedroom · desk');desk.userData.editObject=true;
+ const desk=group(upperFixtures,'Primary bedroom · built-in desk');
+ const deskSource='P22: light top and dark support; owner:BRIEF-v4#22; placement and joinery provisional';
+ desk.userData={editObject:true,src:deskSource};
  const primary=rooms.floors[1].rooms.find(r=>r.nameSource?.includes('primary suite'));
- const [deskX,deskZ]=fitFixture(primary.poly,2.4+dx,-9.2+dz,4.5,2);
- put(desk,'Desk top',4.5,.32,2.0,deskX-dx,y+2.46,dz-deskZ,MAT.porcelain,'photo:030_img31 (light top over dark base); owner:BRIEF-v4#22 (position inferred)','counters');
- put(desk,'Desk base',4.3,2.3,1.8,deskX-dx,y+1.15,dz-deskZ,MAT.dark,'owner:BRIEF-v4#22');
+ const width=4.5,depth=2,underside=2.3,thickness=.16;
+ const [deskX,deskZ]=fitFixture(primary.poly,2.4+dx,-9.2+dz,width,depth);
+ const xDesk=deskX-dx,dDesk=dz-deskZ;
+ put(desk,'Desk top',width,thickness,depth,xDesk,y+underside+thickness/2,dDesk,MAT.porcelain,deskSource,'counters');
+ // Keep the knee space open. End panels seat on the floor; the rear
+ // stretcher is captured between them rather than drawn through them.
+ const panel=.18,inset=.10;
+ for(const side of [-1,1])
+  put(desk,'Desk base',panel,underside,depth-2*inset,xDesk+side*(width/2-inset-panel/2),y+underside/2,dDesk,MAT.dark,deskSource);
+ put(desk,'Desk rear stretcher',width-2*(inset+panel),.20,panel,xDesk,y+underside-.10,dDesk+depth/2-inset-panel/2,MAT.dark,deskSource);
  const LV=group(upperFixtures,'Upstairs living');
  const upperBack=-(plan.floors[1].outline[8][1]+plan.floors[1].facadeDepths[8]-dz),front=7.5;
  modules(put(LV,'Built-in cabinet run',2.1,3.0,upperBack-front,38.1,y+1.5,(front+upperBack)/2,MAT.cabinet,'fpg:central built-in run (38.1,11.3)','cabinets'),'base','x');
