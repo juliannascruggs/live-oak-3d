@@ -57,7 +57,7 @@ def spatial(x):
     return s[-1] > .014*s[0] > 0
 
 
-def robust_pose(world, uv, size, initial, minimum=MIN_INLIERS):
+def robust_pose(world, uv, size, initial, minimum=MIN_INLIERS, *, exterior_grade=None):
     world, uv = np.ascontiguousarray(world,float), np.ascontiguousarray(uv,float)
     w,h = size
     if len(world)<minimum or not spatial(world):
@@ -65,6 +65,7 @@ def robust_pose(world, uv, size, initial, minimum=MIN_INLIERS):
     def matrix(p):
         f = w*np.exp(p[6]); return np.array([[f,0,w*.5],[0,f,h*p[7]],[0,0,1.]])
     best = None
+    rejected_physical = False
     for f in sorted(set([initial[0,0],.45*w,.61*w,.86*w,1.18*w])):
         p = np.r_[np.zeros(6),np.log(f/w),initial[1,2]/h]
         fit = cv2.solvePnPRansac(world,uv,matrix(p),None,iterationsCount=450,
@@ -93,9 +94,18 @@ def robust_pose(world, uv, size, initial, minimum=MIN_INLIERS):
         c = Camera(matrix(p),p[:3],p[3:6],tuple(map(int,ids)),rms)
         if min(c.project(world[ids])[1])<=0:
             continue
+        if exterior_grade is not None:
+            # World +Y must be above the camera's horizontal axis on an upright
+            # architectural photo (OpenCV camera +Y points down). A fit below
+            # the documented minimum grade cannot describe a street photograph.
+            if c.eye[1] <= exterior_grade + 1. or cv2.Rodrigues(c.rotation)[0][1,1] >= 0:
+                rejected_physical = True
+                continue
         if best is None or (-len(ids),rms)<(-len(best.inliers),best.rms_px):
             best = c
     if best is None:
+        if rejected_physical:
+            raise ValueError('Rejected buried or inverted exterior camera despite low fit residuals')
         raise ValueError(f'No spatially distributed consensus of {minimum} matches at 5 native pixels')
     return best
 
@@ -296,6 +306,9 @@ def run(args):
     photos = [p for p in inventory if not args.only or p['id'] in args.only]
     if not photos or len({p['id'] for p in photos})!=len(photos) or set(args.only or ())-{p['id'] for p in photos}:
         raise ValueError('Invalid listing selection')
+    exterior_grade = getattr(args, 'exterior_min_grade_ft', None)
+    if any(p['type']=='exterior' for p in photos) and (exterior_grade is None or not math.isfinite(exterior_grade)):
+        raise ValueError('Exterior photos require a documented --exterior-min-grade-ft in scene coordinates')
     agreement = json.loads(args.prior.read_text())
     probes = json.loads(args.controls.read_text())
     models,seg = Models(args.matcher),Segmenter(args.weights)
@@ -363,7 +376,8 @@ def run(args):
                     entry = dict(matches=len(a),fitting_matches=int(fit.sum()),held_matches=int((~fit).sum()))
                     row['iterations'].append(entry)
                     try:
-                        pose = robust_pose(a[fit],b[fit],size,native_k, minimum=40 if iteration<2 else MIN_INLIERS)
+                        pose = robust_pose(a[fit],b[fit],size,native_k, minimum=40 if iteration<2 else MIN_INLIERS,
+                                           exterior_grade=exterior_grade if rid=='EXT' else None)
                     except (ValueError,cv2.error) as exc:
                         entry['rejected'] = str(exc)
                         break
@@ -406,7 +420,14 @@ def run(args):
                 if len(c.inliers)>=MIN_INLIERS:
                     (args.out/f'{pid}-diagnostic.jpg').write_bytes(b64decode(render([calibration(c,size,fine_render)])[0]))
             else:
-                reason,candidates = 'No room-consistent pose fit from 200 distinct inliers at 5 px',[]
+                if kind == 'exterior':
+                    reasons = {i.get('rejected') for row in r['shortlist'] for i in row['iterations']}
+                    reason = ('No usable exterior pose; buried or inverted candidate rejected'
+                              if any(s and 'buried or inverted' in s for s in reasons)
+                              else 'No usable exterior pose')
+                else:
+                    reason = 'No room-consistent pose fit'
+                candidates = []
             cameras[pid] = dict(model_sha256=model_hash,candidates=candidates,reason=reason)
             dump(args.out/'results.json',reports); dump(args.out/'cameras.json',cameras); dump(args.out/'masks.json',masks)
             print(f'{pid}: {reason}; {r["elapsed_s"]:.1f}s; '+str({k:r.get('best',{}).get(k) for k in ('inliers','held_median_px','held_p90_px')}),flush=True)
@@ -424,6 +445,8 @@ def main():
     for name in ('plan','index','prior','glb','out','weights','controls'):
         p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--only',nargs='+')
+    p.add_argument('--exterior-min-grade-ft', type=float,
+                   help='Documented conservative minimum exterior grade in the model frame (required for exterior photos)')
     p.add_argument('--step',type=float,default=1.5)
     p.add_argument('--yaw',type=int,default=15)
     p.add_argument('--top',type=int,default=8)

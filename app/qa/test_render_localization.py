@@ -26,6 +26,25 @@ class Localization(unittest.TestCase):
         np.testing.assert_allclose(world[0], [20, 5, 3], atol=1e-8)
         self.assertEqual(keep.tolist(), [True, False, False])
 
+    def test_exterior_fit_rejects_buried_or_inverted_camera(self):
+        rng = np.random.default_rng(22)
+        camera_points = rng.uniform([-2.8, -1.8, 5], [2.8, 1.8, 8], (700, 3))
+        k = np.array([[660., 0, 500], [0, 660., 333], [0, 0, 1.]])
+        size = (1000, 666)
+        for eye, rotation, valid in [([0, -4, 13], [np.pi,0,0], False),
+                                      ([0, 5, 13], [0,np.pi,0], False),
+                                      ([0, 5, 13], [np.pi,0,0], True)]:
+            R = cv2.Rodrigues(np.array(rotation))[0]
+            world = camera_points @ R + eye
+            uv = cv2.projectPoints(world, np.array(rotation), -R @ eye, k, None)[0][:, 0]
+            with self.subTest(eye=eye, rotation=rotation):
+                call = lambda: local.robust_pose(world, uv, size, k, exterior_grade=-1.)
+                if valid:
+                    np.testing.assert_allclose(call().eye, eye, atol=.02)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'buried or inverted'):
+                        call()
+
     def test_hundreds_of_matches_and_spatial_holdout(self):
         rng = np.random.default_rng(22)
         world = rng.uniform([-3, -2, 4], [3, 2, 9], (700, 3))

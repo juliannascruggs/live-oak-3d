@@ -181,6 +181,9 @@ Use three orthogonal families of detected photo lines for rotation and focal len
 ## R72 (Dec 14 2026) — "Same room" is not "lines up"
 Sent a kitchen photo-vs-model pair after a vision check said "same room, roughly same viewpoint"; owner: "doesn't line up... absolutely terrible." A one-way 2% median later mislabeled four reference views. Require a verified frozen camera plus all native-raster checks: bidirectional edge median <1% and p90 <2.5% of width, independent silhouette IoU >0.90, and every named held-out rendered junction <1.5% of width. Unmeasurable evidence blocks export; a reference pose is never verified.
 
+## Camera QA — Gate physical pose before comparing a raster
+Project asymmetric markers through the real RGB, mesh-ID and depth paths against independent native-pixel pinhole math before blaming axis conversion. Constrain photo eyes against documented grade and upright orientation before ranking; a below-grade pose can look inverted even with correct axes and a small feature residual. Dense tile residuals are fit diagnostics, not independent named-photo or raster verification. Never move openings to explain a failed camera.
+
 ## Walkability — Trace the actual obstruction before changing the wall
 Probe the production collision and floor support separately at each stopped route. A false wall can also remove its own floor support during room polygonization, so deleting only the collider is not a valid repair. At a return stair, compare the terminal tread, neighboring raw wall faces and floor cut before trimming only the documented exit. At a door, compare the raw swing and both jambs before filtering out short returns. Keep nearest-contact candidates separate from documented entrances: proximity does not justify making an opening.
 
