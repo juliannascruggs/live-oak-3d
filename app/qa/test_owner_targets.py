@@ -9,7 +9,8 @@ import pytest
 from playwright.sync_api import sync_playwright
 
 from design_tool_outdoor import editor, serve
-from plan_overlay import APP, CAPTURE, Source, measure
+from owner_interior import check as check_interior
+from plan_overlay import APP, CAPTURE, Source, measure, overlay_checks
 
 
 @pytest.fixture(scope='module')
@@ -62,3 +63,30 @@ def test_patio_rejects_real_mistakes(scene, mistake):
     assert all(not r['pass'] for r in results), results
     if mistake == 'solid wall at shared jamb':
         assert all(r['blocked'] and r['offsetIn'] <= 3 for r in results), results
+
+
+def interior_results(source, rows):
+    return check_interior(source, rows, overlay_checks({'floors': measure(source, rows)[0]}))
+
+
+def test_kitchen_accepts_visible_base_cabinet_run(scene):
+    source, rows = scene
+    result = interior_results(source, rows)['kitchenFit']
+    assert result['pass'], result
+
+
+@pytest.mark.parametrize('mistake', ['remove', 'shift along', 'shift forward'])
+def test_kitchen_rejects_broken_cabinet_run(scene, mistake):
+    source, original = scene
+    rows = deepcopy(original)
+    modules = [r for r in rows[0] if r['name'].startswith('Kitchen · Back base cabinets · Module ')]
+    assert len(modules) == 5
+    module = modules[2]
+    if mistake == 'remove':
+        rows[0].remove(module)
+    else:
+        module['pts'] = [(x + (.25 if mistake == 'shift along' else 0), y,
+                          z + (.25 if mistake == 'shift forward' else 0)) for x, y, z in module['pts']]
+    checks = interior_results(source, rows)['kitchenFit']['checks']
+    assert not checks['cabinetRun'], checks
+    assert checks['island'] and checks['noPartition'], checks

@@ -50,13 +50,24 @@ def check(source, rows, overlay):
     laundry=symbol_bounds(1,'9D1','9D3')
     bounds=box(-5,-24,61,5)
     y_up=min(y for r in rows[1] if r['kind']=='wall' for _,y,_ in r['pts'])+4
-    # Owner #13 and FPG cabinet frontage 481. Island long axis runs
-    # parallel to the kitchen back run (photos 009–013).
+    # #13: the FPG back run starts past the refrigerator and ends at
+    # the return (481). Test the visible base bodies, not the counter
+    # or the hidden source body. Photo appearance is checked separately.
+    end = round(source.line('481', 0)[0][0], 1)
+    frontage = LineString([(13.9, -19.2), (end, -19.2)])
+    bodies = [footprint(r) for r in rows[0] if r['kind'] == 'fixture'
+              and r.get('cabinetRun') == 'Kitchen/Back base cabinets'
+              and r.get('cabinetModule') and r.get('cabinetRole') != 'top']
+    fronts = [LineString([(x, -19.2), (X, -19.2)]) for x, z, X, Z in
+              (p.bounds for p in bodies) if abs(Z + 19.2) < TOL - 1e-5]
+    cabinet_run = bool(bodies) and len(fronts) == len(bodies) and frontage.difference(
+        unary_union(fronts).buffer(1e-5)).length < 1e-5
+    # Island long axis runs parallel to the back run (photos 009–013).
     record('kitchenFit', noPartition=parts(0,box(25.9,-18.9,27.2,-10),5).area<.01,
            island=any(r['name']=='Island counter' and box(13.5,-16.5,25,-11.5).covers(p)
                       and p.bounds[2]-p.bounds[0]>2*(p.bounds[3]-p.bounds[1]) and p.area>20
                       for r in rows[0] if r['kind']=='fixture' for p in [footprint(r)]),
-           cabinetRun=fit(0,'Back base cabinets',box(13,-22.5,26.6,-19)))
+           cabinetRun=cabinet_run)
     stair=[r for r in rows[0] if r['kind']=='tread']
     start=footprint(stair[0]).centroid if stair else Point()
     finish=footprint(stair[-1]).centroid if stair else Point()

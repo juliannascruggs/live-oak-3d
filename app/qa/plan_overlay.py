@@ -115,6 +115,7 @@ CAPTURE = """({bounds, width, height}) => {
      meshes.push({kind, interiorObject:interior || kind==='fixture' && !/^Facade [0-9]+$/.test(o.parent.name), cabinet:!!d.cabinet, name:o.name, source:d.src, facade:o.parent.userData.facade,
                   openingId:o.parent.userData.openingId, planIds:o.parent.userData.planIds,
                   openingKind:o.parent.userData.openingKind,
+                  cabinetRun:d.cabinet?.id, cabinetModule:d.cabinet?.module, cabinetRole:d.cabinet?.role,
                   openingSource:o.parent.userData.openingSource, factId:o.parent.userData.factId,
                   wallName:o.parent.name, facadeWall:kind==='glazing'?o.parent.parent.name:null,
                   level:level.position.y, pts});
