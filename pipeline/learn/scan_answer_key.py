@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from city_plans import index_pdf
 from raster import extract
 from raster_benchmark import score as wall_score, draw_overlay, passes
-from raster_house import (assemble, perpendicular_swings, prune_scan_artifacts, recover_clear_scan_bands,
+from raster_house import (assemble, measured_openings, perpendicular_swings, prune_scan_artifacts, recover_clear_scan_bands,
                           recover_scan_partition, recover_scan_compartments, scan_bands, scanned_swing,
                           split_scan_rooms, staggered_scan_swings, stitch_scan_bands)
 from raster_plan import (_plan_regions, confirm_scan_resize, dominant_plan_runs, metric_scale,
@@ -334,6 +334,7 @@ def scan_model(page, sheet, out, native, scratch):
     model=dict(runs=runs,raw_runs=raw_runs,pruned_runs=[r for r in unpruned if r not in runs],outline=ring(result['shell']) if result else [],cells=cells,labels=labels,
                virtual_seals=bridges, swing_seals=door_swings(gray, bridges, detector_ppf), topology_px_per_ft_prior=detector_ppf)
     model['supplemental_swing_seals'] = supplemental_swings(gray, model, detector_ppf)
+    model['measured_openings'] = list(measured_openings(gray, runs, detector_ppf)) if cells else []
     image=f'raster-p{sheet["page"]}.png'
     if not cv2.imwrite(str(out/image),gray):
         raise OSError('Cannot save wall raster')
@@ -407,9 +408,12 @@ def metric_floor(model, meta):
     native = set(map(tuple, model.get('native_swing_seals', [])))
     raster = set(map(tuple, model.get('swing_seals', [])))
     supplemental = set(map(tuple, model.get('supplemental_swing_seals', [])))
-    for r in [*sorted(native), *sorted(raster-native), *sorted(supplemental-native-raster)]:
+    swing = [(r,'swing-and-jamb-gap') for r in
+             [*sorted(native), *sorted(raster-native), *sorted(supplemental-native-raster)]]
+    wide = [(tuple(row[:5]),row[5]) for row in model.get('measured_openings', [])]
+    for r, style in [*wide, *swing]:
         axis,a,b,m,t = r
-        if not 1.9 <= (b-a)/ppf <= 5:
+        if not 1.9 <= (b-a)/ppf <= (5 if style=='swing-and-jamb-gap' else 10):
             continue
         u,v=((m,a),(m,b)) if axis else ((a,m),(b,m))
         if not shell.buffer(-.12*ppf).covers(LineString([u,v]).interpolate(.5,normalized=True)):
@@ -442,7 +446,7 @@ def metric_floor(model, meta):
         if any(band(r).intersection(s).area>.25*band(r).area for s in solids[len(model['runs']):]):
             continue
         wall=f'sp{page}_{len(openings)}'
-        src=f'pdf:p{page}:swing-and-jamb-gap'
+        src=f'pdf:p{page}:{style}'
         walls.append(dict(id=wall,a=xy(u),b=xy(v),t=t/ppf,exterior=False,src=src))
         openings.append(dict(wall=wall,kind='opening',at=0,width=(b-a)/ppf,src=src,**(threshold or {})))
         solids.append(band(r))

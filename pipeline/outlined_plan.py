@@ -15,10 +15,27 @@ class VectorInk:
     def __init__(self, page):
         axes = [set(), set()]
         diagonal = set()
-        for path in page.get_drawings():
+        self.boxes = []
+        drawings = page.get_drawings()
+        glyphs = []
+        for d in drawings:
+            r = d['rect']*page.rotation_matrix
+            if (d.get('fill') == (0,0,0) or (d['type'] == 's' and
+                0 < (d.get('width') or 0) <= .4 and len(d['items']) >= 3)) and (
+                1 <= min(r.width,r.height) <= max(r.width,r.height) <= 8):
+                glyphs.append(r)
+        words = [type(page.rect)(w[:4])*page.rotation_matrix for w in page.get_text('words')
+                 if re.fullmatch(r"[0-9'\"./ –-]+", w[4])]
+        for path in drawings:
             if path['type'] != 's' or (path.get('dashes') or '[] 0').strip() != '[] 0':
                 continue
             width = round(path.get('width') or 0, 3)
+            rect = path['rect']*page.rotation_matrix
+            if (width >= .55 and len(path['items']) == 1 and
+                path['items'][0][0] in ('re', 'qu') and
+                4 <= min(rect.width, rect.height) <= max(rect.width, rect.height) <= 20):
+                self.boxes.append((rect, width, any(rect.contains(q) for q in (*words, *glyphs)
+                                                    if not q.is_empty)))
             for item in path['items']:
                 if item[0] == 'l':
                     edges = [item[1:]]
@@ -40,14 +57,22 @@ class VectorInk:
         self.axes = [sorted(rows) for rows in axes]
         self.diagonal = sorted(diagonal)
 
-    def wall_bands(self, ppf):
+    def wall_bands(self, ppf, *, include_callouts=False):
         # The heavier architectural pen anchors this route. Outline letters
         # and dimension chains typically use the thinner annotation pens.
         bands=[]
+        excluded = [set(), set()]
+        for rect, width, has_glyph in self.boxes:
+            if include_callouts or not (has_glyph and max(rect.width, rect.height)<=1.65*ppf):
+                continue
+            for axis in (0, 1):
+                a,b = rect[axis], rect[axis+2]
+                for c in (rect[1-axis], rect[3-axis]):
+                    excluded[axis].add((round(c,3),round(a,3),round(b,3),width))
         for axis, lines in enumerate(self.axes):
             stations=defaultdict(list)
             for c,a,b,w in lines:
-                if w>=.55:
+                if w>=.55 and (c,a,b,w) not in excluded[axis]:
                     stations[c,w].append((a,b))
             eligible=[]
             for (c,w),spans in stations.items():

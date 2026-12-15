@@ -10,7 +10,7 @@ import pymupdf
 from shapely.geometry import Point
 
 from outlined_plan import VectorInk, marked_dimensions, scale_from_controls
-from raster_house import (assemble, perpendicular_swings, staggered_scan_swings,
+from raster_house import (assemble, measured_openings, perpendicular_swings, staggered_scan_swings,
                           prune_scan_artifacts, scanned_swing, stitch_scan_bands)
 from raster_plan import _tread_bands, printed_scales
 from scan_answer_key import door_swings, local_read, metric_floor, room_labels
@@ -90,12 +90,12 @@ def extract(page,sheet,out,native,scratch):
     if page.get_image_info():
         return None
     ink=VectorInk(page)
-    if sum(map(len,ink.axes))<1000 or not ink.wall_bands(9):
+    if sum(map(len,ink.axes))<1000 or not ink.wall_bands(9, include_callouts=True):
         return None
     w,h=page.rect.width,page.rect.height
     zoom=min(3,4100/max(w,h))
     gray,offset=render(page,zoom)
-    raw=ink.wall_bands(9)
+    raw=ink.wall_bands(9, include_callouts=True)
     # Architectural lines occupy a localized dense region. Ignore borders
     # and detached detail boxes; expand bounds for perimeter dimensions.
     xs=[m if ax else (a+b)/2 for ax,a,b,m,t in raw]
@@ -138,7 +138,7 @@ def extract(page,sheet,out,native,scratch):
     x_spans=[(c['endpoints_pt'][0][0],c['endpoints_pt'][1][0]) for c in scale['controls'] if c['axis']=='x']
     xmin,xmax=(min(a for a,b in x_spans)-6,max(b for a,b in x_spans)+6) if x_spans else (0,w)
     for minimum, restrict in ((1.65,False),(.8,True)):
-        runs=stitch_scan_bands([(o,a*zoom,b*zoom,m*zoom,t*zoom) for o,a,b,m,t in ink.wall_bands(ppf/zoom)
+        runs=stitch_scan_bands([(o,a*zoom,b*zoom,m*zoom,t*zoom) for o,a,b,m,t in ink.wall_bands(ppf/zoom, include_callouts=True)
             if b-a>=minimum*ppf/zoom and (not restrict or xmin <= (m if o else (a+b)/2) <= xmax) and any(
             q.distance(Point((m if o else (a+b)/2)*zoom,((a+b)/2 if o else m)*zoom))<24*ppf for q in region_anchors)],ppf)
         treads=set(_tread_bands(runs,ppf)); runs=[r for r in runs if r not in treads]
@@ -154,9 +154,18 @@ def extract(page,sheet,out,native,scratch):
     floor=None
     if result:
         runs=prune_scan_artifacts(runs,ppf,topology=result)
+        # Keep the independently audited room inventory while adjudicating
+        # collision walls. Virtual closures are not evidence of wall faces.
+        clean=ink.wall_bands(ppf/zoom)
+        callout=set(ink.wall_bands(ppf/zoom, include_callouts=True))-set(clean)
+        rejected=[r for r in runs if any(r[0]==q[0] and
+                  max(abs(v/zoom-w) for v,w in zip(r[1:],q[1:]))<.002 for q in callout)]
+        runs=[r for r in runs if r not in rejected]
         result['physical_walls']=runs
         model=dict(outline=list(shell.exterior.coords)[:-1],runs=runs, labels=labels,
                    swing_seals=door_swings(gray,result['bridges'],ppf),
+                   measured_openings=list(measured_openings(gray,runs,ppf)),
+                   rejected_callout_bands=rejected,
                    native_swing_seals=native_swing_seals(page,measured_ppf/zoom,zoom,gray),
                    cells=[dict(poly=list(c.exterior.coords)[:-1],holes=[list(h.coords) for h in c.interiors],
                                labels=list(dict.fromkeys(l['text'] for l in labels if c.covers(Point(l['at'])))))
@@ -164,7 +173,7 @@ def extract(page,sheet,out,native,scratch):
         if scale['status']=='PASS':
             floor=metric_floor(model,dict(page=pno,level=sheet['level'],scale_control=dict(status='PASS',px_per_ft=measured_ppf)))
             for w in floor['walls']:
-                if ':swing-and-jamb-gap' not in w['src']:
+                if w['src'].endswith(':wall-band'):
                     w['src']=f'pdf:p{pno}:native-paired-faces'
             for r in floor['rooms']:
                 r['src']=f'pdf:p{pno}:vector-wall-topology'

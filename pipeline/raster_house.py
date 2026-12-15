@@ -53,7 +53,7 @@ def swing_ink(gray, ax, a, b, mid):
     return False
 
 
-def scanned_swing(gray, ax, a, b, mid, ppf):
+def scanned_swing(gray, ax, a, b, mid, ppf, *, hinge_end=None):
     """Match the leaf and arc together; scanned leaves need not be at 90°."""
     image = gray.T if ax else gray
     radius = b-a
@@ -67,7 +67,9 @@ def scanned_swing(gray, ax, a, b, mid, ppf):
         valid=(x>=0)&(x<image.shape[1])&(y>=0)&(y<image.shape[0])
         return (valid & (image[y.clip(0,image.shape[0]-1),x.clip(0,image.shape[1]-1)]<185)).any(-1).mean(-1)
     steps = np.linspace(.16,.86,16)*radius
-    for jamb,direction in ((a,1),(b,-1)):
+    for idx, (jamb,direction) in enumerate(((a,1),(b,-1))):
+        if hinge_end is not None and idx != hinge_end:
+            continue
         for side in (-1,1):
             x,y=jamb+ds,mid+dn
             for angle in (np.pi/4,np.pi/3,5*np.pi/12,np.pi/2):
@@ -100,6 +102,45 @@ def opening_bridges(gray, runs, ppf, allow_swing=False, scan_repairs=False):
             scanned_swing(gray,ax,b,c,mid,ppf) if scan_repairs else swing_ink(gray,ax,b,c,mid))
         if glazing or swing:
             yield (ax,b,c,mid,min(t,s))
+
+
+def measured_openings(gray, runs, ppf):
+    """Measured wall ends plus visible jamb caps, not a blank topology seal."""
+    for left, right in combinations(sorted(set(map(tuple, runs))), 2):
+        ax, _, a, m, t = left
+        o, b, _, n, s = right
+        if (o != ax or abs(n-m) > .09*ppf or abs(t-s) > .11*ppf or
+            not 1.8*ppf <= b-a <= 10*ppf or not .25*ppf <= min(t,s) <= .8*ppf):
+            continue
+        mid = (m+n)/2
+        thickness = min(t,s)
+        aperture = band((ax,a+.12*ppf,b-.12*ppf,mid,thickness*.75))
+        if any(aperture.intersection(band(r)).area > .02*aperture.area for r in runs):
+            continue
+        im = gray.T if ax else gray
+        k = max(1,round(.07*ppf))
+        def cap(end, center, depth):
+            x,y,Y=round(end),round(center-depth*.42),round(center+depth*.42)+1
+            q=im[max(0,y):Y,max(0,x-k):x+k+1]<180
+            return q.size and q.any(axis=1).mean()>=.86
+        if not (cap(a,m,t) and cap(b,n,s)):
+            continue
+        if 1.9*ppf <= b-a < 3.5*ppf and scanned_swing(gray,ax,a,b,mid,ppf):
+            yield (ax,a,b,mid,thickness,'swing-and-jamb-gap')
+            continue
+        c=(a+b)/2
+        # Require two actual leaves/arcs, not one small swing plus whitespace.
+        if b-a>=3.8*ppf:
+            halves = [scanned_swing(gray,ax,l,h,mid,ppf,hinge_end=i)
+                      for i,(l,h) in enumerate(((a,c),(c,b)))]
+            if all(halves):
+                yield (ax,a,b,mid,thickness,'double-swing')
+            if any(halves):
+                continue
+        q=im[max(0,round(mid-thickness*.5)):round(mid+thickness*.5)+1,
+             round(a+.13*ppf):round(b-.13*ppf)]<175
+        if b-a>=3.5*ppf and q.size and q.mean()<.04 and q.mean(axis=1).max()<.25:
+            yield (ax,a,b,mid,thickness,'cased-gap')
 
 
 def corner_bridges(gray, runs, ppf):
