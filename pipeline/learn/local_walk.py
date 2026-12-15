@@ -16,11 +16,15 @@ def preview(floor):
 
 
 def walk_sheet(path, out, deadline):
-    floor=json.loads(path.read_text())
+    return walk_preview(preview(json.loads(path.read_text())), out, deadline,
+                        'local floor only; room candidates, not independent room inventory')
+
+
+def walk_preview(house, out, deadline, scope, *, timeout_cap=35):
     out.mkdir()
-    for name,data in [('house',preview(floor)),('site',{}),('facades',{})]:
+    for name,data in [('house',house),('site',{}),('facades',{})]:
         (out/f'{name}.json').write_text(json.dumps(data))
-    timeout=min(35,deadline-time.monotonic())
+    timeout=min(timeout_cap,deadline-time.monotonic())
     if timeout<=0:
         return dict(status='UNKNOWN',reason='Browser time budget')
     with (out/'walk.log').open('w') as log:
@@ -28,12 +32,16 @@ def walk_sheet(path, out, deadline):
             result=subprocess.run([sys.executable,str(PIPE/'walkable_browser.py'),'walk-source',str(out)],
                                   stdout=log,stderr=subprocess.STDOUT,timeout=timeout)
         except subprocess.TimeoutExpired:
-            return dict(status='UNKNOWN',reason='Browser timed out')
+            return dict(status='UNKNOWN',reason='Browser timed out', attempted=True)
     report=out/'walk_route.json'
     if not report.is_file():
-        return dict(status='UNKNOWN',reason='No browser route receipt; see walk.log')
+        return dict(status='UNKNOWN',reason='No browser route receipt; see walk.log', attempted=True)
     row=json.loads(report.read_text())
-    return dict(status='PASS' if result.returncode==0 else 'FAIL',reached=row['reached'],total=row['total'],
+    from first_failure import route_evidence
+    status = 'PASS' if result.returncode == 0 else 'FAIL'
+    evidence = route_evidence(row | {'status': status}, story_heights=[f['z'] for f in house['floors']])
+    return dict(status=status, attempted=True, stair_traversal=evidence['stair_traversal'],
+                strict_verified=evidence['strict_verified'], reached=row['reached'],total=row['total'],
                 first_w_ft=row['first_w_ft'],unreached_labels=len(row['unreached_labels']),
                 blocked=[r['id'] for r in row['rooms'] if r['feet'] is None],
-                scope='local floor only; room candidates, not independent room inventory')
+                scope=scope)

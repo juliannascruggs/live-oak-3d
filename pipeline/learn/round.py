@@ -241,7 +241,19 @@ def build(row, out, paired=False, partial_raster=False, deadline=float("inf")):
     geometry = out/'house.json'
     if child.returncode or not geometry.is_file() or not read(geometry)['floors']:
         return extra | {'status':'FAIL','reason':'No fresh floor geometry','seconds':round(time.monotonic()-t,2)}
-    return extra | {'status':'PASS','seconds':round(time.monotonic()-t,2),'sha256':sha(geometry),'vector_pages':plans}
+    import pymupdf
+    artwork = []
+    with pymupdf.open(pdf) as doc:
+        for p in sorted(plans):
+            # Native paths exclude searchable address text. Restrict to the
+            # selected sheets, not the cover or other repeated PDF contents.
+            digest = hashlib.sha256()
+            for drawing in doc[p-1].get_cdrawings():
+                digest.update(repr(drawing['items']).encode())
+                digest.update(b'\n')
+            artwork.append(digest.hexdigest())
+    return extra | {'status':'PASS','seconds':round(time.monotonic()-t,2),'sha256':sha(geometry),
+                    'vector_pages':plans, 'artwork':artwork}
 
 
 def raster_complete(row, sheets):
@@ -450,7 +462,7 @@ def main():
     dump(evidence/'builds.json',builds)
     stage('build','Fresh parser outputs only, never cached geometry. See `evidence/builds.json`.','Fresh permit parses complete')
     results={}
-    from local_walk import walk_sheet
+    from local_walk import walk_preview, walk_sheet
     walk_deadline=start+775 if args.scheduled else float('inf')
     for row in build_rows:
         slug=row['house']; checks,detail=challenge(row,builds[slug],evidence/slug)
@@ -461,6 +473,28 @@ def main():
             detail['raster_evidence_checks'][key]['browser_floor_walk'] = (
                 walk_sheet(out/name,out/f'walk-p{key}',walk_deadline) if name and time.monotonic()<walk_deadline
                 else dict(status='UNKNOWN',reason='No metric floor or round browser budget'))
+        ready = all(checks[k]=='PASS' for k in ('dimensions','closed_rooms','level_count'))
+        if not args.scheduled and ready and builds[slug].get('vector_pages'):
+            from local_walk import preview
+            detail['native_floor_walks'] = [walk_preview(
+                preview(floor | {'raster_page': i + 1}), out/f'walk-native-floor-{i+1}',
+                walk_deadline, 'isolated native floor, no story registration')
+                for i, floor in enumerate(read(out/'house.json')['floors'])]
+        preview_path = out/'whole-house-preview.json'
+        if ready and preview_path.is_file():
+            detail['reviewed_house_walk'] = walk_preview(
+                read(preview_path), out/'walk-whole-house', walk_deadline,
+                'source-reviewed stairs; not an automatic or release-ready house', timeout_cap=180)
+        elif (not args.scheduled and builds[slug].get('vector_pages') and
+              all(checks[k]=='PASS' for k in ('dimensions','closed_rooms','level_count')) and
+              checks['stairs'] != 'FAIL'):
+            house = read(out/'house.json')
+            detail['native_house_walk'] = walk_preview(
+                house | dict(roofless_preview=True, release_ready=False), out/'walk-native-house',
+                walk_deadline, 'native model; not a release-ready house', timeout_cap=180)
+        walk = detail.get('reviewed_house_walk') or detail.get('native_house_walk') or {}
+        checks['whole_house_walk'] = ('PASS' if walk.get('strict_verified') else
+                                      'FAIL' if walk.get('status') in {'PASS', 'FAIL'} else 'UNKNOWN')
         results[slug]={'split':row['split'],'checks':checks,'measurement':detail,'score':judge(checks)}
     dump(evidence/'results.json',results)
     fail=Counter(k for r in results.values() for k,v in r['checks'].items() if v=='FAIL')
@@ -511,7 +545,13 @@ def main():
                      f'local metric sets, {len(losses)} lost records; {len(new_records)} complete sets newly admitted.')
     walks = [v['browser_floor_walk'] for r in results.values() for v in
              r['measurement'].get('raster_evidence_checks',{}).values()]
+    whole = Counter(r['checks']['whole_house_walk'] for r in results.values())
+    lines.append(f'Whole-house Chromium walks (records): **{whole["PASS"]} strict pass**, '
+                 f'{whole["FAIL"]} fail, {whole["UNKNOWN"]} unverified. See `funnel.md` for distinct plan counts.')
     walk_counts = Counter(v['status'] for v in walks)
+    from walk_funnel import funnel
+    walk_report = funnel(rows, builds, results, evidence)
+    atomic(root/'funnel.md', walk_report)
     label_rows = [l for r in results.values() for l in r['measurement'].get('room_label_audit', {}).get('labels', [])]
     misses = [l for l in label_rows if l['polygon_hits'] != 1]
     lines.extend(['',f'Most frequent measured failure(s): **{worst}**.',
@@ -548,7 +588,7 @@ def main():
     atomic(root/'verification-debt.md', '# Verification debt\n\n'
            f'- Acquisition: {acquisition["status"]}; see the intake receipt and collector ledger.\n'
            f'- {split_status}.\n'
-           '- Uncorroborated raster scales and unsupported geometry remain unknown. Independent room recall, site, elevation, whole-house browser walk, and camera evaluation were not established. Per-sheet Chromium routes are diagnostic only.\n'
+           '- Uncorroborated raster scales and unsupported geometry remain unknown. Independent room recall, site, elevation, and camera evaluation were not established. Whole-house browser evidence is limited to recorded private preview routes. Per-sheet Chromium routes are diagnostic only.\n'
            f'- Claude review: {review["status"]}; advisory only.\n'
            '- External training authorization not inferred from public records access.\n')
     raw=[f.read_text() for f in refs]

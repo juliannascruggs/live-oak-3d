@@ -40,9 +40,9 @@ def classify(build, result, folder, vector_walk):
         return 'Scale', 'No independent native dimension agreement'
     if checks['closed_rooms'] != 'PASS':
         return 'Room geometry', 'Missing closed, valid room polygons'
-    if checks['stairs'] == 'FAIL':
+    walk = m.get('reviewed_house_walk') or m.get('native_house_walk') or vector_walk
+    if checks['stairs'] == 'FAIL' and not walk:
         return 'Stairs', 'Multi-story model lacks a modeled connection'
-    walk = m.get('reviewed_house_walk') or vector_walk
     if walk:
         if walk.get('status') == 'UNKNOWN':
             return 'Walk not verified', walk.get('reason','No usable browser route')
@@ -57,6 +57,8 @@ def classify(build, result, folder, vector_walk):
             return 'Stairs', 'No continuous route via intermediate elevation'
         if walk.get('strict_verified'):
             return 'Strict preview pass', 'All reconstructed targets and labels reached; not a release'
+        if walk.get('status') == 'FAIL':
+            return 'Browser check failed', 'Browser did not exit successfully; see walk.log'
         return 'Walk not verified', 'Raw walk exists; continuous stair traversal not independently checked'
     if m.get('all_floor_sheets_measured'):
         return 'Stairs/registration unverified', 'Measured local floor frames only; no whole-house route'
@@ -78,14 +80,27 @@ def vector_route(folder):
     return read(p) if p.is_file() else None
 
 
-def route_evidence(route):
+def route_evidence(route, *, story_heights=None):
     if route is None:
         return None
-    traversal = any(len({round(p[1], 2) for p in r.get('path', [])}) >= 4
-                    for r in route.get('rooms', []) if r['level'] > 0 and r.get('feet'))
-    return route | {'stair_traversal':traversal, 'strict_verified': traversal and
-        route.get('status', 'PASS') == 'PASS' and route['reached']==route['total'] and
-        not route['unreached_labels'] and route['first_w_ft']>=3}
+    rooms = route.get('rooms', [])
+    if story_heights is None:  # Legacy external replay; no model datums available.
+        traversal = any(len({round(p[1], 2) for p in r.get('path', [])}) >= 4
+                        for r in rooms if r['level'] > 0 and r.get('feet'))
+    elif len(story_heights) <= 1:
+        traversal = None
+    else:
+        start = story_heights[0]
+        spawn = route.get('spawn')
+        traversal = bool(spawn and abs(spawn[1]-start) <= .18 and all(any(
+            (path := r.get('path')) and abs(path[0][1]-start) <= .18
+            and abs(path[-1][1]-top) <= .18
+            and len({round(p[1], 2) for p in path if bottom+.18 < p[1] < top-.18}) >= 2
+            for r in rooms if r['level'] == level and r.get('feet'))
+            for level, (bottom, top) in enumerate(zip(story_heights, story_heights[1:]), 1)))
+    return route | {'stair_traversal':traversal, 'strict_verified': bool(traversal is not False and
+        route.get('status', 'PASS') == 'PASS' and route['total'] and route['reached']==route['total'] and
+        not route['unreached_labels'] and route['first_w_ft']>=3)}
 
 
 def report(baseline, current, staywell=None):
@@ -99,7 +114,8 @@ def report(baseline, current, staywell=None):
         retest = vector_route(staywell/k/'walk') if staywell and run == current else None
         if retest is not None:
             local = retest
-        if local is not None and 'reviewed_house_walk' in r['measurement']:
+        if (local is not None and 'reviewed_house_walk' in r['measurement'] and
+            (retest is not None or 'strict_verified' not in r['measurement']['reviewed_house_walk'])):
             if retest is None:
                 local['status'] = r['measurement']['reviewed_house_walk']['status']
             r = r | {'measurement': r['measurement'] | {'reviewed_house_walk': route_evidence(local)}}
