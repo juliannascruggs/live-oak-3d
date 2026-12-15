@@ -1,0 +1,11 @@
+{
+  "roof parapet": {"roof-edge":[0,0,100,70],"exterior-1":[0,0,100,42],"exterior-3":[0,0,100,42]},
+  "upper slab edge": {"story-edge":[0,10,100,90],"exterior-1":[0,20,100,65],"courtyard":[0,20,100,60]},
+  "foundation": {"perimeter-base":[0,20,100,100],"exterior-2":[0,55,100,94],"courtyard":[0,48,100,90]},
+  "stair landing": {"stair-side":[12,24,80,64],"courtyard":[15,31,70,65],"courtyard-close":[12,24,80,64],"stair-interior":[0,20,100,94],"ground-overhead":[34,35,69,65],"upper-overhead":[34,35,69,65]},
+  "chain-link fence": {"arrival":[0,10,100,91],"parking-side":[0,10,100,96],"parking-rear":[0,10,100,96],"exterior-2":[0,30,100,95]},
+  "entry approach": {"arrival":[0,39,100,98],"approach-close":[0,39,100,100],"exterior-3":[20,47,100,98]},
+  "desk": {"primary-side":[15,34,68,82],"primary":[5,30,92,95],"desk-close":[20,34,88,89]},
+  "front fence": {"front-fence-close":[0,20,100,98],"exterior-3":[0,40,42,100]},
+  "hood ceiling": {"kitchen":[0,5,52,45],"kitchen-closed":[0,5,52,45]}
+}

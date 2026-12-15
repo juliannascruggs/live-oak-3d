@@ -17,7 +17,8 @@ KINDS = 'projection, finish, support, invented, access, intersection, interior_p
 GUIDES = (
     'Inspect these pictures of a 3D house for visible modeling defects.',
     'Inspect each supplied view, including newly visible sides. Trace contact and continuity at base, roof, approach and wall/fixture joints. Look past the first prominent feature. Identify which edge is broken and where; distinguish intended overhangs from disconnected or protruding parts.',
-    'Inspect every supplied view. Compare exterior and overhead views to distinguish intended cantilevers, trim and design features from interior elements protruding through exterior walls (interior_protrusion). Trace any stair, landing, floor or piece of furniture intersecting the outer wall outline and identify the specific part. Check grade contact, envelope, openings, access, overlap, finishes, and scale. Do not treat an intentional roof-off inspection view or overlay as a defect.'
+    'Inspect every supplied view. Compare exterior and overhead views to distinguish intended cantilevers, trim and design features from interior elements protruding through exterior walls (interior_protrusion). Trace any stair, landing, floor or piece of furniture intersecting the outer wall outline and identify the specific part. Check grade contact, envelope, openings, access, overlap, finishes, and scale. Do not treat an intentional roof-off inspection view or overlay as a defect.',
+    'Inspect the supplied model views for visible defects. Inspect close detail and overall context together. Follow the same physical edge across views. Name the physical item and its visible symptom separately; if the item is ambiguous, state the plausible alternative. Report apparent issues with enough pixel evidence for a separate geometry check rather than inferring construction from the image.'
 )
 
 
@@ -68,7 +69,7 @@ def model_call(role, prompt, images):
     parts = [{'type':'text','text':prompt}]
     for label, image in images.items():
         parts.extend(({'type':'text','text':f'View {label}'},image_part(image)))
-    response = client.chat.completions.create(model=route, messages=[{'role':'user','content':parts}], max_tokens=3500, timeout=105)
+    response = client.chat.completions.create(model=route, messages=[{'role':'user','content':parts}], max_tokens=6500, timeout=105)
     served = str(response.model)
     if not re.search(expected, served, re.I):
         raise RuntimeError(f'{role}: returned {served}, not the pinned company route')
@@ -97,6 +98,8 @@ def inspect(images, version, out, call=model_call):
     hashes = {k: hashlib.sha256(p.read_bytes()).hexdigest() for k,p in images.items()}
     prompt = GUIDES[version] + f'''
 Return a JSON array (or []) of at most 8 distinct, concrete findings. Do not name the property. Input is private; use only supplied visuals, not web or tools. Each row has: kind (choose {KINDS}), zone (one concise lowercase word: roof, upper, base, site, arrival, primary, stairs, kitchen, living, bath, or other), view (an exact view ID), detail (what is wrong, where, and what pixels support it), and location [x,y] (approximate percentages from top left, 0–100). Be precise about which feature is at fault. Do not treat absent visual evidence, style preference, purposeful details, or editor cutaways as a defect. Photo mismatches or real dimensions require independent evidence; do not guess. A feature may be an apparent model defect even if its true geometry still needs checking.'''
+    if version >= 3:
+        prompt += '\nAlso include element: a short, specific physical object name (not a defect category); place location on that object, not on an adjacent wall or room.'
     proposed = call('proposer',prompt,images)
     write(out/'proposer.json',proposed)
     findings = payload(proposed)
@@ -118,6 +121,13 @@ Return a JSON array (or []) of at most 8 distinct, concrete findings. Do not nam
     result = dict(version=version, images=hashes, findings=findings, challenges=critiques,
                   surviving=adjudicate(findings,critiques),
                   routes=[{k:v for k,v in r.items() if k!='text'} for r in (proposed,challenged) if r])
+    evidence_path = next(iter(images.values())).parent/'geometry.json'
+    if evidence_path.is_file():
+        from rescore import classify
+        from geometry_judge import reconcile
+        evidence = json.loads(evidence_path.read_text())
+        result['geometry'] = reconcile(list(map(classify, findings)), evidence)
+        result['geometry_sha256'] = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
     write(out/'result.json',result)
     return result
 
@@ -129,6 +139,7 @@ def main():
     ap.add_argument('--version',type=int,choices=range(len(GUIDES)),required=True)
     ap.add_argument('--split',choices=['tune','holdout'])
     ap.add_argument('--views',nargs='+')
+    ap.add_argument('--focused',action='store_true',help='Use detail views from a focused replay')
     ap.add_argument('--workers',type=int,default=3,choices=range(1,7))
     ap.add_argument('--baseline',type=Path,help='Compare with score.json from the frozen split; never promotes by itself')
     args = ap.parse_args()
@@ -150,6 +161,9 @@ def main():
             rid = row['id']+'-'+state
             views = row['views'][:1] if args.version==0 else row['views']
             if args.version>=2: views = list(dict.fromkeys(views+row.get('extra_views',[])))
+            if args.focused:
+                from replay import FOCUSED
+                views = list(dict.fromkeys(FOCUSED[row['id']] + views))
             jobs.append((row,state,rid,{v:args.images/rid/f'{v}.png' for v in views}))
     def job(entry):
         row, state, rid, images = entry

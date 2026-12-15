@@ -16,4 +16,25 @@ Precision on all nonempty sets was 0%; the empty holdout baseline has no precisi
 - Landing: missed by the three formal passes. The round-2 batch had a wrongly framed street-side view for the landing. A separate corrected courtyard view plus both overheads let the proposer identify the landing on the bad state, but the challenger withheld it as possibly a header. It accepted the same conclusion on the provisional outside-face trim control, which was not the later inner-face correction. This is not a scored recovery. Need a visible interior-to-exterior connection or deterministic wall-plane attribution; do not count challenger agreement alone as a geometry check.
 - The bad landing sample is `dcf9859`; the live site bytes matched site commit `cba792e`, whose source-era landing uses the same outside station. The next replay uses a tighter inside-face control at plan station 15; that is a revised benchmark, so rerun its baseline. Door/roof geometry was not moved by the visual finder.
 
-Full Live Oak scan (pre-fix): 3 proposed across exterior and interior batches; 2 survived (possible kitchen wall-top gap and front fence/terrain intersection). The exterior run localized the landing correctly but the challenger marked it uncertain. The two survivors are render observations, not plan- or mesh-confirmed defects. No new independently proven defects are counted.
+Full Live Oak scan (pre-fix): 3 proposed across exterior and interior batches; 2 survived (possible kitchen wall-top gap and front fence/terrain intersection). These were leads, not geometry verdicts.
+
+## Measured follow-up
+
+Frozen key `5179e995040f50846b6b179810466260b97e2ff1307f6493fc19ea8aa8943e16`: seven targets and seven matched controls. Earlier receipts record two key hashes; they are not interchangeable original runs (the desk receipt in v1 was visually recognized under a different type enum). The retrospective score below uses one key, one object/symptom/location rubric and verifies original image hashes. The fresh broad baseline uses the final frozen source pairs. The 23-item owner audit is not a 23-pair benchmark: many entries are compound requirements, evidence conflicts, or lack an independently verified historical control. No unverified pairs were added to the denominator.
+
+| Run | Tune visual hits / unmatched | Tune + geometry hits / unmatched | Holdout visual hits / unmatched | Holdout + geometry hits / unmatched |
+|---|---:|---:|---:|---:|
+| Original v0 replay | 0/4 / 1 | 0/4 / 0 | 0/3 / 0 | 0/3 / 0 |
+| Original v1 replay | 0/4 / 9 | 1/4 / 0 | 0/3 / 4 | 0/3 / 1 |
+| Original v2 replay | 0/4 / 3 | 0/4 / 1 | 0/3 / 3 | 0/3 / 0 |
+| Fresh broad baseline | 0/4 / 1 | 0/4 / 0 | 0/3 / 0 | 0/3 / 0 |
+| Focused v3 | 1/4 / 6 | 3/4 / 0 | 1/3 / 4 | 2/3 / 0 |
+| Focused v3 repeat | — | — | 2/3 / 7 | 2/3 / 0 |
+
+The broad baseline missed or mislocalized targets; a challenger also vetoed an actual landing. V3 recovers parapet, slab edge and landing in tuning and walk and desk in both holdout runs. The foundation is still a visual miss. Seeing a chain-link fence does **not** prove it was invented; a claim about floating posts is not correct for this target. Keep that distinction even though it lowers the score. One incomplete challenger response was excluded, not counted as a clean result. Geometry measures all supported checks in both states: 7/7 seeded defects fail and 7/7 matched target checks pass. The full sweep has 47 unmatched alerts (29 tuning, 18 holdout), including real out-of-target faults coexisting in old snapshots. It is not a 100%-precision house detector. This is a small same-house benchmark, not evidence of generalization.
+
+## Live Oak verdicts
+
+- Hood: full roof covers 12/12 sample points and meets the wall; sky at the reported screen position appears when inspection mode hides the lower setback roof. No model change.
+- Fence: site rail/board bases used the carport elevation instead of local permit grade. Live-source replay found 861 samples below the rendered ground underside, as much as 18.56 in beneath its top. Rack visible fence members over the grade breaks; fixed scene: 0 beneath the underside in 3,612 samples.
+- Courtyard: two separate defects. The deployed-source landing projects 17 in outside the ground wall and the existing landing fix restores the DXF inner face. After that fix, the thin remaining brown line was attributed by screen rays to upper treads/interior floor and partition faces visible through a missing lower wall head at the upper stair void, not another projecting landing. Continue the lower exterior wall through the rim only where the void crosses it. Wall-head rays: 81/81 open before, 0/81 after. No stair, measured outline or glazing moved. The finished local model has zero coplanar conflicts in this check; Chromium walking reached 27/27 rooms. Approved exterior lock was not rebaselined; nothing was published.
