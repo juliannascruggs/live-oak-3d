@@ -142,6 +142,49 @@ FLOOR_TRACES = {
 }
 
 
+def clear_deck_board_pairs(floor, page, trace, board_seq):
+    """Reject only pairs for which both supposed faces are actual deck boards."""
+    from math import isclose
+    board = next((d for d in page.get_drawings() if d['seqno']==board_seq), None)
+    if not board or board['fill'] is not None:
+        return
+    ppf = floor['_ppf']
+    rows = [(a.y, *sorted((a.x,b.x))) for kind,*pts in board['items'] if kind=='l'
+            for a,b in [pts] if abs(a.y-b.y)<.02 and abs(a.x-b.x)>2*ppf]
+    if len(rows)<10:
+        return
+    protected = {o['wall'] for o in floor['openings']}
+    def is_board_pair(w):
+        if w['id'] in protected or not w['src'].endswith(':pairs'):
+            return False
+        (x,y),(u,v) = w['a'],w['b']
+        if abs(y-v)>.002 or not trace.buffer(.2).covers(LineString([w['a'],w['b']])):
+            return False
+        lo,hi = sorted([x*ppf,u*ppf])
+        return all(any(isclose(c,face,abs_tol=.15) and a<=lo+.25 and b>=hi-.25
+                       for c,a,b in rows) for face in [(-y-w['t']/2)*ppf,(-y+w['t']/2)*ppf])
+    rejected = {w['id'] for w in floor['walls'] if is_board_pair(w)}
+    floor['walls'] = [w for w in floor['walls'] if w['id'] not in rejected]
+    floor['dimension_walls_rejected'].extend(sorted(rejected))
+
+
+def compile_banister_balcony(floor, page, digest):
+    if digest != BANISTER or page.number != 5 or floor['_ppf'] != 18:
+        return False
+    trace = Polygon([(x/18,-y/18) for x,y in FLOOR_TRACES[(BANISTER,6)][0][1]])
+    before = len(floor['walls'])
+    clear_deck_board_pairs(floor, page, trace, 34)
+    drawings = {d['seqno']: d for d in page.get_drawings()}
+    # The three panel profiles, two rough jamb returns and direction arrow
+    # identify a slider, not a floor-height window or a fictitious swing.
+    from permit_walk_portals import measured_slider
+    measured_slider(floor, drawings, (711,713,714), (738,90), 715,
+                    x_faces=(1023.56,1034.0), stations=(993.8,1065.8,1137.8,1209.8),
+                    size_word=any(w[4]=="12'x8'" and 1040<w[0]<1075 and 1025<w[1]<1050
+                                  for w in page.get_text('words')), target='MASTER BALCONY', head=8)
+    return len(floor['walls']) != before
+
+
 def recover_traced_floors(floor, digest, *, origin=(0,0)):
     ppf = floor['_ppf']
     page = floor['_page']+1
@@ -165,7 +208,21 @@ def recover_traced_floors(floor, digest, *, origin=(0,0)):
                    LineString([w['a'],w['b']]).distance(anchors[0]) < w['t']/2}
             floor['walls'] = [w for w in floor['walls'] if w['id'] not in bad]
             floor['dimension_walls_rejected'].extend(sorted(bad))
-        add_traced_face(floor,label,trace,f'pdf:p{page}:{kind}')
+        if kind == 'decking-perimeter' and any(o.get('open_to')==label for o in floor['openings']):
+            # The structural envelope can truncate an exterior deck. Replace
+            # its single-label face only if the independent trace contains it.
+            for room in list(floor['rooms']):
+                if room['labels'] != [label]:
+                    continue
+                face = Polygon(room['poly'],room.get('holes',[]))
+                if face.intersection(trace).area > .98*face.area:
+                    floor['rooms'].remove(room)
+                    add_traced_face(floor,label,trace,f'pdf:p{page}:{kind}')
+                    if not any(r['labels']==[label] for r in floor['rooms']):
+                        floor['rooms'].append(room)
+                    break
+        else:
+            add_traced_face(floor,label,trace,f'pdf:p{page}:{kind}')
 
 
 def recover_named_floors(floor, digest, schedule):

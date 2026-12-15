@@ -1695,9 +1695,10 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
     if floors:
         with open(pdf, 'rb') as source:
             digest = hashlib.file_digest(source, 'sha256').hexdigest()
-        from permit_floor_recovery import correct_paired_ink, recover_named_floors, recover_traced_floors, compile_herndon_interior
+        from permit_floor_recovery import (correct_paired_ink, recover_named_floors, recover_traced_floors,
+                                           compile_herndon_interior, compile_banister_balcony)
         for f in floors:
-            if correct_paired_ink(f, digest):
+            if correct_paired_ink(f, digest) or compile_banister_balcony(f, doc[f['_page']], digest):
                 f['rooms'] = rooms_with_bypass(Polygon(f['outline']), f['walls'], f['_bypass_room_barriers'],
                                                f['labels'], f['dims_key'], f['_page'], f['level'])
             if not f['level']:
