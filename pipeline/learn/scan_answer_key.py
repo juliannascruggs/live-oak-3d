@@ -19,8 +19,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from city_plans import index_pdf
 from raster import extract
 from raster_benchmark import score as wall_score, draw_overlay, passes
-from raster_house import (assemble, prune_scan_artifacts, recover_clear_scan_bands, recover_scan_partition,
-                          recover_scan_compartments, scan_bands, scanned_swing, split_scan_rooms, stitch_scan_bands)
+from raster_house import (assemble, perpendicular_swings, prune_scan_artifacts, recover_clear_scan_bands,
+                          recover_scan_partition, recover_scan_compartments, scan_bands, scanned_swing,
+                          split_scan_rooms, staggered_scan_swings, stitch_scan_bands)
 from raster_plan import (_plan_regions, confirm_scan_resize, dominant_plan_runs, metric_scale,
                          ocr, printed_scales, read_wall_runs, wall_ink)
 from round import dump, read, sha
@@ -332,6 +333,7 @@ def scan_model(page, sheet, out, native, scratch):
     bridges = result['bridges'] if result else []
     model=dict(runs=runs,raw_runs=raw_runs,pruned_runs=[r for r in unpruned if r not in runs],outline=ring(result['shell']) if result else [],cells=cells,labels=labels,
                virtual_seals=bridges, swing_seals=door_swings(gray, bridges, detector_ppf), topology_px_per_ft_prior=detector_ppf)
+    model['supplemental_swing_seals'] = supplemental_swings(gray, model, detector_ppf)
     image=f'raster-p{sheet["page"]}.png'
     if not cv2.imwrite(str(out/image),gray):
         raise OSError('Cannot save wall raster')
@@ -348,6 +350,19 @@ def scan_model(page, sheet, out, native, scratch):
 def door_swings(gray, seals, ppf):
     return [r for r in set(map(tuple,seals)) if 1.9*ppf <= r[2]-r[1] <= 5*ppf
             and scanned_swing(gray,*r[:4],ppf)]
+
+
+def supplemental_swings(gray, model, ppf):
+    """Reuse the crossing-wall swing detector on exported wall ends.
+
+    Topology-only junctions can consume the endpoints before the first swing
+    search. Recheck the actual retained bands, not all raw OCR/ink candidates.
+    """
+    if not model['cells']:
+        return []
+    runs = model['runs']
+    return sorted(set(perpendicular_swings(gray, runs, ppf)) |
+                  set(staggered_scan_swings(gray, runs, ppf)))
 
 
 def metric_floor(model, meta):
@@ -389,7 +404,10 @@ def metric_floor(model, meta):
     cells = [Polygon(c['poly'],c['holes']) for c in model['cells']]
     solids = [band(r) for r in model['runs']]
     openings = []
-    for r in sorted(set(map(tuple,model.get('swing_seals',[])))):
+    native = set(map(tuple, model.get('native_swing_seals', [])))
+    raster = set(map(tuple, model.get('swing_seals', [])))
+    supplemental = set(map(tuple, model.get('supplemental_swing_seals', [])))
+    for r in [*sorted(native), *sorted(raster-native), *sorted(supplemental-native-raster)]:
         axis,a,b,m,t = r
         if not 1.9 <= (b-a)/ppf <= 5:
             continue
@@ -400,17 +418,33 @@ def metric_floor(model, meta):
         if any(aperture.intersection(s).area > .08*aperture.area for s in solids):
             continue
         sides=[]
+        depths=[]
         for sign in (-1,1):
-            probe=band((axis,a,b,m+sign*(t/2+.18*ppf),.15*ppf))
-            sides.append([i for i,c in enumerate(cells) if probe.intersection(c).area>.25*probe.area])
+            hits=[]
+            for depth in (.18,.30,.45,.60,.75,.90):
+                probe=band((axis,a,b,m+sign*(t/2+depth*ppf),.15*ppf))
+                hits=[i for i,c in enumerate(cells) if probe.intersection(c).area>.25*probe.area]
+                if hits:
+                    break
+            sides.append(hits)
+            depths.append(depth)
         if any(len(s)!=1 for s in sides) or sides[0]==sides[1]:
             continue
+        threshold = None
+        if max(depths)>.18:
+            # Reach the existing floor on both sides without extending the
+            # jamb span or crossing a second wall in the center of the gap.
+            extension = 2*(max(depths)+.08)
+            crossing = band((axis,a+.25*(b-a),b-.25*(b-a),m,t+extension*ppf))
+            if not shell.covers(crossing) or any(crossing.intersection(s).area>1e-6 for s in solids):
+                continue
+            threshold = dict(threshold_extension_ft=extension)
         if any(band(r).intersection(s).area>.25*band(r).area for s in solids[len(model['runs']):]):
             continue
         wall=f'sp{page}_{len(openings)}'
         src=f'pdf:p{page}:swing-and-jamb-gap'
         walls.append(dict(id=wall,a=xy(u),b=xy(v),t=t/ppf,exterior=False,src=src))
-        openings.append(dict(wall=wall,kind='opening',at=0,width=(b-a)/ppf,src=src))
+        openings.append(dict(wall=wall,kind='opening',at=0,width=(b-a)/ppf,src=src,**(threshold or {})))
         solids.append(band(r))
     level=meta.get('level')
     return dict(raster_page=page,level=level-1 if level is not None else None,z=None,ceiling=None,

@@ -19,6 +19,24 @@ class OutlinedPlanTests(unittest.TestCase):
         self.assertAlmostEqual(rows[0]['pt_per_ft'], 10)
         self.assertEqual(rows[0]['axis'], 'x')
 
+    def test_native_swing_reaches_metric_frame_on_rotated_sheet(self):
+        from outlined_reader import native_swing_seals
+        doc = fitz.open()
+        page = doc.new_page(width=300, height=280)
+        for x0, x1 in ((20,80),(107,165)):
+            page.draw_rect((x0,100,x1,104), width=.75)
+        shape = page.new_shape()
+        shape.draw_bezier((107,100),(107,85.09),(94.91,73),(80,73))
+        shape.finish(width=.3)
+        shape.commit()
+        page.draw_line((80,73),(80,100),width=.3)
+        page.set_rotation(90)
+        self.assertEqual(list(native_swing_seals(page,9,2)), [(1,160,214,356,8)])
+        page.set_rotation(0)
+        page.draw_rect((78,71,109,105), color=None, fill=(1,1,1), overlay=True)
+        # A hidden swing or jamb should not survive the visible-ink filter.
+        self.assertFalse(list(native_swing_seals(page,9,2)))
+
     def test_requires_both_axes_and_never_accepts_stretch(self):
         x = dict(axis='x', pt_per_ft=9., endpoints_pt=[[0,0],[90,0]])
         y = dict(axis='y', pt_per_ft=9., endpoints_pt=[[0,0],[0,90]])

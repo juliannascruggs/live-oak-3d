@@ -11,7 +11,7 @@ from shapely.geometry import Point
 
 from outlined_plan import VectorInk, marked_dimensions, scale_from_controls
 from raster_house import (assemble, perpendicular_swings, staggered_scan_swings,
-                          prune_scan_artifacts, stitch_scan_bands)
+                          prune_scan_artifacts, scanned_swing, stitch_scan_bands)
 from raster_plan import _tread_bands, printed_scales
 from scan_answer_key import door_swings, local_read, metric_floor, room_labels
 
@@ -30,6 +30,36 @@ def read_frames(gray, offset, zoom, native, scratch):
         for text,(a,b,c,d) in group:
             coords=([a,b,c,d] if i==0 else [b,h-c,d,h-a] if i==1 else [w-d,a,w-b,c])
             yield text,[(v+(dx if k%2==0 else dy))/zoom for k,v in enumerate(coords)],int(i!=0)
+
+
+def native_swing_seals(page, ppf, zoom, gray=None):
+    """Reuse the vector jamb detector, then project the gap into the wall image."""
+    from parse_plan_pdf import segments, swing_jambs
+
+    if gray is None:
+        gray, _ = render(page, zoom)
+    # The outline reader has no selectable dimensions; the swing and paired
+    # returns, not a dimension tag or the raster seal, establish the jambs.
+    horizontal, vertical, _, arcs = segments(page, ppf, keep_annotations=True)
+    rotation = page.rotation_matrix
+    found = set()
+    for arc in arcs:
+        gap = (swing_jambs(arc, horizontal, vertical, ppf) or
+               swing_jambs(arc, horizontal, vertical, ppf, finish_offset=True))
+        if gap is None:
+            continue
+        ax, lo, hi, side1, side2 = gap
+        mid = (side1 + side2) / 2
+        u, v = [(pymupdf.Point(mid, s) if ax else pymupdf.Point(s, mid)) * rotation
+                for s in (lo, hi)]
+        axis = int(abs(u.y-v.y) > abs(u.x-v.x))
+        a, b = sorted((u[axis]*zoom, v[axis]*zoom))
+        m = u[1-axis]*zoom
+        # get_drawings can include occluded paths. Witness the hinge, leaf
+        # and arc on the visible sheet before opening anything.
+        if scanned_swing(gray, axis, a, b, m, ppf*zoom):
+            found.add((axis, a, b, m, (side2-side1)*zoom))
+    return sorted(found)
 
 
 def carrier_seals(gray, runs, ppf):
@@ -127,6 +157,7 @@ def extract(page,sheet,out,native,scratch):
         result['physical_walls']=runs
         model=dict(outline=list(shell.exterior.coords)[:-1],runs=runs, labels=labels,
                    swing_seals=door_swings(gray,result['bridges'],ppf),
+                   native_swing_seals=native_swing_seals(page,measured_ppf/zoom,zoom,gray),
                    cells=[dict(poly=list(c.exterior.coords)[:-1],holes=[list(h.coords) for h in c.interiors],
                                labels=list(dict.fromkeys(l['text'] for l in labels if c.covers(Point(l['at'])))))
                           for c in result['cells']])

@@ -219,6 +219,9 @@ At a scheduled swing, retain a below-threshold wall-face return only as local ja
 
 For height/width door schedules, inventory pocket, bypass, overhead and slider rows even when wall evidence is unresolved. A schedule tag can sit off the wall in a painted dimension plan. Accept the extra offset only with two measured jambs, both outward face returns at each end, and a single wall-fill stripe crossing both jambs. That stripe can also corroborate a sub-threshold corner return; it never supplies a missing jamb or sets the width. A recovered gap behind an inaccessible room is not a walk gain.
 
+## Local floor walks — Separate swing evidence from floor support
+Reuse native arc/jamb matching for vector plans even when their lettering needs OCR. Rotate the measured jamb span into the raster frame and corroborate the visible swing; topology-only seals cannot establish an opening. For scans, use the existing swing checks at retained wall ends. A real aperture can still be unwalkable if the virtual partition left the room slabs short: bridge the clear threshold between two distinct cells, without cutting other walls or changing the room polygons. Test with the swing removed and with a solid blocking the threshold. Unknown stair registration and unassigned labels stay separate from per-floor reach.
+
 ## Scanned plans — Separate verified resize from room and wall evidence
 When the legend disagrees, require distinct ink-witnessed spans on both axes and corroborate the same small isotropic resize across floors before trusting a dimension-only scale. Reject stretch, outliers and duplicate OCR votes. Use a merged bedroom label only to trigger a local retry for paired wall faces and a separate door seal; never use text as geometry. Keep raw, retained, and rejected bands and compare missing walls and false positives in both scoring directions.
 

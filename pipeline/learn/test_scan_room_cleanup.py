@@ -44,6 +44,23 @@ class ScanRoomCleanup(unittest.TestCase):
         g.fill(255)
         self.assertEqual(len(split_scan_rooms(original,g,runs,40,[bedroom],circulation=True)['cells']),2)
 
+    def test_witnessed_door_bridges_floor_seam_without_changing_room_cells(self):
+        model = dict(runs=[], outline=[[0,0],[400,0],[400,500],[0,500]],
+                     cells=[dict(poly=[[5,5],[395,5],[395,230],[5,230]],holes=[],labels=[]),
+                            dict(poly=[[5,270],[395,270],[395,495],[5,495]],holes=[],labels=[])],
+                     labels=[], native_swing_seals=[(0,100,220,250,12)])
+        meta = dict(page=1,scale_control=dict(status='PASS',px_per_ft=40))
+        result = metric_floor(model, meta)
+        self.assertEqual(len(result['openings']), 1)
+        self.assertGreaterEqual(result['openings'][0]['threshold_extension_ft'], .7)
+        no_swing = metric_floor(dict(model,native_swing_seals=[]), meta)
+        self.assertEqual(no_swing['openings'], [])
+        self.assertEqual(no_swing['rooms'], result['rooms'])
+        solid = metric_floor(dict(model,runs=[(0,10,390,250,12)]), meta)
+        self.assertEqual(solid['openings'], [])
+        obstruction = metric_floor(dict(model,runs=[(0,10,390,262,6)]), meta)
+        self.assertEqual(obstruction['openings'], [])
+
     def test_open_plan_is_one_region_with_multiple_functions(self):
         model = dict(runs=[],outline=[[0,0],[400,0],[400,500],[0,500]],
                      cells=[dict(poly=[[5,5],[395,5],[395,495],[5,495]],holes=[],labels=['KITCHEN','DINING'])],
