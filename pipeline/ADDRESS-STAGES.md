@@ -64,6 +64,23 @@ All three acquired official Record Sets; all three stopped at site registration.
 
 Cold rerun: Princeton (35.76 s) stopped at a public portal timeout; replay of its original PDF still cannot reconcile all corners of the curved parcel. Pasadena (30.49 s) still had competing registrations. Bellvue (68.05 s) reached `partial` on proposed site sheet p4, with a 0.4724 ft maximum registration residual. Registration itself took approximately 10.76 s; placement took 0.118 s and stopped without a verified building footprint. There were no editor bundles, shell checks, browser walks, or photo stages to score. No publish. Same-evidence controls reproduced Hank (1.9937 ft), Banister (0.713 ft), and the Park View rejection.
 
+### Independent map controls and editable preview
+
+- **Pasadena:** The whole-page vector parse reads the wrong dominant cluster on A2.0 (two plans plus schedule). The source-hash-locked `scene_reviewed_pasadena.py` scopes ink and text to one viewport per story and uses reviewed wall perimeters. It fits A1.0's design lot with three corners, withholds the fourth, and checks the full GIS boundary (2.37 ft). Two orientations passed the geometric fit. The accepted front puts the exact street label 5.57 ft from the mapped centerline and the curb crossing inside City paving feature 1079033; the alternative misses those by 167.32 ft and 108.53 ft. The 2023 paving is evidence of the frontage, not of the new house. The current unattended path still stops at its competing orientations; the reviewed path makes a private editable preview.
+- **Bellvue:** Aerial-derived City Building Footprints 2023 feature 1176280 outlines the historical main house (2,340 ft²); feature 1308902 outlines the separate 388 ft² structure. The independent 2017 USGS Central B1 point cloud returned 968 class-6 points over six feet above local ground inside the main outline (p95 height 17.81 ft), versus 149 inside the small structure. These predate the record set for a new second unit and garage removal. They corroborate the historical structures, not the approved new footprint. Do not substitute them for the new unit or use the bare-earth DEM as roof evidence.
+- **Princeton:** A normal public-browser retry retrieved Record Set `2025-002757 PR` (same SHA-256 as in the previous successful intake). One bounded retry is now allowed for search timeouts only (not an access challenge or partial download). The survey's curved frontage is an eight-segment run embedded in a path with straight sides. Recover the curve by separating the sharp corners, then keep the independent whole-boundary check. The best diagnostic survey-inset alignment against the GIS ring was 5.35 ft on the full boundary, with a 5.56 ft corner miss; it remains blocked at 3 ft, not replaced by a straight chord.
+- **Editor evidence:** Pasadena's two-floor reviewed preview has 184 parsed wall segments and 48 opening candidates; these counts are not a plan-accuracy score. Chromium opened the model on real LiDAR terrain, saved and reloaded a design edit, and exported a clean GLB. Ground-level walk reached all 7 reconstructed ground rooms; whole-house walk reached 7/18 and shell closure failed (6,071 interior-first rays). Roof, stairs, attic, carport and porches are omitted; window details and reconstructed grade are not certified. Keep local only. Hank and Banister retain 1.9937 ft and 0.713 ft respectively; Park View still rejects. The comparison is not a release-gate pass.
+
+Fresh intake (`build/cold-address-final`), seconds:
+
+| Address | Terrain | City + site | Placement preflight | Total | Reviewed editor |
+|---|---:|---:|---:|---:|---|
+| Bellvue | 9.143 | 56.787 | 0.096 | 66.034 | No new-unit footprint |
+| Pasadena | 3.512 | 66.158 | 0.003 | 69.678 | Two floors, edit persisted, GLB exported; 7/18 walk |
+| Princeton | 7.868 | 39.130 | 0.002 | 47.017 | No accepted parcel fit |
+
+Pasadena's reviewed preview is a separate, explicitly invoked step, not included in the cold automation time. It reproduced identical house and terrain JSON from the fresh intake.
+
 ### Interstory and roof preview checks
 
 **Rule: do not infer a roof from a floor outline or from leak rays.** Unreviewed record sets now attempt a separate vector roof reconstruction instead of falling through the reviewed-file list silently. The reader matches closed face fills to drawn pitch arrows, registers using homologous drawing runs with held-out checks on both axes, and requires labeled side-drawing eave, ridge, plate and ground-floor controls. It installs only a supported single continuous assembly; scans, unresolved tiers, ambiguous pitch or missing coverage remain explicitly unverified. This geometry check does not approve the whole exterior.
