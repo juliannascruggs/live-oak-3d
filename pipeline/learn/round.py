@@ -183,6 +183,9 @@ def challenge(row, built, out):
     if sha(path)!=built['sha256']:
         raise ValueError('Build changed before challenge')
     model=read(path)
+    if row.get('reference') or built.get('reference') or model.get('reference') or model.get('reviewed_scan'):
+        return dict.fromkeys(result, 'UNKNOWN'), {'automatic_eligible': False,
+            'provenance': 'reference (hand-traced)'}
     floors=model['floors']
     if model.get('raster_local_only'):
         expected_pages = [s['page'] for s in row['pages'] if s['kind']=='floor_plan']
@@ -333,8 +336,12 @@ def main():
     dump(evidence/'self-fix.json',fix)
     stage('self-fix', f'{fix["status"]}: {fix["reason"]}. See `evidence/self-fix.json`.',
           'Self-fix decision recorded; no production changes')
+    reference_count = sum(r['measurement'].get('automatic_eligible') is False for r in results.values())
+    automatic_count = sum(b['status']=='PASS' and results[k]['measurement'].get('automatic_eligible', True)
+                          for k,b in builds.items())
     lines=['# Austin permit reconstruction: shadow baseline','','No parser change promoted; no model weights trained.',
-           f'{len(rows)} City sets indexed; {sum(b["status"]=="PASS" for b in builds.values())} fresh floor models. ',
+           f'{len(rows)} City sets indexed; {automatic_count} fresh automatic floor models. ',
+           f'{reference_count} reference (hand-traced) artifacts excluded from automatic success.',
            'City cases are leads, not PDFs. Shadow houses are not a sealed holdout.','',
            '| House | Slice | Pass | Fail | Unknown | Build seconds |','| --- | --- | ---: | ---: | ---: | ---: |']
     for row in rows:
@@ -373,7 +380,7 @@ def main():
         # Counts only: no private plan, address, or free-form provider output in Git.
         with (HERE/'REPORT.md').open('a') as log:
             log.write(f'\n- `{root.name}`: {len(rows)} verified City sets, '
-                      f'{sum(b["status"]=="PASS" for b in builds.values())} fresh floor models, '
+                      f'{automatic_count} fresh automatic floor models, {reference_count} references excluded; '
                       f'{sum(s["status"]=="READ" for s in scans)}/{len(scans)} raster sheets read; '
                       f'acquisition {acquisition["status"]}; Claude review {review["status"]}; '
                       f'{len(misses)} legacy label misses; no promotion.\n')

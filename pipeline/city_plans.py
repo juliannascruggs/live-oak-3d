@@ -166,7 +166,9 @@ def classify(text, vector):
     clean = [re.sub(r'^(?:\d+\s+)?(?:[A-Z]\d+[.\d]*\s+)?', '', s).strip() for s in lines]
     fused = clean + [' '.join(pair) for pair in zip(clean, clean[1:])]
     dimensions = re.compile(rf'^(?:A\s*-\s*)?DIMENSIONS? PLAN[ -]+{LEVEL}$')
-    title = next((s for s in fused if FLOOR.fullmatch(s) or dimensions.fullmatch(s)), None)
+    scanned_floor = re.compile(rf'^{LEVEL} FLOOR\s+["“][A-Z0-9]+["”]$')
+    title = next((s for s in fused if FLOOR.fullmatch(s) or dimensions.fullmatch(s) or
+                  (not vector and scanned_floor.fullmatch(s))), None)
     level = None
     overall = ' '.join(lines)
     if any(s in ('COVER SHEET', 'SHEET INDEX', 'DRAWING INDEX', 'INDEX OF DRAWINGS') for s in clean):

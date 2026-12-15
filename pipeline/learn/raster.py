@@ -15,6 +15,30 @@ import numpy as np
 import pymupdf
 
 
+def deskew(gray):
+    """Estimate small drawing tilt from long near-orthogonal strokes, not page borders."""
+    h, w = gray.shape
+    ratio = min(1, 2400/max(h,w))
+    reduced = cv2.resize(gray, None, fx=ratio, fy=ratio, interpolation=cv2.INTER_AREA)
+    found = cv2.createLineSegmentDetector().detect(reduced)[0]
+    if found is None:
+        return gray, 0
+    segments = found.reshape(-1,4)
+    dx, dy = (segments[:,2:] - segments[:,:2]).T
+    lengths = np.hypot(dx,dy)
+    slopes = (np.degrees(np.arctan2(dy,dx))+45)%90-45
+    good = (lengths > .028*max(reduced.shape)) & (lengths < .32*max(reduced.shape)) & (abs(slopes)<4)
+    if min(np.sum(good & (abs(dx)>abs(dy))), np.sum(good & (abs(dy)>abs(dx)))) < 4:
+        return gray, 0
+    order = np.argsort(slopes[good])
+    weights = np.cumsum(lengths[good][order])
+    angle = float(slopes[good][order][np.searchsorted(weights, weights[-1]/2)])
+    if abs(angle) < .18:
+        return gray, 0
+    affine = cv2.getRotationMatrix2D((w/2,h/2),angle,1)
+    return cv2.warpAffine(gray,affine,(w,h),borderValue=255), angle
+
+
 def ink_cells(gray):
     # Long near-axis strokes suppress lettering and short fixture marks. Do not
     # close door gaps or hallucinate rooms: open/unbounded regions stay unknown.
@@ -34,7 +58,7 @@ def ink_cells(gray):
     return mask, ids, cells
 
 
-def extract(page, sheet, out, tesseract=None, paired=False):
+def extract(page, sheet, out, tesseract=None, paired=False, *, unscaled_diagnostics=False, correct_tilt=True):
     from parse_plan_pdf import classify_room
     from raster_plan import bars, dimension_tokens, measure_floor, ocr, printed_scales
     pno = sheet['page']
@@ -46,7 +70,12 @@ def extract(page, sheet, out, tesseract=None, paired=False):
     long_edge = max(page.rect.width,page.rect.height)
     zoom = min(4, 3000/long_edge) if long_edge <= 720 else min(300/72, 5500/long_edge)
     pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom,zoom).prerotate(rotation), colorspace=pymupdf.csGRAY)
-    img = pix.tobytes('png')
+    gray = np.frombuffer(pix.samples, np.uint8).reshape(pix.height,pix.width)
+    deskew_angle = 0
+    if correct_tilt and max(((page.rect & pymupdf.Rect(i['bbox'])).get_area()/page.rect.get_area()
+            for i in page.get_image_info()), default=0) >= .9:
+        gray, deskew_angle = deskew(gray)
+    img = cv2.imencode('.png', gray)[1].tobytes()
     (out/f'{prefix}.png').write_bytes(img)
     try:
         text = subprocess.run([tesseract, 'stdin', 'stdout', '--psm', '11', 'tsv'], input=img,
@@ -58,7 +87,6 @@ def extract(page, sheet, out, tesseract=None, paired=False):
     for r in csv.DictReader(StringIO(text), delimiter='\t', quoting=csv.QUOTE_NONE):
         if r.get('text','').strip() and float(r.get('conf','-1')) >= 45:
             lines[tuple(r[k] for k in ('block_num','par_num','line_num'))].append(r)
-    gray = np.frombuffer(pix.samples, np.uint8).reshape(pix.height,pix.width)
     ink, ids, cells = ink_cells(gray)
     cell_index = dict(cells)
     overlay = cv2.cvtColor(gray,cv2.COLOR_GRAY2BGR)
@@ -142,8 +170,16 @@ def extract(page, sheet, out, tesseract=None, paired=False):
     if paired and partial_floor and not floor:
         partial_file = f'{prefix}-partial.json'
         (out/partial_file).write_text(json.dumps(partial_floor,indent=2)+'\n')
-    data = dict(page=pno, level=sheet.get('level'), status='READ' if labels or floor else 'UNKNOWN', zoom=zoom, rotation=rotation,
-                size_px=[pix.width,pix.height], image=f'{prefix}.png', overlay=f'{prefix}-overlay.png',
+    diagnostic_file = None
+    if unscaled_diagnostics:
+        from raster_plan import read_wall_runs
+        # A detection prior only, never measured scale or metric geometry.
+        prior = scales[0] if len(scales) == 1 else 9
+        runs = read_wall_runs(gray, prior*zoom)
+        diagnostic_file = f'{prefix}-pixel-runs.json'
+        (out/diagnostic_file).write_text(json.dumps(dict(runs=runs, detector_prior_pt_per_ft=prior)))
+    data = dict(page=pno, diagnostics=diagnostic_file, level=sheet.get('level'), status='READ' if labels or floor else 'UNKNOWN', zoom=zoom, rotation=rotation,
+                deskew_deg=deskew_angle, size_px=[pix.width,pix.height], image=f'{prefix}.png', overlay=f'{prefix}-overlay.png',
                 labels=labels, enclosed_candidate_cells={c:cell_index[c] for c in sorted({l['candidate_cell'] for l in labels}-{None})},
                 linear_ink_pixels=int(np.count_nonzero(ink)), printed_scale_candidates_ppf=sorted(scales),
                 scale_verified=calibration['status']=='PASS', scale_control=calibration,

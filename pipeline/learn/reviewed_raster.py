@@ -172,13 +172,15 @@ def main():
                            offset if i else np.zeros(2),origin,i)
             floors.append(f); coords.append(c)
     model=dict(source=a.pdf.name,source_sha256=source,units_per_ft=12,floors=floors,carport=None,
-               raster_local_only=True,reviewed_scan=True,release_ready=False)
+               raster_local_only=True,reviewed_scan=True,reference=True,
+               provenance='reference (hand-traced)',release_ready=False)
     path=a.output/'house.json'; dump(path,model)
     controls=read(a.checks)
     if controls['sha256']!=source:
         raise ValueError('Score evidence PDF hash mismatch')
     result=score(read(path),controls,coords,ppf,factor)
-    dump(a.output/'score.json',result | dict(source_sha256=source,model_sha256=sha(path),guide_sha256=sha(a.guide),
+    dump(a.output/'score.json',result | dict(reference=True,provenance='reference (hand-traced)',
+        automatic_eligible=False, source_sha256=source,model_sha256=sha(path),guide_sha256=sha(a.guide),
         controls_sha256=sha(a.checks),ground_px_per_ft=ppf,upper_px_per_ft=ppf/factor,
         registration_factor=factor,fit_residual_inches=errors,elapsed_s=round(time.monotonic()-start,2)))
 

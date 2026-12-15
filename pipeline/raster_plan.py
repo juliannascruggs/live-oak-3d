@@ -327,6 +327,21 @@ def _filled_edges(gray, ppf):
                     yield (axis,lo,hi,(c+d)/2+.5,d-c)
 
 
+def dominant_plan_runs(runs, ppf):
+    """Shadow-only single drawing proposal; retain ambiguous competing regions."""
+    def short_side(r):
+        return min(r[2]-r[0], r[3]-r[1])
+    regions = sorted(_plan_regions(runs, ppf), key=short_side, reverse=True)
+    if len(regions)<2:
+        return runs
+    a,b,c,d = regions[0]
+    if short_side(regions[1]) > .75*short_side(regions[0]):
+        return runs
+    pad=2*ppf
+    return [r for r in runs if (a-pad <= (r[3] if r[0] else (r[1]+r[2])/2) <= c+pad and
+                               b-pad <= ((r[1]+r[2])/2 if r[0] else r[3]) <= d+pad)]
+
+
 def read_wall_runs(gray, ppf, label_anchors=()):
     """Retain bands in plan-sized ink networks, rejecting detached drafting marks."""
     runs = wall_runs(wall_ink(gray),ppf)
