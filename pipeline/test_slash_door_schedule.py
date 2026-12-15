@@ -13,7 +13,8 @@ def test_native_slash_schedule_requires_column_header_and_unique_rows():
                        (100, ('110', '12/0', '9/0', 'SLD', 'SLIDING DOOR')),
                        (120, ('111', '2/12', '8/0', 'LH', 'CLOSET')),
                        (140, ('112', '2/6', '8/0', 'LH', 'BEDROOM')),
-                       (160, ('112', '3/0', '8/0', 'LH', 'BEDROOM'))]:
+                       (160, ('112', '3/0', '8/0', 'LH', 'BEDROOM')),
+                       (340, ('200', '2/8', '8/0', 'LH', 'UNRELATED TABLE'))]:
             for x, value in zip((30, 110, 190, 270, 350), row):
                 page.insert_text((x, y), value)
         rows = {r['tag']: r for r in garage_schedule(doc)}

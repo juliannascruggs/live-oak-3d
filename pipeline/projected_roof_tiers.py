@@ -28,10 +28,46 @@ def anchor_by_profile(poly, gradient, axis, profiles, tolerance=.25):
     return sorted(set(round(z,4) for z in offsets))
 
 
-def projected_controls(doc, scale, roof_bounds):
-    """Match opposite cardinal elevation extents to the roof plan, without scaling."""
-    x0,y0,x1,y1=roof_bounds
-    bounds=[(x0,x1),(y0,y1)]
+def register_profiles(cells, axis, profiles, *, sign, tolerance=.08):
+    """Fit a translation from slope spans, withholding distinct plan stations."""
+    edges = defaultdict(set)
+    for poly, hits in cells:
+        ring = list(poly.exterior.coords)
+        for a,b in zip(ring,ring[1:]):
+            a,b = sorted((a,b), key=lambda p:p[axis])
+            u,v = a[axis],b[axis]
+            if v-u < 2:
+                continue
+            for g,_ in hits:
+                rise = sum(q*(end-start) for q,start,end in zip(g,a,b))
+                if abs(rise) > .2:
+                    edges[round(u,1)].add((u,v,rise))
+    reserved = set(sorted(edges)[2::3])
+    offsets = defaultdict(list)
+    for station, spans in edges.items():
+        for u,v,rise in spans:
+            for a,b,z,w in profiles:
+                (a,z),(b,w) = sorted(((sign*a,z),(sign*b,w)))
+                if max(abs((v-u)-(b-a)),abs(rise-w+z)) <= tolerance:
+                    offsets[station].append(((u+v)-(a+b))/2)
+    fitted = [x for station, rows in offsets.items() if station not in reserved for x in rows]
+    def witnesses(stations,x):
+        return [s for s in stations if any(abs(d-x)<=tolerance for d in offsets[s])]
+    ranked = sorted(((len(witnesses(set(offsets)-reserved,x)),x) for x in set(fitted)),reverse=True)
+    if not ranked or ranked[0][0]<2:
+        raise ValueError('Fewer than two projected profile fit stations')
+    count,x = ranked[0]
+    if any(n==count and abs(x-d)>2*tolerance for n,d in ranked):
+        raise ValueError('Competing elevation translations')
+    hold = witnesses(reserved,x)
+    if not hold:
+        raise ValueError('No withheld elevation profile agrees')
+    values = [min(offsets[s],key=lambda v:abs(v-x)) for s in witnesses(set(offsets)-reserved,x)]
+    return median(values),dict(fit_stations=count,held_out_stations=len(hold))
+
+
+def projected_controls(doc, scale, cells):
+    """Register cardinal elevation ink to the roof plan, without scaling."""
     profiles=defaultdict(list)
     for page in doc:
         rows=list(text_rows(page))
@@ -59,26 +95,25 @@ def projected_controls(doc, scale, roof_bounds):
                 continue
             base=max(baselines,key=baselines.get)
             axis=int(direction in ('EAST','WEST'))
-            low,high=bounds[axis]
             # View titles describe the viewing direction in these sheets.
             sign=-1 if direction in ('SOUTH','WEST') else 1
             roof_ink=[(a,b) for a,b in ink if ceiling+.3*scale<min(a[1],b[1])
                       and max(a[1],b[1])<base-6.5*scale]
-            xs=[x for line in roof_ink for x,y in line]
-            # An opposite view may hide a short eave return behind a higher
-            # roof. Require near-full extents and check the actual profile
-            # endpoints separately before emitting any facet.
-            if not xs or abs((max(xs)-min(xs))-(high-low))>scale:
-                continue
-            shift=(low+high-sign*(min(xs)+max(xs)))/2
-            rows=[]
+            side_rows=[]
             for a,b in roof_ink:
                 if abs(a[0]-b[0])<scale or abs(a[1]-b[1])<.2*scale:
                     continue
-                u,v=sorted([(sign*x+shift,(base-y)/scale) for x,y in (a,b)])
-                rows.append((u[0]/scale,v[0]/scale,u[1],v[1]))
-            if rows:
-                profiles[axis].append((page.number+1,direction,rows))
+                u,v=sorted([(x/scale,(base-y)/scale) for x,y in (a,b)])
+                side_rows.append((u[0],v[0],u[1],v[1]))
+            try:
+                shift,audit = register_profiles(cells,axis,side_rows,sign=sign)
+            except ValueError:
+                continue
+            projected = []
+            for a,b,z,w in side_rows:
+                u,v = sorted(((sign*a+shift,z),(sign*b+shift,w)))
+                projected.append((u[0],v[0],u[1],v[1]))
+            profiles[axis].append((page.number+1,direction,projected,audit))
     return profiles
 
 
@@ -111,14 +146,14 @@ def projection_preview(doc, page, drawings, arrows, scale):
     cells = tier_candidates(drawings,arrows,scale)
     if not cells:
         return {}
-    controls = projected_controls(doc,scale,unary_union([p for p,_ in cells]).bounds)
+    cells = [(resize(p,1/scale,1/scale,origin=(0,0)),hits) for p,hits in cells]
+    controls = projected_controls(doc,scale,cells)
     faces = []
-    for poly, hits in cells:
+    for shape, hits in cells:
         if len(hits)!=1:
             continue
         g, arrow = hits[0]
-        shape = resize(poly,1/scale,1/scale,origin=(0,0))
-        matches=[(n,d,z) for axis,views in controls.items() for n,d,profile in views
+        matches=[(n,d,z) for axis,views in controls.items() for n,d,profile,_ in views
                  for z in anchor_by_profile(shape,g,axis,profile)]
         if not matches or max(m[2] for m in matches)-min(m[2] for m in matches)>.25:
             continue
@@ -131,5 +166,6 @@ def projection_preview(doc, page, drawings, arrows, scale):
                                         for x,y in list(p.exterior.coords)[:-1]]))
     return dict(coordinates='roof sheet feet, relative to the architectural finished floor',
                 cells=len(cells),projected_faces=faces,
-                elevation_pages=sorted({n for views in controls.values() for n,_,_ in views}),
+                elevation_pages=sorted({n for views in controls.values() for n,_,_,_ in views}),
+                registrations=[dict(page=n,view=d,**audit) for views in controls.values() for n,d,_,audit in views],
                 status='diagnostic only: elevation matches do not verify registration or coverage')

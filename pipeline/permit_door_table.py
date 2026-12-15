@@ -24,6 +24,8 @@ def slash_rows(page, words):
         for at, row in sorted(lines.items()):
             if at <= y:
                 continue
+            if at-last > 42:
+                break
             cells = [[] for _ in starts]
             nearby = sorted(item for station, words_at in lines.items()
                             if abs(station-at)<=1.25 for item in words_at)
@@ -37,8 +39,6 @@ def slash_rows(page, words):
                 continue
             tag, width, head, swing, desc = (' '.join(c) for c in cells)
             if not re.fullmatch(r'\d{1,4}[A-Z]?',tag) or swing not in ('RH','LH','DBL','PKT','SLD','GR') or not desc:
-                if at-last > 42:
-                    break
                 continue
             matches = [re.fullmatch(r'(\d{1,2})/(\d{1,2})',v) for v in (width,head)]
             if not all(matches):
