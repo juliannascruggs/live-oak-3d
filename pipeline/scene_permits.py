@@ -190,8 +190,28 @@ def place_floors(topo,site,out):
         result['checks']['shell_disagreement']={'extra_sqft':round(xy.difference(shape).area,2),
                                                'missing_sqft':round(shape.difference(xy).area,2)}
         result['checks']['floor_to_site_wall_faces']=audit
-    result['ground_preview']={'outline':structure['footprint'] if wall_fit else [transform(p) for p in parsed[0]['outline']],
-                              'source':structure['src'] if wall_fit else parsed[0]['outline_src']}
+    from roof_compile import compile_permit_roof, place_roof, reconcile_ground
+    roof = None
+    try:
+        roof = compile_permit_roof(found[0][1], house)
+        if roof:
+            result['checks']['roof'] = dict(errors=roof['errors'], limitations=roof['limitations'],
+                                            facets=len(roof['facets']), walls=len(roof['walls']))
+    except ValueError as exc:
+        result['checks']['roof'] = dict(errors=[str(exc)])
+    ground_outline = structure['footprint'] if wall_fit else [transform(p) for p in parsed[0]['outline']]
+    ground_source = structure['src'] if wall_fit else parsed[0]['outline_src']
+    if roof and roof['areas']:
+        try:
+            reconciled = reconcile_ground(roof['areas'], parsed[0], transform, shape)
+            if reconciled:
+                shape, result['checks']['footprint_categories'] = reconciled
+                ground_outline = list(shape.exterior.coords)[:-1]
+                ground_source = 'pdf:p3:conditioned plus garage area diagram'
+                wall_fit = True
+        except ValueError as exc:
+            result['checks']['footprint_categories'] = dict(error=str(exc))
+    result['ground_preview']={'outline':ground_outline,'source':ground_source}
     if any(not level.get('registration_src') for level in parsed[1:]):
         return {**result,'reason':'Upper-floor horizontal registration is not independently supported; parser may center upper floors provisionally'}
     if any(not level.get('datum_src') for level in parsed[1:]):
@@ -235,10 +255,8 @@ def place_floors(topo,site,out):
     if wall_fit:
         from shapely.geometry import LineString
         ground=floors[0]
-        # The site source bounds the enclosed slab preview, not the patio or
-        # roof footprint. Preserve the original inventory on disk for review.
-        ground['outline']=structure['footprint']
-        ground['outline_src']=structure['src']+':building footprint'
+        ground['outline']=ground_outline
+        ground['outline_src']=ground_source+':building footprint'
         ground['walls']=[w for w in ground['walls'] if shape.buffer(.8).covers(LineString([w['a'],w['b']]))]
         wall_ids={w['id'] for w in ground['walls']}
         ground['openings']=[o for o in ground['openings'] if o['wall'] in wall_ids]
@@ -252,9 +270,17 @@ def place_floors(topo,site,out):
         ground['rooms']=rooms
         ground['fixtures']=[f for f in ground['fixtures'] if shape.covers(Polygon(f['poly']).representative_point())]
     floors[0]['datum_src']=datum or f'{structure["src"]}: permit clearance applied to LiDAR terrain'
-    reason=None if grade['datum_verified'] and not wall_fit else '; '.join(filter(None,(
+    shell = {**house, 'floors':floors}
+    roof_errors = result['checks'].get('roof',{}).get('errors',[])
+    if roof and not roof_errors:
+        placed=place_roof(roof,transform,floor-origin-parsed[0]['z'])
+        shell.update(roof_facets=placed['facets'],roof_walls=placed['walls'])
+    notes = list(filter(None, (
         'Grade estimated from terrain' if grade['estimated'] else None,
-        'Floor shell differs from the site footprint' if wall_fit else None)))
-    return {**result,'status':'ready' if reason is None else 'preview','reason':reason,'house':{**house,'floors':floors},
+        'Floor shell differs from the site footprint' if wall_fit and ground_source == structure['src'] else None,
+        'Permit roof reconstruction incomplete' if roof_errors or (roof and roof['limitations']) else None,
+    )))
+    reason='; '.join(notes) or None
+    return {**result,'status':'ready' if reason is None else 'preview','reason':reason,'house':shell,
             'foundation':foundation,'foundation_status':'Terrain-contact envelope, not structural or as-built verification',
-            'shell_source':'permit site footprint' if wall_fit else 'registered floor outline'}
+            'shell_source':ground_source}

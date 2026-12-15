@@ -1,0 +1,218 @@
+"""Compile reviewed permit roof evidence in local floor coordinates."""
+from copy import deepcopy
+from statistics import mean
+
+import pymupdf
+from shapely import set_precision
+from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import polygonize, unary_union
+
+from city_plans import sha
+from permit_roof import area_diagram, check_shell, height, plane
+from scene_registration import fit_floor_walls
+from roof_record_sets import (BANISTER, BANISTER_LOWER, BANISTER_PATHS, BANISTER_UPPER,
+                              HANK, HANK_FACETS, LAYOUTS)
+
+
+def sheet_origin(doc, cfg, floor):
+    page = doc[cfg['floor_page']-1]
+    picks = []
+    for name in cfg['labels']:
+        labels = [l for l in floor['labels'] if l['text']==name]
+        if len(labels)!=1:
+            raise ValueError(f'Roof sheet registration: missing or ambiguous floor label {name}')
+        x,y=labels[0]['at']; dx,dy=cfg['sheet_delta']
+        picks.append([(0.5*(r.x0+r.x1)-18*x+dx,0.5*(r.y0+r.y1)+18*y+dy)
+                      for r in page.search_for(name)])
+    matches=[(a,b) for a in picks[0] for b in picks[1] if Point(a).distance(Point(b))<.8]
+    if len(matches)!=1:
+        raise ValueError('Roof sheet registration: floor labels do not agree')
+    return tuple(map(mean,zip(*matches[0])))
+
+
+def project_facets(doc, key, xy):
+    cfg=LAYOUTS[key]
+    src=f"pdf:p{cfg['page']}:roof plan; pdf:p{','.join(map(str,cfg['elevations']))}:elevations"
+    out, tiers = [], []
+    def add(name, points, gradient, station, z0, tier):
+        gx,gy=gradient
+        coords=[]
+        for x,y in points:
+            u,v=xy(x,y)
+            coords.append((round(u,6),round(v,6),round(z0+(gx*x+gy*y-station)/18,6)))
+        out.append(dict(name=name, src=src, pitch=(gx**2+gy**2)**.5, vertices=coords))
+        tiers.append(tier)
+    if key == BANISTER:
+        paths=[LineString([tuple(a),tuple(b)]) for d in doc[6].get_drawings() if d['seqno'] in BANISTER_PATHS
+               for op,*pts in d['items'] if op=='l' for a,b in [pts] if abs(a-b)>1]
+        cells=list(polygonize(unary_union([set_precision(p,.12) for p in paths])))
+        # p11 682.2 first-floor datum / 268.2 upper eave; p10
+        # 710.8 first-floor datum / 497.8 at the lower roof edge.
+        for tier,rows,z in [(1,BANISTER_UPPER,23.0),(0,BANISTER_LOWER,11.8333)]:
+            for x,y,gx,gy,s in rows:
+                matches = [p for p in cells if p.contains(Point(x,y))]
+                if len(matches) != 1:
+                    raise ValueError(f'No unique roof face at sheet point {(x,y)}')
+                poly = matches[0]
+                # The north garage hip is not drawn at 45° in plan. Keep
+                # the vector valley station and solve the shallow north face
+                # from the drawn ridge endpoint rather than opening a seam.
+                pitch = .125 if tier or (x,y)!=(1781,381) else .125*(2002.04-1781)/(482.12-279.80)
+                add(f'{"Upper" if tier else "Lower"} hip',poly.exterior.coords[:-1],(gx*pitch,gy*pitch),
+                    (gx or gy)*s*pitch,z,tier)
+        if len(out)!=len(cells):
+            raise ValueError('Roof plan has an unmapped face')
+    else:
+        for name,points,(gx,gy),station,z in HANK_FACETS:
+            mass=name.split()[0]
+            add(name,points,(gx,gy),(gx or gy)*station,z,{'west':2,'central':3,'east':4,'master':5}[mass])
+    return out,tiers
+
+
+def roof_closures(facets, tiers, floors):
+    """Close documented faces against the same planes used for the roof skin."""
+    shapes=[Polygon([(x,y) for x,y,_ in f['vertices']]) for f in facets]
+    eqs=[plane(f['vertices']) for f in facets]
+    walls,steps=[],[]
+    for i,(shape,eq) in enumerate(zip(shapes,eqs)):
+        for j in range(i):
+            common=shape.boundary.intersection(shapes[j].boundary)
+            for edge in getattr(common,'geoms',[common]):
+                if edge.geom_type!='LineString' or edge.length<.01: continue
+                a,b=edge.coords[0],edge.coords[-1]
+                z=[height(eq,p) for p in (a,b)]; w=[height(eqs[j],p) for p in (a,b)]
+                if max(abs(u-v) for u,v in zip(z,w))<1/12: continue
+                if tiers[i]==tiers[j]: continue
+                steps.append((a,b))
+                d0,d1=z[0]-w[0],z[1]-w[1]
+                pieces=[(a,b,z,w)]
+                if d0*d1<0:
+                    t=d0/(d0-d1); m=tuple(x+(y-x)*t for x,y in zip(a,b)); h=height(eq,m)
+                    pieces=[(a,m,[z[0],h],[w[0],h]),(m,b,[h,z[1]],[h,w[1]])]
+                for p,q,hi,lo in pieces:
+                    if sum(hi)<sum(lo): hi,lo=lo,hi
+                    walls.append(dict(vertices=[(*p,lo[0]),(*q,lo[1]),(*q,hi[1]),(*p,hi[0])],
+                                      src=facets[i]['src'],name='Roof tier wall'))
+    # Roof/attic closure uses the floor wall location, not the eave fascia.
+    for i,fl in enumerate(floors):
+        z0=fl['z']+fl['ceiling']
+        for wall in fl['walls']:
+            if not wall.get('exterior'): continue
+            a,b=wall['a'],wall['b']; segment=LineString((a,b))
+            if segment.length<.05: continue
+            for j,shape in enumerate(shapes):
+                if (tiers[j] if tiers[j]<2 else 1)!=i: continue
+                edge=segment.intersection(shape)
+                if edge.geom_type!='LineString' or edge.length<.1: continue
+                a,b=edge.coords[0],edge.coords[-1]
+                za,zb=(height(eqs[j],p) for p in (a,b))
+                if max(za,zb)<=z0+.005:continue
+                if za<z0 or zb<z0:
+                    t=(z0-za)/(zb-za); cross=tuple(x+(y-x)*t for x,y in zip(a,b))
+                    if za<z0:a,za=cross,z0
+                    else:b,zb=cross,z0
+                walls.append(dict(vertices=[(*a,z0),(*b,z0),(*b,zb),(*a,za)],
+                                  src=f"{wall['src']}; {facets[j]['src']}",name='Upper wall to roof'))
+    return walls,steps
+
+
+def wall_poke_checks(facets, tiers, floors, tolerance=1/12):
+    """Check existing wall tops against the roof, not just generated closures."""
+    skins = [(Polygon([(x,y) for x,y,_ in f['vertices']]), plane(f['vertices']), min(t,1))
+             for f,t in zip(facets,tiers)]
+    errors = []
+    for level,floor in enumerate(floors):
+        top = floor['z'] + floor['ceiling']
+        for wall in floor['walls']:
+            if not wall.get('exterior'):
+                continue
+            line = LineString((wall['a'],wall['b']))
+            excess = 0
+            for poly,eq,tier in skins:
+                if tier != level:
+                    continue
+                edge = line.intersection(poly)
+                for part in getattr(edge,'geoms',[edge]):
+                    if part.geom_type == 'LineString' and part.length > tolerance:
+                        excess = max(excess, top - min(height(eq,p) for p in part.coords))
+            if excess > tolerance:
+                errors.append(f"{wall['id']}: wall top above roof by {excess*12:.1f} in")
+    return errors
+
+
+def compile_permit_roof(file, house):
+    key=sha(file)
+    cfg=LAYOUTS.get(key)
+    if not cfg: return None
+    with pymupdf.open(file) as doc:
+        floor = next((fl for fl in house['floors'] if fl.get('outline_src','').startswith(f"pdf:p{cfg['floor_page']}:")), None)
+        if floor is None:
+            raise ValueError('Roof registration: expected floor sheet unavailable')
+        x0,y0=sheet_origin(doc,cfg,floor); xy=lambda x,y: ((x-x0)/18,(y0-y)/18)
+        facets,tiers=project_facets(doc,key,xy)
+        walls,steps=roof_closures(facets,tiers,house['floors'])
+        outline=unary_union([Polygon([(x,y) for x,y,_ in f['vertices']]) for f in facets])
+        if outline.geom_type!='Polygon':raise ValueError('Disconnected roof plan')
+        errors=check_shell(list(outline.exterior.coords),facets,walls,step_seams=steps)
+        limitations=[]
+        wall_conflicts = wall_poke_checks(facets, tiers, house['floors'])
+        if key==HANK:
+            limitations.append('Hank: dormer, canopy and lower roof profiles not verified')
+            # Keep the parent roof available for review, not as an accepted
+            # shell. Some contacts depend on the missing subsidiary roofs.
+            limitations.extend(wall_conflicts)
+        else:
+            errors.extend(wall_conflicts)
+            # Independent maximum roofline from the p11 upper view, measured
+            # from the first-floor datum, not from the plan-plane parameters.
+            ridge=(682.2-231.9)/18
+            peak=max(z for f in facets for _,_,z in f['vertices'])
+            if abs(ridge-peak)>.25:
+                errors.append(f'Ridge height differs from p11 by {abs(ridge-peak)*12:.2f} in')
+        areas=area_diagram(doc[2],4.5) if key==BANISTER else []
+    return dict(facets=facets,walls=walls,errors=errors,limitations=limitations,areas=areas)
+
+
+def reconcile_ground(areas, floor, to_site, site_shape):
+    """Locate permit category outlines with floor-wall controls, not area alone."""
+    enclosed = [r for r in areas if r['kind'] in ('conditioned','garage')]
+    if {r['kind'] for r in enclosed}!={'conditioned','garage'} or not all(r['outline'] for r in enclosed):
+        return None
+    local = lambda ring: [(x/4.5,-y/4.5) for x,y in ring]
+    diagram=unary_union([Polygon(local(r['outline'])) for r in enclosed])
+    if diagram.geom_type != 'Polygon' or diagram.interiors:
+        return None
+    diagram_fit,audit=fit_floor_walls(floor['walls'],diagram)
+    # The diagram registers to the floor by a rigid affine fit. Invert its
+    # orthonormal basis rather than scaling the slab to match a total.
+    o=diagram_fit((0,0)); u=diagram_fit((1,0)); v=diagram_fit((0,1))
+    inverse=lambda p: tuple(sum((p[i]-o[i])*(b[i]-o[i]) for i in range(2)) for b in (u,v))
+    def mapped(ring): return Polygon([to_site(inverse(p)) for p in ring])
+    model=mapped(diagram.exterior.coords)
+    raw=Polygon([to_site(p) for p in floor['outline']]).buffer(0)
+    classifications, exterior = [], []
+    for row in areas:
+        shape = mapped(local(row['outline'])) if row['outline'] else None
+        if shape is not None and row['kind'] not in ('conditioned','garage'):
+            exterior.append(shape)
+        classifications.append(dict(kind=row['kind'], src=row['src'], written_sqft=row['written_sqft'],
+            measured_sqft=row['measured_sqft'],
+            parser_overlap_sqft=round(shape.intersection(raw).area,2) if shape is not None else None,
+            site_overlap_sqft=round(shape.intersection(site_shape).area,2) if shape is not None else None))
+    outdoor = unary_union(exterior)
+    parser_extra, site_extra = raw.difference(model), site_shape.difference(model)
+    return model,dict(categories=classifications, wall_fit=audit,
+                      enclosed_vector_sqft=round(model.area,2),
+                      parser_extra_sqft=round(parser_extra.area,2),
+                      parser_extra_unclassified_sqft=round(parser_extra.difference(outdoor).area,2),
+                      parser_missing_sqft=round(model.difference(raw).area,2),
+                      site_extra_sqft=round(site_extra.area,2),
+                      site_extra_unclassified_sqft=round(site_extra.difference(outdoor).area,2),
+                      site_missing_sqft=round(model.difference(site_shape).area,2))
+
+
+def place_roof(evidence, transform, dz):
+    evidence=deepcopy(evidence)
+    for row in evidence['facets']+evidence['walls']:
+        row['vertices']=[[*transform((x,y)),round(z+dz,6)] for x,y,z in row['vertices']]
+    return evidence

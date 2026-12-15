@@ -214,6 +214,14 @@ export function buildHouse(THREE, data, opts = {}) {
       add(rg,new THREE.Mesh(geometry,mat(PALETTE.roof,{side:THREE.DoubleSide})),src,'roof');
     }
   }else for (const fl of floors) add(rg, slab(fl.outline, fl.z + fl.ceiling, fl.z + fl.ceiling + 0.5, mat(PALETTE.roof)), fl.outline_src || fl.walls[0]?.src, 'roof');
+  for(const {vertices,src,name} of house.roof_walls || []){
+    if(!src || vertices.length!==4 || vertices.some(p=>p.length!==3||!p.every(Number.isFinite))) throw Error('Invalid sourced roof wall');
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices.flat(),3));
+    geometry.setIndex([0,1,2,0,2,3]);geometry.computeVertexNormals();
+    const mesh=add(rg,new THREE.Mesh(geometry,mat(PALETTE.stucco_white,{side:THREE.DoubleSide})),src,'roof-wall');
+    mesh.name=name;
+  }
   rg.visible = !opts.hideRoof;
   // ledges
   const lg = grp('ledges');
