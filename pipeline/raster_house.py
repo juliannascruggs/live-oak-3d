@@ -254,6 +254,104 @@ def split_scan_rooms(result, gray, runs, ppf, labels):
     return result | dict(cells=cells,bridges=seals)
 
 
+def run_line(run):
+    from shapely.geometry import LineString
+    ax,a,b,m,_=run
+    return LineString([(m,a),(m,b)] if ax else [(a,m),(b,m)])
+
+
+def recover_clear_scan_bands(gray, runs, raw, ppf):
+    """White-core paired faces with a tied end are not the same as empty ink."""
+    recovered=[]
+    for r in raw:
+        ax,a,b,m,t=r
+        if not (.27*ppf<=t<=.60*ppf and b-a>=2*ppf):
+            continue
+        if any(o==ax and abs(m-n)<.38*ppf and min(b,d)-max(a,c)>.65*(b-a)
+               for o,c,d,n,_ in runs):
+            continue
+        if not any(o!=ax and min(abs(n-a),abs(n-b))<.32*ppf and c-.15*ppf<=m<=d+.15*ppf
+                   for o,c,d,n,_ in runs):
+            continue
+        im=gray.T if ax else gray
+        k=max(1,round(.045*ppf))
+        l,h=round(a+.12*ppf),round(b-.12*ppf)
+        faces=[im[max(0,y-k):y+k+1,l:h]<185 for y in map(round,(m-t/2,m+t/2))]
+        mid=im[max(0,round(m)-k):round(m)+k+1,l:h]
+        if all(f.size and f.any(0).mean()>=.92 for f in faces) and mid.size and (mid<185).mean()<.028:
+            recovered.append(r)
+    return recovered
+
+
+def prune_scan_artifacts(runs, ppf):
+    """An unusually broad isolated pair is not enough to export a solid wall."""
+    return [r for r in runs if r[4]<=.72*ppf or any(
+        o!=r[0] and min(abs(n-r[1]),abs(n-r[2]))<.48*ppf and c-.2*ppf<r[3]<d+.2*ppf
+        for o,c,d,n,_ in runs)]
+
+
+def recover_scan_partition(result, gray, runs, ppf, labels):
+    """Retry faint paired faces only inside a cell with conflicting bedrooms."""
+    import cv2
+    from raster_plan import wall_runs, _tread_bands
+
+    if result is None:
+        return result,runs
+    def groups(cells, labels):
+        return [{i for i,l in enumerate(labels) if c.covers(Point(l['at']))} for c in cells]
+    beds=[l for l in labels if l['name']=='bedroom']
+    merged=[c for c,g in zip(result['cells'],groups(result['cells'],beds)) if len(g)>1]
+    if not merged:
+        return result,runs
+    zone=unary_union(merged).buffer(.22*ppf)
+    x,y,X,Y=zone.bounds
+    x,y=max(0,int(x)),max(0,int(y))
+    X,Y=min(gray.shape[1],int(X)+1),min(gray.shape[0],int(Y)+1)
+    local=gray[y:Y,x:X]
+    if not local.size:
+        return result,runs
+    candidates=wall_runs((local<245).astype(np.uint8),ppf)
+    treads=set(_tread_bands(candidates,ppf))
+    extra=[]
+    for ax,a,b,m,t in candidates:
+        if (ax,a,b,m,t) in treads or t>.56*ppf:
+            continue
+        if ax:
+            a,b,m=a+y,b+y,m+x
+        else:
+            a,b,m=a+x,b+x,m+y
+        r=(ax,a,b,m,t); line=run_line(r)
+        if zone.intersection(line).length<.60*line.length or any(
+                ax==o and abs(m-n)<.13*ppf and min(b,d)-max(a,c)>.85*(b-a) for o,c,d,n,_ in runs):
+            continue
+        # Require two continuous faces, not a single broad blur from the retry.
+        im=gray.T if ax else gray
+        votes=(im[max(0,round(m-t/2)-2):round(m+t/2)+3,round(a):round(b)]<245).mean(1)
+        faces=np.flatnonzero(votes>=.85)
+        if len(faces)>=2 and np.ptp(faces)>=.80*t and np.min(votes[faces[0]:faces[-1]+1])<.85:
+            extra.append(r)
+    def coverage(cells):
+        g=groups(cells,beds)
+        return set().union(*g), sum(len(c)*(len(c)-1)//2 for c in g)
+    known,pairs=coverage(result['cells'])
+    anchor_set=set().union(*groups(result['cells'],labels))
+    # A retry may suggest a smaller partition but may not move the shell,
+    # consume an already assigned label, or close a doorway as a solid.
+    best=None
+    for r in extra:
+        proposal=assemble(gray,[*runs,r],ppf,[l['at'] for l in labels],allow_swing=True,scan_repairs=True)
+        proposal=split_scan_rooms(proposal,gray,[*runs,r],ppf,labels)
+        if proposal is None or not proposal['shell'].equals(result['shell']):
+            continue
+        covered,count=coverage(proposal['cells'])
+        if known<=covered and count<pairs and anchor_set<=set().union(*groups(proposal['cells'],labels)):
+            if best is not None:
+                # Competing source bands: don't select a partition by label score alone.
+                return result,runs
+            best=(proposal,[*runs,r])
+    return best or (result,runs)
+
+
 def register(lower, upper, ground_ppf, *, require_holdout=True):
     """Isotropic, no rotation: three matched corners fit, remaining corners test."""
     a,b = np.asarray(lower,dtype=float),np.asarray(upper,dtype=float)

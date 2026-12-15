@@ -19,8 +19,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from city_plans import index_pdf
 from raster import extract
 from raster_benchmark import score as wall_score, draw_overlay, passes
-from raster_house import assemble, scan_bands, split_scan_rooms, stitch_scan_bands
-from raster_plan import _plan_regions, dominant_plan_runs, metric_scale, ocr, printed_scales, read_wall_runs, wall_ink
+from raster_house import (assemble, prune_scan_artifacts, recover_clear_scan_bands, recover_scan_partition,
+                          scan_bands, split_scan_rooms, stitch_scan_bands)
+from raster_plan import (_plan_regions, confirm_scan_resize, dominant_plan_runs, metric_scale,
+                         ocr, printed_scales, read_wall_runs, wall_ink)
 from round import dump, read, sha
 
 
@@ -44,12 +46,25 @@ def room_labels(lines):
     labels = []
     for text, (a,b,c,d) in lines + combined:
         if (c-a < d-b and text != "OWNER'S RETREAT") or len(text)>20 or OUTDOOR.search(text) or re.search(
-                r'\b(?:GARAGE ENTRY|DOOR|STAIRS|THRESHOLD|OPTION|AREA|DATA|SEE)\b',text):
+                r'\b(?:GARAGE ENTRY|DOOR|STAIRS|SHOWER|THRESHOLD|OPTION|AREA|DATA|SEE)\b',text):
             continue
         kind = 'bedroom' if text == "OWNER'S RETREAT" else classify_room(text)
         if kind and re.fullmatch(r"[A-Z][A-Z0-9 .'/&-]+",text):
             labels.append(dict(text=text,name=kind,at=[(a+c)/2,(b+d)/2],bbox_px=[a,b,c,d]))
     return labels
+
+
+def reconcile_scan_labels(labels, ppf):
+    result=[]
+    for label in labels:
+        text=label['text']
+        canonical=re.sub(r'^(?:BEDRM|BDRM)\b', 'BEDROOM', text)
+        display=re.sub(r"(?<=')S\b", 's', canonical.title())
+        if any(l['display_name']==display and
+               np.linalg.norm(np.subtract(l['at'], label['at']))<.95*ppf for l in result):
+            continue
+        result.append(label | dict(display_name=display))
+    return result
 
 
 def sheet_candidate(lines):
@@ -200,6 +215,7 @@ def scan_model(page, sheet, out, native, scratch):
     if scale['status']!='PASS':
         legacy = scale
         scale = metric_scale(gray,ink,upright,stated,zoom,'tesseract',vertical_readings=(cw,ccw),scanned=True)
+        scale['legacy_line_end_controls'] = legacy.get('controls', [])
         # A second reader can supply missing stations, not override an
         # already witnessed contradiction in the first read.
         if scale['status']=='PASS' and legacy.get('agreement_spread_pct',0)>1:
@@ -253,6 +269,7 @@ def scan_model(page, sheet, out, native, scratch):
                 at=[(box[0]+box[2])/2,(box[1]+box[3])/2]
                 if not any(l['text']==label['text'] and np.linalg.norm(np.subtract(l['at'],at))<.9*detector_ppf for l in labels):
                     labels.append(label | dict(at=at,bbox_px=box))
+    labels = reconcile_scan_labels(labels,detector_ppf)
     raw_runs = runs
     runs = stitch_scan_bands(scan_bands(gray,runs),detector_ppf)
     result = assemble(gray,runs,detector_ppf,[l['at'] for l in labels],allow_swing=True,scan_repairs=True,
@@ -265,6 +282,10 @@ def scan_model(page, sheet, out, native, scratch):
         if result is not None:
             runs = raw_runs
     result = split_scan_rooms(result,gray,runs,detector_ppf,labels)
+    result, runs = recover_scan_partition(result,gray,runs,detector_ppf,labels)
+    unpruned = runs
+    recovered = recover_clear_scan_bands(gray,runs,raw_runs,detector_ppf) if result else []
+    runs = [*prune_scan_artifacts(runs,detector_ppf),*recovered] if result else runs
     if result:
         # A detached porch post or dimension network outside the closed shell
         # is not part of the floor's wall inventory. Keep the unfiltered input
@@ -283,7 +304,7 @@ def scan_model(page, sheet, out, native, scratch):
         for poly in result['cells']:
             cells.append(dict(poly=ring(poly),holes=[list(r.coords) for r in poly.interiors],
                               labels=[l['text'] for l in labels if poly.covers(Point(l['at']))]))
-    model=dict(runs=runs,raw_runs=raw_runs,outline=ring(result['shell']) if result else [],cells=cells,labels=labels,
+    model=dict(runs=runs,raw_runs=raw_runs,pruned_runs=[r for r in unpruned if r not in runs],outline=ring(result['shell']) if result else [],cells=cells,labels=labels,
                virtual_seals=result['bridges'] if result else [], topology_px_per_ft_prior=detector_ppf)
     image=f'raster-p{sheet["page"]}.png'
     if not cv2.imwrite(str(out/image),gray):
@@ -305,6 +326,10 @@ def metric_floor(model, meta):
     ppf=scale.get('floor_frame_px_per_ft',scale['px_per_ft'])
     page=meta['page']
     from shapely.geometry import LineString, Polygon
+    area=meta.get('site_area_sf')
+    if area is not None and (not np.isfinite(area) or area<=0 or
+                             abs(Polygon(model['outline']).area/(ppf**2*area)-1)>.15):
+        return None
     def xy(p):
         return [round(p[0]/ppf,5),round(-p[1]/ppf,5)]
     def ring(points):
@@ -320,14 +345,16 @@ def metric_floor(model, meta):
         walls.append(dict(id=f'sw{page}_{len(walls)}',a=xy(u),b=xy(v),t=t/ppf,
                           exterior=outside,src=f'raster:p{page}:wall-band'))
     names={l['text']:l['name'] for l in model['labels']}
+    display={l['text']:l.get('display_name',l['text'].title()) for l in model['labels']}
     rooms=[dict(id=f'sr{page}_{i}',poly=ring(c['poly']),holes=[ring(h) for h in c['holes']],
-                labels=c['labels'],name=next(iter(kinds)) if len(kinds:={names[l] for l in c['labels']})==1 else 'other',
+                labels=c['labels'],display_name=' / '.join(display[l] for l in c['labels']) or None,
+                name=next(iter(kinds)) if len(kinds:={names[l] for l in c['labels']})==1 else 'other',
                 area_sf=round(Polygon(c['poly'],c['holes']).area/ppf**2,2),src=f'raster:p{page}:cell')
            for i,c in enumerate(model['cells'])]
     level=meta.get('level')
     return dict(raster_page=page,level=level-1 if level is not None else None,z=None,ceiling=None,
                 outline=ring(model['outline']),rooms=rooms,walls=walls,openings=[],stairs=[],fixtures=[],
-                labels=[dict(text=l['text'],name=l['name'],at=xy(l['at'])) for l in model['labels']],
+                labels=[dict(text=l['text'],name=l['name'],display_name=display[l['text']],at=xy(l['at'])) for l in model['labels']],
                 registration_src='unregistered raster page',boundary_status='provisional scan topology; seals are virtual')
 
 
@@ -335,7 +362,7 @@ def automatic_build(pdf, out, pages):
     start=time.monotonic()
     out.mkdir(mode=0o700,parents=True)
     source=sha(pdf)
-    sheets=[]; audit=[]; floors=[]
+    sheets=[]; audit=[]; floors=[]; models=[]
     with TemporaryDirectory() as temp, pymupdf.open(pdf) as doc:
         scratch=Path(temp); native=None
         if sys.platform=='darwin' and shutil.which('swiftc'):
@@ -361,11 +388,19 @@ def automatic_build(pdf, out, pages):
             name=f'page-{sheet["page"]}-pixel-model.json'
             dump(out/name,model)
             meta=sheet | meta | dict(pixel_model=name,pixel_model_sha256=sha(out/name),page_rect=list(page.rect))
-            if (floor:=metric_floor(model,meta)) and floor['walls'] and any(c['labels'] for c in floor['rooms']):
-                meta['metric_floor']=f'page-{sheet["page"]}-metric.json'
-                dump(out/meta['metric_floor'],floor)
-                floors.append(floor)
             sheets.append(meta)
+            models.append((model,meta))
+    if len(models)==len(sheets) and len({m.get('level') for _,m in models})==len(models):
+        scales=confirm_scan_resize([meta['scale_control'] for _,meta in models])
+        for (_,meta),scale in zip(models,scales):
+            if scale.get('resize_ratio'):
+                scale['floor_frame_px_per_ft']=scale['px_per_ft']*meta['zoom']/scale['measurement_zoom']
+                meta.update(scale_control=scale,scale_verified=True)
+    for model,meta in models:
+        if (floor:=metric_floor(model,meta)) and floor['walls'] and any(c['labels'] for c in floor['rooms']):
+            meta['metric_floor']=f'page-{meta["page"]}-metric.json'
+            dump(out/meta['metric_floor'],floor)
+            floors.append(floor)
     if sha(pdf)!=source:
         raise ValueError('Source changed during build')
     if floors and len(floors)==len(sheets):

@@ -212,6 +212,44 @@ def metric_scale(gray, ink, lines, stated, zoom, executable, *, vertical_reading
                 px_per_ft=statistics.median(ratios[1:]) if ok else None)
 
 
+def confirm_scan_resize(scales):
+    """Override a stale legend only on a corroborated, slightly resized scan set."""
+    if len(scales) < 2 or any(s['status'] != 'UNKNOWN' for s in scales):
+        return scales
+    normalized, derived = [], []
+    for scale in scales:
+        nominal = scale.get('nominal_px_per_ft', 0)
+        if not np.isfinite(nominal) or nominal <= 0:
+            return scales
+        unique = []
+        # The scan reader requires witnessed stations. The legacy reader's
+        # inferred line-end fallback is diagnostic, not another marked span.
+        for control in scale.get('controls', []):
+            ends = sorted(control['endpoints_px'])
+            duplicates = [p for p in unique if p['axis']==control['axis'] and
+                          np.max(np.abs(np.subtract(sorted(p['endpoints_px']), ends))) <= .12*nominal]
+            if duplicates:
+                if any(p['length_ft'] != control['length_ft'] for p in duplicates):
+                    return scales
+            else:
+                unique.append(control)
+        ratios = [c['px_per_ft'] for c in unique]
+        if (any(sum(c['axis']==axis for c in unique) < 3 for axis in 'xy') or
+                not all(np.isfinite(r) and r > 0 for r in ratios) or max(ratios)/min(ratios)>1.01):
+            return scales
+        actual = statistics.median(ratios)
+        if not .90 <= actual/nominal <= 1.02 or max([nominal,*ratios])/min([nominal,*ratios]) <= 1.01:
+            return scales
+        normalized.extend(r/nominal for r in ratios)
+        derived.append((actual, nominal, ratios, unique))
+    if max(normalized)/min(normalized)>1.01:
+        return scales
+    return [s | dict(status='PASS', reason=None, px_per_ft=p, resize_ratio=p/n,
+                     measured_spread_pct=100*(max(r)/min(r)-1), resize_controls=u,
+                     scale_source=f'dimensions (sheet resized, printed scale off by {100*(n/p-1):+.2f}%)')
+            for s,(p,n,r,u) in zip(scales,derived)]
+
+
 def _stripes(ink, ppf):
     """Find straight ink spans row-wise, so a T does not join two faces."""
     gap = 2 * round(.022 * ppf) + 1

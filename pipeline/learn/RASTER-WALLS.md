@@ -1,6 +1,6 @@
 # Raster wall evidence (shadow evaluation)
 
-The wall-band reader extracts filled bands and overlapping opposing faces without requiring a closed room. It retains light ink, measures in the page frame, and heals only tiny breaks along a stroke. Candidate bands do not establish a wall inventory, openings, a closed floor, or cross-story registration. The real-scan scale gate is unchanged: a printed ratio and marked dimensions in both axes must agree within 1%.
+The wall-band reader extracts filled bands and overlapping opposing faces without requiring a closed room. It retains light ink, measures in the page frame, and heals only tiny breaks along a stroke. Candidate bands do not establish a wall inventory, openings, a closed floor, or cross-story registration. The standard scale gate requires a printed ratio and marked dimensions on both axes to agree within 1%. The private scan reader has a separate corroborated sheet-resize path described below.
 
 ## Controlled comparison
 
@@ -82,3 +82,16 @@ A crop around the plan network recovers dimension OCR that the full-sheet pass m
 | Upper | 99.23% → 99.30% | 1 → 2 / 5 | 0 → 1 / 4 | 87.66% → 87.69% | 17.29 → 15.36 in |
 
 A partial swing needs both leaf and arc ink; its seal closes a cell without becoming a wall. Supported raster junctions and overlap deduplication recover the lower perimeter. Private-room splits at crossing-wall doorways are accepted only within the existing exterior and do not use open-plan labels to create partitions. The upper render frame contains five candidate cells, but only two agree with the key. The baseline and final runs discover both sheets from the original PDF; the 18.31 s final build excludes scoring. All four frozen Hank/Banister scores reproduced exactly. This is development evidence and does not pass wall or room acceptance.
+
+### Uniform sheet resize and ink-supported repairs
+
+Use the usual printed-scale verification first. The only resize override in this reader requires at least three distinct marked spans **per axis per floor** across two or more scanned floors. Keep all witnessed spans; their scale ratios must agree within 1%, even across the two axes, and the ratio to each printed legend must agree across floors within 1% and lie between 0.90 and 1.02. Same-station OCR duplicates do not add evidence. The legacy line-end readings remain in the manifest for diagnosis; the override uses the scan-specific ink witnesses. This path calibrates metric coordinates but does not align floors or verify the rest of the model.
+
+Lucinda, same source PDF and unchanged room/wall scorer:
+
+| Floor | Scale before → after | Matched rooms | Correct sampled labels | Recall within 2 in | Reverse RMS |
+|---|---|---:|---:|---:|---:|
+| Lower | Unknown → 43.789 px/ft (15 spans) | 2 → 2 / 4 | 3 → 3 / 3 | 87.59% → 89.47% | 30.35 → 22.34 in |
+| Upper | Unknown → 43.769 px/ft (11 spans) | 2 → 3 / 5 | 1 → 2 / 4 | 87.69% → 87.69% | 15.36 → 14.65 in |
+
+Both bedrooms have distinct cells. Bedroom 2 matches the reference (88.8% IoU); Bedroom 3 still absorbs circulation, and Owner's Retreat is too small. The lower pass recovered a white-core partition discarded by the dark-fill filter. The upstairs retry found a paired faint band and a swing seal; the seal remains topology-only. Broad isolated pairs (including drafting/fixture linework) and detached out-of-shell linework are withheld from the wall export; neither rule proves the remaining inventory. The first PDF-only metric blockout took 17.05 s. The two manual upstairs span comparisons were within 0.83 in, but the same printed dimensions could have contributed to the fit; these are not blind holdouts. The strict geometry gate does not pass. No release, levels still unregistered, no verified portals or walk.

@@ -40,6 +40,52 @@ class ScanReconstruction(unittest.TestCase):
         gray.fill(255)
         self.assertEqual(len(split_scan_rooms(one,gray,runs,40,labels)['cells']),1)
 
+    def test_scan_names_keep_number_and_drop_fixture_label(self):
+        from scan_answer_key import room_labels, reconcile_scan_labels
+        a = room_labels([('BEDRM3', (0,0,80,20)), ('SHOWER', (0,60,80,80)),
+                         ('GARAGE', (0,100,80,120))])
+        b = room_labels([('BEDROOM 3',(1,2,88,22)), ('BEDROOM 3',(200,2,288,22))])
+        labels = reconcile_scan_labels(a+b,40)
+        self.assertEqual([(l['display_name'], l['name']) for l in labels],
+                         [('Bedroom 3','bedroom'),('Garage','carport'),('Bedroom 3','bedroom')])
+
+    def test_white_core_wall_recovery_requires_two_faces_and_a_junction(self):
+        from raster_house import recover_clear_scan_bands
+        gray=np.full((300,400),255,np.uint8)
+        runs=[(0,40,360,60,18)]
+        partition=(1,65,250,100,18)
+        floating=(1,130,250,200,18)
+        for _,a,b,m,t in (partition,floating):
+            for x in (m-t//2,m+t//2):
+                cv2.line(gray,(x,a),(x,b),0,2)
+        self.assertEqual(recover_clear_scan_bands(gray,runs,[partition,floating],40),[partition])
+        gray[:,108:112]=255
+        self.assertEqual(recover_clear_scan_bands(gray,runs,[partition,floating],40),[])
+
+    def test_unsupported_thick_band_does_not_become_a_wall(self):
+        from raster_house import prune_scan_artifacts
+        isolated = (0,100,260,220,32)
+        carrier = (0,100,430,100,32)
+        junction = (1,99,380,430,18)
+        self.assertEqual(prune_scan_artifacts([isolated,carrier,junction],40), [carrier,junction])
+
+    def test_scan_partition_retry_requires_ink_and_does_not_move_shell(self):
+        from raster_house import assemble, recover_scan_partition
+        g=np.full((700,700),255,np.uint8)
+        runs=[(0,100,600,100,16),(0,100,600,600,16),
+              (1,100,600,100,16),(1,100,600,600,16)]
+        labels=[dict(text=f'BEDRM {i}', name='bedroom', at=(350,y)) for i,y in enumerate((250,450),1)]
+        original=assemble(g,runs,40,[],allow_swing=True,scan_repairs=True)
+        self.assertEqual(recover_scan_partition(original,g,runs,40,labels)[1],runs)
+        cv2.line(g,(100,343),(600,343),225,2)
+        cv2.line(g,(100,357),(600,357),225,2)
+        result,repaired=recover_scan_partition(original,g,runs,40,labels)
+        self.assertEqual(len(repaired),5)
+        self.assertTrue(result['shell'].equals(original['shell']))
+        self.assertEqual(len(result['cells']),2)
+        cv2.line(g,(100,357),(600,357),255,3)
+        self.assertEqual(recover_scan_partition(original,g,runs,40,labels)[1],runs)
+
     def test_wall_core_filter_rejects_empty_dimension_pair(self):
         from raster_house import scan_bands
         gray = np.full((300, 400), 255, np.uint8)
@@ -65,6 +111,28 @@ class ScanReconstruction(unittest.TestCase):
         wrong = metric_scale(255-ink,ink,text,[24.6],1,None,vertical_readings=vertical,scanned=True)
         self.assertEqual(wrong['status'],'UNKNOWN',wrong)
         self.assertIsNone(wrong['px_per_ft'])
+
+    def test_uniform_resize_requires_all_distinct_controls_and_both_floors(self):
+        from raster_plan import confirm_scan_resize
+
+        def scale(ratio, *, outlier=0, duplicate=False):
+            controls = [dict(axis=ax, length_ft=10+i, px_per_ft=40*ratio*(1+outlier if i==2 and ax=='x' else 1),
+                             endpoints_px=[[i*10,0], [i*10+400+i*40,0]] if ax=='x' else
+                                          [[0,i*10], [0,i*10+400+i*40]])
+                        for ax in 'xy' for i in range(3)]
+            if duplicate:
+                controls[2] = dict(controls[1], length_ft=12)
+            return dict(status='UNKNOWN', nominal_px_per_ft=40, px_per_ft=None, controls=controls)
+
+        lower, upper = scale(.976), scale(.977)
+        accepted = confirm_scan_resize([lower, upper])
+        self.assertEqual([s['status'] for s in accepted], ['PASS', 'PASS'])
+        self.assertAlmostEqual(accepted[0]['px_per_ft'], 39.04)
+        self.assertIn('sheet resized', accepted[0]['scale_source'])
+        for bad in ([lower], [lower, scale(.950)], [lower, scale(.976,outlier=.02)],
+                    [lower, scale(.976,duplicate=True)], [scale(.8), scale(.8)],
+                    [scale(1.024), scale(1.024)]):
+            self.assertTrue(all(s['status']=='UNKNOWN' for s in confirm_scan_resize(bad)))
 
     def test_heavy_baseline_with_witnesses_and_ocr_box_overlap(self):
         ink = np.zeros((130, 420), np.uint8)
