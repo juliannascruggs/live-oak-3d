@@ -169,29 +169,66 @@ def turn_layout(ground, upper, up, down, pitch, treads):
     return next(iter(matches.values())) if len(matches)==1 else None
 
 
-def interior_ink_pairs(walls, flights, protected, backing, markers):
-    """Remove unsupported pitch pairs / direction strokes inside the clear stair."""
+def reaches_datum(flights, landings, risers, riser_inches, rise_inches):
+    """The last rise belongs to the upper floor, not an extra tread box."""
+    if not flights or any(f['steps'] < 2 for f in flights):
+        return False
+    levels = [step for f in flights for step in range(f['base_step'] + 1, f['base_step'] + f['steps'])]
+    levels.extend(p['step'] for p in landings)
+    terminal = flights[-1]['base_step'] + flights[-1]['steps']
+    return (terminal == risers and sorted(levels) == list(range(1, risers))
+            and abs(terminal * riser_inches - rise_inches) <= .5)
+
+
+def interior_ink_pairs(walls, flights, protected, backing, markers, landings=(), shell=None):
+    """Reject stair strokes paired as walls without independent wall backing."""
     from shapely.geometry import LineString, Point, Polygon
     result=set()
     solids=unary_union(backing)
+    platforms=[Polygon(poly) for poly,_ in landings]
+    clear=unary_union([*platforms, *(Polygon(f['poly']) for f in flights)])
+    divider=platforms[0].intersection(platforms[1]) if len(platforms)==2 else LineString()
     for w in walls:
-        if w['id'] in protected or w.get('exterior') or not w['src'].endswith(':pairs'):
+        if w['id'] in protected or not w['src'].endswith(':pairs'):
             continue
         line=LineString([w['a'],w['b']]); band=line.buffer(w['t']/2,cap_style='flat')
         if not band.area or solids.intersection(band).area > .15*band.area:
             continue
+        if w.get('exterior'):
+            # An inferred exterior tag is not proof of enclosure. Only
+            # reconsider a band wholly inside the independently recovered shell.
+            if shell is None or not shell.buffer(-.02).covers(line) or not shell.buffer(.015).covers(band):
+                continue
+        else:
+            # At a switchback the arrow can straddle the approach to the
+            # landing. Require it to run through the platform core, not along
+            # the perimeter or entirely within a bank away from a marker.
+            if (len(flights)==2 and sum(a*b for a,b in zip(*(f['run_dir'] for f in flights))) < -.9
+                    and clear.buffer(.06).covers(line)
+                    and any(p.buffer(-.12).intersection(line).length >= .45*line.length for p in platforms)
+                    and min(line.distance(p.boundary) for p in platforms)<.06):
+                result.add(w['id']); continue
+        if (divider.length and divider.intersection(band.buffer(.08)).length >= .85*line.length
+                and divider.buffer(w['t']/2+.08).covers(line)):
+            result.add(w['id']); continue
+        # A pair inside the platform can be made by the two sides of the
+        # curved direction line. Do not classify the landing enclosure.
+        if any(p.buffer(-.12).intersection(line).length >= .9*line.length for p in platforms):
+            result.add(w['id']); continue
         for f in flights:
             p=Polygon(f['poly']); u,v=f['run_dir']
-            stations=[u*x+v*y for x,y in f['poly']]; start=min(stations)
-            pitch=(max(stations)-start)/(f['steps']-1)
+            stations=[u*x+v*y for x,y in f['poly']]; start,end=min(stations),max(stations)
+            pitch=(end-start)/(f['steps']-1)
             a,b=(u*x+v*y for x,y in line.coords)
             pos=(a+b)/2
             across=(abs(a-b)<.025 and abs(w['t']-pitch)<.065
-                    and abs((pos-start)/pitch%1-.5)<.085
-                    and p.buffer(.055).covers(line))
-            along=(abs(abs(a-b)-line.length)<.025 and w['t']>.48
-                   and p.buffer(-.12).covers(line)
-                   and any(line.distance(Point(m))<.6 for m in markers))
+                    and start<pos<end and abs((pos-start)/pitch%1-.5)<.15
+                    and line.length>=1.5 and p.buffer(.4).covers(line)
+                    and p.intersection(line).length>=.84*line.length)
+            along=(abs(abs(a-b)-line.length)<.025 and w['t']>.35
+                   and clear.buffer(.06).covers(line)
+                   and p.buffer(-.12).intersection(line).length >= .45*line.length
+                   and any(line.distance(Point(m))<1.35 for m in markers))
             if across or along:
                 result.add(w['id'])
     return result

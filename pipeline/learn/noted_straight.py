@@ -66,7 +66,7 @@ def compile_straight(doc, model, offsets, notes):
         dn=[uv(q) for q in terminal_markers(high,r'DN|DOWN')]
         layout=straight_layout(ground,upper,sides,up,dn,pitch,n)
         if layout is not None: choices.append((axis,layout))
-    from noted_turn import turn_layout
+    from noted_turn import reaches_datum, turn_layout
     turn=turn_layout((a,b),(c,d),terminal_markers(low,r'UP'),terminal_markers(high,r'DN|DOWN'),pitch,n)
     if turn is None and len(choices)!=1: return None
     lower,upper=deepcopy(model['floors'])
@@ -96,9 +96,6 @@ def compile_straight(doc, model, offsets, notes):
                               base_step=0 if not i else turn['landings'][-1][1]))
         landings=[dict(poly=ring(place(box(*bounds))),step=step) for bounds,step in turn['landings']]
         flight=unary_union([Polygon(p['poly']) for p in parts+landings])
-        # The enclosed plan footprint is a provisional opening, not proof of
-        # vertical clearance. Require the final rise at the upstairs threshold.
-        if parts[-1]['base_step'] + parts[-1]['steps'] != risers: return None
     else:
         axis,(start,end,lo,hi,cut)=choices[0]
         flight,hole=rect(start,end),rect(cut,end)
@@ -106,6 +103,7 @@ def compile_straight(doc, model, offsets, notes):
         covered_treads=int(abs(cut-start)/(abs(end-start)/n))+1
         if plate-covered_treads*rise/risers <80: return None
         parts=[dict(poly=ring(flight),run_dir=[s,0] if axis==0 else [0,-s],steps=risers,base_step=0)]
+    if not reaches_datum(parts, landings, risers, rise/risers, rise): return None
     source=f'pdf:p{pages[0]},p{pages[1]}:shared-stations+UP+DN+{kind}+enclosure;p{notes["section_page"]}:corroborated-rise'
     for f,p,need in ((lower,pages[0],flight),(upper,pages[1],hole)):
         outline = Polygon(f['outline'])
@@ -127,7 +125,8 @@ def compile_straight(doc, model, offsets, notes):
             backing = [LineString([w['a'],w['b']]).buffer(w['t']/2,cap_style='flat')
                        for w in painted_partitions(page,(x,y),9,need.buffer(.2))]
             marks = [(u/9+x,-v/9+y) for u,v in terminal_markers(page,r'UP' if f is lower else r'DN|DOWN')]
-            rejected=interior_ink_pairs(f['walls'],parts,protected,backing,marks) | annotations
+            rejected=interior_ink_pairs(f['walls'],parts,protected,backing,marks,
+                                        [(p['poly'],p['step']) for p in landings], outline) | annotations
         else:
             rejected=tread_pairs(f['walls'],parts,protected) | annotations
         f['walls']=[w for w in f['walls'] if w['id'] not in rejected]
@@ -141,8 +140,18 @@ def compile_straight(doc, model, offsets, notes):
             preview_underflight_doors(f,parts[0],rise/12/risers)
         else:
             missing = [Point(l['at']) for l in f['labels'] if l['name']=='bedroom' and not outline.covers(Point(l['at']))]
-            if missing:
-                outline = recover_shell(outline,f['walls'],missing,hole)
+            required = hole
+            if turn:
+                # The cut alone can sit against a false envelope notch and
+                # leave no arrival floor. Use the exit as a holdout to choose
+                # a wall-derived shell, never as geometry to union into it.
+                from shapely.affinity import translate
+                rx,ry=parts[-1]['run_dir']
+                bank=Polygon(parts[-1]['poly'])
+                approach=translate(bank, rx*.75, ry*.75)
+                required=hole.union(approach)
+            if missing or not outline.buffer(2/12).covers(required):
+                outline = recover_shell(outline,f['walls'],missing,required)
         outdoor = []
         if f is lower:
             from noted_entry_patio import restore_entry_patio
