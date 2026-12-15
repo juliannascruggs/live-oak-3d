@@ -1,0 +1,103 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<title>DesignEase · 3007 Garden Villa</title>
+<style>
+html,body{margin:0;height:100%;background:#111;color:#eee;font:15px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden}
+#lock{position:fixed;inset:0;display:grid;place-items:center;background:#f7f5f1;color:#1d1d1b;z-index:9}
+#lock form{width:min(340px,86vw)}#lock input,#lock button{box-sizing:border-box;width:100%;padding:13px;margin:6px 0;font:inherit;border-radius:10px;border:1px solid #b9b5ad}
+#lock button{background:#1f3a5f;color:#fff}#err{color:#a22;min-height:1.2em}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#bar{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:10px 12px;background:linear-gradient(#000a,#0000);z-index:3;flex-wrap:wrap}
+#bar a,#bar button{color:#fff;background:#ffffff1f;border:1px solid #ffffff33;border-radius:999px;padding:6px 12px;text-decoration:none;font:inherit;cursor:pointer}
+#bar a.on{background:#fff;color:#111}#bar .t{font-weight:600;margin-right:6px}
+#info{position:fixed;left:12px;bottom:12px;max-width:min(520px,90vw);background:#000b;border-radius:12px;padding:10px 14px;z-index:3;font-size:13px}
+#load{position:fixed;inset:0;display:grid;place-items:center;z-index:2;color:#ccc}
+#joy{position:fixed;right:22px;bottom:22px;width:120px;height:120px;border-radius:50%;background:#ffffff22;border:1px solid #ffffff55;z-index:3;display:none;touch-action:none}
+#knob{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:#fffc}
+</style>
+<div id="lock"><form id="f"><h2 style="margin:0 0 4px">DesignEase</h2><p style="margin:0 0 8px">3007 Garden Villa · renderer comparison</p><input id="pw" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Password" required><button id="go" disabled>Loading…</button><p id="err"></p></form></div>
+<canvas id="c"></canvas><div id="load">Loading model…</div>
+<div id="bar"></div><div id="info"></div><div id="joy"><div id="knob"></div></div>
+<script>window.VARIANT={"slug": "blender", "short": "Blender", "title": "2 \u00b7 Blender Cycles bake \u2192 Three.js", "lighting": "baked", "live": true, "blurb": "Same model. Blender's Cycles path tracer works out the daylight (sun, sky, light bouncing between rooms) once on our render computer and paints it into the model. The browser just shows it.", "metrics": "Bake: 5.6 min on a Mac mini (M4), 256 samples \u00b7 13.6 MB download", "model": "./model.bin"};window.VARIANTS=[{"slug": "threejs", "short": "Three.js"}, {"slug": "blender", "short": "Blender"}];</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const V=window.VARIANT, ALL=window.VARIANTS, $=id=>document.getElementById(id);
+$('bar').innerHTML=`<span class="t">3007 Garden Villa</span>`+ALL.map(v=>`<a href="../${v.slug}/" class="${v.slug===V.slug?'on':''}">${v.short}</a>`).join('')+`<button id="mode">Walk</button><a href="../">Compare</a>`;
+$('info').innerHTML=`<b>${V.title}</b><br>${V.blurb}<br><span style="opacity:.75">Drag to orbit · pinch/scroll to zoom · Walk: drag to look, joystick or WASD to move</span>`;
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function keyFor(pw,salt){const m=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['decrypt']);}
+async function decryptAsset(url,pw){const buf=new Uint8Array(await (await fetch(url,{cache:'no-cache'})).arrayBuffer());const salt=buf.slice(0,16),iv=buf.slice(16,28);const k=await keyFor(pw,salt);return crypto.subtle.decrypt({name:'AES-GCM',iv},k,buf.slice(28));}
+async function unlock(pw){const glb=await decryptAsset(V.model,pw);try{sessionStorage.setItem('dash_pw',pw)}catch(_){}$('lock').remove();start(glb);}
+$('f').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;$('go').textContent='Unlocking…';$('err').textContent='';try{await unlock($('pw').value.trim())}catch(x){console.error(x);$('err').textContent='That password did not work.';$('go').disabled=false;$('go').textContent='Unlock';}};
+$('go').disabled=false;$('go').textContent='Unlock';
+const saved=(()=>{try{return sessionStorage.getItem('dash_pw')}catch(_){return null}})();if(saved)unlock(saved).catch(()=>{});
+
+function start(glb){
+ const canvas=$('c');const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+ r.setPixelRatio(Math.min(devicePixelRatio,2));r.outputColorSpace=T.SRGBColorSpace;
+ const scene=new T.Scene();const cam=new T.PerspectiveCamera(55,1,0.05,2000);
+ const realtime=V.lighting==='realtime';
+ if(realtime){r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.0;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
+  const pm=new T.PMREMGenerator(r);scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=0.55;
+  scene.background=new T.Color('#b9cbe0');scene.fog=new T.Fog('#c9d6e3',60,260);
+  scene.add(new T.HemisphereLight('#dfe9f5','#6b6350',0.7));
+  const sun=new T.DirectionalLight('#fff3df',3.2);sun.position.set(-30,45,25);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);
+  Object.assign(sun.shadow.camera,{left:-35,right:35,top:35,bottom:-35,near:1,far:150});sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;scene.add(sun,sun.target);
+ }else{r.toneMapping=T.NoToneMapping;scene.background=new T.Color(V.sky||'#c4d3e2');scene.fog=new T.Fog('#c9d6e3',60,260);
+  // Baked surfaces ignore lights; un-baked site/terrain still needs daylight.
+  scene.add(new T.HemisphereLight('#e6eef8','#7a7058',1.4));const s2=new T.DirectionalLight('#fff3df',1.6);s2.position.set(-30,45,25);scene.add(s2);}
+ new GLTFLoader().parse(glb,'',g=>{
+  const root=g.scene;scene.add(root);
+  root.traverse(o=>{if(!o.isMesh)return;
+   if(realtime){o.castShadow=o.receiveShadow=true;}
+   const ms=Array.isArray(o.material)?o.material:[o.material];
+   for(const m of ms){if(V.palette&&V.palette[m.name]){const p=V.palette[m.name];if(p.color)m.color.set(p.color);if(p.rough!=null)m.roughness=p.rough;if(p.metal!=null)m.metalness=p.metal;}
+    if(m.name==='Mapped property line'||/Selection|guide|Bloom/i.test(o.name))o.visible=false;
+    if(m.transparent&&m.opacity<1&&realtime){m.depthWrite=false;}}
+  });
+  const focus=root.getObjectByName('house')||root.getObjectByName('Baked daylight')||root;const box=new T.Box3();focus.traverse(o=>{if(o.isMesh&&o.visible&&!/terrain|site/i.test(o.name+' '+(o.material?.name||'')))box.expandByObject(o)});if(box.isEmpty())box.setFromObject(root);const c=box.getCenter(new T.Vector3()),s=box.getSize(new T.Vector3());
+  window.__bbox={c:c.toArray(),s:s.toArray()};
+  const ctl=new OrbitControls(cam,canvas);ctl.target.copy(c).add(new T.Vector3(0,-s.y*0.15,0));ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*0.495;
+  const R=Math.max(s.x,s.z);const start=V.camera?new T.Vector3(...V.camera):c.clone().add(new T.Vector3(-R*0.62,R*0.28,R*0.72));
+  cam.position.copy(start);ctl.update();
+  const meshes=[];root.traverse(o=>{if(o.isMesh&&o.visible)meshes.push(o)});
+  const ray=new T.Raycaster();let walk=false,yaw=0,pitch=0;const keys={};const joy={x:0,y:0};
+  const eye=1.6;
+  function ground(p){ray.set(new T.Vector3(p.x,p.y+0.9,p.z),new T.Vector3(0,-1,0));ray.far=30;const h=ray.intersectObjects(meshes,false).find(h=>h.face&&h.face.normal.y>-0.2);return h?h.point.y:null;}
+  // Pick the most open spot on the ground floor: ceiling overhead, floor below, walls in every direction, farthest from walls.
+  function findEntry(){let best=null;const dirs=[...Array(16)].map((_,i)=>new T.Vector3(Math.cos(i*Math.PI/8),0,Math.sin(i*Math.PI/8)));
+   for(let x=box.min.x+1;x<box.max.x-1;x+=0.6)for(let z=box.min.z+1;z<box.max.z-1;z+=0.6){
+    ray.set(new T.Vector3(x,box.min.y+2.2,z),new T.Vector3(0,-1,0));ray.far=3;const fl=ray.intersectObjects(meshes,false)[0];if(!fl)continue;
+    const p=new T.Vector3(x,fl.point.y+eye,z);ray.set(p,new T.Vector3(0,1,0));ray.far=4;if(!ray.intersectObjects(meshes,false).length)continue;
+    if(!(fl.object.userData?.kind==='floor'||/floor|finish/i.test((fl.object.material?.name||'')+fl.object.name)))continue;let mn=1e9,far=0,fy=0,sum=0;let ok=true;for(const d of dirs){ray.set(p,d);ray.far=14;const h=ray.intersectObjects(meshes,false)[0];if(!h){ok=false;break;}mn=Math.min(mn,h.distance);sum+=h.distance;if(h.distance>far){far=h.distance;fy=Math.atan2(-d.x,-d.z);}}
+    const sc=sum/16;if(ok&&mn>0.7&&(!best||sc>best.sc))best={mn,sc,p,yaw:fy};}
+   return best||{p:new T.Vector3(c.x,box.min.y+eye,c.z),yaw:0};}
+  $('mode').onclick=()=>{walk=!walk;$('mode').textContent=walk?'Orbit':'Walk';ctl.enabled=!walk;$('joy').style.display=walk?'block':'none';
+   if(walk){const e=V.entry?{p:new T.Vector3(...V.entry),yaw:V.entryYaw??0}:findEntry();cam.position.copy(e.p);yaw=e.yaw;pitch=-0.05;}
+   else{cam.position.copy(start);ctl.target.copy(c);ctl.update();}};
+  let drag=null;canvas.addEventListener('pointerdown',e=>{if(walk&&e.target===canvas)drag={x:e.clientX,y:e.clientY};});
+  addEventListener('pointermove',e=>{if(drag){yaw-=(e.clientX-drag.x)*0.004;pitch=Math.max(-1.2,Math.min(1.2,pitch-(e.clientY-drag.y)*0.004));drag={x:e.clientX,y:e.clientY};}});
+  addEventListener('pointerup',()=>drag=null);addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+  const J=$('joy'),K=$('knob');let jid=null;
+  J.addEventListener('pointerdown',e=>{jid=e.pointerId;J.setPointerCapture(jid);mj(e);e.stopPropagation();});
+  J.addEventListener('pointermove',e=>{if(e.pointerId===jid)mj(e)});J.addEventListener('pointerup',()=>{jid=null;joy.x=joy.y=0;K.style.left=K.style.top='40px';});
+  function mj(e){const b=J.getBoundingClientRect();let x=(e.clientX-b.left-60)/50,y=(e.clientY-b.top-60)/50;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}joy.x=x;joy.y=y;K.style.left=40+x*40+'px';K.style.top=40+y*40+'px';}
+  const clock=new T.Clock();
+  function size(){const w=innerWidth,h=innerHeight;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}addEventListener('resize',size);size();
+  $('load').remove();document.body.dataset.ready='true';
+  r.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),0.05);
+   if(walk){const f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joy.y,st=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x;
+    const sp=1.6*dt;const fw=new T.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),rt=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+    const next=cam.position.clone().addScaledVector(fw,f*sp).addScaledVector(rt,st*sp);
+    const dir=next.clone().sub(cam.position);const dl=dir.length();let blocked=false;
+    if(dl>0){ray.set(cam.position.clone().setY(cam.position.y-0.6),dir.normalize());ray.far=dl+0.25;blocked=ray.intersectObjects(meshes,false).some(h=>!(h.object.material&&h.object.material.transparent));}
+    if(!blocked){const gy=ground(next.clone().setY(next.y-eye+0.5));if(gy!=null&&Math.abs(gy-(cam.position.y-eye))<0.6)next.y=gy+eye;cam.position.copy(next);}
+    cam.rotation.set(pitch,yaw,0,'YXZ');}
+   else ctl.update();
+   r.render(scene,cam);});
+ },e=>{console.error(e);$('load').textContent='Model failed to load.';});
+}
+</script></html>
