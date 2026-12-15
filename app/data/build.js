@@ -259,14 +259,16 @@ export function buildHouse(THREE, data, opts = {}) {
       }
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
       geometry.setIndex(indices);geometry.computeVertexNormals();
-      const finish={side:THREE.DoubleSide,flatShading:!!thickness};
+      const glass=material==='glass';
+      const finish={side:THREE.DoubleSide,flatShading:!!thickness,
+        ...(glass?{transparent:true,opacity:.55,depthWrite:false}:{})};
       let materials=mat(col(material),finish);
       if(material==='awning_metal' && thickness){
         geometry.addGroup(0,triangles.length*3,0);
         geometry.addGroup(triangles.length*3,indices.length-triangles.length*3,1);
         materials=[mat(PALETTE.awning_metal,{...finish,roughness:.78}),mat(PALETTE.awning_fascia,finish)];
       }
-      const mesh=add(rg,new THREE.Mesh(geometry,materials),src,'roof');
+      const mesh=add(rg,new THREE.Mesh(geometry,materials),src,glass?'roof-glass':'roof');
       mesh.name=name??'';
       if(material==='awning_metal' && n===4){
         const [a,b,c,d]=vertices.map(p=>new THREE.Vector3(...p));

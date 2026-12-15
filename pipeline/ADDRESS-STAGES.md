@@ -56,9 +56,9 @@ The foundation envelope is a development preview, not structural geometry or a s
 
 | Private test scene | Automatic roof outcome |
 |---|---|
-| Herndon | p6 yielded 12 candidate faces, and four held-out lines agreed with p5. Enclosed-room coverage still disagreed (44.899 / 14.371 ft² across the two floors); no roof installed. |
-| Raleigh | p11 slope labels survived, but the roof perimeter/faces were raster rather than recoverable vector loops; no roof installed. |
-| Merle A/B | p7 has a composite roof and roof deck without readable pitch callouts in the supported format; no roof installed on either unit. |
+| Herndon | p6 yielded 12 candidate faces, and four held-out lines agreed with p5. Matching four labeled skylights to their actual roof openings accounted for the original upper-floor discrepancy. Remaining enclosed-room coverage gap: 21.393 ft² downstairs, 0 upstairs. The stepped roof also needs separate elevation anchors; no roof installed. |
+| Raleigh | p11 has vector slope annotations over raster roof boundaries, with both steep and low-slope assemblies; no roof installed. |
+| Merle A/B | p7 has a composite roof and roof deck. There are closed vector outlines, but no readable pitch callouts in the supported format and unresolved story registration; no roof installed on either unit. |
 | Hank and Banister | Existing reviewed assemblies retained as controls. The 48-view scan stayed at 29 / 31,640 interior-first samples respectively; neither is a strict closure pass. |
 
 - Banister: the second-story room finish slabs did not reach the outside wall line or fill the 18-in plate-to-FFE interval. Register the p3 conditioned upper-floor diagram (1,446.36 ft², printed 1,446) separately from its balcony and lower floor. Fit its wall faces without scaling (60 withheld stations on four runs: p90 2.17 in, max 3.20 in). Extrude the rim up from the p10/p11 lower plate, preserving the registered stair cut. The scene test fires 570 rays across the built band; the synthetic half-inch lift must open a detectable strip. This is not a structural or cantilever verification.

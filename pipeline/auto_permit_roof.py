@@ -55,8 +55,12 @@ def loops(path, grid=.04):
     return list(polygonize(unary_union(lines)))
 
 
+def printed_scales(rows):
+    return {float(Fraction(m[1]))*72 for t,_ in rows for m in SCALE.finditer(t)}
+
+
 def ppf(rows):
-    scales = {float(Fraction(m[1]))*72 for t,_ in rows for m in SCALE.finditer(t)}
+    scales = printed_scales(rows)
     if len(scales) == 1:
         return scales.pop()
     raise ValueError('Roof or elevation drawing has no unique printed scale')
@@ -152,6 +156,20 @@ def roof_cells(page, rows, scale, drawings):
     return cells
 
 
+def plan_skylights(cells, rows):
+    """Match unambiguous SKYLIGHT labels to holes, without filling other voids."""
+    labels=[Point(center(b)) for t,b in rows if t=='SKYLIGHT']
+    candidates=[(i,Polygon(ring)) for i,(poly,*_) in enumerate(cells) for ring in poly.interiors]
+    matches=defaultdict(list)
+    for point in labels:
+        hits=[idx for idx,(_,hole) in enumerate(candidates) if hole.contains(point)]
+        if len(hits)==1:
+            i,hole=candidates[hits[0]]
+            if not any(hole.equals(other) for other in matches[i]):
+                matches[i].append(hole)
+    return matches
+
+
 def register_roof(cells, origin, scale, plan_scale, roof_ink, floor_ink):
     """Fit translated homologous lines and verify distinct held-out runs."""
     def axial(lines):
@@ -225,30 +243,31 @@ def side_controls(doc, excluded):
         rows=list(text_rows(p))
         if not any('ELEVATION' in t and len(t)<60 for t,_ in rows):
             continue
-        try:
-            scale=ppf(rows)
-        except ValueError:
-            continue
-        vals=defaultdict(list)
-        for t,r in rows:
-            kind=next((k for k,p in [('ground',GROUND),('plate',PLATE),('eave',EAVE),('ridge',RIDGE)] if p.fullmatch(t)),None)
-            if not kind:
-                continue
-            matches=[(abs(center(b)[1]-center(r)[1]),m,center(b)[1]) for s,b in rows if (m:=DIM.fullmatch(s))
-                     and abs(b[0]-r[0])<scale*.35 and 0<center(b)[1]-center(r)[1]<scale*1.15]
-            if matches:
-                _,m,y=min(matches,key=lambda item:item[0]); f,i,fr=m.groups()
-                vals[kind].append((int(f)+(int(i or '0')+float(Fraction(fr or '0')))/12,y))
-        for f,y in vals['ground']:
-            z={k:sorted({round(v-f,6) for v,r in vs if abs((y-r)/scale-(v-f))<.25}) for k,vs in vals.items()}
-            if all(z.get(k) for k in ('plate','eave','ridge')):
-                out.append((p.number+1,z))
+        scales=printed_scales(rows)
+        if any('SCALE IS 1/2 OF WHAT IS NOTED' in t for t,_ in rows):
+            scales |= {s/2 for s in scales}
+        for scale in sorted(scales):
+            vals=defaultdict(list)
+            for t,r in rows:
+                kind=next((k for k,p in [('ground',GROUND),('plate',PLATE),('eave',EAVE),('ridge',RIDGE)] if p.fullmatch(t)),None)
+                if not kind:
+                    continue
+                matches=[(abs(center(b)[1]-center(r)[1]),m,center(b)[1]) for s,b in rows if (m:=DIM.fullmatch(s))
+                         and abs(b[0]-r[0])<scale*.35 and 0<center(b)[1]-center(r)[1]<scale*1.15]
+                if matches:
+                    _,m,y=min(matches,key=lambda item:item[0]); f,i,fr=m.groups()
+                    vals[kind].append((int(f)+(int(i or '0')+float(Fraction(fr or '0')))/12,y,r[0]))
+            for f,y,x in vals['ground']:
+                z={k:sorted({round(v-f,6) for v,r,u in vs if abs(u-x)<scale*.35
+                             and abs((y-r)/scale-(v-f))<.25}) for k,vs in vals.items()}
+                if all(z.get(k) for k in ('plate','eave','ridge')) and (p.number+1,z) not in out:
+                    out.append((p.number+1,z))
     if not out:
         raise ValueError('Elevation sheets lack matched floor, plate, eave and ridge controls')
     return out
 
 
-def solve_cells(cells, source, controls, datum):
+def solve_cells(cells, source, controls, datum, glazing=None):
     """Solve continuity across drawn shared edges, then bind to elevation eave(s)."""
     graph=defaultdict(list)
     for i,(a,eq,*_) in enumerate(cells):
@@ -284,10 +303,14 @@ def solve_cells(cells, source, controls, datum):
     facets=[]
     for i,(poly,g,path,arrows) in enumerate(cells):
         eq=(*g,solved[i]+base)
-        # Do not span a skylight/opening hole with an opaque roof polygon.
+        # Glaze only explicitly labeled skylights; leave other holes in the skin.
         parts=constrained_delaunay_triangles(poly).geoms if poly.interiors else [poly]
+        provenance=f'{source}; roof face path {path}; slope arrows {arrows}'
         for part in parts:
-            facets.append(dict(name='Permit roof face',src=f'{source}; roof face path {path}; slope arrows {arrows}',
+            facets.append(dict(name='Permit roof face',src=provenance,
+                               pitch=dist(g,(0,0)),vertices=[(*p,round(height(eq,p),7)) for p in list(part.exterior.coords)[:-1]]))
+        for part in (glazing or {}).get(i,()):
+            facets.append(dict(name='Permit skylight',src=f'{provenance}; SKYLIGHT label',material='glass',
                                pitch=dist(g,(0,0)),vertices=[(*p,round(height(eq,p),7)) for p in list(part.exterior.coords)[:-1]]))
     return facets
 
@@ -329,8 +352,12 @@ def compile_auto_roof(doc, house):
             raise ValueError('Roof registration disagrees between floor sheets')
         audit['registration']=reg
         tx,ty=xy((0,0))
-        mapped=[(affine_transform(p,[1/plan_scale,0,0,-1/plan_scale,tx,ty]),(g[0],-g[1]),k,a) for p,g,k,a in cells]
-        coverage=unary_union([p for p,*_ in mapped]); floors=house['floors']
+        to_floor=[1/plan_scale,0,0,-1/plan_scale,tx,ty]
+        mapped=[(affine_transform(p,to_floor),(g[0],-g[1]),k,a) for p,g,k,a in cells]
+        glazing={i:[affine_transform(p,to_floor) for p in holes]
+                 for i,holes in plan_skylights(cells,rows).items()}
+        audit['skylights']=sum(map(len,glazing.values()))
+        coverage=unary_union([p for p,*_ in mapped]+[p for holes in glazing.values() for p in holes]); floors=house['floors']
         if any(not f.get('registration_src') or not f.get('datum_src') for f in floors[1:]):
             raise ValueError('Roof coverage cannot be checked across unregistered story geometry')
         missing=[]
@@ -347,7 +374,7 @@ def compile_auto_roof(doc, house):
         controls=side_controls(doc,{n,*[s['page']-1 for s in house['scale_log'] if s.get('ok')]})
         audit['elevation_pages']=[p for p,_ in controls]
         source=f'pdf:p{n+1}:roof plan; pdf:p{",".join(str(p) for p,_ in controls)}:elevation controls'
-        facets=solve_cells(mapped,source,controls,floors[0]['z'])
+        facets=solve_cells(mapped,source,controls,floors[0]['z'],glazing)
         # A single solved assembly must be above the upper plate; do not
         # apply it to lower floors or close over an open deck/porch.
         plate=floors[-1]['z']+floors[-1]['ceiling']-floors[0]['z']
@@ -357,7 +384,7 @@ def compile_auto_roof(doc, house):
             raise ValueError('Roof eave is below its supported story plate; tier attribution unresolved')
         for facet in facets:
             facet['wall_level']=floors[-1]['level']
-        walls,_=roof_closures(facets,[0]*len(facets),[floors[-1]])
+        walls,_=roof_closures(facets,[0]*len(facets),[floors[-1]],split_wall_runs=True)
         if coverage.geom_type != 'Polygon':
             raise ValueError('Roof plan has disconnected assemblies')
         # Use the source-cell union (before tessellation) for the mesh comparison.

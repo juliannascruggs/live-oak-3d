@@ -378,7 +378,7 @@ def wall_roof_returns(segment, skins, bottom, src, *, clearance=ATTIC_CLEARANCE)
                        src=f'{src}; {roof_src}',name='Upper wall to roof')
 
 
-def roof_closures(facets, tiers, floors, reviewed_runs=(), *, clearance=0):
+def roof_closures(facets, tiers, floors, reviewed_runs=(), *, clearance=0, split_wall_runs=False):
     """Close documented faces against the same planes used for the roof skin."""
     shapes=[Polygon([(x,y) for x,y,_ in f['vertices']]) for f in facets]
     eqs=[plane(f['vertices']) for f in facets]
@@ -411,6 +411,10 @@ def roof_closures(facets, tiers, floors, reviewed_runs=(), *, clearance=0):
             if segment.length<.05: continue
             for j,shape in enumerate(shapes):
                 if (tiers[j] if tiers[j]<2 else 1)!=i: continue
+                if split_wall_runs:
+                    walls.extend(wall_roof_returns(segment,[(shape,eqs[j],facets[j]['src'])],
+                                                   z0,wall['src'],clearance=clearance))
+                    continue
                 edge=segment.intersection(shape)
                 if edge.geom_type!='LineString' or edge.length<.1: continue
                 a,b=edge.coords[0],edge.coords[-1]
