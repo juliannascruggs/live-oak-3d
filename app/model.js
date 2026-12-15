@@ -315,10 +315,11 @@ export const roofHeight=z=>ROOF-Math.min(.42,Math.max(0,-z)*.017);
 function contains(p,x,z){return p.reduce((hit,[a,b],i)=>{const [c,d]=p[(i+1)%p.length];return (b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a?!hit:hit;},false);}
 function runBox(p,name,a,b,y,h,d,mat){const m=box(p,name,Math.hypot(b[0]-a[0],b[1]-a[1]),h,d,(a[0]+b[0])/2,y,(a[1]+b[1])/2,mat);m.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0]);return m;}
 function wire(p,name,points,radius,mat){const m=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(v=>new T.Vector3(...v))),24,radius,5,false),mat);m.name=name;p.add(m);}
-function screen(p,a,b,h,mat,solid=false){
- if(solid)runBox(p,'Privacy fence panel',a,b,GRADE+h/2,h,.18,mat);
- else for(let y=.25;y<h;y+=.38)runBox(p,'Horizontal slat',a,b,GRADE+y,.29,.13,mat);
- for(const [x,z] of [a,b])box(p,'Fence post',.24,h,.24,x,GRADE+h/2,z,frame);
+function screen(p,a,b,h,mat,solid=false,graded=false){
+ const member=(name,y,height,depth)=>graded?fenceMember(p,name,a,b,y,height,depth,mat):runBox(p,name,a,b,GRADE+y,height,depth,mat);
+ if(solid)member('Privacy fence panel',h/2,h,.18);
+ else for(let y=.25;y<h;y+=.38)member('Horizontal slat',y,.29,.13);
+ for(const [x,z] of [a,b])box(p,'Fence post',.24,h,.24,x,(graded?terrainY(x):GRADE)+h/2,z,frame);
 }
 // Joined line segments as tubes: these remain visible in GLB exports.
 function rod(p,name,a,b,r0,r1,mat,sides=6){
@@ -388,9 +389,28 @@ function yucca(parent,x,z,h,seed,profile={}){
  }
  });
 }
-function fencePosts(p,a,b,h){
+// A fence's visible members follow the house site's grade, not the carport's
+// finished-floor datum. Rack straight runs over each linear grade segment.
+function fenceMember(p,name,a,b,y,h,d,mat){
+ const t=[0,1,...gradeStations.map(([x])=>(x-a[0])/(b[0]-a[0])).filter(t=>t>0&&t<1)].sort((a,b)=>a-b);
+ const lerp=t=>a.map((v,i)=>T.MathUtils.lerp(v,b[i],t));
+ return t.slice(1).map((end,i)=>{
+  const l=lerp(t[i]),r=lerp(end);
+  const m=runBox(p,name,l,r,terrainY((l[0]+r[0])/2)+y,h,d,mat);
+  const pos=m.geometry.attributes.position,v=new T.Vector3();m.updateMatrix();
+  for(let j=0;j<pos.count;j++){
+   v.fromBufferAttribute(pos,j).applyMatrix4(m.matrix);
+   pos.setY(j,pos.getY(j)+terrainY(v.x)-terrainY(m.position.x));
+  }
+  m.geometry.computeVertexNormals();return m;
+ });
+}
+function fencePosts(p,a,b,h,grade=()=>GRADE){
  const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/6);
- for(let i=0;i<=n;i++)box(p,'Black fence frame',.21,h,.21,T.MathUtils.lerp(a[0],b[0],i/n),GRADE+h/2,T.MathUtils.lerp(a[1],b[1],i/n),black);
+ for(let i=0;i<=n;i++){
+  const x=T.MathUtils.lerp(a[0],b[0],i/n),z=T.MathUtils.lerp(a[1],b[1],i/n);
+  box(p,'Black fence frame',.21,h,.21,x,grade(x)+h/2,z,black);
+ }
 }
 function chainLink(site,a,b,h){
  const p=group(site,'Chain-link mesh');fencePosts(p,a,b,h);
@@ -441,10 +461,10 @@ function buildSite(root){
  const graySlats=fixed('#5e605e');
  const fenceBay=(a,b,h,base=0)=>{
   const src='site_img1.jpg; site_img3.jpg; MLS 037_img38';
-  for(let y=base+.18;y<h-.06;y+=.31)runBox(patio,'Front fence board',a,b,GRADE+y,.30,.13,graySlats).userData.src=src;
-  for(const y of [base+.06,h-.08])runBox(patio,'Black horizontal fence frame',a,b,GRADE+y,.13,.15,black).userData.src=src;
-  fencePosts(patio,a,b,h);
-  if(base)runBox(patio,'Front fence masonry plinth',a,b,GRADE+base/2,base,.72,chalk).userData.src=src;
+  for(let y=base+.18;y<h-.06;y+=.31)for(const m of fenceMember(patio,'Front fence board',a,b,y,.30,.13,graySlats))m.userData.src=src;
+  for(const y of [base+.065,h-.08])for(const m of fenceMember(patio,'Black horizontal fence frame',a,b,y,.13,.15,black))m.userData.src=src;
+  fencePosts(patio,a,b,h,terrainY);
+  if(base)for(const m of fenceMember(patio,'Front fence masonry plinth',a,b,base/2,base,.72,chalk))m.userData.src=src;
  };
  for(const [a,b,h] of [[[-25,-25],[-25,-10],5.55],[[-25,-10],[-25,-2.3],5.55],[[-25,3.7],[-16.5,6.2],5.35],[[-16.5,6.2],[-3,6.2],5.35]]){
   fenceBay(a,b,h,a[0]===-25&&a[1]>=3?.55:0);
@@ -456,7 +476,7 @@ function buildSite(root){
  box(patio,'Inset mailbox',.1,.54,1.42,-25.41,GRADE+3.76,.28,black);
  const address=group(patio,'Street number plaque');address.position.set(-25.44,GRADE+3.58,1.87);address.rotation.y=-Math.PI/2;
  labelPlaque(address,'900',1.6,1.1,.018);
- screen(patio,[-25,-25],[25,-25],5.8,cedar);fencePosts(patio,[-25,-25],[25,-25],5.8);
+ screen(patio,[-25,-25],[25,-25],5.8,cedar,false,terrainY);fencePosts(patio,[-25,-25],[25,-25],5.8,terrainY);
  const front=[-3,1.4,5.8,10.2];
  for(let i=1;i<front.length;i++)fenceBay([front[i-1],6.2],[front[i],6.2],5.35);
  const lights=group(patio,'Courtyard string lights'),bulb=fixed('#e1ca99',{emissive:'#ac831f',emissiveIntensity:.27});
