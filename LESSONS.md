@@ -182,6 +182,9 @@ Use three orthogonal families of detected photo lines for rotation and focal len
 ## R72 (Dec 14 2026) — "Same room" is not "lines up"
 Sent a kitchen photo-vs-model pair after a vision check said "same room, roughly same viewpoint"; owner: "doesn't line up... absolutely terrible." A one-way 2% median later mislabeled four reference views. Require a verified frozen camera plus all native-raster checks: bidirectional edge median <1% and p90 <2.5% of width, independent silhouette IoU >0.90, and every named held-out rendered junction <1.5% of width. Unmeasurable evidence blocks export; a reference pose is never verified.
 
+## Camera QA — Check whether lens bend is supported before applying it
+Measure native edge traces without reference to the model. Collapse near-duplicate edges and withhold entire traces to test straightening; a small or inconsistent gain does not justify a correction. Freeze the chosen lens and pose before scoring whole withheld architectural features. Report signed image-plane residuals separately from verified physical dimensions; never move a wall or window to rescue an unverified camera.
+
 ## Camera QA — Gate physical pose before comparing a raster
 Project asymmetric markers through the real RGB, mesh-ID and depth paths against independent native-pixel pinhole math before blaming axis conversion. Constrain photo eyes against documented grade and upright orientation before ranking; a below-grade pose can look inverted even with correct axes and a small feature residual. Dense tile residuals are fit diagnostics, not independent named-photo or raster verification. Never move openings to explain a failed camera.
 
