@@ -109,13 +109,17 @@ def endpoint(ink, x, y, h, r):
     return float(x-r + (np.median(ax)+np.median(bx))/2)
 
 
-def dimension_hits(ink, lines, ppf):
+def dimension_hits(ink, lines, ppf, *, scanned=False):
     # Heal only hairline rendering gaps, not missing dimension spans.
     linked = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, np.ones((1, 3), np.uint8))
     runs = bars(linked, max(5,round(6*ppf)))
     hits = []
     for string, bounds in lines:
-        match = dimension_tokens(string)
+        token = string.strip()
+        if scanned:
+            # Scan OCR confuses the final inch glyph with a degree/prime.
+            token = re.sub(r"(?<=\d)[°']\.?$", '"', token)
+        match = dimension_tokens(token)
         if not match:
             continue
         feet, inches, num, den = (int((v or '0').replace('O', '0')) for v in match.groups())
@@ -129,21 +133,30 @@ def dimension_hits(ink, lines, ppf):
         for x,y,w,h in runs:
             gap = max(y-d, b-(y+h))
             center = (a+c)/2
-            if h > .13*ppf or not 0 <= gap < max(ppf,.85*(d-b)) or not x<a<c<x+w:
+            if (h > (.32 if scanned else .13)*ppf or
+                    not (-.30*ppf if scanned else 0) <= gap < max(ppf,.85*(d-b)) or
+                    not x<a<c<x+w):
                 continue
             # A continuous chain can have witness marks inside the run.
             # Locate stations from ink only, before comparing any lengths.
-            r = max(3,round(.18*ppf))
+            r = max(3,round((.35 if scanned else .18)*ppf))
             cy = y+h//2
             if cy-r<0 or cy+r>=ink.shape[0]:
                 continue
             above = np.count_nonzero(ink[cy-r:y,x:x+w],axis=0)
             below = np.count_nonzero(ink[y+h:cy+r+1,x:x+w],axis=0)
-            stations = np.flatnonzero(np.minimum(above,below)>=max(2,round(.55*r)))
+            strength = np.minimum(above,below)
+            stations = np.flatnonzero(strength>=max(2,round((.25 if scanned else .55)*r)))
             groups = np.split(stations,np.flatnonzero(np.diff(stations)>2)+1)
-            raw = [x+int(round(g.mean())) for g in groups if 0<len(g)<=max(3,r//2)]
-            raw.extend(e for e in (x,x+w-1) if not any(abs(e-s)<=r for s in raw))
-            marked = sorted(set(p for e in raw if (p:=endpoint(ink,e,y,h,r)) is not None))
+            max_width = max(5,round(.55*r)) if scanned else max(3,r//2)
+            raw = [x+int(round(g.mean())) for g in groups if 0<len(g)<=max_width]
+            if scanned:
+                # A scanned baseline can have endpoint overhang. Keep the ink
+                # witness stations, not the bounding box of the printed line.
+                marked = [float(e) for e in raw]
+            else:
+                raw.extend(e for e in (x,x+w-1) if not any(abs(e-s)<=r for s in raw))
+                marked = sorted(set(p for e in raw if (p:=endpoint(ink,e,y,h,r)) is not None))
             bounding = [(u,v) for u,v in zip(marked,marked[1:]) if u<a<c<v and
                         v-u>=6*ppf and abs((u+v)/2-center)<.09*(v-u)]
             if len(bounding)!=1:
@@ -157,17 +170,17 @@ def dimension_hits(ink, lines, ppf):
     return hits
 
 
-def metric_scale(gray, ink, lines, stated, zoom, executable, *, vertical_readings=None):
+def metric_scale(gray, ink, lines, stated, zoom, executable, *, vertical_readings=None, scanned=False):
     if len(stated)!=1:
         return dict(status='UNKNOWN',reason='No unique printed scale')
     nominal = stated[0]*zoom
-    controls = dimension_hits(ink,lines,nominal)
+    controls = dimension_hits(ink,lines,nominal,scanned=scanned)
     for c in controls:
         c['axis']='x'
     for i,rotation in enumerate((cv2.ROTATE_90_CLOCKWISE, cv2.ROTATE_90_COUNTERCLOCKWISE)):
         vertical = (list(ocr(cv2.rotate(gray,rotation),executable,min_conf=25))
                     if vertical_readings is None else vertical_readings[i])
-        for c in dimension_hits(cv2.rotate(ink,rotation),vertical,nominal):
+        for c in dimension_hits(cv2.rotate(ink,rotation),vertical,nominal,scanned=scanned):
             c['axis']='y'
             a,b,d,e=c['bbox_px']
             if rotation == cv2.ROTATE_90_CLOCKWISE:
@@ -178,10 +191,24 @@ def metric_scale(gray, ink, lines, stated, zoom, executable, *, vertical_reading
                 c['bbox_px']=[gray.shape[1]-e,a,gray.shape[1]-b,d]
             if not any(q['axis']=='y' and q['bbox_px']==c['bbox_px'] for q in controls):
                 controls.append(c)
+    if scanned:
+        unique = []
+        for c in controls:
+            a,b = sorted(c['endpoints_px'])
+            if not any(q['axis']==c['axis'] and q['length_ft']==c['length_ft'] and
+                       np.max(np.abs(np.subtract(sorted(q['endpoints_px']),[a,b])))<=2 for q in unique):
+                unique.append(c)
+        controls = unique
     ratios = [nominal]+[c['px_per_ft'] for c in controls]
-    ok = {c['axis'] for c in controls} == {'x','y'} and max(ratios)/min(ratios) <= 1.01
-    return dict(status='PASS' if ok else 'UNKNOWN', reason=None if ok else 'Need consistent marked dimensions in both axes within 1%',
+    both = {c['axis'] for c in controls} == {'x','y'}
+    ok = both and max(ratios)/min(ratios) <= 1.01
+    reason = (None if ok else 'Need marked dimensions in both axes' if not both else
+              'Measured dimensions or printed scale disagree by more than 1%')
+    return dict(status='PASS' if ok else 'UNKNOWN',reason=reason,
                 render_dpi=72*zoom, nominal_px_per_ft=nominal, controls=controls,
+                agreement_spread_pct=100*(max(ratios)/min(ratios)-1),
+                axis_median_px_per_ft={axis:statistics.median(values) for axis in ('x','y')
+                                      if (values:=[c['px_per_ft'] for c in controls if c['axis']==axis])},
                 px_per_ft=statistics.median(ratios[1:]) if ok else None)
 
 

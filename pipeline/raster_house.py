@@ -20,7 +20,7 @@ def opening_ink(gray, ax, a, b, m, t, ppf):
     if not roi.size:
         return False
     rows = np.flatnonzero(roi.mean(axis=1) > .82)
-    return len(np.split(rows,np.flatnonzero(np.diff(rows)>1)+1)) >= 2
+    return bool(len(rows) and np.any(np.diff(rows)>1))
 
 
 def swing_ink(gray, ax, a, b, mid):
@@ -53,7 +53,35 @@ def swing_ink(gray, ax, a, b, mid):
     return False
 
 
-def opening_bridges(gray, runs, ppf, allow_swing=False):
+def scanned_swing(gray, ax, a, b, mid, ppf):
+    """Match the leaf and arc together; scanned leaves need not be at 90°."""
+    image = gray.T if ax else gray
+    radius = b-a
+    shifts = np.arange(-3,4)*.08*ppf
+    ds, dn = (v.reshape(-1,1) for v in np.meshgrid(shifts,shifts))
+    tol = max(1,round(.055*ppf))
+    dx,dy = np.array([(0,0),(tol,0),(-tol,0),(0,tol),(0,-tol)]).T
+    def coverage(x,y):
+        x=np.rint(x).astype(int)[...,None]+dx
+        y=np.rint(y).astype(int)[...,None]+dy
+        valid=(x>=0)&(x<image.shape[1])&(y>=0)&(y<image.shape[0])
+        return (valid & (image[y.clip(0,image.shape[0]-1),x.clip(0,image.shape[1]-1)]<185)).any(-1).mean(-1)
+    steps = np.linspace(.16,.86,16)*radius
+    for jamb,direction in ((a,1),(b,-1)):
+        for side in (-1,1):
+            x,y=jamb+ds,mid+dn
+            for angle in (np.pi/4,np.pi/3,5*np.pi/12,np.pi/2):
+                leaf=coverage(x+direction*steps*np.cos(angle),y+side*steps*np.sin(angle))>=.84
+                if not leaf.any():
+                    continue
+                theta=np.linspace(.19,angle-.12,18)
+                for r in radius*np.array([.90,.96,1.,1.05,1.11]):
+                    if np.any(coverage(x[leaf]+direction*r*np.cos(theta),y[leaf]+side*r*np.sin(theta))>=.79):
+                        return True
+    return False
+
+
+def opening_bridges(gray, runs, ppf, allow_swing=False, scan_repairs=False):
     for first, second in combinations(runs,2):
         ax,a,b,m,t = first
         other,c,d,n,s = second
@@ -67,8 +95,10 @@ def opening_bridges(gray, runs, ppf, allow_swing=False):
                for o,start,end,mid,_ in runs):
             continue
         mid = (m+n)/2
-        if (opening_ink(gray,ax,b,c,mid,max(t,s),ppf) or
-                (allow_swing and c-b<=5*ppf and swing_ink(gray,ax,b,c,mid))):
+        glazing = opening_ink(gray,ax,b,c,mid,max(t,s),ppf)
+        swing = allow_swing and c-b<=5*ppf and (
+            scanned_swing(gray,ax,b,c,mid,ppf) if scan_repairs else swing_ink(gray,ax,b,c,mid))
+        if glazing or swing:
             yield (ax,b,c,mid,min(t,s))
 
 
@@ -97,11 +127,72 @@ def corner_bridges(gray, runs, ppf):
                 yield from legs
 
 
-def assemble(gray, runs, ppf, anchors, reviewed_seals=(), *, allow_swing=False, site_area_sf=None):
+def scan_bands(gray, runs):
+    """Reject white-core line pairs in scans drawn with hatched/filled walls."""
+    result = []
+    for ax,a,b,m,t in runs:
+        im = gray.T if ax else gray
+        radius = max(1,round(t*.27))
+        q = im[max(0,round(m)-radius):round(m)+radius+1,round(a)+3:round(b)-3]
+        if q.size and (q<180).mean() >= .028:
+            result.append((ax,a,b,m,t))
+    return result
+
+
+def stitch_scan_bands(runs, ppf):
+    """Combine overlapping duplicate detections at a single wall station."""
+    groups = []
+    for ax,a,b,m,t in sorted(runs,key=lambda r:r[1]-r[2]):
+        for i,(o,c,d,n,s) in enumerate(groups):
+            if ax==o and abs(m-n)<.17*ppf and max(a-d,c-b)<=0:
+                groups[i]=(o,min(a,c),max(b,d),n,s)
+                break
+        else:
+            groups.append((ax,a,b,m,t))
+    return groups
+
+
+def scan_junctions(gray, runs, ppf):
+    """Topology only. Carry an ink-backed stroke to a nearby orthogonal wall."""
+    for ax,a,b,m,t in runs:
+        im=gray.T if ax else gray
+        lo,hi=max(0,round(m-t/2)-2),min(im.shape[0],round(m+t/2)+3)
+        for end,direction in ((a,-1),(b,1)):
+            candidates=[]
+            for o,c,d,n,s in runs:
+                gap=(n-end)*direction
+                if o==ax or not .04*ppf<gap<=3*ppf or not c-.3*ppf<=m<=d+.3*ppf:
+                    continue
+                l,h=sorted((round(end),round(n)))
+                patch=im[lo:hi,l:h+1]<185
+                if patch.size and (patch.mean(axis=1).max()>=.72 or
+                                   (gap<=.35*ppf and patch.any(axis=0).mean()>=.65)):
+                    candidates.append((gap,n))
+            if candidates:
+                _,n=min(candidates)
+                yield (ax,min(end,n),max(end,n),m,t)
+
+
+def perpendicular_swings(gray, runs, ppf):
+    """A door can terminate against a crossing wall rather than a second stub."""
+    for ax,a,b,m,t in runs:
+        for end,sign in ((a,-1),(b,1)):
+            for o,c,d,n,s in runs:
+                gap=(n-end)*sign
+                if o==ax or not 1.8*ppf<gap<4.8*ppf or not c-.25*ppf<m<d+.25*ppf:
+                    continue
+                lo,hi=sorted((n,end))
+                if scanned_swing(gray,ax,lo,hi,m,ppf):
+                    yield (ax,lo,hi,m,t)
+
+
+def assemble(gray, runs, ppf, anchors, reviewed_seals=(), *, allow_swing=False, site_area_sf=None, scan_repairs=False):
     """Find a supported shell. Unbounded or ambiguous anchor networks abstain."""
-    bridges = list(opening_bridges(gray,runs,ppf,allow_swing)) + list(reviewed_seals)
+    bridges = list(opening_bridges(gray,runs,ppf,allow_swing,scan_repairs)) + list(reviewed_seals)
     if allow_swing:
         bridges.extend(corner_bridges(gray,runs,ppf))
+    if scan_repairs:
+        bridges.extend(scan_junctions(gray,runs,ppf))
     bridges = list(dict.fromkeys(bridges))
     joint = .105*ppf
     solids = unary_union([band(r).buffer(joint,join_style='mitre') for r in (*runs,*bridges)])
@@ -128,6 +219,39 @@ def assemble(gray, runs, ppf, anchors, reviewed_seals=(), *, allow_swing=False, 
                 if isinstance(c,Polygon) and c.area>=12*ppf**2 and c.is_valid:
                     cells.append(c)
     return dict(shell=shell,cells=cells,bridges=bridges) if cells else None
+
+
+def split_scan_rooms(result, gray, runs, ppf, labels):
+    """Test crossing-wall door seals against existing room topology."""
+    if result is None:
+        return None
+    from shapely.geometry import LineString
+
+    def assignments(cells):
+        groups = [{l['text'] for l in labels if cell.covers(Point(l['at']))} for cell in cells]
+        return set().union(*groups), {frozenset(p) for group in groups for p in combinations(group,2)}
+
+    # Different functions can share one open-plan cell; a kitchen and dining
+    # label by themselves are not evidence for a missing partition.
+    labels = [l for l in labels if l.get('name') in {'bedroom','bath','garage','closet','office','laundry'}]
+    if len(labels)<2:
+        return result
+    cells, seals = result['cells'], list(result['bridges'])
+    for door in dict.fromkeys(perpendicular_swings(gray,runs,ppf)):
+        ax,a,b,m,_=door
+        line=LineString([(m,a),(m,b)] if ax else [(a,m),(b,m)])
+        if not any(cell.intersects(line) and len({l['text'] for l in labels if cell.covers(Point(l['at']))})>1
+                   for cell in cells):
+            continue
+        proposal=assemble(gray,runs,ppf,[],[*seals,door],allow_swing=True,scan_repairs=True)
+        if proposal is None or not proposal['shell'].equals(result['shell']):
+            continue
+        labels_before, merged_before = assignments(cells)
+        labels_after, merged_after = assignments(proposal['cells'])
+        if labels_before <= labels_after and merged_after < merged_before:
+            cells=proposal['cells']
+            seals.append(door)
+    return result | dict(cells=cells,bridges=seals)
 
 
 def register(lower, upper, ground_ppf, *, require_holdout=True):

@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from city_plans import index_pdf
 from raster import extract
 from raster_benchmark import score as wall_score, draw_overlay, passes
-from raster_house import assemble
+from raster_house import assemble, scan_bands, split_scan_rooms, stitch_scan_bands
 from raster_plan import _plan_regions, dominant_plan_runs, metric_scale, ocr, printed_scales, read_wall_runs, wall_ink
 from round import dump, read, sha
 
@@ -177,8 +177,34 @@ def scan_model(page, sheet, out, native, scratch):
                  lambda b:[w-b[3],b[0],w-b[1],b[2]]]
     lines = [(t,convert(b)) for group,convert in zip(readings,rotations) for t,b in group]
     stated = printed_scales(lines,(page.rect.width/72,page.rect.height/72))
-    scale = metric_scale(gray,wall_ink(gray),upright,stated,zoom,'tesseract', vertical_readings=(cw,ccw))
-    ppf = scale.get('px_per_ft') or (stated[0] if len(stated)==1 else 9)*zoom
+    ppf = (stated[0] if len(stated)==1 else 9)*zoom
+    # Keep the detector prior fixed until both axes pass. Read dimensions again
+    # in crops around the wall network; full-sheet OCR omits small callouts.
+    coarse_runs = dominant_plan_runs(read_wall_runs(gray,ppf),ppf)
+    dimension_frames=[]
+    for x0,y0,x1,y1 in _plan_regions(coarse_runs,ppf):
+        pad=round(8*ppf)
+        x,y=max(0,round(x0)-pad),max(0,round(y0)-pad)
+        X,Y=min(w,round(x1)+pad),min(h,round(y1)+pad)
+        roi=gray[y:Y,x:X]
+        if min(roi.shape)<32:
+            continue
+        dimension_frames.extend([(0,x,y,roi), (1,h-Y,x,cv2.rotate(roi,cv2.ROTATE_90_CLOCKWISE)),
+                                 (2,y,w-X,cv2.rotate(roi,cv2.ROTATE_90_COUNTERCLOCKWISE))])
+    if dimension_frames:
+        cropped=local_read([f[-1] for f in dimension_frames],native,scratch)
+        for (j,x,y,_),group in zip(dimension_frames,cropped):
+            readings[j].extend((t,[a+x,b+y,c+x,d+y]) for t,(a,b,c,d) in group)
+    ink = wall_ink(gray)
+    scale = metric_scale(gray,ink,upright,stated,zoom,'tesseract',vertical_readings=(cw,ccw))
+    if scale['status']!='PASS':
+        legacy = scale
+        scale = metric_scale(gray,ink,upright,stated,zoom,'tesseract',vertical_readings=(cw,ccw),scanned=True)
+        # A second reader can supply missing stations, not override an
+        # already witnessed contradiction in the first read.
+        if scale['status']=='PASS' and legacy.get('agreement_spread_pct',0)>1:
+            scale = legacy | dict(retry=scale)
+    ppf = scale.get('px_per_ft') or ppf
     # Reconcile duplicate readouts in the same position, not different rooms with the same name.
     labels=[]
     for group,convert in zip(readings,rotations):
@@ -227,8 +253,29 @@ def scan_model(page, sheet, out, native, scratch):
                 at=[(box[0]+box[2])/2,(box[1]+box[3])/2]
                 if not any(l['text']==label['text'] and np.linalg.norm(np.subtract(l['at'],at))<.9*detector_ppf for l in labels):
                     labels.append(label | dict(at=at,bbox_px=box))
-    result = assemble(gray,runs,detector_ppf,[l['at'] for l in labels],allow_swing=True,
+    raw_runs = runs
+    runs = stitch_scan_bands(scan_bands(gray,runs),detector_ppf)
+    result = assemble(gray,runs,detector_ppf,[l['at'] for l in labels],allow_swing=True,scan_repairs=True,
                       site_area_sf=sheet.get('site_area_sf') if scale['status']=='PASS' else None)
+    if result is None:
+        # Some drawings use white-core structural walls. Never sacrifice a
+        # supported closed shell simply to prune candidates.
+        result = assemble(gray,raw_runs,detector_ppf,[l['at'] for l in labels],allow_swing=True,scan_repairs=True,
+                          site_area_sf=sheet.get('site_area_sf') if scale['status']=='PASS' else None)
+        if result is not None:
+            runs = raw_runs
+    result = split_scan_rooms(result,gray,runs,detector_ppf,labels)
+    if result:
+        # A detached porch post or dimension network outside the closed shell
+        # is not part of the floor's wall inventory. Keep the unfiltered input
+        # in the evidence record.
+        from shapely.geometry import LineString
+        envelope = result['shell'].buffer(.08*detector_ppf)
+        def inside(run):
+            ax,a,b,m,_=run
+            line=LineString([(m,a),(m,b)] if ax else [(a,m),(b,m)])
+            return envelope.intersection(line).length>=.85*line.length
+        runs = [r for r in runs if inside(r)]
     def ring(poly):
         return list(poly.exterior.coords)[:-1]
     cells = []
@@ -236,7 +283,7 @@ def scan_model(page, sheet, out, native, scratch):
         for poly in result['cells']:
             cells.append(dict(poly=ring(poly),holes=[list(r.coords) for r in poly.interiors],
                               labels=[l['text'] for l in labels if poly.covers(Point(l['at']))]))
-    model=dict(runs=runs,outline=ring(result['shell']) if result else [],cells=cells,labels=labels,
+    model=dict(runs=runs,raw_runs=raw_runs,outline=ring(result['shell']) if result else [],cells=cells,labels=labels,
                virtual_seals=result['bridges'] if result else [], topology_px_per_ft_prior=detector_ppf)
     image=f'raster-p{sheet["page"]}.png'
     if not cv2.imwrite(str(out/image),gray):

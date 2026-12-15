@@ -71,3 +71,14 @@ Run `scan_answer_key.py build <original-pdf> <fresh-output-dir>` without `--page
 | Upper | 5 | Unverified | 99.23% | 1 / 5 | 4 / 0 | 87.66% / 17.29 in |
 
 The upper cell merges multiple spaces: its best one-to-one overlap is 52.44% IoU, with area 42.39% over the matched reference. The scorer reports OCR, cell containment, and correct assignment separately. The scan reads the printed ⅛-inch scale but supplies no accepted perpendicular dimension controls; neither story is exported in feet. The final PDF-only build took 12.71 s and emitted no `house.json`. All four frozen Hank/Banister wall comparisons reproduce their previous results. A spot-check scanned 263 page-dominant pages across 72 cached PDF sets with the initial selector: it found both correct Lucinda sheets and one false framing sheet (subsequently excluded by its framing title). This is not a fully labeled corpus estimate of recall or precision.
+
+### Two-axis measurement and doorway replay
+
+A crop around the plan network recovers dimension OCR that the full-sheet pass misses. Determine witness stations before comparing ratios; tolerate a scan-thickened baseline and slight OCR box overlap, but keep the 1% printed-scale gate. Repeated reads of the same span do not add controls. Lucinda has 15 lower and 11 upper marked spans after deduplication. The median x/y ratios at the same render zoom are 43.792/43.769 and 43.764/43.769 px/ft, respectively, against the printed 44.853 px/ft. Both axes give approximately the same reduction, but both sheets still fail verification against the legend (roughly 2.4% smaller). No metric house was emitted.
+
+| Floor | Outline IoU before → after | Matched rooms | Correct sampled labels | Wall recall within 2 in | Reverse wall RMS |
+|---|---:|---:|---:|---:|---:|
+| Lower | Open → 97.35% | 0 → 2 / 4 | 0 → 3 / 3 | 89.47% → 87.59% | 62.76 → 30.35 in |
+| Upper | 99.23% → 99.30% | 1 → 2 / 5 | 0 → 1 / 4 | 87.66% → 87.69% | 17.29 → 15.36 in |
+
+A partial swing needs both leaf and arc ink; its seal closes a cell without becoming a wall. Supported raster junctions and overlap deduplication recover the lower perimeter. Private-room splits at crossing-wall doorways are accepted only within the existing exterior and do not use open-plan labels to create partitions. The upper render frame contains five candidate cells, but only two agree with the key. The baseline and final runs discover both sheets from the original PDF; the 18.31 s final build excludes scoring. All four frozen Hank/Banister scores reproduced exactly. This is development evidence and does not pass wall or room acceptance.
