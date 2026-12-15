@@ -124,12 +124,27 @@ def build(row, out, paired=False, partial_raster=False):
         import pymupdf
         sys.path.insert(0, str(PIPE))
         from raster import extract
-        with pymupdf.open(pdf) as doc:
+        from outlined_reader import extract as extract_outlined
+        from scan_answer_key import native_ocr
+        from tempfile import TemporaryDirectory
+        with pymupdf.open(pdf) as doc, TemporaryDirectory() as temp:
+            scratch=Path(temp)
+            outlined_native=None
             for sheet in raster_pages:
                 if time.monotonic()-t > 90:
                     raster.append(dict(page=sheet['page'], status='UNKNOWN', reason='Per-house raster budget'))
-                else:
-                    raster.append(extract(doc[sheet['page']-1], sheet, out, paired=paired))
+                    continue
+                page=doc[sheet['page']-1]
+                outlined=None
+                if sheet.get('method')=='ocr' and not page.get_image_info():
+                    if outlined_native is None:
+                        outlined_native=native_ocr(scratch) or False
+                    try:
+                        outlined=extract_outlined(page,sheet,out,outlined_native or None,scratch)
+                    except (OSError, subprocess.SubprocessError) as exc:
+                        outlined=dict(page=sheet['page'],status='UNKNOWN',source_geometry='outlined-vector',
+                                      reason=type(exc).__name__)
+                raster.append(outlined if outlined is not None else extract(page,sheet,out,paired=paired))
     measured = [read(out/s['metric_floor']) for s in raster if s.get('metric_floor')]
     partials = [read(out/s['partial_floor']) for s in raster if s.get('partial_floor')] if partial_raster else []
     if not plans and (measured or partials):

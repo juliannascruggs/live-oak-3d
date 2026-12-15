@@ -186,7 +186,7 @@ def perpendicular_swings(gray, runs, ppf):
                     yield (ax,lo,hi,m,t)
 
 
-def assemble(gray, runs, ppf, anchors, reviewed_seals=(), *, allow_swing=False, site_area_sf=None, scan_repairs=False):
+def assemble(gray, runs, ppf, anchors, reviewed_seals=(), *, allow_swing=False, site_area_sf=None, scan_repairs=False, min_cell_sf=12):
     """Find a supported shell. Unbounded or ambiguous anchor networks abstain."""
     bridges = list(opening_bridges(gray,runs,ppf,allow_swing,scan_repairs)) + list(reviewed_seals)
     if allow_swing:
@@ -216,7 +216,7 @@ def assemble(gray, runs, ppf, anchors, reviewed_seals=(), *, allow_swing=False, 
         for ring in p.interiors:
             cell = Polygon(ring).difference(solids).buffer(joint,join_style='mitre').intersection(shell)
             for c in getattr(cell,'geoms',[cell]):
-                if isinstance(c,Polygon) and c.area>=12*ppf**2 and c.is_valid:
+                if isinstance(c,Polygon) and c.area>=min_cell_sf*ppf**2 and c.is_valid:
                     cells.append(c)
     return dict(shell=shell,cells=cells,bridges=bridges) if cells else None
 
@@ -331,6 +331,17 @@ def prune_scan_artifacts(runs, ppf, *, topology=None):
                 return False
             if edges.buffer(t/2+.11*ppf).intersection(line).length >= .49*line.length:
                 return True
+            # A short wall between a crossing face and an ink-witnessed
+            # gap can survive even if the whole room did not polygonize.
+            for end,far in ((a,b),(b,a)):
+                joined=any(o==ax and abs(m-n)<=.08*ppf and abs(t-s)<=.2*ppf and
+                           min(abs(end-c),abs(end-d))<=.10*ppf and
+                           (end-far)*((c+d)/2-end)>0
+                           for o,c,d,n,s in topology.get('bridges',()))
+                crossed=any(o!=ax and c-.12*ppf<=m<=d+.12*ppf and
+                            a-.12*ppf<=n<=b+.12*ppf for o,c,d,n,_ in runs)
+                if .24*ppf<=t<=.52*ppf and joined and crossed:
+                    return True
             # An interior wall stub can border a small closet omitted by the
             # cell area cutoff; keep its measurable orthogonal junction.
             return t<=.55*ppf and any(o!=ax and s<=.64*ppf and
@@ -402,6 +413,50 @@ def recover_scan_partition(result, gray, runs, ppf, labels):
                 return result,runs
             best=(proposal,[*runs,r])
     return best or (result,runs)
+
+
+def recover_scan_compartments(result, gray, runs, raw, ppf, labels):
+    """Find small ink-enclosed storage spaces; shelving notes alone cannot divide a floor."""
+    if result is None:
+        return result, runs
+    markers=[Point(l['at']) for l in labels if l['name'] in ('closet','powder') and result['shell'].covers(Point(l['at']))]
+    if not markers:
+        return result,runs
+    expanded=list(runs)
+    for r in raw:
+        axis,a,b,m,t=r
+        line=run_line(r)
+        if not .23*ppf<=t<=.64*ppf or not 1.1*ppf<=b-a<=10*ppf or not any(line.distance(p)<3*ppf for p in markers):
+            continue
+        if any(q[0]==axis and abs(q[3]-m)<.16*ppf and min(b,q[2])-max(a,q[1])>.7*(b-a) for q in expanded):
+            continue
+        im=gray.T if axis else gray
+        k=max(1,round(.055*ppf)); start,stop=round(a),round(b)
+        faces=[im[max(0,face-k):face+k+1,start:stop]<215 for face in map(round,(m-t/2,m+t/2))]
+        if all(f.size and f.any(0).mean()>=.86 for f in faces):
+            expanded.append(r)
+    trial=assemble(gray,expanded,ppf,[],result['bridges'],allow_swing=True,scan_repairs=True,min_cell_sf=6)
+    if not trial or not trial['shell'].equals(result['shell']):
+        return result,runs
+    cells=list(result['cells']); accepted=[]
+    for c in trial['cells']:
+        if not 6<=c.area/ppf**2<=65 or not any(c.covers(p) for p in markers):
+            continue
+        if any(old.intersection(c).area>.9*c.area and old.area<1.25*c.area for old in cells):
+            continue
+        # Require a real cell, not an overlap with two existing rooms.
+        if sum(old.intersection(c).area>.15*c.area for old in cells)>1:
+            continue
+        accepted.append(c)
+        cut=[]
+        for old in cells:
+            diff=old.difference(c)
+            cut.extend(p for p in getattr(diff,'geoms',[diff]) if isinstance(p,Polygon) and p.area>=6*ppf**2)
+        cells=[*cut,c]
+    if not accepted:
+        return result,runs
+    keep=[r for r in expanded[len(runs):] if any(c.boundary.buffer(r[4]/2+.14*ppf).intersection(run_line(r)).length>=.45*run_line(r).length for c in accepted)]
+    return result | dict(cells=cells, bridges=trial['bridges']), [*runs,*keep]
 
 
 def register(lower, upper, ground_ppf, *, require_holdout=True):

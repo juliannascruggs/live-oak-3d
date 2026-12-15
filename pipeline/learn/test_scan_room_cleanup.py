@@ -8,6 +8,24 @@ from scan_answer_key import metric_floor
 
 
 class ScanRoomCleanup(unittest.TestCase):
+    def test_small_shelved_compartment_requires_ink_enclosure(self):
+        from raster_house import recover_scan_compartments
+        g=np.full((700,700),255,np.uint8)
+        runs=[(0,100,600,100,16),(0,100,600,600,16),(1,100,600,100,16),(1,100,600,600,16)]
+        walls=[(0,100,245,200,16),(1,100,200,245,16)]
+        for axis,a,b,m,t in walls:
+            for face in (round(m-t/2),round(m+t/2)):
+                u,v=((face,a),(face,b)) if axis else ((a,face),(b,face))
+                cv2.line(g,u,v,0,2)
+        original=assemble(g,runs,40,[])
+        marker=dict(text='1R1S',name='closet',at=[164,140])
+        result,used=recover_scan_compartments(original,g,runs,walls,40,[marker])
+        self.assertEqual(len(result['cells']),2)
+        self.assertEqual(len(used),6)
+        g.fill(255)
+        result,used=recover_scan_compartments(original,g,runs,walls,40,[marker])
+        self.assertEqual(len(result['cells']),1)
+        self.assertEqual(used,runs)
     def test_staggered_swings_leave_unlabelled_hall_outside_bedroom(self):
         g = np.full((650, 700), 255, np.uint8)
         runs = [(0,100,600,100,16),(0,100,600,550,16),
@@ -34,6 +52,15 @@ class ScanRoomCleanup(unittest.TestCase):
         self.assertEqual(len(floor['rooms']),1)
         self.assertEqual(floor['rooms'][0]['name'],'living')
         self.assertEqual(floor['rooms'][0]['uses'],['kitchen','living'])
+
+    def test_paired_partition_survives_when_one_end_meets_a_witnessed_return(self):
+        shell=box(90,90,610,560)
+        wall=(0,100,225,250,14)
+        return_wall=(1,200,300,137,18)
+        seal=(0,225,350,250,14)
+        topology=dict(shell=shell,cells=[box(110,110,590,540)],bridges=[seal])
+        self.assertIn(wall,prune_scan_artifacts([wall,return_wall],40,topology=topology))
+        self.assertNotIn(wall,prune_scan_artifacts([wall,return_wall],40,topology=dict(topology,bridges=[])))
 
     def test_useless_interior_ink_does_not_export_as_walls(self):
         shell = box(90,90,610,560)

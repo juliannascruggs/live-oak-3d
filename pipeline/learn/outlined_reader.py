@@ -1,0 +1,149 @@
+"""Private floor reconstruction from native CAD geometry and rotated OCR."""
+import json
+import re
+from statistics import median
+
+import cv2
+import numpy as np
+import pymupdf
+from shapely.geometry import Point
+
+from outlined_plan import VectorInk, marked_dimensions, scale_from_controls
+from raster_house import (assemble, perpendicular_swings, staggered_scan_swings,
+                          prune_scan_artifacts, stitch_scan_bands)
+from raster_plan import _tread_bands, printed_scales
+from scan_answer_key import local_read, metric_floor, room_labels
+
+
+def render(page, zoom, clip=None):
+    pix=page.get_pixmap(matrix=pymupdf.Matrix(zoom,zoom),clip=clip,colorspace=pymupdf.csGRAY)
+    return np.frombuffer(pix.samples,np.uint8).reshape(pix.height,pix.width),(pix.x,pix.y)
+
+
+def read_frames(gray, offset, zoom, native, scratch):
+    h,w=gray.shape
+    dx,dy=offset
+    groups=local_read([gray,cv2.rotate(gray,cv2.ROTATE_90_CLOCKWISE),
+                       cv2.rotate(gray,cv2.ROTATE_90_COUNTERCLOCKWISE)],native,scratch)
+    for i,group in enumerate(groups):
+        for text,(a,b,c,d) in group:
+            coords=([a,b,c,d] if i==0 else [b,h-c,d,h-a] if i==1 else [w-d,a,w-b,c])
+            yield text,[(v+(dx if k%2==0 else dy))/zoom for k,v in enumerate(coords)],int(i!=0)
+
+
+def carrier_seals(gray, runs, ppf):
+    """Topology-only extensions for openings with continuous ink in their band.
+
+    The raster witnesses continuity; plane, thickness and initial station
+    remain the native wall pair. The physical wall inventory is unchanged.
+    """
+    for axis,a,b,m,t in runs:
+        im=gray.T if axis else gray
+        for end,sign in ((a,-1),(b,1)):
+            l,r=sorted((round(end),round(end+sign*19*ppf)))
+            r=min(r,im.shape[1]); l=max(0,l)
+            patch=im[max(0,round(m-.65*t)):round(m+.65*t)+1,l:r]<185
+            if not patch.size:
+                continue
+            hits=patch.any(axis=0)[::sign]
+            gaps=np.flatnonzero(~hits)
+            length=gaps[0] if gaps.size else len(hits)
+            if length>ppf:
+                yield (axis,*sorted((end,end+sign*length)),m,t)
+
+
+def extract(page,sheet,out,native,scratch):
+    pno=sheet['page']
+    prefix=f'outlined-p{pno}'
+    # Routed only from indexed OCR floor sheets, not page-dominant scans.
+    if page.get_image_info():
+        return None
+    ink=VectorInk(page)
+    if sum(map(len,ink.axes))<1000 or not ink.wall_bands(9):
+        return None
+    w,h=page.rect.width,page.rect.height
+    zoom=min(3,4100/max(w,h))
+    gray,offset=render(page,zoom)
+    raw=ink.wall_bands(9)
+    # Architectural lines occupy a localized dense region. Ignore borders
+    # and detached detail boxes; expand bounds for perimeter dimensions.
+    xs=[m if ax else (a+b)/2 for ax,a,b,m,t in raw]
+    ys=[(a+b)/2 if ax else m for ax,a,b,m,t in raw]
+    x,X=np.percentile(xs,[4,98]); y,Y=np.percentile(ys,[3,97]); pad=90
+    clip=pymupdf.Rect(max(0,x-pad),max(0,y-pad),min(w,X+pad),min(h,Y+pad))
+    OCR_ZOOM=min(7,5800/max(clip.width,clip.height))
+    crop,offset=render(page,OCR_ZOOM,clip)
+    reading=list(read_frames(crop,offset,OCR_ZOOM,native,scratch))
+    legend,offset=render(page,min(7,7800/w),pymupdf.Rect(0,h*.93,w,h))
+    legend_text=local_read([legend],native,scratch)[0]
+    stated=printed_scales(legend_text,(w/72,h/72))
+    # Some vector sets print both ratios but OCR mangles the paper-size
+    # suffix. Keep both explicitly read branches for the independent check.
+    if not stated or min(stated)>9:
+        for text,_ in legend_text:
+            if re.search(r'1\s*/\s*[68]\s*["”″]',text) and re.search(r'\b(?:SCALE|22\s*["”]?\s*X\s*34)\b',text,re.I):
+                # A half-size branch must actually print 1/8; 1/6 is not
+                # an architectural ratio here, and stays unverified.
+                if re.search(r'1\s*/\s*8\s*["”″]',text):
+                    stated=sorted(set(stated+[9.]))
+    controls=marked_dimensions(ink,reading)
+    # Interior room dimensions can reference finish, alternate/options, or
+    # text next to another chain. Prefer perimeter chains with corroboration
+    # at disjoint stations; retain every rejected row for inspection.
+    exterior=[c for c in controls if (c['axis']=='x' and (c['endpoints_pt'][0][1]<y or c['endpoints_pt'][0][1]>Y) or
+                                      c['axis']=='y' and (c['endpoints_pt'][0][0]<x or c['endpoints_pt'][0][0]>X))]
+    selected=exterior if all(sum(c['axis']==a for c in exterior)>=2 for a in 'xy') else controls
+    scale=scale_from_controls(selected,stated)
+    scale['all_matched_dimensions']=controls
+    scale['legend_ocr']=[t for t,_ in legend_text if 'SCALE' in t.upper() or '22' in t]
+    labels=room_labels([(t,b) for t,b,axis in reading if axis==0])
+    ppf=(scale.get('nominal_pt_per_ft') or (median(stated) if len(stated)==1 else 9))*zoom
+    measured_ppf=scale.get('pt_per_ft',ppf/zoom)*zoom
+    for l in labels:
+        l['at']=[v*zoom for v in l['at']]
+    primary=[l for l in labels if l['name'] in {'bedroom','living','kitchen','carport'} and
+             not re.search(r'\bNIC(?:HE)?\b|^GARAGES$',l['text'])]
+    region_anchors=[Point(l['at']) for l in labels if l['name'] not in {'other','bath'}]
+    x_spans=[(c['endpoints_pt'][0][0],c['endpoints_pt'][1][0]) for c in scale['controls'] if c['axis']=='x']
+    xmin,xmax=(min(a for a,b in x_spans)-6,max(b for a,b in x_spans)+6) if x_spans else (0,w)
+    for minimum, restrict in ((1.65,False),(.8,True)):
+        runs=stitch_scan_bands([(o,a*zoom,b*zoom,m*zoom,t*zoom) for o,a,b,m,t in ink.wall_bands(ppf/zoom)
+            if b-a>=minimum*ppf/zoom and (not restrict or xmin <= (m if o else (a+b)/2) <= xmax) and any(
+            q.distance(Point((m if o else (a+b)/2)*zoom,((a+b)/2 if o else m)*zoom))<24*ppf for q in region_anchors)],ppf)
+        treads=set(_tread_bands(runs,ppf)); runs=[r for r in runs if r not in treads]
+        candidate=list(carrier_seals(gray,runs,ppf))
+        topology_runs=[*runs,*candidate]
+        seals=[*perpendicular_swings(gray,topology_runs,ppf),*staggered_scan_swings(gray,topology_runs,ppf)]
+        result=assemble(gray,topology_runs,ppf,[],seals,allow_swing=True,scan_repairs=True)
+        shell=result['shell'] if result else None
+        missed=[l['text'] for l in primary if shell is None or not shell.covers(Point(l['at']))]
+        if result and primary and not missed:
+            break
+        result=None
+    floor=None
+    if result:
+        runs=prune_scan_artifacts(runs,ppf,topology=result)
+        result['physical_walls']=runs
+        model=dict(outline=list(shell.exterior.coords)[:-1],runs=runs, labels=labels,
+                   cells=[dict(poly=list(c.exterior.coords)[:-1],holes=[list(h.coords) for h in c.interiors],
+                               labels=list(dict.fromkeys(l['text'] for l in labels if c.covers(Point(l['at'])))))
+                          for c in result['cells']])
+        if scale['status']=='PASS':
+            floor=metric_floor(model,dict(page=pno,level=sheet['level'],scale_control=dict(status='PASS',px_per_ft=measured_ppf)))
+            for w in floor['walls']:
+                w['src']=f'pdf:p{pno}:native-paired-faces'
+            for r in floor['rooms']:
+                r['src']=f'pdf:p{pno}:vector-wall-topology'
+            floor['boundary_status']='closed floor proposal; openings, story registration and room accuracy unverified'
+        (out/f'{prefix}-topology.json').write_text(json.dumps(model | dict(virtual_seals=candidate+result['bridges']),indent=2)+'\n')
+    if floor:
+        (out/f'{prefix}-metric.json').write_text(json.dumps(floor,indent=2)+'\n')
+    data=dict(page=pno,level=sheet['level'],status='READ' if labels else 'UNKNOWN',
+              source_geometry='outlined-vector',missed_shell_labels=missed,
+              rejected_shell_bounds_pt=[v/zoom for v in shell.bounds] if missed and shell is not None else None,
+              labels=[l | dict(candidate_cell=None) for l in labels],
+              scale_control=scale,scale_verified=scale['status']=='PASS',closed_proposal=bool(result),
+              room_candidates=len(result['cells']) if result else 0,wall_candidate_count=len(runs),
+              metric_floor=f'{prefix}-metric.json' if floor else None)
+    (out/f'{prefix}.json').write_text(json.dumps(data,indent=2)+'\n')
+    return data

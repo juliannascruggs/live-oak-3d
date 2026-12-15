@@ -20,7 +20,7 @@ from city_plans import index_pdf
 from raster import extract
 from raster_benchmark import score as wall_score, draw_overlay, passes
 from raster_house import (assemble, prune_scan_artifacts, recover_clear_scan_bands, recover_scan_partition,
-                          scan_bands, split_scan_rooms, stitch_scan_bands)
+                          recover_scan_compartments, scan_bands, split_scan_rooms, stitch_scan_bands)
 from raster_plan import (_plan_regions, confirm_scan_resize, dominant_plan_runs, metric_scale,
                          ocr, printed_scales, read_wall_runs, wall_ink)
 from round import dump, read, sha
@@ -48,8 +48,9 @@ def room_labels(lines):
         if (c-a < d-b and text != "OWNER'S RETREAT") or len(text)>20 or OUTDOOR.search(text) or re.search(
                 r'\b(?:GARAGE ENTRY|DOOR|STAIRS|SHOWER|THRESHOLD|OPTION|AREA|DATA|SEE)\b',text):
             continue
-        kind = 'bedroom' if text == "OWNER'S RETREAT" else classify_room(text)
-        if kind and re.fullmatch(r"[A-Z][A-Z0-9 .'/&-]+",text):
+        kind = ('bedroom' if text == "OWNER'S RETREAT" else 'closet' if re.fullmatch(r'1\s*R\s*1\s*S|[2-6]\s+SH(?:ELVE|LV)S',text)
+                else 'powder' if text=='PWDR' else classify_room(text))
+        if kind and (re.fullmatch(r"[A-Z][A-Z0-9 .'/&-]+",text) or kind=='closet' and text[0].isdigit()):
             labels.append(dict(text=text,name=kind,at=[(a+c)/2,(b+d)/2],bbox_px=[a,b,c,d]))
     return labels
 
@@ -113,6 +114,18 @@ def scan_page(page):
 def render(page, zoom, angle=0):
     pix=page.get_pixmap(matrix=pymupdf.Matrix(zoom,zoom).prerotate(angle),colorspace=pymupdf.csGRAY)
     return np.frombuffer(pix.samples,np.uint8).reshape(pix.height,pix.width)
+
+
+def native_ocr(scratch):
+    if sys.platform!='darwin' or not shutil.which('swiftc'):
+        return None
+    binary=scratch/'scan-ocr'
+    try:
+        subprocess.run(['swiftc','-O',str(Path(__file__).with_name('scan_ocr.swift')),'-o',str(binary)],
+                       capture_output=True,check=True,timeout=60)
+    except (OSError,subprocess.SubprocessError):
+        return None
+    return binary
 
 
 def local_read(images, native, scratch):
@@ -270,6 +283,8 @@ def scan_model(page, sheet, out, native, scratch):
                 if not any(l['text']==label['text'] and np.linalg.norm(np.subtract(l['at'],at))<.9*detector_ppf for l in labels):
                     labels.append(label | dict(at=at,bbox_px=box))
     labels = reconcile_scan_labels(labels,detector_ppf)
+    storage_marks = [l for l in labels if l['name'] in {'closet','powder'}]
+    labels = [l for l in labels if l not in storage_marks]
     raw_runs = runs
     runs = stitch_scan_bands(scan_bands(gray,runs),detector_ppf)
     result = assemble(gray,runs,detector_ppf,[l['at'] for l in labels],allow_swing=True,scan_repairs=True,
@@ -284,6 +299,11 @@ def scan_model(page, sheet, out, native, scratch):
     result = split_scan_rooms(result,gray,runs,detector_ppf,labels)
     result, runs = recover_scan_partition(result,gray,runs,detector_ppf,labels)
     result = split_scan_rooms(result,gray,runs,detector_ppf,labels,circulation=True)
+    result, runs = recover_scan_compartments(result,gray,runs,raw_runs,detector_ppf,storage_marks)
+    if result:
+        labels += [l for l in storage_marks if any(c.covers(Point(l['at'])) and
+                   6<=c.area/detector_ppf**2<=65 and not any(c.covers(Point(q['at'])) for q in labels)
+                   for c in result['cells'])]
     unpruned = runs
     recovered = recover_clear_scan_bands(gray,runs,raw_runs,detector_ppf) if result else []
     runs = [*prune_scan_artifacts(runs,detector_ppf,topology=result),*recovered] if result else runs
@@ -305,7 +325,7 @@ def scan_model(page, sheet, out, native, scratch):
         for poly in result['cells']:
             cells.append(dict(poly=ring(poly),holes=[list(r.coords) for r in poly.interiors],
                               circulation_candidate=any(poly.equals(c) for c in result.get('circulation', [])),
-                              labels=[l['text'] for l in labels if poly.covers(Point(l['at']))]))
+                              labels=list(dict.fromkeys(l['text'] for l in labels if poly.covers(Point(l['at']))))))
     model=dict(runs=runs,raw_runs=raw_runs,pruned_runs=[r for r in unpruned if r not in runs],outline=ring(result['shell']) if result else [],cells=cells,labels=labels,
                virtual_seals=result['bridges'] if result else [], topology_px_per_ft_prior=detector_ppf)
     image=f'raster-p{sheet["page"]}.png'

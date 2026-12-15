@@ -119,3 +119,20 @@ A fresh PDF-only scan replay selected zero sheets in each set. On pages 8 and 9,
 | 13301 Riversdale Rd | Scale verified; 118 candidates, no metric floor | One horizontal span agrees with the stated ratio; no accepted perpendicular witness |
 
 Ground-floor scale is not a closed exterior or verified rooms. Do not relax the authentic-scan detector or transfer page 8's scale to page 9 to promote these four. Use outlined-vector routing and ink-witnessed dimensions on the failing axis; distinguish missing witnesses from contradictory readings.
+
+### Native-vector replay
+
+Indexed OCR floor sheets with dense native CAD strokes and no embedded images now take the outlined-vector route. Read dimension text in both 90° directions, transform the OCR boxes into displayed PDF coordinates, and measure the matched slash/extension stations rather than the rendered ends of lines. Preserve the 1% two-axis scale test. Pair heavier native wall strokes; retry short measured returns inside the dimension envelope when a long-run-only closure excludes major spaces. Ink-supported seals close polygons for topology only, and do not add wall solids. No exterior truth trace, story alignment, doors, stair access, or editor release is certified by this replay.
+
+| Address | Ground scale / closure / cells | Upper scale / closure / cells |
+|---|---|---|
+| 12916 Staywell Way | verified / yes / 4 | verified / yes / 9 |
+| 13008 Staywell Way | verified / yes / 4 | verified / yes / 9 |
+| 13028 Osimiri Dr | verified / yes / 5 | verified / yes / 10 |
+| 13301 Riversdale Rd | verified / yes / 7 | verified / yes / 6 |
+
+Cell counts are provisional; particularly, Riversdale ground still merges bedroom and living uses. The two Staywell records repeat the same artwork and are not independent layouts. The replay emits private `house.json` files only; see `build/outlined-final/results.json`.
+
+### Lucinda storage and interrupted partitions
+
+Shelving/rod notes can seed a local search for a small enclosed cell, but cannot split open-plan topology or name a large room. One upstairs 36.52-sf cell is now identified as a closet from its rod-and-shelf notes. Two previously filtered downstairs bands survive the junction/continuation check; wall-length recall within 2 in rises from 87.77% to 89.47%, but reverse RMS goes from 19.68 to 19.90 in. Upper recall/RMS remain 87.69% / 14.75 in. Matched rooms remain 2/4 lower and 4/5 upper. The 504-sf traced cell overlaps the 200-sf bedroom plus separately drawn bath/circulation cells, so merging those merely to hit 504 would mistake a composite region for the bedroom. The bedroom’s size and both downstairs compartments are not independently confirmed by this pass.
