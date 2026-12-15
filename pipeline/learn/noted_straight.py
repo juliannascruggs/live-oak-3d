@@ -144,7 +144,13 @@ def compile_straight(doc, model, offsets, notes):
             from noted_room_portals import preview_underflight_doors
             preview_underflight_doors(f,parts[0],rise/12/risers)
         else:
+            from noted_room_text import native_room_labels
+            # Keep titles beyond the normal label buffer only if the wall shell
+            # independently recovers their floor. Never union title geometry.
+            candidates = [l for l in native_room_labels(page,(x,y),9)
+                          if l['name']=='bedroom' and 3 < outline.distance(Point(l['at'])) < 5]
             missing = [Point(l['at']) for l in f['labels'] if l['name']=='bedroom' and not outline.covers(Point(l['at']))]
+            missing.extend(Point(l['at']) for l in candidates)
             required = hole
             if turn:
                 # The cut alone can sit against a false envelope notch and
@@ -157,6 +163,10 @@ def compile_straight(doc, model, offsets, notes):
                 required=hole.union(approach)
             if missing or not outline.buffer(2/12).covers(required):
                 outline = recover_shell(outline,f['walls'],missing,required)
+            f['labels'].extend(l for l in candidates if outline.covers(Point(l['at']))
+                               and not any(k['text'].casefold()==l['text'].casefold()
+                                           and Point(k['at']).distance(Point(l['at']))<.12
+                                           for k in f['labels']))
         outdoor = []
         if f is lower:
             from noted_entry_patio import restore_entry_patio
