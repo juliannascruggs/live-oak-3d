@@ -324,7 +324,27 @@ def place_floors(topo,site,out):
                    (fl is floors[-1] or max(v[2] for v in f['vertices']) <= floors[fl['level']+1]['z'])]
             if skins:
                 from roof_wall_clip import clip_story_walls
-                result['checks'].setdefault('roof_clipped_walls',{})[fl['level']]=clip_story_walls(fl,skins)
+                enclosure = None
+                if house['permit_source']['sha256']==HANK:
+                    if fl['level']==0:
+                        with pymupdf.open(found[0][1]) as doc:
+                            x,y=sheet_origin(doc,{'floor_page':3,'labels':('GARAGE','KITCHEN'),'sheet_delta':(0,0)},parsed[0])
+                            enclosure,=source_envelopes(doc[2],lambda u,v:transform(((u-x)/18,(y-v)/18)),(97,))
+                        # Match the base to the drawn wall face, not the adjacent site-plan stroke.
+                        foundation['perimeter']=[[x,y,z-origin] for x,y,z in terrain_perimeter(topo['terrain'],list(enclosure.exterior.coords)[:-1])]
+                    else:
+                        enclosure=Polygon(fl['outline'])
+                if enclosure is not None:
+                    # Conditioned finish slabs must not peek through the face
+                    # or show below the foundation; preserve the open balcony.
+                    for room in fl['rooms']:
+                        if room['id']=='permit-balcony':
+                            continue
+                        poly=Polygon(room['poly'],room.get('holes',[]))
+                        clipped=poly.intersection(enclosure.buffer(-.004,join_style=2))
+                        if clipped.geom_type=='Polygon' and not clipped.is_empty:
+                            room.update(poly=list(clipped.exterior.coords)[:-1],holes=[list(h.coords)[:-1] for h in clipped.interiors])
+                result['checks'].setdefault('roof_clipped_walls',{})[fl['level']]=clip_story_walls(fl,skins,enclosure)
     unresolved = list(result['checks'].get('upper_envelope',{}).get('unresolved_opening_ids',[]))
     for fl in floors:
         lengths = {w['id']:math.dist(w['a'],w['b']) for w in fl['walls']}

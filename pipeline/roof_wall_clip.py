@@ -7,11 +7,28 @@ from shapely.ops import unary_union
 from permit_roof import height, plane
 
 
-def clip_story_walls(floor, facets):
+def clip_story_walls(floor, facets, envelope=None):
     skins=[(Polygon([p[:2] for p in f['vertices']]),plane(f['vertices'])) for f in facets]
     caps=unary_union([p for p,_ in skins])
     base,top=floor['z'],floor['z']+floor['ceiling']
     touched=[]
+    # An interior line paired from the same facade ink must not occupy its
+    # glazing. Trim against the full rough reveal, not just the pane plane.
+    reveals=[]
+    if envelope is not None:
+        by_id={w['id']:w for w in floor['walls'] if w.get('exterior')}
+        from shapely.geometry import LineString
+        for o in floor.get('openings',[]):
+            host=by_id.get(o['wall'])
+            if host is None or o['kind'] not in ('window','slider','door','garage'):
+                continue
+            a,b=host['a'],host['b']
+            length=hypot(b[0]-a[0],b[1]-a[1])
+            if length<.01:
+                continue
+            point=lambda t:tuple(x+(y-x)*t/length for x,y in zip(a,b))
+            reveals.append(LineString([point(o['at']),point(o['at']+o['width'])]).buffer(host['t']/2+.03,cap_style=2))
+    reveal_union=unary_union(reveals)
     for w in floor['walls']:
         x,y=w['a']; dx,dy=w['b'][0]-x,w['b'][1]-y
         L=hypot(dx,dy); t=w['t']/2
@@ -23,6 +40,14 @@ def clip_story_walls(floor, facets):
         ring=[(x+u*ux-v*uy,y+u*uy+v*ux) for u,v in [(0,-t),(L,-t),(L,t),(0,t)]]
         shape=Polygon(ring)
         sections=[]; found=False
+        if envelope is not None and not w.get('exterior'):
+            trimmed=shape.intersection(envelope.buffer(-.002,join_style=2)).difference(reveal_union)
+            found=shape.area-trimmed.area>1e-7
+            shape=trimmed
+            if shape.is_empty:
+                w['roof_clip']=[]
+                touched.append(w['id'])
+                continue
         # At a stepped seam the lower plane owns the contact station. Inset
         # the higher section by a sub-millimeter to keep Float32 vertices on
         # their own side, without changing the roof or the structural datum.

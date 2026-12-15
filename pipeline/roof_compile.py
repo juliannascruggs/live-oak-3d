@@ -487,7 +487,9 @@ def compile_permit_roof(file, house):
             for poly,eq,src in master_skins:
                 west.append((translate(poly,xoff=-dx), (eq[0],eq[1],eq[2]+eq[0]*dx),src))
             start=house['floors'][0]['z']+house['floors'][0]['ceiling']
-            run=LineString([xy(853.25,402.92),xy(853.25,732.92)])
+            # A1 path 97 turns at y=390.918, not at the inset
+            # framing line at y=402.92: the first foot was exposed.
+            run=LineString([xy(853.25,390.918),xy(853.25,732.92)])
             for row in wall_roof_returns(run,west,start,master_src):
                 walls.append(row)
                 a,b=row['vertices'][3],row['vertices'][2]
@@ -563,7 +565,9 @@ def compile_permit_roof(file, house):
                     continue
                 walls.append(dict(name='East gable eave fascia',src=fascia_src,material='roof',
                     vertices=[(a[0],a[1],a[2]-10.08/18),(b[0],b[1],b[2]-10.08/18),b,a]))
-            limitations.append('Hank: dormer face returns and remaining roof edge and façade junctions not fully reconciled')
+            from hank_facade import compile_hank_facades
+            walls.extend(compile_hank_facades(doc, house['floors'], facets))
+            limitations.append('Hank: remaining roof and facade junctions require exterior sightline verification')
             # Keep the parent roof available for review, not as an accepted
             # shell. Some contacts depend on the missing subsidiary roofs.
             limitations.extend(wall_conflicts)

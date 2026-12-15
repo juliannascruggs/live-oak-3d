@@ -6,7 +6,7 @@ import {terrainHeight} from '../site-terrain.js';
 export const PALETTE = {
   stucco_white:'#ece8de', cmu_gray:'#8d8f8c', wood_black:'#2b2723', wood_light:'#c49a62',
   glass:'#9fc4d6', metal_black:'#2f3335', interior:'#e9e4d8', floor:'#b89a72', roof:'#4a4d4f',
-  awning_metal:'#484e4c', awning_fascia:'#333a38', door:'#6b4a2e', ground_gravel_orange:'#c98a4b', ground_grass:'#6f9a4f', driveway:'#9a9791',
+  awning_metal:'#67716f', awning_fascia:'#3d4745', door:'#6b4a2e', ground_gravel_orange:'#c98a4b', ground_grass:'#6f9a4f', driveway:'#9a9791',
   neighbor:'#bdb6aa', trunk:'#5a4026', leaf:'#4f7f3a', stair:'#a97343'
 };
 const FIX = { toilet:[1.3,'#f4f4f4'], tub:[1.8,'#fafafa'], shower:[7,'#cfe3ea'], vanity:[2.8,'#8a6a48'], sink:[3,'#e8e8e8'],
@@ -152,8 +152,25 @@ export function buildHouse(THREE, data, opts = {}) {
           add(g,box(w.a[0]+ux*mid,w.a[1]+uy*mid,fl.z-.2,hi-lo,w.t+(o.threshold_extension_ft ?? .6),.4,ang,mat(PALETTE.floor)),o.src,'threshold');
         }
         if (o.kind === 'window' || o.kind === 'slider') {
-          const sash=add(g, box(cx, cy, fl.z + (sill + head) / 2, o.width, 0.08, head - sill, ang, mat(PALETTE.glass, { transparent: true, opacity: .35, roughness: .1 })), o.src, 'glass');
-          if(sash){sash.userData.compassSide=compassSide;sash.userData.openingId=o.id;}
+          let pane;
+          if(house.permit_source && w.exterior){
+            const h=head-sill, band=Math.min(.08,o.width/8,h/8), z=fl.z+(sill+head)/2;
+            const frame=mat(PALETTE.metal_black,{roughness:.58});
+            for(const direction of [-1,1]){
+              const u=direction*(o.width-band)/2;
+              add(g,box(cx+ux*u,cy+uy*u,z,band,.15,h,ang,frame),o.src,'opening-frame');
+              add(g,box(cx,cy,z+direction*(h-band)/2,o.width-2*band,.15,band,ang,frame),o.src,'opening-frame');
+            }
+            // One two-sided surface, not a transparent box with two competing
+            // depth layers. It physically joins the inside of the opaque frame.
+            pane=new THREE.Mesh(new THREE.PlaneGeometry(o.width-2*band,h-2*band),
+              mat(PALETTE.glass,{side:THREE.DoubleSide,transparent:true,opacity:.60,depthWrite:false,metalness:.18,roughness:.25}));
+            pane.position.set(cx,cy,z);
+            pane.quaternion.setFromAxisAngle(new THREE.Vector3(0,0,1),ang)
+              .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2));
+          }else pane=box(cx,cy,fl.z+(sill+head)/2,o.width,.08,head-sill,ang,mat(PALETTE.glass,{transparent:true,opacity:.35,roughness:.1}));
+          const sash=add(g,pane,o.src,'glass');
+          if(sash){if(house.permit_source && w.exterior)sash.castShadow=false;sash.userData.compassSide=compassSide;sash.userData.openingId=o.id;}
         } else if (o.kind === 'garage') {
           const panel=add(g,box(cx,cy,fl.z+(sill+head)/2,o.width,.15,head-sill,ang,mat(PALETTE.metal_black)),o.src,'garage-door');
           if(panel)panel.userData.wallSolid=true;
