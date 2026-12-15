@@ -320,8 +320,8 @@ def hank_balcony_members(doc, xy, upper_ffe):
     return members
 
 
-# Keep generated attic edges off the roof depth plane (0.06 in).
-ATTIC_CLEARANCE = .005
+# Keep generated attic edges off the roof depth plane (0.24 in).
+ATTIC_CLEARANCE = .02
 
 
 def wall_roof_returns(segment, skins, bottom, src, *, clearance=ATTIC_CLEARANCE):
