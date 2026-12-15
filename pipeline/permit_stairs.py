@@ -4,10 +4,54 @@ Coordinates inside detection are PDF points in (travel, across) order. A
 candidate needs an UP end, a DN end on the adjacent bank, and drawn landing
 edges. A partial flight alone never sets the story rise or the opening.
 """
+from bisect import bisect_left
 import re
 import statistics
 
 from shapely.geometry import LineString, Point, Polygon
+
+
+def detect_tread_banks(horizontal, vertical, ppf):
+    """Find repeated stations on both axes without treating interleaved ink as treads."""
+    result = []
+    for axis, lines in (('h', horizontal), ('v', vertical)):
+        rows = sorted({(c, a, b) for c, a, b, _ in lines if 2.5*ppf <= b-a <= 5*ppf})
+        candidates = set()
+        end_tol = .12*ppf
+        station_tol = .045*ppf
+        for i, (c, a, b) in enumerate(rows):
+            first = bisect_left(rows, (c+.75*ppf,), i+1)
+            stop = bisect_left(rows, (c+1.05*ppf+1e-8,), first)
+            for d, da, db in rows[first:stop]:
+                pitch = d-c
+                if abs(da-a)>end_tol or abs(db-b)>end_tol:
+                    continue
+                run = [(c,a,b), (d,da,db)]
+                while True:
+                    station = c+len(run)*pitch
+                    j = bisect_left(rows, (station-station_tol,))
+                    matches = []
+                    while j < len(rows) and rows[j][0] <= station+station_tol:
+                        r = rows[j]
+                        if abs(r[1]-a)<=end_tol and abs(r[2]-b)<=end_tol:
+                            matches.append(r)
+                        j += 1
+                    if not matches:
+                        break
+                    run.append(min(matches, key=lambda r: (abs(r[0]-station), abs(r[1]-a)+abs(r[2]-b))))
+                if len(run) >= 6:
+                    candidates.add(tuple(run))
+        selected = []
+        for run in sorted(candidates, key=lambda r: (-len(r), r)):
+            # Suppress shorter alternate sequences through substantially the
+            # same bank, not adjacent parallel flights of a return staircase.
+            a,b,lo,hi = bounds(run)
+            if any(min(b,d)-max(a,c) > .5*(b-a) and min(hi,y)-max(lo,x) > .8*(hi-lo)
+                   for c,d,x,y in selected):
+                continue
+            selected.append((a,b,lo,hi))
+            result.append((axis,list(run)))
+    return sorted(result, key=lambda r: (r[0], r[1][0]))
 
 
 def bounds(run):

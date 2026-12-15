@@ -94,14 +94,21 @@ SWING_LEGACY_MAX_FT = 4.2
 SWING_MEASURED_MAX_FT = 5.0
 
 
-def segments(page, ppf):
+def segments(page, ppf, *, keep_annotations=False):
     """axis-aligned segments (pt) as ('h'|'v', coord, lo, hi, width) + thin/solid filled rect walls + arcs"""
     H, V, FILLW, ARCS = [], [], [], []
+    from permit_annotations import dimension_spans
+    drawings = page.get_drawings()
+    annotations = set() if keep_annotations else dimension_spans(page, drawings, ppf)
     tol = 0.6
     def add(p, q, w):
-        if abs(p.y - q.y) < tol and abs(p.x - q.x) > 4: H.append((p.y, min(p.x, q.x), max(p.x, q.x), w))
-        elif abs(p.x - q.x) < tol and abs(p.y - q.y) > 4: V.append((p.x, min(p.y, q.y), max(p.y, q.y), w))
-    for d in page.get_drawings():
+        if abs(p.y - q.y) < tol and abs(p.x - q.x) > 4:
+            row = (p.y, min(p.x, q.x), max(p.x, q.x), w)
+            if ('h', *row) not in annotations: H.append(row)
+        elif abs(p.x - q.x) < tol and abs(p.y - q.y) > 4:
+            row = (p.x, min(p.y, q.y), max(p.y, q.y), w)
+            if ('v', *row) not in annotations: V.append(row)
+    for d in drawings:
         w = d.get('width') or 0
         r0 = d['rect']
         if d.get('dashes') and d['dashes'].strip() not in ('[] 0', ''): continue  # (a) dashed stroke
@@ -140,22 +147,31 @@ def is_poly_arc(d, ppf):
     return any(all(abs(math.dist(p, c) - R) < 0.06 * R for p in pts) for c in ((r.x0, r.y0), (r.x1, r.y0), (r.x0, r.y1), (r.x1, r.y1)))
 
 def tread_runs(H, V, ppf):
-    """stair treads: >=6 parallel equal lines 2.5-5 ft long, aligned ends, spaced 9-12.5 in apart -> [(orient, [(c,lo,hi)..])]"""
-    runs = []
-    for o, L in (('h', H), ('v', V)):
-        g = collections.defaultdict(list)
-        for c, lo, hi, w in L:
-            if 2.5 * ppf <= hi - lo <= 5 * ppf: g[(round(lo / (0.3 * ppf)), round((hi - lo) / (0.3 * ppf)))].append((c, lo, hi))
-        for k, ls in g.items():
-            ls = sorted(set(ls)); ded = []
-            for l in ls:
-                if not ded or l[0] - ded[-1][0] > 0.3 * ppf: ded.append(l)
-            run = [ded[0]] if ded else []
-            for l in ded[1:] + [None]:
-                if l is not None and 0.75 * ppf <= l[0] - run[-1][0] <= 1.05 * ppf: run.append(l); continue
-                if len(run) >= 6: runs.append((o, run))
-                run = [l] if l is not None else []
-    return runs
+    from permit_stairs import detect_tread_banks
+    return detect_tread_banks(H, V, ppf)
+
+
+def legacy_wall_treads(H, V, ppf):
+    """Existing wall exclusion; candidate detection cannot silently change the shell."""
+    out = set()
+    for axis, lines in (('h', H), ('v', V)):
+        groups = collections.defaultdict(set)
+        for c,a,b,_ in lines:
+            if 2.5*ppf <= b-a <= 5*ppf:
+                groups[round(a/(.3*ppf)), round((b-a)/(.3*ppf))].add((c,a,b))
+        for rows in groups.values():
+            run = []
+            for row in sorted(rows):
+                if run and row[0]-run[-1][0] <= .3*ppf:
+                    continue
+                if run and not .75*ppf <= row[0]-run[-1][0] <= 1.05*ppf:
+                    if len(run)>=6:
+                        out.update((axis,*r) for r in run)
+                    run = []
+                run.append(row)
+            if len(run)>=6:
+                out.update((axis,*r) for r in run)
+    return out
 
 def tread_lines(H, V, ppf):
     runs = tread_runs(H, V, ppf); S = {}
@@ -409,14 +425,19 @@ def tagged_portals(page, H, V, ppf, schedule):
 
 def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
     t0 = time.time()
-    H, V, FILLW, ARCS = segments(page, ppf)
+    # Keep the legacy shell/portal evidence independent of annotation removal.
+    # A dimension chain can artificially close an otherwise incomplete shell;
+    # removing it upstream can cause extraction to discard an entire wing.
+    H, V, FILLW, ARCS = segments(page, ppf, keep_annotations=True)
     from permit_stairs import terminal_markers
-    TREAD = tread_lines(H, V, ppf)  # stair treads are spaced like wall faces; keep them out of wall pairing
+    TREAD = tread_lines(H, V, ppf)  # candidate evidence, independent of the wall pass
     stair_ink = dict(runs=TREAD['_runs'], axes={'v': (V,H), 'h': (H,V)},
                      up=terminal_markers(page, 'UP'), down=terminal_markers(page, 'DN|DOWN'),
                      riser_notes=[''.join(pair) for pair in
                                   re.findall(r'\b(\d)\s*(\d)\s+eq\s+r\b', page.get_text(), re.I)])
-    H = [l for l in H if ('h',) + l[:3] not in TREAD]; V = [l for l in V if ('v',) + l[:3] not in TREAD]
+    wall_treads = legacy_wall_treads(H,V,ppf)
+    H = [l for l in H if ('h',) + l[:3] not in wall_treads]
+    V = [l for l in V if ('v',) + l[:3] not in wall_treads]
     walls = []  # (orient, c, lo, hi, t, src)
     for o, L in (('h', H), ('v', V)):
         for c, lo, hi, t in pair_walls(L, ppf, o): walls.append([o, c, lo, hi, t, 'pairs'])
@@ -771,10 +792,28 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
                 W.append(carrier)
                 ops.append(dict(wall=carrier['id'],kind='opening',at=0,width=round(width,4),sill=0,head=None,src=src))
     for i, o in enumerate(ops): o['id'] = f"o{level}_{i}"
+    from permit_annotations import dimension_spans, annotation_pairs
+    dimensions = dimension_spans(page, page.get_drawings(), ppf)
+    annotations = annotation_pairs(H,V,dimensions,ppf,pair_walls)
+    hosts = {o['wall'] for o in ops}
+    rejected = []
+    for w in W:
+        if w['exterior'] or w['id'] in hosts or not w['src'].endswith(':pairs'):
+            continue
+        (x,y),(u,v) = w['a'],w['b']
+        spec = ('h',-y*ppf,x*ppf,u*ppf) if y==v else ('v',x*ppf,-y*ppf,-v*ppf)
+        o,c,a,b = spec
+        if any(o==axis and abs(c-center)<.1 and abs(w['t']*ppf-t)<.02*ppf
+               and lo-.1<=a and b<=hi+.1 for axis,center,lo,hi,t in annotations):
+            rejected.append(w['id'])
+    W = [w for w in W if w['id'] not in rejected]
     rooms = room_faces(outline,W,lab,dims,pno,level)
     up_markers = [(x,y) for txt,x,y in words if txt.upper() == 'UP']
     stairs = find_stairs(TREAD, ppf, P, pno, level, outline, up_markers)
     return dict(level=level, z=0.0, ceiling=9.0, outline=[[round(x, 3), round(y, 3)] for x, y in outline.exterior.coords[:-1]], walls=W, openings=ops,
+                stair_candidates=[dict(axis=axis, stations_pt=run, src=f'pdf:p{pno+1}:tread-candidate')
+                                  for axis, run in TREAD['_runs']],
+                dimension_walls_rejected=rejected,
                 stairs=stairs, fixtures=[], rooms=rooms, labels=lab, dims_key=dims,
                 outline_src=f"pdf:p{pno+1}:wall-envelope" + (":provisional-gap-closure" if shell_provisional else ""),
                 _page=pno, _ppf=ppf, _stair_ink=stair_ink, _secs=round(time.time() - t0, 1))

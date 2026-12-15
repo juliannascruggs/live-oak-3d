@@ -112,3 +112,21 @@ Local run evidence: `build/room-next/`. Door and duplex tests include missing-ja
 - **Merle pp. 8–11:** Ran Chromium and a real W press for each unit, followed by collision-aware route search, separately. Neither build has a generated connecting stair, and both stop on the ground level. Unit A p. 8 selected a long linework component with no room labels inside its enclosed footprint; a competing open component intersects genuine room labels but is not sealed. `STG.` is now extracted as a source label, but it still cannot be assigned to a valid face. Do not copy labels to nearest fragments or treat the extracted counts as the full source inventory.
 
 New run artifacts: `build/room-suite/`, including `new-hank/walk_route.json`, `banister/walk_route.json`, `unit-a/walk_route.json` and `unit-b/walk_route.json`. Herndon retains 26/28 assigned and both traced room results unchanged (only one meets the scoreboard size cutoff); no new Herndon walk. No release.
+
+## Shared dimension and tread detectors
+
+Fresh vector parses and Chromium walks from normal spawn, `build/detector-suite/before` and `final`. Live Oak uses the default editor walk plus a fresh measured DXF parse/validation, not the permit preview.
+
+| Model | Reached before → after | Upstairs before → after | Assigned extracted labels | Median independent face error |
+|---|---:|---:|---:|---:|
+| Banister | 12/21 → 16/20 | 10/12 → 10/12 | 21/25 unchanged | 7.24% unchanged (4) |
+| Hank | 14/28 → 14/28 | 7/17 → 7/17 | 17/18 unchanged | 7.70% unchanged (4) |
+| Herndon | 5/24 → 5/24 | 0/14 → 0/14 | 26/28 unchanged | 9.01% unchanged (2; one below scoreboard area cutoff) |
+| Merle A | 1/11 → 1/11 | 0/5 → 0/5 | 7/8 unchanged | Unscored |
+| Merle B | 1/13 → 1/13 | 0/6 → 0/6 | 5/11 unchanged | Unscored |
+| Raleigh | 1/20 → 1/20 | 0/8 → 0/8 | 20/22 unchanged | Unscored |
+| Live Oak | 27/27 → 27/27 | 17/17 → 17/17 | Default editor path | DXF 24 pass / 3 fail / 7 skip |
+
+- Two witnessed slash ticks and a matching written dimension identify a baseline. Both faces need to classify as dimension chains to remove an inferred interior wall; a structural pair, envelope wall, or opening host is protected. Early global deletion failed the Banister ratchet (3/20, none upstairs), so the parser keeps envelope and portal selection separate from removal of the interior solid. Banister's source-backed false wall is gone and the office, bath and closet can be reached. Do not count a changed room denominator as an additional room recovered.
+- Regular station chains reject irregular stripes and recover the 19-station bank on Merle A p8 and a 15-station bank on Merle B p11 despite interleaved ink. Raw candidates are sheet coordinates, not registered stair geometry. Merle A still has no usable ground envelope at the bank; neither unit has a verified connection (direction, story rise and destination opening are not jointly established). No upstairs routes were credited. Hank/Banister kept the registered return assemblies. Missing or ambiguous stair evidence elsewhere remains unresolved; the detector does not generalize to raster, winders, or arbitrary angled banks in this change.
+- Permit parse times ranged from 2.3 to 10.2 seconds per model in the parallel run; first W press moved at least 3.89 ft in every model. The walk is collision evidence, not a full plan accuracy check. No publication.
