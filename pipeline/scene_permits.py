@@ -326,6 +326,8 @@ def place_floors(topo,site,out):
             shell['roof_members']=placed['members']
         if placed.get('details'):
             shell['roof_details']=placed['details']
+        if placed.get('exterior_slabs'):
+            shell['exterior_slabs']=placed['exterior_slabs']
         if house['permit_source']['sha256']==HANK:
             from permit_envelope import cut_assembled_glazing
             cut_assembled_glazing(floors[1], [row for row in placed['walls']

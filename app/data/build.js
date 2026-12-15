@@ -65,6 +65,10 @@ export function buildHouse(THREE, data, opts = {}) {
         add(g,slab(band.align_wall_faces?alignRim(poly,fl.walls):poly,band.bottom,band.top,
           mat(band.align_wall_faces?PALETTE.interior:PALETTE.stucco_white),holes),band.src,'story-band');
     }
+    for (const s of (house.exterior_slabs ?? []).filter(s=>s.level===fl.level)) {
+      const mesh=add(g,slab(s.poly,s.top-s.depth,s.top,mat(PALETTE.driveway),s.holes),s.src,'floor');
+      if(mesh){mesh.name=s.name;mesh.userData.exterior=true;}
+    }
     // Room inventory is not the structural floor surface. Keep unresolved
     // faces as anonymous support without promoting them to room targets.
     const faces = [...(fl.rooms || []), ...(fl.uncounted_floor_faces || [])];

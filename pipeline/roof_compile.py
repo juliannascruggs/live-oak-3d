@@ -693,4 +693,8 @@ def place_roof(evidence, transform, dz):
         for section in band['sections']:
             section['poly']=[transform(p) for p in section['poly']]
             section['holes']=[[transform(p) for p in ring] for ring in section['holes']]
+    for slab in evidence.get('exterior_slabs',[]):
+        slab['poly']=[transform(p) for p in slab['poly']]
+        slab['holes']=[[transform(p) for p in ring] for ring in slab['holes']]
+        slab['top']+=dz
     return evidence

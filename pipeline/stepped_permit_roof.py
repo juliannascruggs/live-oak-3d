@@ -209,6 +209,42 @@ def compile_herndon(doc,house):
             max(v[2] for f in upper_skins for v in f['vertices']), src), upper_skins, require_roof=True))
         out['walls'].extend(fascia)
         out['details'] = soffits
+        # P4's carport paving fill is independent of the roof outline. The
+        # adjacent slab detail gives its top 1 3/8 in below the entry FFE.
+        _, scale, (x, y) = floor_frame(doc, house, lower)
+        fill = next(p for p in doc[3].get_drawings() if p['seqno'] == 527)
+        transform = [1/scale,0,0,-1/scale,-x/scale,y/scale]
+        shapes = [affine_transform(p, transform) for p in loops(fill)]
+        slab = max(shapes, key=lambda p: p.area)
+        if not 395 < slab.area < 397 or slab.difference(roof_outline.buffer(.02)).area > .02:
+            raise ValueError('Drawn carport slab does not match the registered carport roof')
+        out['exterior_slabs'] = [dict(name='Carport slab', level=0,
+            poly=list(slab.exterior.coords)[:-1], holes=[list(r.coords)[:-1] for r in slab.interiors],
+            top=lower['z']-1.375/12, depth=.4,
+            src='pdf:p4:carport hardscape path 527 and garage/home slab datum detail')]
+        from shapely.geometry import box
+        from permit_roof import plane
+        top = out['exterior_slabs'][0]['top']
+        posts = [p for p in shapes if .07 < p.area < .10 and box(*p.bounds).symmetric_difference(p).area < .001
+                 and p.boundary.difference(slab.boundary.buffer(.001)).length < .002]
+        # These loops are knockouts in the paving fill; the columns occupy
+        # them, with their bases flush with the top of the adjacent slab.
+        if len(posts) != 4:
+            raise ValueError('P4 carport post footprints do not match the four east elevation posts')
+        for post in posts:
+            a, b, c, d = post.bounds
+            # Require the complete post bearing area, not just its centroid.
+            hosts = [f for f in out['facets'] if f['wall_level']==0
+                     and Polygon([p[:2] for p in f['vertices']]).covers(post)]
+            if len(hosts) != 1:
+                raise ValueError('Carport post does not meet a unique roof plane')
+            host, = hosts
+            eq = plane(host['vertices'])
+            p, q = (a,(b+d)/2), (c,(b+d)/2)
+            out['members'].append(dict(name='Carport post', width=d-b, material='metal_black',
+                src='pdf:p4:carport post footprints path 527 and east elevation; '+host['src'],
+                vertices=[(*p,top),(*q,top),(*q,height(eq,q)-host.get('thickness',0)),
+                          (*p,height(eq,p)-host.get('thickness',0))]))
         out['audit']['eave_finish'] = dict(fascia=len(fascia), soffits=len(soffits), depth_in=5.5)
         out['audit']['ridge_decision'] = choose_ridge(
             out['audit']['assemblies'][0]['peak_ft'], 628+7.625/12, 627+11/12, 603)

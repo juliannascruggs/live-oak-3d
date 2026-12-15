@@ -39,6 +39,25 @@ def test_herndon_installs_distinct_permit_roof_tiers(tmp_path):
     assert ridge['tent_label_conflict_in'] == pytest.approx(8.625)
     assert not ridge['field_verified']
 
+    carport, = roof.get('exterior_slabs', [])
+    assert carport['name'] == 'Carport slab'
+    assert carport['top'] == pytest.approx(-1.375/12)
+    from shapely.geometry import Polygon
+    assert Polygon(carport['poly']).area == pytest.approx(396.04, abs=.1)
+    assert 'p4' in carport['src']
+    posts = [m for m in roof['members'] if m['name']=='Carport post']
+    assert len(posts)==4
+    from shapely.geometry import Point
+    from permit_roof import plane, height
+    for post in posts:
+        a,b,c,d = post['vertices']
+        center = tuple((u+v)/2 for u,v in zip(a[:2],b[:2]))
+        assert post['width'] == pytest.approx(5.24/18, abs=.003)
+        assert a[2] == b[2] == carport['top']
+        cover = [f for f in roof['facets'] if Polygon([p[:2] for p in f['vertices']]).covers(Point(center))]
+        assert c[2] == pytest.approx(height(plane(cover[0]['vertices']), b[:2]))
+        assert d[2] == pytest.approx(height(plane(cover[0]['vertices']), a[:2]))
+
     assert roof.get('envelopes'), 'require registered wall containment'
     assert any(r['name']=='Permit fascia' for r in roof['walls'])
     assert any(r['name']=='Permit soffit' for r in roof['details'])
