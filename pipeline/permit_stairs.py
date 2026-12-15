@@ -65,7 +65,84 @@ def terminal_markers(page, pattern):
             if re.fullmatch(pattern, t, re.I)]
 
 
+def dashed_nosings(page, ppf):
+    """Recover repeated short, equally spaced dash ink, only as stair evidence."""
+    from collections import defaultdict
+
+    cols = defaultdict(set)
+    for path in page.get_drawings():
+        w = path.get('width') or 0
+        if path['type'] != 's' or not 0 < w < .08*ppf:
+            continue
+        for op, *args in path['items']:
+            if op != 'l':
+                continue
+            a, b = args
+            for axis, ((c,d),(e,f)) in (('v',(tuple(a),tuple(b))),
+                                         ('h',(tuple(a)[::-1],tuple(b)[::-1]))):
+                if abs(c-e) <= .005*ppf and .22*ppf <= abs(d-f) <= .65*ppf:
+                    cols[axis,round((c+e)/2,2),round(w,3)].add(tuple(sorted((round(d,2),round(f,2)))))
+    out = {'v': [], 'h': []}
+    for (axis, at, w), group in cols.items():
+        group = sorted(group)
+        for i,(a,b) in enumerate(group[:-3]):
+            dash = b-a
+            gap = group[i+1][0]-b
+            if not .10*ppf <= gap <= .35*ppf:
+                continue
+            end = b
+            for j,(c,d) in enumerate(group[i+1:],2):
+                if abs(c-end-gap)>.02*ppf or abs(d-c-dash)>.02*ppf:
+                    break
+                end = d
+                if j >= 4 and 2.5*ppf <= end-a <= 5*ppf:
+                    out[axis].append((at,a,end,w))
+    return out
+
+
 def upper_return(lower, upper):
+    result = _upper_return(lower, upper)
+    if result is not None:
+        return result
+    if not lower.get('_stair_ink', {}).get('dashed') or not upper.get('_stair_ink', {}).get('dashed'):
+        return None
+    patched = []
+    for floor in (lower,upper):
+        ink = floor['_stair_ink']
+        ppf = floor['_ppf']
+        primary = ink['runs']
+        dash = ink['dashed']
+        runs = detect_tread_banks(dash['h'],dash['v'],ppf)
+        axes = dict(ink['axes'])
+        supported = []
+        for axis, run in runs:
+            a,b,c,d = bounds(run)
+            pitch = statistics.median(v[0]-u[0] for u,v in zip(run,run[1:]))
+            perp,along = ink['axes'][axis]
+            if not any(o==axis and min(b,t)-max(a,s) >= .65*(b-a)
+                       and -.05*ppf <= max(c,u)-min(d,v) <= .65*ppf
+                       for o,r in primary for s,t,u,v in (bounds(r),)):
+                continue
+            # Dashing can stop at a continuous cut/landing edge. Admit a
+            # terminal only if its actual stroke spans both sides of the bank.
+            for at in (a-pitch,b+pitch):
+                matches = [s for s,u,v,_ in perp if abs(s-at)<.04*ppf
+                           and abs(u-c)<.08*ppf and abs(v-d)<.08*ppf]
+                if matches and max(matches)-min(matches)<.02*ppf:
+                    run = sorted([*run,(statistics.median(matches),c,d)])
+            supported.append((axis,run))
+            axes[axis] = (list(axes[axis][0])+[(s,u,v,1) for s,u,v in run],along)
+        if not supported:
+            return None
+        patched.append({**floor,'_stair_ink':{**ink,'runs':primary+supported,'axes':axes,
+                                               'projected_runs':supported}})
+    result = _upper_return(*patched, projected=True)
+    if result:
+        result[0]['src'] += '; solid and projected dashed nosings on both views'
+    return result
+
+
+def _upper_return(lower, upper, *, projected=False):
     """Return a unique assembly and plan shift, or leave the original evidence unresolved."""
     if not upper.get('datum_src') or not lower.get('_stair_ink') or not upper.get('_stair_ink'):
         return None
@@ -75,6 +152,8 @@ def upper_return(lower, upper):
     ground, top = lower['_stair_ink'], upper['_stair_ink']
     matches = []
     for o, run in ground['runs']:
+        if projected and (o,run) in ground['projected_runs']:
+            continue
         a,b,c,d = bounds(run)
         pitch = statistics.median(v[0]-u[0] for u,v in zip(run,run[1:]))
         uv = lambda xy: tuple(xy) if o == 'v' else tuple(reversed(xy))

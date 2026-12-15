@@ -120,6 +120,7 @@ def arrow_controls(drawings, rows, scale):
                 if ax*u+ay*v < .1*scale or abs(ax*v-ay*u)>.035*scale:
                     continue
                 heads.append((LineString((tip,tail)),(-u,-v),d['seqno']))
+    heads.extend(open_chevrons(drawings, stems, scale))
     out=[]
     for t,box in rows:
         p=PITCH.fullmatch(t)
@@ -132,6 +133,55 @@ def arrow_controls(drawings, rows, scale):
             continue
         line,(u,v),seq=heads[candidates[0][1]]
         out.append((line.interpolate(.5,normalized=True),(u*value,v*value),seq))
+    return out
+
+
+def open_chevrons(drawings, stems, scale):
+    """Match a symmetric open arrowhead to the end of its actual shaft."""
+    from math import hypot
+
+    arms=defaultdict(dict)
+    for d in drawings:
+        if d['type']!='s':
+            continue
+        for a,b in segments(d):
+            if .35*scale < dist(a,b) < 1.5*scale:
+                for tip,tail in ((a,b),(b,a)):
+                    arms[tuple(round(v,2) for v in tip)].setdefault(tail,d['seqno'])
+    out=[]
+    tips=[(p,edges) for p,edges in arms.items() if len(edges)==2]
+    for end,start in (pair for a,b in stems for pair in ((a,b),(b,a))):
+        run=dist(start,end)
+        u,v=((end[i]-start[i])/run for i in (0,1))
+        matches=[]
+        for tip,edges in tips:
+            dx,dy=(tip[i]-end[i] for i in (0,1))
+            if abs(dx*v-dy*u)>.025*scale or abs(dx*u+dy*v)>.12*scale:
+                continue
+            back,cross=zip(*[((tip[0]-x)*u+(tip[1]-y)*v,(tip[0]-x)*v-(tip[1]-y)*u) for x,y in edges])
+            if (min(back)<.15*scale or abs(back[0]-back[1])>.05*scale or
+                    cross[0]*cross[1]>=0 or min(map(abs,cross))<.25*scale or abs(sum(cross))>.05*scale):
+                continue
+            matches.append((hypot(dx,dy),tip,min(edges.values())))
+        if matches:
+            _,tip,seq=min(matches)
+            out.append((LineString((tip,start)),(-u,-v),seq))
+    return out
+
+
+def stroke_roof_candidates(drawings, arrows, scale):
+    """Polygonize line-only candidates without treating them as height-verified faces."""
+    lines = [set_precision(LineString((a,b)),scale/150) for d in drawings
+             if d['type']=='s' and d.get('color')==(0,0,0) and .03*scale <= (d.get('width') or 0) <= .10*scale
+             and d.get('dashes') in (None,'','[] 0')
+             for a,b in segments(d) if dist(a,b)>=.7*scale]
+    if not lines:
+        return []
+    out=[]
+    for p in polygonize(unary_union(lines)):
+        hits=[g for point,g,_ in arrows if p.contains(point)]
+        if p.area>=12*scale**2 and hits and all(dist(hits[0],g)<.005 for g in hits):
+            out.append(p)
     return out
 
 
@@ -333,7 +383,13 @@ def compile_auto_roof(doc, house):
             raise ValueError('Multiple architectural roof drawings require building/assembly attribution')
         n,rows=plans[0]; audit['roof_page']=n+1
         plan_scale=ppf(rows); drawings=doc[n].get_drawings()
-        cells=roof_cells(doc[n],rows,plan_scale,drawings)
+        try:
+            cells=roof_cells(doc[n],rows,plan_scale,drawings)
+        except ValueError:
+            arrows=arrow_controls(drawings,rows,plan_scale)
+            audit['pitch_arrows']=len(arrows)
+            audit['line_only_face_candidates']=len(stroke_roof_candidates(drawings,arrows,plan_scale))
+            raise
         audit['candidate_faces']=len(cells)
         registrations=[]
         for floor in house['floors']:

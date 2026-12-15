@@ -114,6 +114,8 @@ def register_site(topo, permit, out, *, paving=None):
                     page,topo['lot'],topo.get('frontage'),topo['address'],
                     paving=paving,origin=topo['origin_xy'],audit=registration_audit)
                 footprints=site_footprints(page,sheet_lot,ppf)
+                from scene_registration import site_outline_diagnostics
+                outline_audit = None if footprints else site_outline_diagnostics(page,sheet_lot,ppf)
             except ValueError as exc:
                 if registration_audit:
                     audits.append(dict(page=pno, **registration_audit))
@@ -151,6 +153,7 @@ def register_site(topo, permit, out, *, paving=None):
                 permit_sha256=row['sha256'], source_file=str(file), city_dir=str(folder), topo_generated_at=topo['generated_at'],
                 parcel_fit_max_ft=round(error,4), dimensioned_edges=edges, sheet_points_per_ft=ppf,
                 **({'frontage_registration':registration_audit} if registration_audit else {}),
+                **({'outline_diagnostics':outline_audit} if outline_audit else {}),
                 permit_lot_sqft=round(lot_sheet_sqft,2), gis_lot_sqft=topo['lot_area_sqft'],
                 benchmark_navd88=f'{row["name"]}#page={pno}: {benchmark}' if benchmark else None,
                 permit_retrieved_at=report['retrieved_at'], freshness='cached' if folder!=out/'city' else 'live folder',
@@ -205,7 +208,9 @@ def place_floors(topo,site,out):
         from roof_compile import compile_permit_roof
         result['checks']['story_registration'] = [dict(level=f['level'],source=f.get('registration_src')) for f in parsed[1:]]
         result['checks']['stairs'] = [dict(level=f['level'],built=len(f.get('stairs',[])),
-            candidate_count=len(f.get('stair_candidates',[]))) for f in parsed]
+            candidate_count=len(f.get('stair_candidates',[])), assemblies=[
+                dict(risers=s.get('risers'), flights=len(s.get('flights',[])),
+                     landings=len(s.get('landings',[])), source=s.get('src')) for s in f.get('stairs',[])]) for f in parsed]
         try:
             roof = compile_permit_roof(found[0][1], house)
             if roof:

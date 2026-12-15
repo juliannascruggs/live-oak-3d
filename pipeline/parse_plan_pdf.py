@@ -745,9 +745,10 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
     # A dimension chain can artificially close an otherwise incomplete shell;
     # removing it upstream can cause extraction to discard an entire wing.
     H, V, FILLW, ARCS = segments(page, ppf, keep_annotations=True)
-    from permit_stairs import diagonal_strokes, stair_breaks, terminal_markers
+    from permit_stairs import dashed_nosings, diagonal_strokes, stair_breaks, terminal_markers
     TREAD = tread_lines(H, V, ppf)  # candidate evidence, independent of the wall pass
     stair_ink = dict(runs=TREAD['_runs'], axes={'v': (V,H), 'h': (H,V)},
+                     dashed=dashed_nosings(page,ppf) if TREAD['_runs'] else {},
                      breaks=stair_breaks(page,TREAD['_runs'],ppf) if TREAD['_runs'] else [],
                      diagonals=diagonal_strokes(page,ppf),
                      up=terminal_markers(page, 'UP'), down=terminal_markers(page, 'DN|DOWN'),

@@ -353,6 +353,59 @@ def path_polygons(draw):
     return list(polygonize(segments))+rects
 
 
+def site_outline_diagnostics(page, sheet_lot, ppf):
+    """Identify closed mixed-area candidates, never promote them to wall geometry."""
+    from shapely import set_precision
+    from design_frontage import text_lines
+
+    rows = list(text_lines(page))
+    def table_value(title):
+        values = {int(t.replace(',','')) for title_text,(x,y) in rows if title.fullmatch(title_text)
+                  for t,(u,v) in rows if 0 < x-u < 28*ppf and abs(y-v)<.08*ppf
+                  and re.fullmatch(r'-?\d[\d,]*', t)}
+        return next(iter(values)) if len(values)==1 else None
+    conditioned = table_value(re.compile(r'(?:FIRST|1ST) (?:LEVEL|FLOOR)'))
+    exemption = table_value(re.compile(r'CARPORT EXEMPT(?:ION)?'))
+    if not conditioned or not exemption:
+        return None
+    exemption = abs(exemption)
+    lot = Polygon(sheet_lot)
+    spans = {}
+    for draw in page.get_drawings():
+        r=draw['rect']
+        short,long=sorted((r.width,r.height))
+        if (draw.get('fill') != (0,0,0) or not .08*ppf<short<.17*ppf
+                or not .14*ppf<long<4*ppf or not lot.covers(box(*r))):
+            continue
+        # The rectangle may be represented by two triangular subpaths sharing
+        # a diagonal, or by one closed rectangle. Check its actual corners.
+        corners = {(round(x,2),round(y,2)) for op,*items in draw['items'] if op=='l'
+                   for x,y in items}
+        expected = {(round(x,2),round(y,2)) for x in (r.x0,r.x1) for y in (r.y0,r.y1)}
+        if corners!=expected and not (len(draw['items'])==1 and draw['items'][0][0]=='re'):
+            continue
+        h=r.width>r.height
+        c=round((r.y0+r.y1 if h else r.x0+r.x1)/2,2)
+        spans.setdefault((h,c),[]).append((r.x0,r.x1) if h else (r.y0,r.y1))
+    lines=[]
+    for (h,c),runs in spans.items():
+        merged=[]
+        for a,b in sorted(runs):
+            if merged and a-merged[-1][1] <= 1.27*ppf:
+                merged[-1][1]=max(b,merged[-1][1])
+            else:
+                merged.append([a,b])
+        lines.extend(LineString([(a,c),(b,c)] if h else [(c,a),(c,b)]) for a,b in merged)
+    audit=dict(conditioned_sqft=conditioned,carport_exemption_sqft=exemption)
+    for grid_ft in (1/24,1/14.4):
+        hits=[p for p in polygonize(unary_union([set_precision(line,grid_ft*ppf) for line in lines]))
+              if not p.interiors and abs(p.area/ppf**2-(conditioned+exemption)) < .01*(conditioned+exemption)]
+        if len(hits)==1:
+            return {**audit,'mixed_outline_sqft':round(hits[0].area/ppf**2,2),
+                    'status':'mixed-area candidate; not a wall footprint'}
+    return {**audit,'status':'no unique outline matching conditioned plus carport'}
+
+
 def site_footprints(page, sheet_lot, ppf):
     inside = Polygon(sheet_lot)
     candidates = [poly for d in page.get_drawings() for poly in path_polygons(d)
