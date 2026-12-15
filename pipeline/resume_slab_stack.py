@@ -155,6 +155,11 @@ def replay(doc, topo, site, floor_pages, note_pages, elevation_pages):
     lo['ceiling']=ground_plate; hi['ceiling']=upper_plate
     hi.update(datum_src=src+';'+stair['src'],registration_src='native wall overlaps with independent numbered stair station check')
     audit['wall_pairs_restricted']=restrict_to_slab(lo,local.buffer(.65))
+    if slash_legend:
+        from sectional_garage import restore_sectional_bays
+        view = window(doc[floor_pages[0]-1], lo['_ppf'])
+        h,v,*_ = segments(view,lo['_ppf'],keep_annotations=True)
+        restore_sectional_bays(view, lo, local, h, v, lo['_ppf'])
     lo['outline']=ring(local)
     lo['outline_src']=structure['src']+'; mixed covered slab, not conditioned perimeter'
     for floor in floors:
@@ -228,7 +233,7 @@ def replay(doc, topo, site, floor_pages, note_pages, elevation_pages):
     spin=math.degrees(math.atan2(s,c))
     mapped=[map_floor(lo,fn,(0,0),spin,base-origin),map_floor(hi,fn,shift,spin,base-origin+rise)]
     foundation=dict(perimeter=[[x,y,z-origin] for x,y,z in samples],top_ft=base-origin,src=structure['src']+' + '+topo['terrain']['src'])
-    return dict(status='preview',reason='Ground height estimated at highest LiDAR slab-edge sample; no surveyed tie. Roof, local ceiling changes and detailed envelope unverified.',
+    return dict(status='preview',reason='Ground height estimated without a surveyed tie; garage floor drop, full roof and exterior unverified.',
                 address=site['address'],site_generated_at=site['generated_at'],foundation=foundation,
                 foundation_status='Preview contact envelope only',house=dict(source=site['permit_sha256'],units_per_ft=12,floors=mapped,carport=None),
                 checks=dict(scale=rows,floor_to_slab=audit,story=dict(xy_shift_ft=shift,shared_wall_runs=matches,rise_ft=rise,typical_plates_ft=[ground_plate,upper_plate],src=src),

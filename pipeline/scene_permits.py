@@ -323,6 +323,13 @@ def place_floors(topo,site,out):
             result['checks']['unplaced_roof'] = dict(errors=[str(exc)])
         return {**result,'reason':'No verified building footprint on the registered site sheet'}
     structure=site['structures'][0]
+    # Legacy mixed-site receipts retained the slab cut IDs but not the porch
+    # polygons. Rehydrate from the same verified vector evidence, not room ink.
+    audit = site.get('outline_diagnostics', {}).get('shape_check', {})
+    if 'porch_footprints' not in structure and audit.get('porch_paths'):
+        from mixed_site_shape import recover_cached_porches
+        with pymupdf.open(found[0][1]) as doc:
+            structure = {**structure, 'porch_footprints':recover_cached_porches(doc, site, audit, structure)}
     ffe=structure['ground_ffe_ft']
     if ffe is not None:
         result['checks']['design_ffe_ft_sheet']=ffe

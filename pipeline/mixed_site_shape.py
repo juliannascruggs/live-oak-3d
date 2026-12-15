@@ -52,6 +52,44 @@ def cutouts(drawings, perimeter, scale):
             yield draw['seqno'],min(parts,key=lambda p:p.area)
 
 
+def recover_cached_porches(doc, site, audit, structure):
+    """Recreate old receipts' cuts from source IDs and the frozen rigid fit."""
+    page = audit['slab_page']
+    drawings = doc[page-1].get_drawings()
+    scale = site['sheet_points_per_ft']
+    from auto_permit_roof import printed_scales, text_rows
+    scales = printed_scales(text_rows(doc[audit['floor_page']-1]))
+    if len(scales) != 1:
+        raise ValueError('Cached porch cuts lack a unique floor scale; refresh site registration')
+    ppf = scales.pop()
+    paths = [p for d in drawings if d['seqno']==audit['slab_path'] for p in loops(d,ppf/150)]
+    if len(paths)!=1:
+        raise ValueError('Cached porch slab path is ambiguous; refresh site registration')
+    requested = audit['porch_paths']
+    cuts = {k:p for k,p in cutouts(drawings,paths[0],ppf) if k in requested}
+    if set(cuts)!=set(requested):
+        raise ValueError('Cached porch cuts could not be confirmed')
+    # The old receipt's mixed floor registration is composed with a centroid
+    # shift. Recover the exact translation by matching the conditioned shape.
+    pieces = unary_union(list(cuts.values()))
+    carport = [p for k,p in cutouts(drawings,paths[0],ppf) if k==audit['carport_joint_path']]
+    if len(carport)!=1:
+        raise ValueError('Cached carport joint could not be confirmed')
+    conditioned = paths[0].difference(pieces.union(carport[0]))
+    a,b,c = site['sheet_to_local']
+    def vec(x,y):
+        return [(b[i]-a[i])*x*scale/ppf+(c[i]-a[i])*y*scale/ppf for i in range(2)]
+    centroid = vec(conditioned.centroid.x,conditioned.centroid.y)
+    target = Polygon(structure['footprint'])
+    shift = [target.centroid.coords[0][i]-centroid[i] for i in range(2)]
+    def mapped(poly):
+        return [[x+u for x,u in zip(vec(*q),shift)] for q in list(poly.exterior.coords)[:-1]]
+    if Polygon(mapped(conditioned)).symmetric_difference(target).area > .01*target.area:
+        raise ValueError('Cached porch cuts do not reproduce the registered conditioned shape')
+    return [dict(poly=mapped(cuts[k]), src=f'pdf:p{page}:slab cut {k}; p{site["site_page"]}:porch area schedule')
+            for k in requested]
+
+
 def recover_mixed_outline(doc, house, site_poly, site_scale, areas, site_page):
     """Read the independent slab drawing, separate drawn porch cuts and register it.
 
