@@ -50,7 +50,7 @@ export function buildHouse(THREE, data, opts = {}) {
     const finish={side:THREE.DoubleSide};
     const m = add(grp('floor'+row.level),new THREE.Mesh(geometry,mat(PALETTE.interior,finish)),row.src,row.kind);
     m.userData.exterior=true;
-    m.name = {'exterior-shell':'Plan exterior face','upper-shell':'Wall to roof underside','story-band':'Interstory rim'}[row.kind];
+    m.name = {'exterior-shell':'Plan exterior face','upper-shell':'Wall to roof underside','story-band':'Interstory rim','garage-reveal':'Sectional garage reveal'}[row.kind];
   };
   for(const row of envelope.rows)envelopePanel(row);
   const cen = (() => { const b = bbox(floors[0].outline); return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; })();
@@ -227,7 +227,9 @@ export function buildHouse(THREE, data, opts = {}) {
           const sash=add(g,pane,o.src,'glass');
           if(sash){if(house.permit_source && w.exterior)sash.castShadow=false;sash.userData.compassSide=compassSide;sash.userData.openingId=o.id;}
         } else if (o.kind === 'garage') {
-          const panel=add(g,box(cx,cy,fl.z+(sill+head)/2,o.width,.15,head-sill,ang,mat(PALETTE.metal_black)),o.src,'garage-door');
+          const leaf=o.garage_leaf;
+          const q=leaf?.thickness_ft>0&&Number.isFinite(leaf.offset_ft)?leaf.offset_ft:0;
+          const panel=add(g,box(cx-uy*q,cy+ux*q,fl.z+(sill+head)/2,o.width,q?leaf.thickness_ft:.15,head-sill,ang,mat(PALETTE.metal_black)),o.src,'garage-door');
           if(panel)panel.userData.wallSolid=true;
         } else if (o.kind === 'door') {
           // leaf swung 90deg about hinge

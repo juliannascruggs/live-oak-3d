@@ -95,6 +95,22 @@ export function exteriorEnvelope(house,{baseline=false,foundation}={}){
         cuts.push({...op,lo,hi}); knot.push(lo,hi);
         const axis=delta(op.b,op.a).map(x=>x/op.len);
         op.spans.push([dot(delta(other(a,u,lo),op.a),axis),dot(delta(other(a,u,hi),op.a),axis)].sort((x,y)=>x-y));
+        const leaf=op.o.garage_leaf;
+        if(op.o.kind==='garage' && leaf?.thickness_ft>0 && Number.isFinite(leaf.offset_ft)){
+          const n=[-axis[1],axis[0]], offset=leaf.offset_ft, face=dot(delta(a,op.a),n);
+          const inner=other(op.a,n,offset+Math.sign(face-offset)*leaf.thickness_ft/2);
+          const station=p=>dot(delta(p,op.a),axis), point=(p,z)=>[...p,z];
+          const p=other(a,u,lo),q=other(a,u,hi), r=other(inner,axis,station(p)),s=other(inner,axis,station(q));
+          if(Math.abs(face-offset)>leaf.thickness_ft/2+EPS){
+            const reveal=vertices=>rows.push({level:f.level,kind:'garage-reveal',src:op.o.src,vertices});
+            for(const [front,back] of [[p,r],[q,s]]){
+              const t=station(front);
+              if(Math.min(Math.abs(t),Math.abs(t-op.len))<.001)
+                reveal([point(front,op.sill),point(back,op.sill),point(back,op.head),point(front,op.head)]);
+            }
+            reveal([point(p,op.head),point(q,op.head),point(s,op.head),point(r,op.head)]);
+          }
+        }
       }
       for(const p of supported)for(const [lo,hi] of hitsOnRun(a,u,len,p.vertices)){
         roofs.push({p,lo,hi});knot.push(lo,hi);

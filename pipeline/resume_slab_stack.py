@@ -231,12 +231,20 @@ def replay(doc, topo, site, floor_pages, note_pages, elevation_pages):
     samples=terrain_perimeter(topo['terrain'],ring(slab));origin=topo['terrain']['origin_elevation_ft']
     base=max(z for _,_,z in samples)
     spin=math.degrees(math.atan2(s,c))
+    from roof_reference_alignment import register_framing_reference
+    try:
+        shared_view = (window(doc[floor_pages[0]-1], rows[0]['ppf']).rect |
+                       window(doc[floor_pages[1]-1], rows[1]['ppf']).rect)
+        roof_reference = register_framing_reference(doc, floor_pages[1], shared_view,
+            rows[1]['ppf'], lambda p: fn([p[i]+shift[i] for i in (0,1)]), site['permit_sha256'])
+    except ValueError as exc:
+        roof_reference = dict(status='unverified', reason=str(exc))
     mapped=[map_floor(lo,fn,(0,0),spin,base-origin),map_floor(hi,fn,shift,spin,base-origin+rise)]
     foundation=dict(perimeter=[[x,y,z-origin] for x,y,z in samples],top_ft=base-origin,src=structure['src']+' + '+topo['terrain']['src'])
     return dict(status='preview',reason='Ground height estimated without a surveyed tie; garage floor drop, full roof and exterior unverified.',
                 address=site['address'],site_generated_at=site['generated_at'],foundation=foundation,
                 foundation_status='Preview contact envelope only',house=dict(source=site['permit_sha256'],units_per_ft=12,floors=mapped,carport=None),
-                checks=dict(scale=rows,floor_to_slab=audit,story=dict(xy_shift_ft=shift,shared_wall_runs=matches,rise_ft=rise,typical_plates_ft=[ground_plate,upper_plate],src=src),
+                checks=dict(scale=rows,floor_to_slab=audit,roof_reference_alignment=roof_reference,story=dict(xy_shift_ft=shift,shared_wall_runs=matches,rise_ft=rise,typical_plates_ft=[ground_plate,upper_plate],src=src),
                             terrain_grade=dict(estimated=True,datum_verified=False,floor_elevation_ft=base,method='highest sampled bare-earth slab perimeter',terrain_z_range_ft=[min(z for _,_,z in samples),base])))
 
 

@@ -35,19 +35,22 @@ def sectional_bays(page, h, v, ppf):
                                        for k,lo,hi,ink in parallels) for face in (a,b))
                     # The leaf is inset from the structural interior jamb
                     # face; a solid line inside the wall band is not a bay.
-                    if not (returns(l,-1) and returns(r,1) and any(ink>0 and
-                            .025*ppf < max(a-k,k-b) < .24*ppf and
-                            max(abs(lo-l),abs(hi-r))<.035*ppf for k,lo,hi,ink in parallels)):
+                    leaf = sorted({round(k,2) for k,lo,hi,ink in parallels if ink>0 and
+                                   .025*ppf < max(a-k,k-b) < .24*ppf and
+                                   max(abs(lo-l),abs(hi-r))<.035*ppf})
+                    if not (returns(l,-1) and returns(r,1) and leaf):
                         continue
                     xy = lambda s,t: (s/ppf,-t/ppf) if axis==0 else (t/ppf,-s/ppf)
-                    hits.add((xy(l,(a+b)/2),xy(r,(a+b)/2),(b-a)/ppf))
+                    offset = (sum(leaf)/len(leaf)-(a+b)/2)/ppf * (1 if axis else -1)
+                    depth = (leaf[-1]-leaf[0])/ppf if len(leaf)==2 else 0
+                    hits.add((xy(l,(a+b)/2),xy(r,(a+b)/2),(b-a)/ppf,offset,depth))
         if len(hits)==1:
-            a,b,t = hits.pop()
-            yield a,b,t,head,f'pdf:p{page.number+1}:sectional {text}; structural jambs and inset leaf'
+            a,b,t,offset,depth = hits.pop()
+            yield a,b,t,head,f'pdf:p{page.number+1}:sectional {text}; structural jambs and inset leaf',offset,depth
 
 
 def restore_sectional_bays(page, floor, shell, h, v, ppf):
-    for a,b,t,head,src in sectional_bays(page,h,v,ppf):
+    for a,b,t,head,src,offset,depth in sectional_bays(page,h,v,ppf):
         bay = LineString([a,b]); span = bay.length
         # Project same-station wall pairs only. Leave perpendicular returns,
         # unrelated hosts and the floor support untouched.
@@ -84,4 +87,7 @@ def restore_sectional_bays(page, floor, shell, h, v, ppf):
                              for p in getattr(clipped,'geoms',[clipped]) if isinstance(p,Polygon) and p.area>.0001]
         idx=len(floor['openings']); level=floor['level']; wid=f'sectional{level}_{idx}'
         floor['walls']=[*walls,dict(id=wid,a=a,b=b,t=t,exterior=True,src=src)]
-        floor['openings'].append(dict(id=f'o{level}_{idx}',wall=wid,kind='garage',at=0,width=span,sill=0,head=head,src=src))
+        opening=dict(id=f'o{level}_{idx}',wall=wid,kind='garage',at=0,width=span,sill=0,head=head,src=src)
+        if depth > 0:
+            opening['garage_leaf']=dict(offset_ft=offset,thickness_ft=depth)
+        floor['openings'].append(opening)

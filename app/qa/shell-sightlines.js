@@ -1,7 +1,7 @@
 // Sweep the actual rendered meshes, not the parser's expected apertures.
 // A ray through installed glazing is intentional. A missing pane is not.
 export function scanShell(T, root, {azimuths=16, elevations=[6,24,52], step=.42, locate}={}) {
-  const shells=new Set(['roof','roof-wall','roof-glass','roof-member','roof-detail','story-band','exterior-shell','upper-shell','glass','opening-frame','garage-door','exterior-door','foundation','threshold','slab-edge']);
+  const shells=new Set(['roof','roof-wall','roof-glass','roof-member','roof-detail','story-band','exterior-shell','upper-shell','glass','opening-frame','garage-door','garage-reveal','exterior-door','foundation','threshold','slab-edge']);
   const interiors=new Set(['floor','wall','fixture','stair','door']);
   const exposed=/^(carport|garage|balcony|porch|patio|deck)$/i;
   root.updateWorldMatrix(true,true);
