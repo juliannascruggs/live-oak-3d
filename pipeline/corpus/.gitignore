@@ -1,2 +1,4 @@
 /run/
+/data/
+/splits.json
 /__pycache__/

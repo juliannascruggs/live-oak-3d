@@ -270,7 +270,13 @@ def run(args, out):
             report['timings_s'][key] = round(perf_counter() - start, 3)
     try:
         wanted = report['normalized'] = address(args.address)
-        candidates, issued = timed('discover', discover, wanted)
+        snapshot_case = getattr(args, 'snapshot_case', None)
+        if snapshot_case is not None:
+            if address(snapshot_case['project_name']) != wanted or str(snapshot_case['number_of_units']) != '1':
+                raise ValueError('Snapshot must identify an exact single-unit address')
+            candidates, issued = [{**snapshot_case, 'match': 'exact_street'}], []
+        else:
+            candidates, issued = timed('discover', discover, wanted)
         report.update(candidates=candidates, issued_building_permits=issued)
         matched = [c for c in candidates if not args.permit or c['permit_number'] == args.permit.upper()]
         selected = matched[0] if matched else None

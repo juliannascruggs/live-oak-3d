@@ -56,7 +56,8 @@ def eligibility(report, case):
     if (s.get('match') != 'exact_street' or str(s.get('number_of_units')) != '1'
             or addr(case['project_name']) != addr(report.get('normalized',''))):
         return 'Building identity or unit ambiguous'
-    if not report.get('portal',{}).get('inventory_complete') or 'record set' not in (report.get('attachment') or {}).get('name','').lower():
+    if not report.get('portal',{}).get('inventory_complete') or not re.search(
+            r'\brecord[ _-]+set\b|\bRS\b', (report.get('attachment') or {}).get('name',''), re.I):
         return 'Not an inventoried Record Set'
     return None
 
@@ -70,13 +71,17 @@ def intake(city, sources, output):
     import pymupdf
     lookup = {str(c['folderrsn']):c for c in city['cases']}
     entries, rejected, seen = [], [], set()
-    for f in sorted(sources.glob('*/city/report.json')):
+    roots = [sources] if isinstance(sources, Path) else sources
+    addresses = set()
+    for f in (f for root in roots for f in sorted(root.glob('*/city/report.json'))):
         slug = f.parts[-3]
         r = read(f)
         cid = str((r.get('selected') or {}).get('folderrsn'))
         case = lookup.get(cid)
         why = eligibility(r,case)
         pdf = f.with_name('permit_plans.pdf')
+        if not why and (addr(r['normalized']) in addresses or not pdf.is_file() or not f.with_name('sheets.json').is_file()):
+            why = 'Duplicate address or missing inputs'
         if not why:
             digest = sha(pdf)
             sheets = read(f.with_name('sheets.json'))
@@ -92,6 +97,7 @@ def intake(city, sources, output):
                 if str(s['folderrsn']) != cid or s['sha256'] != digest:
                     raise ValueError('Mismatched sheet citation for '+slug)
         seen.add(digest)
+        addresses.add(addr(r['normalized']))
         entries.append(dict(house=slug,address=r['normalized'],permit=case['permit_number'],folderrsn=cid,
                             date=case['applied_date'][:10],expected_levels=case.get('number_of_floors'),
                             url=(case.get('web_link') or {}).get('url'), sha256=digest, path=str(pdf.resolve()),
@@ -174,6 +180,8 @@ def main():
     parser.add_argument('--run-dir',type=Path)
     parser.add_argument('--city',type=Path,default=PIPE/'corpus/run/permits.json')
     parser.add_argument('--sources',type=Path,default=PIPE/'inputs')
+    parser.add_argument('--extra-sources',type=Path, action='append', default=[])
+    parser.add_argument('--with-challenger', action='store_true')
     args=parser.parse_args()
     root=(args.run_dir or RUNS/(datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:6])).resolve()
     if root.parent!=RUNS.resolve() or not re.fullmatch(r'\d{8}-\d{6}-[a-f0-9]+',root.name):
@@ -198,7 +206,7 @@ def main():
         atomic(root/'run.md','\n'.join(manifest)+'\n')
         atomic(root/'digest.md','\n'.join(digest)+'\n')
     evidence=root/'evidence'
-    rows,rejected=intake(read(args.city),args.sources,evidence/'corpus.json')
+    rows,rejected=intake(read(args.city),[args.sources, *args.extra_sources],evidence/'corpus.json')
     stage('intake',f'{len(rows)} exact-address City sets; {len(rejected)} excluded. See `evidence/corpus.json`.','City sets inspected and hash-checked')
     builds={r['house']:build(r,evidence/r['house']) for r in rows}
     dump(evidence/'builds.json',builds)
@@ -210,7 +218,12 @@ def main():
     dump(evidence/'results.json',results)
     fail=Counter(k for r in results.values() for k,v in r['checks'].items() if v=='FAIL')
     worst=', '.join(k for k,n in fail.most_common() if n==max(fail.values())) if fail else 'none measured'
-    stage('challenge',f'Highest measured failure counts: {worst}. The judge separates plan health, independent controls, and unverified axes. No model reviewer ran. See `evidence/results.json`.','Challenged fresh geometry against source and existing rules')
+    review = {'status':'not_run','reason':'challenger not enabled'}
+    if args.with_challenger:
+        from challenger import challenge_round
+        review = challenge_round(results)
+    dump(evidence/'challenger.json',review)
+    stage('challenge',f'Highest measured failure counts: {worst}. Model review: {review["status"]}. See `evidence/results.json` and `evidence/challenger.json`.','Challenged fresh geometry against source and existing rules')
     lines=['# Austin permit reconstruction: shadow baseline','','No parser change promoted; no model weights trained.',
            f'{len(rows)} City sets indexed; {sum(b["status"]=="PASS" for b in builds.values())} fresh floor models. ',
            'City cases are leads, not PDFs. Shadow houses are not a sealed holdout.','',

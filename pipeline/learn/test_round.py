@@ -1,5 +1,20 @@
 import unittest
 from round import eligibility, judge
+from split import seal_assignments
+
+
+class SplitTests(unittest.TestCase):
+    def test_groups_cannot_cross_split(self):
+        rows = [dict(house='a', split='shadow', sha256='a'), dict(house='b', split='shadow', sha256='b')]
+        roster = dict(a=dict(group='same', split='train'), b=dict(group='same', split='sealed', previously_exposed=False))
+        with self.assertRaisesRegex(ValueError, 'crosses splits'):
+            seal_assignments(rows, roster)
+
+    def test_known_exposure_cannot_be_sealed(self):
+        rows = [dict(house='a', split='dev', sha256='a')]
+        roster = dict(a=dict(group='a', split='sealed', previously_exposed=False))
+        with self.assertRaisesRegex(ValueError, 'Cannot seal'):
+            seal_assignments(rows, roster)
 
 
 class Gates(unittest.TestCase):
