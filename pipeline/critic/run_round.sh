@@ -19,5 +19,5 @@ for split in tune holdout; do
 done
 "$model_py" pipeline/critic/rescore.py "$output/replay" "$output/tune" "$output/holdout" --coverage pipeline/critic/regions.json --ledger "$output/geometry-scoreboard.jsonl"
 "$render_py" pipeline/critic/render.py --geometry --output "$output/current-images" exterior-1 exterior-2 exterior-3 exterior-4 courtyard stair-side ground-overhead upper-overhead entry stair-interior kitchen-closed living primary bath upstairs-hall front-fence-close
-"$model_py" pipeline/critic/finder.py --images "$output/current-images" --output "$output/current-exterior" --version "$version" --views exterior-1 exterior-2 exterior-3 exterior-4 courtyard stair-side ground-overhead upper-overhead
+"$model_py" pipeline/critic/finder.py --images "$output/current-images" --output "$output/current-exterior" --version "$version" --views exterior-1 exterior-2 exterior-3 exterior-4 courtyard stair-side ground-overhead upper-overhead front-fence-close
 "$model_py" pipeline/critic/finder.py --images "$output/current-images" --output "$output/current-interior" --version "$version" --views entry stair-interior kitchen-closed living primary bath upstairs-hall
