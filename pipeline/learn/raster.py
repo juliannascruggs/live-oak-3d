@@ -33,8 +33,9 @@ def ink_cells(gray):
     return mask, ids, cells
 
 
-def extract(page, sheet, out, tesseract=None):
-    from parse_plan_pdf import classify_room, scale_ppf
+def extract(page, sheet, out, tesseract=None, paired=False):
+    from parse_plan_pdf import classify_room, SCALE_RE
+    from fractions import Fraction
     pno = sheet['page']
     prefix = f'raster-p{pno}'
     tesseract = tesseract or shutil.which('tesseract')
@@ -62,9 +63,13 @@ def extract(page, sheet, out, tesseract=None):
     labels, scales = [], set()
     for words in lines.values():
         label = ' '.join(w['text'] for w in words).upper()
-        scale = scale_ppf(label)
-        if scale and 1 <= scale <= 144:
-            scales.add(scale)
+        for match in SCALE_RE.finditer(label):
+            try:
+                scale = 72 * sum(Fraction(part) for part in match[1].split('-'))
+            except (ValueError, ZeroDivisionError):
+                continue
+            if 1 <= scale <= 144:
+                scales.add(float(scale))
         kind = classify_room(label)
         if not kind or not label[0].isalpha():
             continue
@@ -83,10 +88,31 @@ def extract(page, sheet, out, tesseract=None):
         x0,y0,x1,y1,_ = cell_index[cell]
         cv2.rectangle(overlay,(x0,y0),(x1,y1),(180,0,180),2)
     cv2.imwrite(str(out/f'{prefix}-overlay.png'),overlay)
-    data = dict(page=pno, level=sheet.get('level'), status='READ' if labels else 'UNKNOWN', zoom=zoom, rotation=rotation,
+    from raster_plan import measure_floor, ocr, bars
+    reading = [((' '.join(w['text'] for w in words)),
+                [min(int(w['left']) for w in words),min(int(w['top']) for w in words),
+                 max(int(w['left'])+int(w['width']) for w in words),
+                 max(int(w['top'])+int(w['height']) for w in words)]) for words in lines.values()]
+    try:
+        if len(scales)==1:
+            # Heavy connected ink can hide text from sparse page segmentation.
+            cleaned = gray.copy()
+            for x,y,w,h in bars(ink, max(20, round(2*zoom*next(iter(scales))))):
+                if h > .18*zoom*next(iter(scales)):
+                    cleaned[y:y+h,x:x+w] = 255
+            extra = list(ocr(cleaned,tesseract))
+            reading.extend((s,b) for s,b in extra if not any(s.casefold()==t.casefold() and
+                           abs(b[0]-c[0])<12 and abs(b[1]-c[1])<12 for t,c in reading))
+        calibration, floor = measure_floor(gray,reading,sorted(scales),zoom,tesseract,pno,(sheet.get('level') or 1)-1,paired)
+    except (OSError, subprocess.SubprocessError) as exc:
+        calibration, floor = dict(status='UNKNOWN',reason=type(exc).__name__), None
+    if floor:
+        (out/f'{prefix}-metric.json').write_text(json.dumps(floor,indent=2)+'\n')
+    data = dict(page=pno, level=sheet.get('level'), status='READ' if labels or floor else 'UNKNOWN', zoom=zoom, rotation=rotation,
                 size_px=[pix.width,pix.height], image=f'{prefix}.png', overlay=f'{prefix}-overlay.png',
                 labels=labels, enclosed_candidate_cells={c:cell_index[c] for c in sorted({l['candidate_cell'] for l in labels}-{None})},
                 linear_ink_pixels=int(np.count_nonzero(ink)), printed_scale_candidates_ppf=sorted(scales),
-                scale_verified=False, note='OCR/ink overlap is provisional, not proof of room geometry or label recall.')
+                scale_verified=calibration['status']=='PASS', scale_control=calibration,
+                metric_floor=f'{prefix}-metric.json' if floor else None, note='OCR/ink overlap is provisional, not proof of room geometry or label recall.')
     (out/f'{prefix}.json').write_text(json.dumps(data,indent=2)+'\n')
     return data

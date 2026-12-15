@@ -110,7 +110,7 @@ def intake(city, sources, output):
     return entries,rejected
 
 
-def build(row, out):
+def build(row, out, paired=False):
     out.mkdir()
     pdf = Path(row['path'])
     if sha(pdf) != row['sha256']:
@@ -129,7 +129,15 @@ def build(row, out):
                 if time.monotonic()-t > 90:
                     raster.append(dict(page=sheet['page'], status='UNKNOWN', reason='Per-house raster budget'))
                 else:
-                    raster.append(extract(doc[sheet['page']-1], sheet, out))
+                    raster.append(extract(doc[sheet['page']-1], sheet, out, paired=paired))
+    measured = [read(out/s['metric_floor']) for s in raster if s.get('metric_floor')]
+    if not plans and measured:
+        # Local floor frames only. Never estimate story elevations or registration here.
+        geometry = out/'house.json'
+        dump(geometry, dict(source=pdf.name, units_per_ft=12, floors=measured,
+                            carport=None, answer_key=[], scale_log=[], raster_local_only=True))
+        return dict(status='PASS' if len(measured)==len(raster_pages) else 'PARTIAL',
+                    seconds=round(time.monotonic()-t,2), sha256=sha(geometry), raster=raster)
     if not plans:
         return {'status':'UNKNOWN','reason':'No verified metric reconstruction from raster',
                 'seconds':round(time.monotonic()-t,2),'raster':raster}
@@ -157,7 +165,7 @@ def challenge(row, built, out):
     from scene_registration import dimension_scale_control
     result = dict.fromkeys(('geometry','level_count','dimensions','room_label_coverage','closed_rooms','stairs',
                             'reachability_proxy','site_footprint','elevation_height','camera_alignment'),'UNKNOWN')
-    result['geometry'] = built['status']
+    result['geometry'] = 'UNKNOWN' if built['status']=='PARTIAL' else built['status']
     raster = built.get('raster', [])
     detail = {'raster': raster} if raster else {}
     # Separate raster evidence checks from the legacy geometry benchmark.
@@ -165,15 +173,27 @@ def challenge(row, built, out):
         'label_read': 'PASS' if s['status']=='READ' else 'UNKNOWN',
         'label_ink_association': ('PASS' if any(l['candidate_cell'] is not None for l in s.get('labels', []))
                                   else 'FAIL' if s['status']=='READ' else 'UNKNOWN'),
-        'metric_scale': 'UNKNOWN',
+        'metric_scale': 'PASS' if s.get('scale_verified') else 'UNKNOWN',
     } for s in raster}
-    if built['status']!='PASS':
+    if built['status'] not in {'PASS','PARTIAL'}:
         return result, detail
     path=out/'house.json'
     if sha(path)!=built['sha256']:
         raise ValueError('Build changed before challenge')
     model=read(path)
     floors=model['floors']
+    if model.get('raster_local_only'):
+        expected_pages = [s['page'] for s in row['pages'] if s['kind']=='floor_plan']
+        complete = sorted(expected_pages)==sorted(f['raster_page'] for f in floors)
+        measured = [Polygon(r['poly'],r.get('holes',[])) for f in floors for r in f['rooms']]
+        result['geometry'] = 'PASS' if complete else 'UNKNOWN'
+        result['dimensions'] = 'PASS' if complete else 'UNKNOWN'
+        result['closed_rooms'] = ('PASS' if all(g.is_valid and g.area>0 for g in measured) else 'FAIL') if measured else 'UNKNOWN'
+        levels = {f['level'] for f in floors}
+        if complete and str(row.get('expected_levels')).isdecimal() and all(s.get('level') for s in raster):
+            result['level_count'] = 'PASS' if len(levels)==len(floors)==int(row['expected_levels']) else 'FAIL'
+        return result, detail | {'raster_walls':sum(len(f['walls']) for f in floors),
+                                 'raster_rooms':len(measured), 'all_floor_sheets_measured':complete}
     expected=str(row.get('expected_levels'))
     if expected.isdecimal() and int(expected)>0:
         result['level_count']='PASS' if len(floors)==int(expected) else 'FAIL'
@@ -226,6 +246,7 @@ def main():
     parser.add_argument('--extra-sources',type=Path, action='append', default=[])
     parser.add_argument('--with-challenger', action='store_true')
     parser.add_argument('--scheduled', action='store_true', help='Ingest collector output and perform bounded acquisition/review')
+    parser.add_argument('--self-fix', action='store_true', help='Try one bounded fix; requires a sealed split')
     args=parser.parse_args()
     os.environ['PATH'] = '/opt/homebrew/bin:'+os.environ.get('PATH','/usr/bin:/bin')
     os.umask(0o077)
@@ -261,6 +282,7 @@ def main():
     rows,rejected=intake(read(args.city),list(dict.fromkeys([args.sources, *([bulk] if args.scheduled else []), *args.extra_sources])),evidence/'corpus.json')
     roster = RUNS.parent/'austin-reviewed-split.json'
     split_status = 'No reviewed, never-exposed parcel/plan-family roster; shadow only'
+    sealed = None
     if roster.is_file():
         from split import seal_assignments
         try:
@@ -296,11 +318,17 @@ def main():
     fail=Counter(k for r in results.values() for k,v in r['checks'].items() if v=='FAIL')
     worst=', '.join(k for k,n in fail.most_common() if n==max(fail.values())) if fail else 'none measured'
     review = {'status':'not_run','reason':'challenger not enabled'}
-    if args.with_challenger or args.scheduled:
+    if args.with_challenger or args.scheduled or args.self_fix:
         from challenger import challenge_round
         review = challenge_round(results)
     dump(evidence/'challenger.json',review)
     stage('challenge',f'Highest measured failure counts: {worst}. Model review: {review["status"]}. See `evidence/results.json` and `evidence/challenger.json`.','Challenged fresh geometry against source and existing rules')
+    from self_fix import experiment
+    fix = experiment(rows, builds, results, evidence, args.self_fix, sealed, review,
+                     build, challenge, read, dump, time.monotonic()+max(0, 790-(time.monotonic()-start)))
+    dump(evidence/'self-fix.json',fix)
+    stage('self-fix', f'{fix["status"]}: {fix["reason"]}. See `evidence/self-fix.json`.',
+          'Self-fix decision recorded; no production changes')
     lines=['# Austin permit reconstruction: shadow baseline','','No parser change promoted; no model weights trained.',
            f'{len(rows)} City sets indexed; {sum(b["status"]=="PASS" for b in builds.values())} fresh floor models. ',
            'City cases are leads, not PDFs. Shadow houses are not a sealed holdout.','',
@@ -313,7 +341,10 @@ def main():
     misses = [l for l in label_rows if l['polygon_hits'] != 1]
     lines.extend(['',f'Most frequent measured failure(s): **{worst}**.',
                   f'Raster: {sum(s["status"]=="READ" for s in scans)}/{len(scans)} sheets yielded label evidence; '
-                  f'{sum(len(s.get("labels", [])) for s in scans)} OCR label candidates. Raster metric geometry is still unverified.',
+                  f'{sum(len(s.get("labels", [])) for s in scans)} OCR label candidates; '
+                  f'{sum(bool(s.get("scale_verified")) for s in scans)} scales verified; '
+                  f'{sum(bool(s.get("metric_floor")) for s in scans)} local metric floor sheets.',
+                  f'Self-fix: **{fix["status"]}** — {fix["reason"]}.',
                   f'Legacy label misses: {len(misses)}; {sum(l["kind"]=="outdoor_scope" for l in misses)} are explicitly outdoor labels. '
                   'This diagnostic does not change scores.',
                   f'Claude review: {review["status"]} ({review.get("effective_model") or review.get("reason", "unknown model")}).',
@@ -326,19 +357,19 @@ def main():
     atomic(root/'verification-debt.md', '# Verification debt\n\n'
            f'- Acquisition: {acquisition["status"]}; see the intake receipt and collector ledger.\n'
            f'- {split_status}.\n'
-           '- Metric raster geometry, independent room recall, site, elevation, browser walk and camera evaluation are not verified.\n'
+           '- Uncorroborated raster scales and unsupported geometry remain unknown. Independent room recall, site, elevation, browser walk and camera evaluation were not established by the Austin score.\n'
            f'- Claude review: {review["status"]}; advisory only.\n'
            '- External training authorization not inferred from public records access.\n')
     raw=[f.read_text() for f in refs]
     found=read(evidence/'results.json')
-    if len(raw)!=4 or not all('**Workflow artifact status:** COMPLETE' in s for s in raw) or score not in raw[-1] or any(r['score']!=judge(r['checks']) for r in found.values()) or set(found)!=set(builds) or (root/'scorecard.md').read_text()!=score:
+    if len(raw)!=5 or read(evidence/'self-fix.json') != fix or not all('**Workflow artifact status:** COMPLETE' in s for s in raw) or score not in raw[-1] or any(r['score']!=judge(r['checks']) for r in found.values()) or set(found)!=set(builds) or (root/'scorecard.md').read_text()!=score:
         raise RuntimeError('Final readback failed')
-    atomic(root/'scorecard.final-validation.md','# Final readback\n\n| Step | Checked |\n| --- | --- |\n| Intake | Manifest sample keyed to exact City cases; citations and PDF hashes checked |\n| Build | Fresh artifacts recorded; excluded cases did not build |\n| Challenge | Each recorded check recomputed into totals from raw statuses |\n| Score | Output copy matches the scorecard; unknowns remain in the denominator |\n\nMechanical readback only. No independent panel or product release validation.\n')
+    atomic(root/'scorecard.final-validation.md','# Final readback\n\n| Step | Checked |\n| --- | --- |\n| Intake | Manifest sample keyed to exact City cases; citations and PDF hashes checked |\n| Build | Fresh artifacts recorded; excluded cases did not build |\n| Challenge | Each recorded check recomputed into totals from raw statuses |\n| Self-fix | Decision matches the saved evidence receipt |\n| Score | Output copy matches the scorecard; unknowns remain in the denominator |\n\nMechanical readback only. No independent panel or product release validation.\n')
     if args.scheduled:
         # Counts only: no private plan, address, or free-form provider output in Git.
         with (HERE/'REPORT.md').open('a') as log:
             log.write(f'\n- `{root.name}`: {len(rows)} verified City sets, '
-                      f'{sum(b["status"]=="PASS" for b in builds.values())} fresh vector models, '
+                      f'{sum(b["status"]=="PASS" for b in builds.values())} fresh floor models, '
                       f'{sum(s["status"]=="READ" for s in scans)}/{len(scans)} raster sheets read; '
                       f'acquisition {acquisition["status"]}; Claude review {review["status"]}; '
                       f'{len(misses)} legacy label misses; no promotion.\n')

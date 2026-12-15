@@ -28,7 +28,7 @@ def evidence_packet(results):
                 evidence[f'H{i}-P{scan["page"]}'] = dict(page=scan['page'],
                     ocr_label_candidates=len(scan['labels']), ink_cell_candidates=len(scan['enclosed_candidate_cells']),
                     labels_with_unique_candidate=sum(l['candidate_cell'] is not None for l in scan['labels']),
-                    metric_scale_verified=False)
+                    metric_scale_verified=bool(scan.get('scale_verified')))
     return evidence
 
 
