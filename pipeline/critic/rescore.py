@@ -26,9 +26,17 @@ RULES = {
 }
 
 
-def classify(claim):
+def classify(claim, *, strict=False):
     text = (claim.get('element','')+' '+claim['detail']).lower()
     matched=[name for name,patterns in RULES.items() if all(re.search(p,text) for p in patterns)]
+    # A neighboring planter edge is not the paved door route. Fence panels
+    # touching gravel (or missing a plinth) do not establish burial in grade.
+    if strict:
+        element = claim.get('element','').lower()
+        if 'entry approach' in matched and not re.search(r'\b(approach|walkway|walk|path|paving|entry landing)\b',element):
+            matched.remove('entry approach')
+        if 'front fence' in matched and not re.search(r'bur(?:y|ied|ial)|penetrat|intersect|(?:below|beneath|through|clips? into) (?:the )?(?:grade|terrain|ground|gravel|soil)',text):
+            matched.remove('front fence')
     # Distinct overlapping descriptions should stay unresolved, never pick the keyed class.
     return dict(claim, element=matched[0] if len(matched)==1 else 'unclassified')
 

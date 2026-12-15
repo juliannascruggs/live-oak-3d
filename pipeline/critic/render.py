@@ -45,7 +45,18 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
-def run(app, output, views, geometry=False):
+def run(app, output, views, geometry=False, photos=None):
+    if photos is not None:
+        from PIL import Image
+        root = Path(__file__).resolve().parents[2]
+        for entry in photos:
+            with Image.open(root / entry['file']) as photo:
+                entry['viewport'] = {'width':round(photo.width / photo.height * 720), 'height':720}
+        cameras = {p['id']: (p['pose']['eye'], p['pose']['target'], p['pose']['fov'],
+                             'cut' if p['type']=='interior' else 'both') for p in photos}
+        viewports = {p['id']:p['viewport'] for p in photos}
+    else:
+        cameras, viewports = CAMERAS, {}
     output.mkdir(parents=True, exist_ok=True)
     with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(QuietHandler, directory=app)) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -63,7 +74,9 @@ def run(app, output, views, geometry=False):
                 page.wait_for_function('typeof qaExteriorView === "function" && !!document.querySelector("#viewport canvas")')
                 page.wait_for_timeout(700)
                 for view in views:
-                    eye, target, fov, floor = CAMERAS[view]
+                    eye, target, fov, floor = cameras[view]
+                    if view in viewports:
+                        page.set_viewport_size(viewports[view])
                     page.evaluate('f=>window.qaFloor?.(f)', floor)
                     if view.endswith('-overhead'):
                         page.evaluate('''async level=>{
@@ -117,8 +130,18 @@ def main():
     ap.add_argument('--app', type=Path, default=Path('app'))
     ap.add_argument('--output', type=Path, required=True)
     ap.add_argument('--geometry', action='store_true')
+    ap.add_argument('--photos', nargs='*', metavar='ID', help='Approximate indexed cameras; empty means all photos')
     ap.add_argument('views', nargs='*')
     a = ap.parse_args()
+    if a.photos is not None:
+        if a.views or a.geometry:
+            ap.error('--photos is separate from replay cameras and geometry')
+        index = json.loads((Path(__file__).resolve().parents[2]/'pipeline/photo_index.json').read_text())
+        photos = [p for p in index if not a.photos or p['id'] in a.photos]
+        if set(a.photos)-{p['id'] for p in photos}:
+            ap.error('unknown photo ID')
+        run(a.app.resolve(), a.output, [p['id'] for p in photos], photos=photos)
+        return
     if set(a.views) - CAMERAS.keys():
         ap.error('unknown view name')
     run(a.app.resolve(), a.output, a.views or CAMERAS, geometry=a.geometry)

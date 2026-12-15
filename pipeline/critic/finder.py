@@ -91,15 +91,22 @@ def write(path, obj):
     tmp.write_text(json.dumps(obj,indent=2)+'\n'); tmp.replace(path)
 
 
-def inspect(images, version, out, call=model_call):
+def inspect(images, version, out, call=model_call, *, photo=None):
     if not images:
         raise ValueError('no input images')
+    model_views = set(images)
+    if photo is not None:
+        if len(images) != 1 or 'real-photo' in images or version < 3:
+            raise ValueError('photo review needs one render and version 3 or later')
+        images = dict(images, **{'real-photo': photo})
     out.mkdir(parents=True, exist_ok=True)
     hashes = {k: hashlib.sha256(p.read_bytes()).hexdigest() for k,p in images.items()}
     prompt = GUIDES[version] + f'''
 Return a JSON array (or []) of at most 8 distinct, concrete findings. Do not name the property. Input is private; use only supplied visuals, not web or tools. Each row has: kind (choose {KINDS}), zone (one concise lowercase word: roof, upper, base, site, arrival, primary, stairs, kitchen, living, bath, or other), view (an exact view ID), detail (what is wrong, where, and what pixels support it), and location [x,y] (approximate percentages from top left, 0–100). Be precise about which feature is at fault. Do not treat absent visual evidence, style preference, purposeful details, or editor cutaways as a defect. Photo mismatches or real dimensions require independent evidence; do not guess. A feature may be an apparent model defect even if its true geometry still needs checking.'''
     if version >= 3:
         prompt += '\nAlso include element: a short, specific physical object name (not a defect category); place location on that object, not on an adjacent wall or room.'
+    if photo is not None:
+        prompt += '''\nCompare the actual reference labeled real-photo to the model render. The pose is approximate. First locate the same named physical feature on both; do not compare image coordinates directly. Inspect visible finish/cladding, frame and glass, fixed fixtures, and continuity of the envelope and site elements. Ignore staging, shadows, sky, vegetation and photographic exposure as defects. Do not count an occluded or out-of-frame feature as missing. Give location on the render and photo_location on the real-photo (both percent pairs), basis (appearance for material/color/detail; geometry for count/size/height/position/support), and include what each image actually shows in detail. Do not claim absolute measurements. If the paired areas cannot be identified with confidence, return [].'''
     proposed = call('proposer',prompt,images)
     write(out/'proposer.json',proposed)
     findings = payload(proposed)
@@ -109,10 +116,18 @@ Return a JSON array (or []) of at most 8 distinct, concrete findings. Do not nam
         if (r['view'] not in images or r['kind'] not in KINDS.split(', ') or not r['zone'].strip()
             or not r['detail'].strip() or len(r['location']) != 2 or not all(0 <= x <= 100 for x in r['location'])):
             raise ValueError('invalid finding')
+        if photo is not None:
+            point = r.get('photo_location')
+            if (r['view'] not in model_views or not isinstance(point,list) or len(point) != 2
+                or not all(type(x) in (int,float) and 0 <= x <= 100 for x in point)
+                or r.get('basis') not in ('appearance','geometry') or not r.get('element','').strip()):
+                raise ValueError('invalid photo evidence')
         r['id'] = f'F{i}'
     challenged = None; critiques = []
     if findings:
         challenge = '''Try to falsify each proposed 3D model defect, individually, from the supplied images. Give the strongest plausible counterargument (occlusion, editor viewing mode, perspective, intentional construction, or unsupported assumption). Return one JSON array row per input ID with strings id, counter, reason, verdict. Verdict: survives only when the specific claimed defect is actually visible and counterevidence fails; rejected if the claim is contradicted or is a normal feature; uncertain if the evidence cannot decide. Do not invent other findings or infer inches, true construction, or material provenance from images alone. Use only these images; property is private. Proposed rows:\n'''
+        if photo is not None:
+            challenge = '''The model camera is approximate. Check each claim against the real-photo and render independently at the two points. Are they the same physical feature? Could angle, shadow, foliage, reflection, exposure or framing explain the claim? Do not infer placement or dimensions. Supply one JSON array row per ID: id, counter, reason, verdict (survives, rejected, uncertain), correspondence (same-feature, different-feature, uncertain). Only say survives for a clear visible difference in the same feature; keep uncertain views or unlocatable objects unverified. Use only the private supplied images. Claims:\n'''
         challenged = call('challenger', challenge+json.dumps(findings),images)
         write(out/'challenger.json',challenged)
         if proposed['company_route']==challenged['company_route'] or proposed['returned']==challenged['returned']:
@@ -121,6 +136,14 @@ Return a JSON array (or []) of at most 8 distinct, concrete findings. Do not nam
     result = dict(version=version, images=hashes, findings=findings, challenges=critiques,
                   surviving=adjudicate(findings,critiques),
                   routes=[{k:v for k,v in r.items() if k!='text'} for r in (proposed,challenged) if r])
+    if photo is not None:
+        if any(c.get('correspondence') not in ('same-feature','different-feature','uncertain') for c in critiques):
+            raise ValueError('missing photo correspondence verdict')
+        paired = {c['id'] for c in critiques if c['correspondence']=='same-feature'}
+        result['surviving'] = [r for r in result['surviving'] if r['id'] in paired]
+        result['photo_pose'] = 'approximate'
+        result['photo_appearance'] = [r for r in result['surviving'] if r['basis']=='appearance']
+        result['photo_needs_geometry'] = [r for r in result['surviving'] if r['basis']=='geometry']
     evidence_path = next(iter(images.values())).parent/'geometry.json'
     if evidence_path.is_file():
         from rescore import classify

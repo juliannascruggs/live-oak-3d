@@ -1,0 +1,11 @@
+{
+  "parapet-bad": ["exterior-3", "P02"], "parapet-control": ["exterior-3", "P02"],
+  "slab-edge-bad": ["exterior-1", "P03"], "slab-edge-control": ["exterior-1", "P03"],
+  "foundation-bad": ["exterior-2", "P04"], "foundation-control": ["exterior-2", "P04"],
+  "landing-bad": ["courtyard-close", "P41"], "landing-control": ["courtyard-close", "P41"],
+  "fence-bad": ["exterior-2", "P04"], "fence-control": ["exterior-2", "P04"],
+  "approach-bad": ["exterior-3", "P02"], "approach-control": ["exterior-3", "P02"],
+  "desk-bad": ["primary", "P14"], "desk-control": ["primary", "P14"],
+  "fence-grade-bad": ["front-fence-close", "P01"], "fence-grade-control": ["front-fence-close", "P01"],
+  "stair-wall-head-bad": ["courtyard-close", "P41"], "stair-wall-head-control": ["courtyard-close", "P41"]
+}
