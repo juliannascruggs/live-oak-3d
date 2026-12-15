@@ -219,11 +219,20 @@ At a scheduled swing, retain a below-threshold wall-face return only as local ja
 
 For height/width door schedules, inventory pocket, bypass, overhead and slider rows even when wall evidence is unresolved. A schedule tag can sit off the wall in a painted dimension plan. Accept the extra offset only with two measured jambs, both outward face returns at each end, and a single wall-fill stripe crossing both jambs. That stripe can also corroborate a sub-threshold corner return; it never supplies a missing jamb or sets the width. A recovered gap behind an inaccessible room is not a walk gain.
 
+## Camera QA — Reject one-direction support before trusting frame alignment
+Pin effective focal length and lens shift from independently supported native photo lines before dense pose refinement. Require distributed inliers on two nonparallel planes after residual filtering; scattered outliers, parallel offsets and model mesh IDs are not a second viewpoint constraint. Report lens rejection, pose rejection and raster rejection separately. Never unfreeze the lens to rescue a failed view or move geometry to match it.
+
 ## Local floor walks — Separate swing evidence from floor support
 Reuse native arc/jamb matching for vector plans even when their lettering needs OCR. Rotate the measured jamb span into the raster frame and corroborate the visible swing; topology-only seals cannot establish an opening. For scans, use the existing swing checks at retained wall ends. A real aperture can still be unwalkable if the virtual partition left the room slabs short: bridge the clear threshold between two distinct cells, without cutting other walls or changing the room polygons. Test with the swing removed and with a solid blocking the threshold. Unknown stair registration and unassigned labels stay separate from per-floor reach.
 
+On outlined sheets, a heavy rectangle around small annotation glyphs can pass the same paired-face test as a wall. Recompute native face pairs without the exact box edges and retain independently supported spans. Preserve the provisional room topology separately: deleting a collision solid does not restore a floor slab or a missing circulation cell. For a wide doorway, require both structural caps and a clear cased span or two independently witnessed leaves hinged at opposite ends. A missing second leaf must not fall through as a cased gap.
+
 ## Local floor walks — Build circulation independently of room counts
 A closed room inventory is not a floor plan: build support for remaining clear interior at the local floor datum, without changing room polygons, adding doors, or decking over sourced voids. If a labeled entry lies outside the provisional wall shell, require a bounded adjoining ink cell before extending floor support; never buffer the label or fill the whole notch. Verify both walk reach and a floor ray at the entry, then remove the repair and confirm both fail. A local floor pass is not evidence of a cross-story connection.
+
+## Native plan dimensions — Match the stations, not the stroke ends
+
+Associate each dimension string with an unambiguous marked span before comparing lengths. CAD may draw the slash as two strokes and extend the baseline past the witness. Require corroboration on both axes within 1%; without a readable legend, require at least three distinct witnessed spans per axis. Keep a readable contradiction unresolved and use the verified scale before generating any geometry. See `pipeline/learn/NATIVE-SCALE.md`.
 
 ## Scanned plans — Separate verified resize from room and wall evidence
 When the legend disagrees, require distinct ink-witnessed spans on both axes and corroborate the same small isotropic resize across floors before trusting a dimension-only scale. Reject stretch, outliers and duplicate OCR votes. Use a merged bedroom label only to trigger a local retry for paired wall faces and a separate door seal; never use text as geometry. Keep raw, retained, and rejected bands and compare missing walls and false positives in both scoring directions.
