@@ -165,6 +165,8 @@ export function exteriorEnvelope(house,{baseline=false,foundation}={}){
       }
     }
   }
-  if(!facets.length)for(const f of floors)if(enabled(f))caps.push(f.level);
-  return {rows,caps,closedDoors,datumGaps,unmatched,roof:planes.length?'sourced-facets':caps.length?'unverified-flat-cap':'legacy'};
+  if(house.roof_preview_caps?.length){
+    caps.push(...new Set(house.roof_preview_caps.map(c=>c.level)));
+  }else if(!facets.length)for(const f of floors)if(enabled(f))caps.push(f.level);
+  return {rows,caps,closedDoors,datumGaps,unmatched,roof:planes.length?(caps.length?'partial-permit-roof':'sourced-facets'):caps.length?'unverified-flat-cap':'legacy'};
 }

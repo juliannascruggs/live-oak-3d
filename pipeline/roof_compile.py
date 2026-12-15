@@ -456,6 +456,9 @@ def wall_poke_checks(facets, tiers, floors, tolerance=1/12):
     return errors
 
 
+from framed_roof import check_subset as check_framed_subset, install as install_framed_roof
+
+
 def compile_permit_roof(file, house):
     key=sha(file)
     from stepped_permit_roof import HERNDON, compile_herndon

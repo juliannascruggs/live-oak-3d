@@ -341,10 +341,15 @@ export function buildHouse(THREE, data, opts = {}) {
         }
       }
     }
-  }else for (const fl of floors) {
+  }
+  for (const fl of floors) {
+    const capFaces = house.roof_preview_caps?.filter(face => face.level === fl.level && face.building === fl.building)
+      ?? (house.roof_facets?.length ? [] : fl.preview_cap_faces ?? [{poly:fl.outline}]);
     const z = fl.z + fl.ceiling;
-    for (const {poly,holes} of fl.preview_cap_faces ?? [{poly:fl.outline}])
-      add(rg,slab(poly,z,z+.5,mat(PALETTE.roof),holes),fl.outline_src || fl.walls[0]?.src,'roof');
+    for (const {poly,holes,src} of capFaces) {
+      const mesh = add(rg,slab(poly,z,z+.5,mat(PALETTE.roof),holes),src || fl.outline_src || fl.walls[0]?.src,'roof');
+      if (mesh && house.roof_preview_caps) mesh.name = 'Temporary unverified flat cap';
+    }
   }
   for(const {vertices,src,name,material} of house.roof_walls || []){
     if(!src || vertices.length!==4 || vertices.some(p=>p.length!==3||!p.every(Number.isFinite))) throw Error('Invalid sourced roof wall');

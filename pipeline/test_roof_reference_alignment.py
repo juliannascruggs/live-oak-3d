@@ -5,7 +5,7 @@ import pytest
 from scene_pipeline import run_placement
 
 
-def test_roof_framing_is_registered_but_not_installed_without_height_controls(tmp_path):
+def test_registered_framing_and_opposing_elevations_install_only_a_partial_roof(tmp_path):
     name = '8510-basil-hayden-ln'
     seed = Path(__file__).resolve().parents[1]/'build/cold-address-setback-paired'/name
     if not (seed/'site-plan.json').exists():
@@ -19,7 +19,9 @@ def test_roof_framing_is_registered_but_not_installed_without_height_controls(tm
     assert receipt.get('status') == 'registered', receipt
     assert [(x['source_page'], x['target_page']) for x in receipt['links']] == [(12, 9), (45, 12)]
     assert receipt['max_held_out_corner_in'] <= 2
-    assert not result['house'].get('roof_facets')
+    assert result['checks']['roof']['status'] == 'partial'
+    assert result['house']['roof_facets']
+    assert result['house']['roof_preview_caps']
 
 
 def test_holdout_corner_detects_a_wrong_translation():

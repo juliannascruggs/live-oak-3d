@@ -389,8 +389,18 @@ def compile_auto_roof(doc, house):
             arrows=arrow_controls(drawings,rows,plan_scale)
             audit['pitch_arrows']=len(arrows)
             audit['line_only_face_candidates']=len(stroke_roof_candidates(drawings,arrows,plan_scale))
-            from projected_roof_tiers import projection_preview
+            from projected_roof_tiers import projection_preview, tier_candidates
             audit['projected_tiers']=projection_preview(doc,n+1,drawings,arrows,plan_scale)
+            candidates=[(polygon,) for polygon,_ in tier_candidates(drawings,arrows,plan_scale)]
+            audit['projected_floor_registration']=[]
+            for floor in house.get('floors', []) if candidates else ():
+                try:
+                    page,scale,origin=floor_frame(doc,house,floor)
+                    _,fit=register_roof(candidates,origin,scale,plan_scale,drawings,doc[page-1].get_drawings())
+                    row=dict(page=page,fit=fit)
+                except ValueError as exc:
+                    row=dict(error=str(exc))
+                audit['projected_floor_registration'].append(dict(level=floor['level'],**row))
             raise
         audit['candidate_faces']=len(cells)
         registrations=[]
