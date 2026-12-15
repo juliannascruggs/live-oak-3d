@@ -89,6 +89,7 @@ def extract(page, sheet, out, tesseract=None, paired=False):
                  max(int(w['left'])+int(w['width']) for w in words),
                  max(int(w['top'])+int(w['height']) for w in words)]) for words in lines.values()]
     scales = []
+    wall_evidence = []
     try:
         if sheet.get('scale_text'):
             reading.append((sheet['scale_text'], [0,0,0,0]))
@@ -119,9 +120,21 @@ def extract(page, sheet, out, tesseract=None, paired=False):
                     cleaned[y:y+h,x:x+w] = 255
             reading.extend((s,b) for s,b in ocr(cleaned,tesseract) if not any(
                 s.casefold()==t.casefold() and abs(b[0]-c[0])<12 and abs(b[1]-c[1])<12 for t,c in reading))
-        calibration, floor = measure_floor(gray,reading,scales,zoom,tesseract,pno,(sheet.get('level') or 1)-1,paired)
+        calibration, floor = measure_floor(gray,reading,scales,zoom,tesseract,pno,
+                                           (sheet.get('level') or 1)-1,paired,
+                                           wall_evidence=wall_evidence)
     except (OSError, subprocess.SubprocessError) as exc:
         calibration, floor = dict(status='UNKNOWN',reason=type(exc).__name__), None
+    wall_file = None
+    if wall_evidence:
+        wall_file = f'{prefix}-walls.json'
+        (out/wall_file).write_text(json.dumps(dict(status='CANDIDATES', scale_control=calibration,
+                                                  walls=wall_evidence),indent=2)+'\n')
+        wall_overlay = cv2.cvtColor(gray,cv2.COLOR_GRAY2BGR)
+        for wall in wall_evidence:
+            a,b,c,d = map(round,wall['band_px'])
+            cv2.rectangle(wall_overlay,(a,b),(c,d),(220,100,0),1)
+        cv2.imwrite(str(out/f'{prefix}-walls.png'),wall_overlay)
     if floor:
         (out/f'{prefix}-metric.json').write_text(json.dumps(floor,indent=2)+'\n')
     data = dict(page=pno, level=sheet.get('level'), status='READ' if labels or floor else 'UNKNOWN', zoom=zoom, rotation=rotation,
@@ -129,6 +142,7 @@ def extract(page, sheet, out, tesseract=None, paired=False):
                 labels=labels, enclosed_candidate_cells={c:cell_index[c] for c in sorted({l['candidate_cell'] for l in labels}-{None})},
                 linear_ink_pixels=int(np.count_nonzero(ink)), printed_scale_candidates_ppf=sorted(scales),
                 scale_verified=calibration['status']=='PASS', scale_control=calibration,
+                wall_candidates=wall_file, wall_candidate_count=len(wall_evidence),
                 metric_floor=f'{prefix}-metric.json' if floor else None, note='OCR/ink overlap is provisional, not proof of room geometry or label recall.')
     (out/f'{prefix}.json').write_text(json.dumps(data,indent=2)+'\n')
     return data

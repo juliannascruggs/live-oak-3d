@@ -185,31 +185,81 @@ def metric_scale(gray, ink, lines, stated, zoom, executable):
                 px_per_ft=statistics.median(ratios[1:]) if ok else None)
 
 
-def wall_runs(ink, ppf, paired=False):
+def _stripes(ink, ppf):
+    """Find straight ink spans row-wise, so a T does not join two faces."""
+    gap = 2 * round(.022 * ppf) + 1
+    if gap > 1:
+        ink = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, np.ones((1, gap), np.uint8))
+    y, x = np.where(np.diff(ink != 0, axis=1, prepend=False, append=False))
+    rows = defaultdict(list)
+    for row, a, b in zip(y[::2].tolist(), x[::2].tolist(), x[1::2].tolist()):
+        if b-a >= .8*ppf:
+            rows[row].append((a,b))
+
+    def intersects(row, a, b):
+        return any(min(b,d)-max(a,c) >= .85*(b-a) for c,d in rows.get(row, ()))
+
+    for y, intervals in rows.items():
+        for a,b in intervals:
+            if intersects(y-1,a,b):
+                continue
+            end = y+1
+            while intersects(end,a,b):
+                end += 1
+            yield (y+end)/2, a,b,end-y
+
+
+def wall_runs(ink, ppf, paired=True):
+    """Return orthogonal wall-band candidates, independent of room topology.
+
+    The result is (axis, start, end, center, thickness) in pixel coordinates.
+    Equal endpoint spans are not required: both faces must support the actual
+    overlap. Only fill or opposing ink faces supply measured geometry.
+    """
     runs = []
     for axis,im in enumerate((ink,ink.T.copy())):
-        raw = bars(im, max(8,round(2*ppf)))
-        records = [(x,x+w,y+h/2,h) for x,y,w,h in raw if .22*ppf <= h <= .95*ppf]
+        stripes = sorted(_stripes(im,ppf))
+        solid = [(a,b,c,t) for c,a,b,t in stripes if .22*ppf <= t <= .96*ppf and b-a >= 1.25*ppf]
+        thin = [(c,a,b,t) for c,a,b,t in stripes if t < .18*ppf]
+        pairs = []
         if paired:
-            thin = sorted((y+h/2,x,x+w) for x,y,w,h in raw if h < .12*ppf)
-            for i,(c,lo,hi) in enumerate(thin):
-                for d,a,b in thin[i+1:]:
-                    if d-c > .85*ppf:
+            for i,(c,a,b,_) in enumerate(thin):
+                for j in range(i+1,len(thin)):
+                    d,e,f,_ = thin[j]
+                    if d-c > .96*ppf:
                         break
-                    u,v=max(lo,a),min(hi,b)
-                    if d-c < .27*ppf or v-u<3*ppf or v-u<.85*max(hi-lo,b-a):
+                    lo,hi = max(a,e),min(b,f)
+                    if d-c < .23*ppf or hi-lo < 1.25*ppf:
                         continue
-                    # Exclude triple-line marks and bands already read as solid.
-                    if any(c<e<d and min(v,k)-max(u,j)>.7*(v-u) for e,j,k in thin):
+                    # A continuous third stripe makes this pair ambiguous
+                    # (e.g. stair treads or glazing). Don't infer a wall.
+                    if any(c+.07*ppf < q < d-.07*ppf and min(hi,h)-max(lo,l) > .9*(hi-lo)
+                           for q,l,h,_ in thin[i+1:j]):
                         continue
-                    if any(abs(y-(c+d)/2)<t/2 and min(v,k)>max(u,j) for j,k,y,t in records):
+                    m,t = (c+d)/2,d-c
+                    if any(abs(m-q) < .13*ppf and min(hi,h)-max(lo,l) > .8*(hi-lo)
+                           for l,h,q,_ in solid):
                         continue
-                    records.append((u,v,(c+d)/2,d-c))
+                    pairs.append((lo,hi,m,t))
+        # Avoid nested candidates for the same station, retaining evidence from
+        # the longest span, not the midpoint of unrelated crossing strokes.
+        records = []
+        for r in sorted(solid+pairs,key=lambda q:q[0]-q[1]):
+            a,b,c,t = r
+            if not any(a>=l-1 and b<=h+1 and abs(c-m)<=.055*ppf and abs(t-v)<=.12*ppf
+                       for l,h,m,v in records):
+                records.append(r)
         runs.extend((axis,*r) for r in records)
     return runs
 
 
-def measure_floor(gray, lines, stated, zoom, executable, page, level, paired=False):
+def wall_ink(gray):
+    """Keep light linework that Otsu drops on mixed line-weight drawings."""
+    threshold, _ = cv2.threshold(gray,0,255,cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)
+    return cv2.threshold(gray, (threshold + 255)/2, 255, cv2.THRESH_BINARY_INV)[1]
+
+
+def measure_floor(gray, lines, stated, zoom, executable, page, level, paired=True, wall_evidence=None):
     from parse_plan_pdf import classify_room
     from learn.room_audit import OUTDOOR
 
@@ -218,19 +268,31 @@ def measure_floor(gray, lines, stated, zoom, executable, page, level, paired=Fal
     if scale['status']!='PASS':
         return scale, None
     ppf=scale['px_per_ft']
-    # Remove text candidates without bridging the resulting gaps.
-    for text,(a,b,c,d) in lines:
-        if any(k.isalnum() for k in text):
-            ink[b:d,a:c]=0
     src=f'raster:p{page}'
     walls = []
     rects = []
-    for axis,lo,hi,m,t in wall_runs(ink,ppf,paired):
+    if paired:
+        # OCR boxes can overlap actual wall faces. Read the source ink;
+        # short text does not have enough horizontal or vertical support.
+        runs = wall_runs(wall_ink(gray), ppf)
+    else:
+        # Keep the established solid-only path until the candidate passes
+        # the control benchmark. This is also the preflight comparison arm.
+        for text,(a,b,c,d) in lines:
+            if any(k.isalnum() for k in text):
+                ink[b:d,a:c]=0
+        runs = [(axis,x,x+w,y+h/2,h)
+                for axis,im in enumerate((ink,ink.T.copy()))
+                for x,y,w,h in bars(im,max(8,round(2*ppf)))
+                if .22*ppf <= h <= .95*ppf]
+    for axis,lo,hi,m,t in runs:
         x0,y0,x1,y1 = (lo,m-t/2,hi,m+t/2) if axis==0 else (m-t/2,lo,m+t/2,hi)
         rects.append(box(x0/ppf,-y1/ppf,x1/ppf,-y0/ppf))
         a,b = ([lo/ppf,-m/ppf],[hi/ppf,-m/ppf]) if axis==0 else ([m/ppf,-lo/ppf],[m/ppf,-hi/ppf])
         walls.append(dict(id=f'rw{page}_{len(walls)}',a=a,b=b,t=t/ppf,exterior=False,src=src+':wall-band',
                           band_px=[x0,y0,x1,y1]))
+    if wall_evidence is not None:
+        wall_evidence.extend(walls)
     solids=unary_union(rects)
     components=list(getattr(solids,'geoms',[solids]))
     shells=[s for s in components if isinstance(s,Polygon) and not s.is_empty and s.interiors]

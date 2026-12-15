@@ -11,10 +11,11 @@ import sys
 sys.path.insert(0, str(PIPE))
 
 
-def scan(root, stretch=1, label_scale=True, reverse=False):
+def scan(root, stretch=1, label_scale=True, reverse=False, open_outline=False):
     with pymupdf.open() as source, pymupdf.open() as target:
         p = source.new_page(width=576, height=504)
-        for x,y,w,h in [(90,90,360,9),(90,351,360,9),(90,90,9,270),(441,90,9,270),(261,90,9,270)]:
+        top = [(90,90,360,9)] if not open_outline else [(90,90,72,9),(360,90,90,9)]
+        for x,y,w,h in top+[(90,351,360,9),(90,90,9,270),(441,90,9,270),(261,90,9,270)]:
             p.draw_rect(pymupdf.Rect(x,y,x+w,y+h), color=None, fill=(0,0,0))
         p.insert_text((132,210),'BEDROOM',fontsize=13)
         p.insert_text((313,210),'LIVING',fontsize=13)
@@ -77,9 +78,23 @@ class MetricRaster(unittest.TestCase):
         ink[:,220] = 0
         self.assertFalse(dimension_hits(ink, [('10\'-0"', [98,52,142,65])], 20))
 
+    def test_open_plan_exports_candidates_not_a_floor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); row=scan(root,open_outline=True); out=root/'out'
+            result=build(row,out,paired=True)
+            page=result['raster'][0]
+            self.assertTrue(page['scale_verified'])
+            self.assertGreater(page['wall_candidate_count'], 0)
+            self.assertIsNone(page['metric_floor'])
+            self.assertEqual(read(out/page['wall_candidates'])['status'],'CANDIDATES')
+            self.assertFalse((out/'house.json').exists())
+
     def test_stretched_scan_does_not_get_metric_credit(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); row=scan(root,stretch=1.08); out=root/'out'
-            checks,_=challenge(row,build(row,out),out)
+            built=build(row,out,paired=True)
+            checks,_=challenge(row,built,out)
             self.assertEqual(checks['geometry'],'UNKNOWN')
+            self.assertFalse(built['raster'][0]['scale_verified'])
+            self.assertIsNone(built['raster'][0]['wall_candidates'])
             self.assertFalse((out/'house.json').exists())
