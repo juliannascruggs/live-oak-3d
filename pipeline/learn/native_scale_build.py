@@ -5,7 +5,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import parse_plan_pdf as parser
-from native_scale import check
+from native_scale import check, printed_prior
 
 
 def build(pdf, outdir, pages, datums):
@@ -19,14 +19,22 @@ def build(pdf, outdir, pages, datums):
         info = original_sheet_info(page)
         if page.number+1 not in pages:
             return info
-        evidence = check(page, info['scale'] or 18., bool(info['scale_src']))
+        from floor_viewports import split_viewports
+        if split_viewports(page):
+            return info  # Each viewport is verified on its own below.
+        prior = printed_prior(page, info['scale'] if info['scale_src'] else None)
+        evidence = check(page, prior or 18., prior is not None)
         reports[page.number+1] = evidence
         if evidence['status'] == 'PASS':
             return info | {'scale': evidence['pt_per_ft'], 'scale_src': 'native witnessed dimensions'}
         return info
 
     def measured(page, nominal):
+        from floor_viewports import Viewport, split_viewports
         evidence = reports.get(page.number+1)
+        if isinstance(page, Viewport):
+            level = next(level for level, _, view in split_viewports(page.page) if view.rect == page.rect)
+            evidence = reports[f'{page.number+1}:{level}'] = check(page, nominal, True)
         if evidence and evidence['status']=='PASS':
             return evidence['pt_per_ft'], {}
         return legacy(page, nominal)

@@ -11,14 +11,36 @@ import re
 from permit_annotations import DIMENSION
 
 
+def printed_prior(page, default):
+    """Select a paper-qualified legend by the PDF's actual media box."""
+    from parse_plan_pdf import scale_ppf
+    legends = []
+    for line in page.get_text().splitlines():
+        m = re.fullmatch(r'(.+?)\s*@\s*(\d+)\s*[x×]\s*(\d+)\s*', line.strip(), re.I)
+        if m and (scale := scale_ppf(m[1])):
+            legends.append((sorted((int(m[2]), int(m[3]))), scale))
+    if not legends:
+        return default
+    media = sorted((page.mediabox.width/72, page.mediabox.height/72))
+    matched = {scale for size,scale in legends if max(abs(x-y) for x,y in zip(size,media))<.06}
+    return next(iter(matched)) if len(matched)==1 else None
+
+
 def controls_for(page):
     drawings = page.get_drawings()
     lines = [(a,b,d.get('width') or 0) for d in drawings
              if d['type']=='s' and (d.get('dashes') or '[] 0').strip()=='[] 0'
              for kind,*pts in d['items'] if kind=='l' for a,b in [pts]]
-    filled_ticks = set()
+    filled_ticks, dots = set(), []
     for d in drawings:
         r = d['rect']
+        if d.get('fill') == (0, 0, 0) and 1.5 <= min(r.width,r.height) <= max(r.width,r.height) <= 6 and abs(r.width-r.height) < .18:
+            kinds = [item[0] for item in d['items']]
+            pts = [p for k,a,b in d['items'] if k=='l' for p in (a,b)] if all(k=='l' for k in kinds) else []
+            x,y = (r.x0+r.x1)/2,(r.y0+r.y1)/2
+            radii = [((p.x-x)**2+(p.y-y)**2)**.5 for p in pts]
+            if (kinds == ['c']*4 or len(radii)>=16 and min(radii)>0 and max(radii)/min(radii)<1.08):
+                dots.append((x,y,r.width/2))
         if (d.get('fill') != (0, 0, 0) or not 1 <= min(r.width,r.height) <= max(r.width,r.height) <= 6
                 or not 3 <= len(d['items']) <= 8 or any(item[0] != 'l' for item in d['items'])):
             continue
@@ -39,7 +61,9 @@ def controls_for(page):
             if .35 <= min(du,dv) <= max(du,dv) <= 6 and .65 <= du/dv <= 1.55:
                 # CAD can export both halves as separate strokes.
                 tips.update(((u,v), (x,y), ((u+x)/2,(v+y)/2)))
-        strokes.append((sorted(rows),sorted(tips)))
+        baselines = sorted(rows)
+        round_marks = sorted((v,u,r) for x,y,r in dots for u,v in [(x,y) if axis==0 else (y,x)])
+        strokes.append((baselines,sorted(tips),round_marks))
     controls = {}
     for block in page.get_text('dict')['blocks']:
         for row in block.get('lines',[]):
@@ -59,7 +83,7 @@ def controls_for(page):
                 continue
             b = row['bbox']; u=(b[axis]+b[axis+2])/2
             v = (b[1-axis]+b[3-axis])/2
-            baselines,ticks = strokes[axis]
+            baselines,ticks,round_marks = strokes[axis]
             witnesses = strokes[1-axis][0]
             options = set()
             for c,lo,hi,w in baselines[bisect_left(baselines,(v-10,)):bisect_right(baselines,(v+10,))]:
@@ -73,8 +97,16 @@ def controls_for(page):
                         continue
                     if any(abs(t-c)<=.27 for _,t in ticks[bisect_left(ticks,(a-.27,)):bisect_right(ticks,(a+.27,))]):
                         points.append(a)
+                # Filled dots can hide the end of a baseline. Require their
+                # centers on that line and an actual perpendicular witness.
+                for _, a, radius in round_marks[bisect_left(round_marks,(c-.22,)):bisect_right(round_marks,(c+.22,))]:
+                    if not lo-radius-.25 <= a <= hi+radius+.25:
+                        continue
+                    if any(abs(s-w)<=.08 and p-radius-.25<=c<=q+radius+.25 and q-p>=radius
+                           for _,p,q,s in witnesses[bisect_left(witnesses,(a-.22,)):bisect_right(witnesses,(a+.22,))]):
+                        points.append(a)
                 stations = []
-                for a in points:
+                for a in sorted(points):
                     if not stations or a-stations[-1]>.28:
                         stations.append(a)
                 for a,z in zip(stations,stations[1:]):

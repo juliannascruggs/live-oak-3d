@@ -30,16 +30,41 @@ def discover_dimensioned_pair(doc, indexed):
     return [pair[1][0],pair[2][0]] if len(pair[1])==len(pair[2])==1 else []
 
 
+def architectural_pages(doc, indexed):
+    """Drop a named overlay only when its story has a dedicated architectural peer."""
+    by_level = defaultdict(list)
+    overlays = set()
+    for sheet in indexed:
+        number, level = sheet['page'], sheet.get('level')
+        if level is None:
+            continue
+        lines = {' '.join(t.upper().split()) for t in doc[number-1].get_text().splitlines()}
+        if any(re.fullmatch(r'(?:VISITABILITY|ELECTRICAL|REFLECTED CEILING)(?: PLAN| PLANS| ROUTE DIAGRAM)?', t)
+               or t == 'VISITABLE ROUTE DIAGRAM' for t in lines):
+            overlays.add(number)
+        else:
+            by_level[level].append(number)
+    return [s['page'] for s in indexed if s['page'] not in overlays or len(by_level[s.get('level')])!=1]
+
+
 def discover_native(doc):
     from city_plans import classify
     from parse_plan_pdf import classify_room, sheet_info
+    from floor_viewports import split_viewports
 
+    combined = []
     by_level = defaultdict(list)
     for page in doc:
         text = page.get_text()
         lines = {' '.join(s.upper().split()) for s in text.splitlines() if s.strip()}
         if classify(text, True)['kind'] == 'cover':
             continue
+        if any(s.startswith(('FLOOR PLANS', 'FIRST FLOOR PLAN', '1ST FLOOR PLAN', 'SECOND FLOOR PLAN', '2ND FLOOR PLAN')) for s in lines):
+            views = split_viewports(page)
+            if views and all(sum(bool(classify_room(s.strip())) for s in view.get_text().splitlines()) >= 2
+                             for _, _, view in views):
+                combined.append(dict(page=page.number+1, levels=[level+1 for level,_,_ in views],
+                                     kind='floor_plan', method='pdf_text', vector=True))
         titles = [(s,m) for s in lines if (m:=TITLE.fullmatch(s))]
         if len(titles) != 1 or sum(bool(classify_room(s)) for s in lines) < 2:
             continue
@@ -63,4 +88,8 @@ def discover_native(doc):
     if len({s['variant'] for s in selected if s['variant']}) > 1:
         audit.append(dict(reason='Competing elevation variants across stories'))
         return [], audit
+    if not by_level and len(combined)==1:
+        return combined, [{'candidates':combined, 'reason':None}]
+    if combined:
+        audit.append(dict(candidates=combined, reason='Competing combined or dedicated floor sheets'))
     return selected, audit

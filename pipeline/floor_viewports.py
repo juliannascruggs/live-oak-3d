@@ -28,9 +28,15 @@ def split_viewports(page):
     title centroids are not viewport centers. Reject unsupported layouts.
     """
     rows=list(text_lines(page))
-    titles=[(0 if m[1] in ('1ST','FIRST','LOWER') else 1,x,y) for t,(x,y) in rows
-            if (m:=re.fullmatch(r'(1ST|FIRST|LOWER|2ND|SECOND|UPPER) (?:LEVEL )?FLOOR PLAN',t))
-            and .70*page.rect.height<y<page.rect.height]
+    builder = any(re.fullmatch(r'FLOOR PLANS\s*-\s*(?:[A-Z0-9 -]+)?',t)
+                  and x>.88*page.rect.width for t,(x,_) in rows)
+    caption = (r'(1ST|FIRST|LOWER|2ND|SECOND|UPPER) (?:LEVEL )?FLOOR\s*-\s*([A-Z0-9]+)'
+               if builder else r'(1ST|FIRST|LOWER|2ND|SECOND|UPPER) (?:LEVEL )?FLOOR PLAN')
+    hits=[(m,x,y) for t,(x,y) in rows if (m:=re.fullmatch(caption,t))
+          and (.52 if builder else .70)*page.rect.height<y<page.rect.height]
+    if builder and len({m[2] for m,_,_ in hits}) != 1:
+        return ()
+    titles=[(0 if m[1] in ('1ST','FIRST','LOWER') else 1,x,y) for m,x,y in hits]
     if len(titles)!=2 or len({r[0] for r in titles})!=2:
         return ()
     titles.sort(key=lambda r:r[1]); (_,x,y),(_,u,v)=titles
@@ -38,9 +44,10 @@ def split_viewports(page):
     if spacing<page.rect.width*.22 or abs(y-v)>page.rect.height*.05:
         return ()
     bottom=min(y,v)-page.rect.height*.012
-    target=x+.69*spacing
-    start=x+.54*spacing
-    end=x+.86*spacing
+    # Builder captions are aligned near each plan's right edge, not centered.
+    target=x+(.19 if builder else .69)*spacing
+    start=x+(.04 if builder else .54)*spacing
+    end=x+(.52 if builder else .86)*spacing
     paths=[d['rect'] for d in page.get_drawings() if (d.get('width') or 0)>=.5
            and d['rect'].y1<bottom and max(d['rect'].width,d['rect'].height)>30]
     def cost(c):

@@ -121,6 +121,14 @@ def build(row, out, paired=False, partial_raster=False, deadline=float("inf")):
     t = time.monotonic()
     raster = []
     discovery = []
+    if len(plans)>1:
+        import pymupdf
+        from native_discovery import architectural_pages
+        with pymupdf.open(pdf) as doc:
+            selected = architectural_pages(doc, [s for s in row['pages'] if s['page'] in plans])
+        if selected != plans:
+            dump(out/'architectural-pages.json', dict(selected=selected, excluded=sorted(set(plans)-set(selected))))
+            plans = selected
     if any(s.get('method')=='ocr' for s in raster_pages) and str(row.get('expected_levels'))=='2':
         import pymupdf
         sys.path.insert(0,str(PIPE))
@@ -348,10 +356,15 @@ def challenge(row, built, out):
             key = str(s['page'])
             if not s['ok']:
                 continue
+            if s.get('viewport_pt'):
+                key += f":{s['level']}"
             evidence = native_scale.get(key, {})
-            controls[key] = (evidence['controls'] if evidence.get('status') == 'PASS'
-                             and evidence['pt_per_ft'] == s['scale_ppf'] else
-                             dimension_scale_control(doc[s['page']-1],s['scale_ppf']))
+            if evidence.get('status') == 'PASS' and evidence['pt_per_ft'] == s['scale_ppf']:
+                controls[key] = evidence['controls']
+            elif s.get('viewport_pt'):
+                controls[key] = None  # Another floor's dimensions cannot verify this viewport.
+            else:
+                controls[key] = dimension_scale_control(doc[s['page']-1],s['scale_ppf'])
     if controls and all(controls.values()):
         result['dimensions']='PASS'
     return result, detail | {'matched_parser_room_labels':sum(labels),'parser_room_labels':len(labels),
@@ -462,7 +475,7 @@ def main():
     dump(evidence/'builds.json',builds)
     stage('build','Fresh parser outputs only, never cached geometry. See `evidence/builds.json`.','Fresh permit parses complete')
     results={}
-    from local_walk import walk_preview, walk_sheet
+    from local_walk import WHOLE_HOUSE_TIMEOUT, walk_preview, walk_sheet
     walk_deadline=start+775 if args.scheduled else float('inf')
     for row in build_rows:
         slug=row['house']; checks,detail=challenge(row,builds[slug],evidence/slug)
@@ -484,14 +497,14 @@ def main():
         if ready and preview_path.is_file():
             detail['reviewed_house_walk'] = walk_preview(
                 read(preview_path), out/'walk-whole-house', walk_deadline,
-                'source-reviewed stairs; not an automatic or release-ready house', timeout_cap=180)
+                'source-reviewed stairs; not an automatic or release-ready house', timeout_cap=WHOLE_HOUSE_TIMEOUT)
         elif (not args.scheduled and builds[slug].get('vector_pages') and
               all(checks[k]=='PASS' for k in ('dimensions','closed_rooms','level_count')) and
               checks['stairs'] != 'FAIL'):
             house = read(out/'house.json')
             detail['native_house_walk'] = walk_preview(
                 house | dict(roofless_preview=True, release_ready=False), out/'walk-native-house',
-                walk_deadline, 'native model; not a release-ready house', timeout_cap=180)
+                walk_deadline, 'native model; not a release-ready house', timeout_cap=WHOLE_HOUSE_TIMEOUT)
         walk = detail.get('reviewed_house_walk') or detail.get('native_house_walk') or {}
         checks['whole_house_walk'] = ('PASS' if walk.get('strict_verified') else
                                       'FAIL' if walk.get('status') in {'PASS', 'FAIL'} else 'UNKNOWN')

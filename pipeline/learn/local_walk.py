@@ -6,6 +6,9 @@ import sys
 import time
 
 PIPE = Path(__file__).resolve().parents[1]
+# The browser's real collision search can take >180s on dense two-story
+# scenes. Keep this finite, and still respect the scheduled round deadline.
+WHOLE_HOUSE_TIMEOUT = 360
 
 
 def preview(floor):
