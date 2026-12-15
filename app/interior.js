@@ -62,8 +62,8 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2,uppe
 
  // Project an annotated FPG symbol into a fixture without using room-local offsets.
  const fixture=(g,key,name,h,bottom,mat,finish)=>{
-  const {bounds:[x,z,X,Z],source}=plan.fixtures[key];
-  return put(g,name,X-x,h,Z-z,(x+X)/2,bottom+h/2,-(z+Z)/2,mat,`fpg:${source.join('/')}`,finish);
+  const {bounds:[x,z,X,Z],source,evidence}=plan.fixtures[key];
+  return put(g,name,X-x,h,Z-z,(x+X)/2,bottom+h/2,-(z+Z)/2,mat,evidence??`fpg:${source.join('/')}`,finish);
  };
  const bounds=key=>plan.fixtures[key].bounds;
  const detail=(mesh,kind,extra={})=>{mesh.userData.renderFixture={kind,...extra};return mesh;};
@@ -170,9 +170,7 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2,uppe
  function flight(rows, level, label){
   rows.slice(0,-1).forEach(({ends:[[x,z],[X]],source},i)=>{
    const next=rows[i+1];
-   // The ground and upper sheets leave a narrow registration seam at the
-   // landing. The last lower tread must meet the measured landing edge.
-   const Z=rows===lower&&i===rows.length-2?Math.min(next.ends[0][1],landing[1]):next.ends[0][1],top=(level+i)*rise;
+   const Z=next.ends[0][1],top=(level+i)*rise;
    const tread=put(ST,label,X-x,rise,Math.abs(Z-z),(x+X)/2,top-rise/2,-(z+Z)/2,MAT.tread,`fpg:${source}/${next.source}`);
    tread.userData.stairTread=true;
    tread.userData.renderNosingSide=Math.sign(Z-z);

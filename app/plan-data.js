@@ -2695,7 +2695,7 @@ export default {
       36.0,
       -16.91666667,
       42.83333333,
-      -12.0
+      -11.83333333
     ],
     "landingSource": [
       "693",
@@ -2853,15 +2853,18 @@ export default {
     },
     "laundry": {
       "bounds": [
-        23.08333333,
-        -5.66666667,
-        25.08333333,
-        -3.66666667
+        50.166666666666664,
+        -2.25,
+        52.166666666666664,
+        -0.25
       ],
       "source": [
-        "9D1",
-        "9D3"
-      ]
+        "A28",
+        "A2A",
+        "6DE",
+        "74C"
+      ],
+      "evidence": "2013 permit p11 W/D alcove immediately left of Bedroom 02 W.I.C. (rotated sheet x1755/y1390); matched by the adjacent closet and hall to FPG wall faces 6DE/74C and door marks A28/A2A. FPG does not depict the appliance footprint here. The separate FPG 9D1\u20139D4 square is explicitly A/C (9D5). Appliance dimensions and exact station are provisional."
     }
   },
   "frontSpan": [
