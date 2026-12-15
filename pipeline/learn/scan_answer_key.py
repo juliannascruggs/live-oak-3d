@@ -20,7 +20,7 @@ from city_plans import index_pdf
 from raster import extract
 from raster_benchmark import score as wall_score, draw_overlay, passes
 from raster_house import (assemble, prune_scan_artifacts, recover_clear_scan_bands, recover_scan_partition,
-                          recover_scan_compartments, scan_bands, split_scan_rooms, stitch_scan_bands)
+                          recover_scan_compartments, scan_bands, scanned_swing, split_scan_rooms, stitch_scan_bands)
 from raster_plan import (_plan_regions, confirm_scan_resize, dominant_plan_runs, metric_scale,
                          ocr, printed_scales, read_wall_runs, wall_ink)
 from round import dump, read, sha
@@ -151,10 +151,13 @@ def site_footprint(lines):
     return next(iter(values)) if len(values)==1 and min(values)>0 else None
 
 
-def discover(doc, native, scratch):
+def discover(doc, native, scratch, deadline=float("inf")):
     from raster import deskew
     candidates=[]; audit=[]
     for page in doc:
+        if time.monotonic()>=deadline:
+            audit.append(dict(page=page.number+1, reason="Discovery time budget exhausted"))
+            return [],audit
         if not scan_page(page):
             continue
         zoom=min(4,3900/max(page.rect.width,page.rect.height))
@@ -326,8 +329,9 @@ def scan_model(page, sheet, out, native, scratch):
             cells.append(dict(poly=ring(poly),holes=[list(r.coords) for r in poly.interiors],
                               circulation_candidate=any(poly.equals(c) for c in result.get('circulation', [])),
                               labels=list(dict.fromkeys(l['text'] for l in labels if poly.covers(Point(l['at']))))))
+    bridges = result['bridges'] if result else []
     model=dict(runs=runs,raw_runs=raw_runs,pruned_runs=[r for r in unpruned if r not in runs],outline=ring(result['shell']) if result else [],cells=cells,labels=labels,
-               virtual_seals=result['bridges'] if result else [], topology_px_per_ft_prior=detector_ppf)
+               virtual_seals=bridges, swing_seals=door_swings(gray, bridges, detector_ppf), topology_px_per_ft_prior=detector_ppf)
     image=f'raster-p{sheet["page"]}.png'
     if not cv2.imwrite(str(out/image),gray):
         raise OSError('Cannot save wall raster')
@@ -339,6 +343,11 @@ def scan_model(page, sheet, out, native, scratch):
               scale_control=scale, scale_verified=scale['status']=='PASS',status='READ',
               printed_scale_candidates_ppf=stated)
     return model,meta
+
+
+def door_swings(gray, seals, ppf):
+    return [r for r in set(map(tuple,seals)) if 1.9*ppf <= r[2]-r[1] <= 5*ppf
+            and scanned_swing(gray,*r[:4],ppf)]
 
 
 def metric_floor(model, meta):
@@ -376,9 +385,36 @@ def metric_floor(model, meta):
                      'living' if 'living' in kinds and kinds<={'living','kitchen','hall'} else 'other',
                 area_sf=round(Polygon(c['poly'],c['holes']).area/ppf**2,2),src=f'raster:p{page}:cell')
            for i,c in enumerate(model['cells'])]
+    from raster_house import band
+    cells = [Polygon(c['poly'],c['holes']) for c in model['cells']]
+    solids = [band(r) for r in model['runs']]
+    openings = []
+    for r in sorted(set(map(tuple,model.get('swing_seals',[])))):
+        axis,a,b,m,t = r
+        if not 1.9 <= (b-a)/ppf <= 5:
+            continue
+        u,v=((m,a),(m,b)) if axis else ((a,m),(b,m))
+        if not shell.buffer(-.12*ppf).covers(LineString([u,v]).interpolate(.5,normalized=True)):
+            continue
+        aperture = band((axis,a+.18*ppf,b-.18*ppf,m,t*.65))
+        if any(aperture.intersection(s).area > .08*aperture.area for s in solids):
+            continue
+        sides=[]
+        for sign in (-1,1):
+            probe=band((axis,a,b,m+sign*(t/2+.18*ppf),.15*ppf))
+            sides.append([i for i,c in enumerate(cells) if probe.intersection(c).area>.25*probe.area])
+        if any(len(s)!=1 for s in sides) or sides[0]==sides[1]:
+            continue
+        if any(band(r).intersection(s).area>.25*band(r).area for s in solids[len(model['runs']):]):
+            continue
+        wall=f'sp{page}_{len(openings)}'
+        src=f'pdf:p{page}:swing-and-jamb-gap'
+        walls.append(dict(id=wall,a=xy(u),b=xy(v),t=t/ppf,exterior=False,src=src))
+        openings.append(dict(wall=wall,kind='opening',at=0,width=(b-a)/ppf,src=src))
+        solids.append(band(r))
     level=meta.get('level')
     return dict(raster_page=page,level=level-1 if level is not None else None,z=None,ceiling=None,
-                outline=ring(model['outline']),rooms=rooms,walls=walls,openings=[],stairs=[],fixtures=[],
+                outline=ring(model['outline']),rooms=rooms,walls=walls,openings=openings,stairs=[],fixtures=[],
                 labels=[dict(text=l['text'],name=l['name'],display_name=display[l['text']],at=xy(l['at'])) for l in model['labels']],
                 registration_src='unregistered raster page',boundary_status='provisional scan topology; seals are virtual')
 

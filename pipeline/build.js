@@ -213,7 +213,7 @@ export function buildHouse(THREE, data, opts = {}) {
       geometry.setIndex(triangles.flat());geometry.computeVertexNormals();
       add(rg,new THREE.Mesh(geometry,mat(PALETTE.roof,{side:THREE.DoubleSide})),src,'roof');
     }
-  }else for (const fl of floors) add(rg, slab(fl.outline, fl.z + fl.ceiling, fl.z + fl.ceiling + 0.5, mat(PALETTE.roof)), fl.outline_src || fl.walls[0]?.src, 'roof');
+  }else if (!house.roofless_preview) for (const fl of floors) add(rg, slab(fl.outline, fl.z + fl.ceiling, fl.z + fl.ceiling + 0.5, mat(PALETTE.roof)), fl.outline_src || fl.walls[0]?.src, 'roof');
   for(const {vertices,src,name} of house.roof_walls || []){
     if(!src || vertices.length!==4 || vertices.some(p=>p.length!==3||!p.every(Number.isFinite))) throw Error('Invalid sourced roof wall');
     const geometry=new THREE.BufferGeometry();

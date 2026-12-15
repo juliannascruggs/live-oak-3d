@@ -1,4 +1,5 @@
 """Private floor reconstruction from native CAD geometry and rotated OCR."""
+import hashlib
 import json
 import re
 from statistics import median
@@ -12,7 +13,7 @@ from outlined_plan import VectorInk, marked_dimensions, scale_from_controls
 from raster_house import (assemble, perpendicular_swings, staggered_scan_swings,
                           prune_scan_artifacts, stitch_scan_bands)
 from raster_plan import _tread_bands, printed_scales
-from scan_answer_key import local_read, metric_floor, room_labels
+from scan_answer_key import door_swings, local_read, metric_floor, room_labels
 
 
 def render(page, zoom, clip=None):
@@ -125,23 +126,31 @@ def extract(page,sheet,out,native,scratch):
         runs=prune_scan_artifacts(runs,ppf,topology=result)
         result['physical_walls']=runs
         model=dict(outline=list(shell.exterior.coords)[:-1],runs=runs, labels=labels,
+                   swing_seals=door_swings(gray,result['bridges'],ppf),
                    cells=[dict(poly=list(c.exterior.coords)[:-1],holes=[list(h.coords) for h in c.interiors],
                                labels=list(dict.fromkeys(l['text'] for l in labels if c.covers(Point(l['at'])))))
                           for c in result['cells']])
         if scale['status']=='PASS':
             floor=metric_floor(model,dict(page=pno,level=sheet['level'],scale_control=dict(status='PASS',px_per_ft=measured_ppf)))
             for w in floor['walls']:
-                w['src']=f'pdf:p{pno}:native-paired-faces'
+                if ':swing-and-jamb-gap' not in w['src']:
+                    w['src']=f'pdf:p{pno}:native-paired-faces'
             for r in floor['rooms']:
                 r['src']=f'pdf:p{pno}:vector-wall-topology'
             floor['boundary_status']='closed floor proposal; openings, story registration and room accuracy unverified'
         (out/f'{prefix}-topology.json').write_text(json.dumps(model | dict(virtual_seals=candidate+result['bridges']),indent=2)+'\n')
     if floor:
         (out/f'{prefix}-metric.json').write_text(json.dumps(floor,indent=2)+'\n')
-    data=dict(page=pno,level=sheet['level'],status='READ' if labels else 'UNKNOWN',
+    # Fingerprint native path artwork, not the address or OCR rendering.
+    artwork=hashlib.sha256()
+    for drawing in page.get_drawings():
+        artwork.update(repr(drawing['items']).encode())
+        artwork.update(b'\n')
+    data=dict(page=pno,level=sheet['level'],status='READ' if labels else 'UNKNOWN', artwork_sha256=artwork.hexdigest(),
               source_geometry='outlined-vector',missed_shell_labels=missed,
               rejected_shell_bounds_pt=[v/zoom for v in shell.bounds] if missed and shell is not None else None,
-              labels=[l | dict(candidate_cell=None) for l in labels],
+              labels=[l | dict(candidate_cell=next((i for i,c in enumerate(result['cells'])
+                        if c.covers(Point(l['at']))),None) if result else None) for l in labels],
               scale_control=scale,scale_verified=scale['status']=='PASS',closed_proposal=bool(result),
               room_candidates=len(result['cells']) if result else 0,wall_candidate_count=len(runs),
               metric_floor=f'{prefix}-metric.json' if floor else None)
