@@ -215,7 +215,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         assert len(state()['objects']) == initial_objects + 5
         click('Rotate 90°')
         assert state()['objects'][-1]['turn'] == 1
-        click('Delete')
+        page.locator('#objects').get_by_role('button', name='Delete', exact=True).click()
         assert len(state()['objects']) == initial_objects + 4
         click('Roof deck')
         for label in ('Exterior stair', 'Outdoor kitchen', 'Hot tub'):

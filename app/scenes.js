@@ -19,9 +19,13 @@ export function findScene(id){
  const local=read()[id], scene=defaultScene(id)??(typeof local?.address==='string'?{id,address:local.address,generated:true,job:true}:null);
  return scene&&!local?.deleted?{...scene,name:local?.name}:null;
 }
+const partNames=['house','facades','site'];
 export async function sceneParts(scene){
+ // Published pages carry the versioned scene parts inside the encrypted HTML.
+ const embedded=scene?.generated&&!scene.job&&document.getElementById(`scene-parts-${scene.id}`);
+ if(embedded){const parts=JSON.parse(embedded.textContent);return partNames.map(n=>parts[n]);}
  const base=scene?.job?`./api/scene/${scene.id}/`:scene?`./data/scenes/${scene.id}/`:'./data/';
- return Promise.all(['house','facades','site'].map(n=>fetch(`${base}${n}.json`).then(r=>{if(!r.ok)throw Error(n);return r.json();})));
+ return Promise.all(partNames.map(n=>fetch(`${base}${n}.json`).then(r=>{if(!r.ok)throw Error(n);return r.json();})));
 }
 
 export function showScenes($, notice=''){
