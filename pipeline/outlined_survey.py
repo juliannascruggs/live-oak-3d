@@ -36,6 +36,12 @@ def ocr_rows(page, angle, factor=4, clip=None, mode=11):
     return list(rows.values())
 
 
+def standalone_street_labels(rows, street):
+    from city_plans import normalize
+    return [tuple(sum(q[k] for _,q in row)/len(row) for k in (0,1))
+            for row in rows if row and normalize(' '.join(t for t,_ in row)) == street]
+
+
 def register_outlined_lot(page, lot, frontage, address):
     from city_plans import normalize, split_address
     _,_,street = split_address(address)[0].partition(' ')
@@ -51,17 +57,20 @@ def register_outlined_lot(page, lot, frontage, address):
             texts.extend(ocr_rows(page,angle))
         except (subprocess.SubprocessError,OSError) as exc:
             raise ValueError('Outlined survey OCR failed') from exc
-    from scene_registration import SITE
-    if not any(SITE.search(' '.join(t for t,_ in row)) for row in texts):
+    from city_plans import SITE_TITLE
+    if not any(SITE_TITLE.fullmatch(' '.join(t for t,_ in row)) for row in texts):
         raise ValueError('Outlined sheet has no OCR site-plan title')
-    labels=[]
-    for row in texts:
-        # A wide plotted street title can be split into adjacent OCR boxes.
-        words=street.split()
-        for i in range(len(row)-len(words)+1):
-            tokens=row[i:i+len(words)]
-            if normalize(' '.join(t for t,_ in tokens))==street:
-                labels.append(tuple(sum(q[k] for _,q in tokens)/len(tokens) for k in (0,1)))
+    # Title-block addresses are not independent labels in the drawing.
+    labels=standalone_street_labels(texts,street)
+    if not labels:
+        # Some drawings plot the civic address along the street itself. Keep
+        # the legacy single-candidate fallback; the mapped-road gate still applies.
+        width=len(street.split())
+        for row in texts:
+            for i in range(len(row)-width+1):
+                tokens=row[i:i+width]
+                if normalize(' '.join(t for t,_ in tokens))==street:
+                    labels.append(tuple(sum(q[k] for _,q in tokens)/width for k in (0,1)))
     labels=[q for i,q in enumerate(labels) if all(math.dist(q,r)>10 for r in labels[:i])]
     if len(labels)!=1:
         raise ValueError('Outlined survey needs one exact street label')

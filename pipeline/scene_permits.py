@@ -113,7 +113,7 @@ def register_site(topo, permit, out, *, paving=None):
             index=folder/'sheets.json'
             if index.exists():
                 outlined={p['page'] for p in json.loads(index.read_text()).get('pages',[])
-                          if p.get('kind')=='site_plan' and p.get('method')=='ocr'
+                          if p.get('kind')=='site_plan' and (p.get('method')=='ocr' or p.get('vector'))
                           and p.get('sha256')==row['sha256'] and not p.get('image')}
             for page in doc:
                 text=page.get_text()

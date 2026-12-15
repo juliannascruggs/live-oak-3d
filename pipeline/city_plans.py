@@ -159,6 +159,12 @@ def attachment_rank(name):
     return 0
 
 
+SITE_TITLE = re.compile(
+    r'(?:ARCHITECTURAL |PROPOSED |COMPOSITE )?(?:SITE(?: LAYOUT)?|PLOT) PLAN'
+    r'(?: & [A-Z &]+|\s*-\s*LOT \d+[A-Z]?|\s+SCALE:\s*[\d\s/"“”°=\'’.-]+)?'
+    r'|PL(?:O)?T[ _-]PLAN\s*-\s*\d+', re.I)
+
+
 def classify(text, vector):
     if not text:
         text = ''
@@ -180,8 +186,8 @@ def classify(text, vector):
         elif re.search(r'THIRD|3RD|LEVEL ?3', title): level = 3
         elif re.search(r'FOURTH|4TH|LEVEL ?4', title): level = 4
         elif 'BASEMENT' in title: level = 0
-    elif any(re.fullmatch(r'(?:ARCHITECTURAL |PLOT |PROPOSED |COMPOSITE )?(?:SITE(?: LAYOUT)?|PLOT) PLAN(?: & [A-Z &]+)?', s) for s in fused):
-        kind, title = 'site_plan', next(s for s in fused if re.search(r'\b(?:SITE(?: LAYOUT)?|PLOT) PLAN\b', s))
+    elif any(SITE_TITLE.fullmatch(s) for s in fused):
+        kind = 'site_plan'
     elif any(re.fullmatch(r'(?:COMPOSITE |PROPOSED )?ROOF (?:PLAN|LAYOUT)', s) for s in fused):
         kind = 'roof_plan'
     elif any(re.fullmatch(r'(?:EXTERIOR )?ELEVATIONS?|(?:FRONT|REAR|LEFT|RIGHT|NORTH|SOUTH|WEST|EAST) ELEVATION', s) for s in clean):

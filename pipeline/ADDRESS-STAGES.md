@@ -165,3 +165,22 @@ The numbered-building path parses each indexed plan independently and solves a c
 - Hank: A6 roof plan and A3/A4 elevations identify three 4:12 shed dormers and three 8:12 lower canopies. The joined preview replaces the host skin under the dormers, rather than layering them over it. The original parent roof's pitch-break disagreement, other subsidiary profiles, and 11 pre-existing wall-top conflicts remain explicitly provisional. The fragment check follows actual height-matched joints or documented tier closures back to an assembly, and rejects both a lifted skin and an internally joined floating assembly.
 - An opening assigned past its host wall cannot emit a wall strip or sash in space. Retain its ID as unresolved rather than resizing or deleting it from permit data. Current previews flag 12 such spans on Hank and six on Banister; these are not verified window placements.
 - Live Oak control: the approval marker at `db92ea6` points to `63f3164`. Fresh pixel counts for views 1–4 were `0/0/0/0` at `0f4906d`, `0/0/0/827` after the withdrawn built-in change at `e49a871`, `0/30/0/1750` at `8743abd` (interior clearance edits), `0/0/3/2021` at `bbb17ea` and `71a7a7f`, and `0/24/3/4553` at `99d5619` (photo-backed kitchen fit-out). The last values were unchanged at `0323bab`, `2168ec5`, and the current default editor. Do not attribute this to the address-scene roof or lot path or rebaseline without approval.
+
+### Ten-address cold benchmark
+
+Two unattended passes used fresh City and terrain requests and isolated outputs for the same ten addresses. The largest baseline stop was site registration (8/10); four of those never found a candidate site sheet. Preserve real lot-qualified and abbreviated plot titles in the page index. A matching title only nominates a page for the existing parcel checks. For outlined plans, prefer the standalone street label over repetitions of the civic address; the existing mapped-road and four-course checks still apply.
+
+| Address | Baseline first stop | Rerun first stop | Cold seconds before → after |
+|---|---|---|---:|
+| 7107 Eagle Rose Rd | Site sheet not found | Same | 65.58 → 69.73 |
+| 8510 Basil Hayden Ln | Competing parcel fits | Same | 65.97 → 70.36 |
+| 4701 Bridwell Ln | Terrain sample budget | Same | 3.69 → 3.85 |
+| 7241 Dunaway Pass | Ambiguous street label | Street label resolved; no usable course lengths | 93.63 → 150.83 |
+| 8821 Pallas Cat Dr | Parcel corners unverified | Same | 58.94 → 64.66 |
+| 1413 Corsac Way | Site sheet not found | Same | 94.81 → 65.62 |
+| 4619 Banister Ln | Site sheet not found | Candidate found; four-corner registration not supported | 60.27 → 95.85 |
+| 5706 Rotunda Vw | Site sheet not found | Candidate found; four-corner registration not supported | 116.79 → 76.00 |
+| 3406 Peregrine Falcon Dr | Parcel corners unverified | Same; additional site candidates rejected | 89.07 → 67.23 |
+| 10920 Tallsalt Dr | Terrain sample budget | Same | 5.17 → 3.06 |
+
+Both passes: 8/10 verified permit sets, 8/10 stopped at site registration, 2/10 at terrain, 0/10 editor bundles. Reindexing and replaying the original attachments against the original terrain reproduced these changes independently of portal timing. The fix reduces the missing-sheet subcause from four to two but does not improve end-to-end yield. No tolerance changes, per-address overrides, browser-walk claims for this cohort, or publication. Raw receipts: `build/cold-address-20261215/`.
