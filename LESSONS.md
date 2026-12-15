@@ -257,3 +257,5 @@ Do not assume printed survey bearings and GIS grid north agree. If direct matchi
 
 ## Permit scale and stair previews
 Match filled slash centers to both the baseline and its perpendicular extension. Bind overall captions to their full dimension line before comparing ratios, and use the architectural floor sheets rather than electrical overlays. Keep both axes and the 1% gate. Recover a missing preview floor envelope from connected wall carriers, never by padding it around a stair. Preserve the stepped void and real under-stringer partitions. Separately record continuous upper-floor reach and full room/label acceptance.
+
+- 2026-12-15 (Ace, from the first cold-address success): a result reached through a per-address script with hardcoded address/digest checks (scene_reviewed_pasadena.py) is a hand-guided build, not the product working. Report it as such, and move the deciding evidence into the generic stage before counting the address as passed.
