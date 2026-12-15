@@ -17,7 +17,6 @@ def run(args, browser, url):
     ctx.route('https://cdn.jsdelivr.net/npm/three@0.169.0/**', lambda r: r.fulfill(
         path=assets/r.request.url.split('@0.169.0/',1)[1], content_type='text/javascript'))
     if not args.owner:
-        ctx.route('**/data/build.js', lambda r: r.fulfill(path=ROOT/'pipeline/build.js', content_type='text/javascript'))
         for n in ('house', 'facades', 'site'):
             ctx.route(f'**/data/{n}.json', lambda r, request, n=n: r.fulfill(path=args.out/f'{n}.json', content_type='application/json'))
     page = ctx.new_page()

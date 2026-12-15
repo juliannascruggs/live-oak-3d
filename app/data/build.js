@@ -1,5 +1,6 @@
 // Generic JSON -> three.js house builder. Plan x east, y north, z up (group is rotated so z is world-up).
 import {roofWallPiece} from './roof-wall-mesh.js';
+import {exteriorEnvelope} from './exterior-envelope.js';
 import {assignSharedSurfaces} from './shared-surface.js';
 import {alignRim} from './story-rim.js';
 import {terrainHeight} from '../site-terrain.js';
@@ -40,6 +41,17 @@ export function buildHouse(THREE, data, opts = {}) {
   const bbox = poly => { const xs = poly.map(p => p[0]), ys = poly.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
 
   const floors = house.floors;
+  const envelope = exteriorEnvelope(house, {baseline:opts.shellBaseline});
+  root.userData.envelope = {roof:envelope.roof, datumGaps:envelope.datumGaps, unmatched:envelope.unmatched};
+  const envelopePanel = row => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(row.vertices.flat(),3));
+    geometry.setIndex([0,1,2,0,2,3]);geometry.computeVertexNormals();
+    const m = add(grp('floor'+row.level),new THREE.Mesh(geometry,mat(PALETTE.interior,{side:THREE.DoubleSide})),row.src,row.kind);
+    m.userData.exterior=true;
+    m.name = {'exterior-shell':'Plan exterior face','upper-shell':'Wall to roof underside','story-band':'Interstory rim'}[row.kind];
+  };
+  for(const row of envelope.rows)envelopePanel(row);
   const cen = (() => { const b = bbox(floors[0].outline); return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; })();
   const zonesFor = (side, level) => facades?.sides?.[side]?.floors?.[String(level)]?.zones || [];
 
@@ -182,9 +194,11 @@ export function buildHouse(THREE, data, opts = {}) {
           const hx = w.a[0] + ux * hu, hy = w.a[1] + uy * hu;
           const dir = hingeA ? 1 : -1, s = (o.swing === 'out' || o.swing === 'left') ? -1 : 1;
           // swung leaf lies along the normal; closed-ish: lie at 60deg open for visibility
-          const a2 = Math.atan2(uy * dir, ux * dir) + s * Math.PI * (o.open_angle_deg ?? 60) / 180;
+          const close = envelope.closedDoors.get(fl.level)?.has(o.id);
+          const a2 = Math.atan2(uy * dir, ux * dir) + s * Math.PI * (close ? 0 : o.open_angle_deg ?? 60) / 180;
           const cxl = hx + Math.cos(a2) * o.width / 2, cyl = hy + Math.sin(a2) * o.width / 2;
-          add(g, box(cxl, cyl, fl.z + (head + sill) / 2, o.width, 0.13, head - sill, a2, mat(PALETTE.door)), o.src, 'door');
+          const leaf=add(g, box(cxl, cyl, fl.z + (head + sill) / 2, o.width, 0.13, head - sill, a2, mat(PALETTE.door)), o.src, close?'exterior-door':'door');
+          if(leaf)leaf.userData.openingId=o.id;
         }
         cur = o.at + o.width;
       }

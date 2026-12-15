@@ -1,7 +1,7 @@
 // Sweep the actual rendered meshes, not the parser's expected apertures.
 // A ray through installed glazing is intentional. A missing pane is not.
-export function scanShell(T, root, {azimuths=16, elevations=[6,24,52], step=.42}={}) {
-  const shells=new Set(['roof','roof-wall','roof-glass','roof-member','roof-detail','story-band','glass','opening-frame','garage-door','exterior-door','foundation','threshold']);
+export function scanShell(T, root, {azimuths=16, elevations=[6,24,52], step=.42, locate}={}) {
+  const shells=new Set(['roof','roof-wall','roof-glass','roof-member','roof-detail','story-band','exterior-shell','upper-shell','glass','opening-frame','garage-door','exterior-door','foundation','threshold']);
   const interiors=new Set(['floor','wall','fixture','stair','door']);
   const exposed=/^(carport|garage|balcony|porch|patio|deck)$/i;
   root.updateWorldMatrix(true,true);
@@ -15,7 +15,7 @@ export function scanShell(T, root, {azimuths=16, elevations=[6,24,52], step=.42}
   const bounds=meshes.reduce((b,m)=>b.union(m.bounds),new T.Box3());
   if (bounds.isEmpty() || !meshes.some(m=>m.interior)) return {status:'unscored',cameras:0,rays:0,leaks:0,byMesh:[]};
   const center=bounds.getCenter(new T.Vector3()), radius=bounds.getSize(new T.Vector3()).length();
-  const byMesh=new Map(), ray=new T.Raycaster(), hit=[];
+  const byMesh=new Map(), byLocation=new Map(), ray=new T.Raycaster(), hit=[];
   let cameras=0,rays=0,leaks=0;
   for(const deg of elevations) for(let az=0;az<azimuths;az++){
     cameras++;
@@ -54,11 +54,14 @@ export function scanShell(T, root, {azimuths=16, elevations=[6,24,52], step=.42}
       }
       if(!first?.interior)continue;
       leaks++;
+      if(locate){const key=locate(ray.ray,distance);byLocation.set(key,(byLocation.get(key)??0)+1);}
       const o=first.o,d=o.userData;
       if(!byMesh.has(o))byMesh.set(o,{wall:d.wall,kind:d.kind,name:o.name,room:d.room,src:d.src,count:0,samples:[]});
       const row=byMesh.get(o);row.count++;
       if(row.samples.length<5)row.samples.push({direction:back.toArray(),point:ray.ray.at(distance,new T.Vector3()).toArray()});
     }
   }
-  return {status:leaks?'fail':'pass',cameras,rays,leaks,byMesh:[...byMesh.values()].sort((a,b)=>b.count-a.count)};
+  return {status:leaks?'fail':'pass',cameras,rays,leaks,byMesh:[...byMesh.values()].sort((a,b)=>b.count-a.count),
+    ...(locate?{byLocation:[...byLocation].sort((a,b)=>b[1]-a[1]).map(([location,count])=>({
+      location,count,pctOfRays:100*count/rays,pctOfLeaks:100*count/leaks}))}:{})};
 }

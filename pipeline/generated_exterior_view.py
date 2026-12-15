@@ -21,7 +21,6 @@ def main():
         with playwright.chromium.launch(args=['--use-angle=swiftshader','--enable-unsafe-swiftshader']) as browser:
             page = browser.new_page(viewport={'width':1220,'height':880})
             page.route('https://cdn.jsdelivr.net/npm/three@0.169.0/**',lambda route:route.fulfill(path=ROOT/'build/node_modules/three'/route.request.url.split('@0.169.0/',1)[1],content_type='text/javascript'))
-            page.route('**/data/build.js',lambda route:route.fulfill(path=ROOT/'pipeline/build.js',content_type='text/javascript'))
             for name in ('house','site','facades'):
                 page.route(f'**/data/{name}.json',lambda route,request,name=name:route.fulfill(path=out/f'{name}.json',content_type='application/json'))
             page.goto(url+'&gen=1')
