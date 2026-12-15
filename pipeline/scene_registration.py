@@ -121,13 +121,55 @@ def survey_edges(page, *, dashed=False):
 
 def lot_on_sheet(page, lot, frontage=None, address=None):
     """Use dimensions to calibrate scale; determine rotation from printed bearings."""
-    try:
-        return _lot_on_sheet(page, lot, frontage, address, dashed=False)
-    except ValueError:
-        return _lot_on_sheet(page, lot, frontage, address, dashed=True)
+    for dashed in (False, True):
+        try:
+            return _lot_on_sheet(page, lot, frontage, address, dashed=dashed)
+        except ValueError as exc:
+            diagnostic = exc
+    # Survey grids need not share the City's north reference. Only solve a
+    # common bearing rotation with an independent, source-labeled street tie.
+    street = right_of_way_control(page, frontage, address)
+    if street is not None:
+        for dashed in (False, True):
+            try:
+                return _lot_on_sheet(page, lot, frontage, address, dashed=dashed, street=street)
+            except ValueError as exc:
+                diagnostic = exc
+    raise diagnostic
 
 
-def _lot_on_sheet(page, lot, frontage, address, *, dashed):
+def right_of_way_control(page, frontage, address):
+    if not frontage or not address:
+        return None
+    from city_plans import normalize, split_address
+    base, _ = split_address(address)
+    number, _, street = base.partition(' ')
+    if not street or normalize(frontage['name']) != street:
+        return None
+    road = unary_union([LineString(path) for path in frontage['paths'] if len(path) >= 2])
+    if road.is_empty:
+        return None
+    labels = []
+    for x0,y0,x1,y1,text,*_ in page.get_text('blocks'):
+        row = re.search(r'''[\s(]*\d+(?:\.\d+)?\s*['′]\s*R\s*\.\s*O\s*\.\s*W\s*\.?\s*\)?\s*$''', text, re.I)
+        if not row:
+            continue
+        prefix = normalize(text[:row.start()].strip())
+        if prefix != street and prefix != base:
+            # A single missing letter in either dataset is admissible only if
+            # the printed house number and street suffix match exactly.
+            n, _, name = prefix.partition(' ')
+            words, suffix = name.rsplit(' ', 1) if ' ' in name else ('', '')
+            wanted, _, wanted_suffix = street.rpartition(' ')
+            short, long = sorted((words, wanted), key=len)
+            if (n != number or suffix != wanted_suffix or len(short) < 5
+                    or len(long) != len(short)+1 or not any(long[:i]+long[i+1:] == short for i in range(len(long)))):
+                continue
+        labels.append(Point((x0+x1)/2,(y0+y1)/2))
+    return (road, labels[0]) if len(labels) == 1 else None
+
+
+def _lot_on_sheet(page, lot, frontage, address, *, dashed, street=None):
     groups = survey_edges(page, dashed=dashed)
     actual_lot = Polygon(lot)
     lot = list(actual_lot.simplify(.65,preserve_topology=True).exterior.coords)[:-1]
@@ -137,7 +179,17 @@ def _lot_on_sheet(page, lot, frontage, address, *, dashed):
               and all(v[0]=='l' for v in items) and all(a[2]==b[1] for a,b in zip(items,items[1:]))]
     scales = sorted({round(ppf,1) for _,_, ls in groups for _,ppf,_ in ls if 2 <= ppf <= 36})
     attempts = []
-    for scale in scales:
+    directed = edges + [(b,a) for a,b in edges]
+    rotations = {0.}
+    if street:
+        # Fit the bearing-frame offset from one length-matched edge; all other
+        # courses must agree with this same rotation and pass the geometric fit.
+        rotations = {math.atan2(b[1]-a[1], b[0]-a[0])-math.atan2(y,x)
+                     for feet,(x,y),_ in groups for a,b in directed
+                     if abs(math.dist(a,b)-feet)<=LOT_LIMIT_FT}
+        rotations = sorted({round(math.degrees(r)%360, 1) for r in rotations})
+        rotations = [math.radians(r) for r in rotations]
+    for scale, rotation in itertools.product(scales, rotations):
         options = []
         seen = []
         for feet, bearing, lines in groups:
@@ -148,7 +200,10 @@ def _lot_on_sheet(page, lot, frontage, address, *, dashed):
             if any(line.hausdorff_distance(old)<.3 for old in seen):
                 continue
             eligible = []
-            for a,b in edges + [(b,a) for a,b in edges]:
+            x,y = bearing
+            c,s = math.cos(rotation),math.sin(rotation)
+            bearing = (c*x-s*y,s*x+c*y)
+            for a,b in directed:
                 length = math.dist(a,b)
                 dot = sum((b[i]-a[i])*bearing[i] for i in (0,1))/length
                 if abs(length-feet)<=3 and dot>=math.cos(math.radians(5)):
@@ -163,7 +218,22 @@ def _lot_on_sheet(page, lot, frontage, address, *, dashed):
                 attempts.extend(fit_edges(matched,lot,curves,actual_lot))
     if not attempts:
         raise ValueError('Could not independently register all parcel corners; curved/complex lots may need control points')
-    if frontage and address:
+    if street:
+        road, label = street
+        controlled = []
+        for error, transform, ppf, probes, count in attempts:
+            if road.distance(Point(transform(label.coords[0]))) >= 18:
+                continue
+            drawn = Polygon([transform(p) for p in probes])
+            if not drawn.is_valid:
+                continue
+            residual = drawn.boundary.hausdorff_distance(actual_lot.boundary)
+            if residual <= LOT_LIMIT_FT:
+                controlled.append((max(error, residual), transform, ppf, probes, count))
+        attempts = controlled
+        if not attempts:
+            raise ValueError('No parcel fit agrees with the mapped right of way and full boundary')
+    elif frontage and address:
         from city_plans import normalize
         street = normalize(frontage['name'])
         street = re.sub(r'^\d+ ', '', street)

@@ -59,6 +59,26 @@ def candidates(report, folder):
     return found
 
 
+def site_view_kind(page):
+    kinds = set()
+    for *_, text, _index, _type in page.get_text('blocks'):
+        title = ' '.join(text.upper().split())
+        match = re.fullmatch(r'(PROPOSED|EXISTING(?: DEMO)?|DEMOLITION|CONSTRUCTION) SITE PLAN',title)
+        if match:
+            kind = match[1].split()[0].lower()
+            kinds.add('existing' if kind == 'demolition' else kind)
+    return next(iter(kinds)) if len(kinds) == 1 else 'unknown'
+
+
+def select_site_view(results):
+    design = [result for kind,result in results if kind == 'proposed']
+    if len(design) == 1 and all(kind != 'unknown' for kind,_ in results):
+        return design[0]
+    if len(results) == 1 and results[0][0] == 'unknown':
+        return results[0][1]  # Preserve legacy single-sheet layouts without a qualifier.
+    return None
+
+
 def register_site(topo, permit, out):
     report,folder = permit
     selections = []
@@ -113,7 +133,8 @@ def register_site(topo, permit, out):
             if abs(lot_sheet_sqft/topo['lot_area_sqft']-1)>.07:
                 failures.append('Permit and GIS parcel areas disagree by more than 7%')
                 continue
-            results.append(dict(status='ready' if structures else 'partial', structures=structures,
+            kind = site_view_kind(page)
+            results.append((kind, dict(status='ready' if structures else 'partial', structures=structures,
                 reason=None if structures else 'Parcel and sheet aligned, but complete building footprints could not be isolated',
                 site_page=pno, attachment=row['name'],
                 permit_number=report['selected']['permit_number'], permit_url=report['selected']['portal_url'],
@@ -124,10 +145,11 @@ def register_site(topo, permit, out):
                 permit_retrieved_at=report['retrieved_at'], freshness='cached' if folder!=out/'city' else 'live folder',
                 sheet_to_local=[transform(p) for p in [(0,0),(1,0),(0,1)]],
                 coverage='Only unambiguous labeled vector footprints. Paving, setbacks and trees are not modeled.',
-                caveat='Registered permit intent; GIS parcel is not a legal survey and this is not as-built geometry.'))
-    if len(results)!=1:
+                caveat='Registered permit intent; GIS parcel is not a legal survey and this is not as-built geometry.')))
+    selected = select_site_view(results)
+    if selected is None:
         raise ValueError(f'Expected one registered site sheet, found {len(results)}: '+('; '.join(dict.fromkeys(failures)) or 'competing sheets'))
-    return results[0]
+    return selected
 
 
 def place_floors(topo,site,out):
@@ -163,6 +185,8 @@ def place_floors(topo,site,out):
                 result['checks']['rise']={'rise_ft':parsed[1]['z'],'src':parsed[1]['datum_src']}
             else:
                 result['checks']['rise']=story_rise(doc,elev)
+    if not site['structures']:
+        return {**result,'reason':'No verified building footprint on the registered site sheet'}
     if len(site['structures'])!=1:
         return {**result,'reason':'Multiple building footprints; floor-to-building attribution not verified'}
     structure=site['structures'][0]

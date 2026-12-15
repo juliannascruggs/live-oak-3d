@@ -50,6 +50,20 @@ The default command looks up the current AB+C folder. `--cached-city` explicitly
 
 The foundation envelope is a development preview, not structural geometry or a surveyed as-built elevation. The live Design Studio was not published.
 
+### Three fresh address cases
+
+Each address started in a new output directory without a local plan. Times are wall seconds; site registration is the site-stage time less City intake (which includes report overhead). A placement preflight rejection is not a floor build.
+
+| Address | LiDAR + parcel | City metadata / attachment / page index / provisional floor parse | Site registration | Placement | Total |
+|---|---:|---:|---:|---:|---:|
+| 1504 Princeton Ave | 4.84 | 0.76 / 20.31 / 7.60 / 2.31 | 1.75, blocked | 0.002, preflight | 37.76 |
+| 1703 Pasadena Dr | 4.15 | 0.59 / 35.60 / 5.29 / 1.97 | 1.79, ambiguous | 0.002, preflight | 49.41 |
+| 4208 Bellvue Ave | 7.07 | 0.69 / 23.87 / 15.90 / 2.40 | 3.36, blocked | 0.002, preflight | 53.32 |
+
+All three acquired official Record Sets; all three stopped at site registration. The provisional parser emitted one floor per case, with zero openings; these outputs are not usable models. The registration fix solves a shared rotation between survey bearings and GIS when an independently labeled right of way corroborates the solution. It also separates proposed site plans from existing/demolition and construction views. The unchanged fit gate rejects ambiguity and residuals above 3 ft.
+
+Cold rerun: Princeton (35.76 s) stopped at a public portal timeout; replay of its original PDF still cannot reconcile all corners of the curved parcel. Pasadena (30.49 s) still had competing registrations. Bellvue (68.05 s) reached `partial` on proposed site sheet p4, with a 0.4724 ft maximum registration residual. Registration itself took approximately 10.76 s; placement took 0.118 s and stopped without a verified building footprint. There were no editor bundles, shell checks, browser walks, or photo stages to score. No publish. Same-evidence controls reproduced Hank (1.9937 ft), Banister (0.713 ft), and the Park View rejection.
+
 ### Interstory and roof preview checks
 
 **Rule: do not infer a roof from a floor outline or from leak rays.** Unreviewed record sets now attempt a separate vector roof reconstruction instead of falling through the reviewed-file list silently. The reader matches closed face fills to drawn pitch arrows, registers using homologous drawing runs with held-out checks on both axes, and requires labeled side-drawing eave, ridge, plate and ground-floor controls. It installs only a supported single continuous assembly; scans, unresolved tiers, ambiguous pitch or missing coverage remain explicitly unverified. This geometry check does not approve the whole exterior.

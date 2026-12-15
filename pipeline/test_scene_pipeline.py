@@ -63,6 +63,46 @@ class Site(unittest.TestCase):
             register_parcel(sheet, lot, 10)
 
 
+class SurveyBearingFrame(unittest.TestCase):
+    def test_rotated_survey_frame_requires_independent_street_and_corner(self):
+        import math
+        import pymupdf
+        from scene_registration import lot_on_sheet
+
+        with pymupdf.open() as doc:
+            p = doc.new_page(width=900, height=800)
+            corners = [(200, 200), (650, 200), (650, 560), (200, 560)]
+            for a, b in zip(corners, corners[1:] + corners[:1]):
+                p.draw_line(a, b, color=(0, 0, 0))
+            for at, label in [((365, 193), 'N 30°00\'00" E 50.00\''),
+                              ((640, 365), 'S 60°00\'00" E 40.00\''),
+                              ((365, 582), 'S 30°00\'00" W 50.00\''),
+                              ((132, 391), 'N 60°00\'00" W 40.00\'')]:
+                p.insert_text(at, label, fontname='hebo')
+            p.insert_text((370, 105), "100 TEST DRIVE (60' R.O.W.)")
+            gis = [(0, 0), (50, 0), (50, -40), (0, -40)]
+            road = {'name':'TEST DR','paths':[[[-100, 11], [100, 11]]]}
+            error, transform, _, _, _ = lot_on_sheet(p, gis, road, '100 TEST DR')
+            self.assertLess(error, .01)
+            self.assertLess(math.dist(transform((200, 200)), gis[0]), .01)
+            with self.assertRaises(ValueError):
+                lot_on_sheet(p, gis)
+            with self.assertRaises(ValueError):
+                lot_on_sheet(p, gis, {**road, 'paths':[[[-100, 40], [100, 40]]]}, '100 TEST DR')
+            with self.assertRaises(ValueError):
+                lot_on_sheet(p, [*gis[:3], (-5, -40)], road, '100 TEST DR')
+
+
+class SiteViewSelection(unittest.TestCase):
+    def test_only_proposed_view_can_disambiguate_named_non_design_views(self):
+        from scene_permits import select_site_view
+        pages = [('existing', {'site_page':3}), ('proposed', {'site_page':4}), ('construction', {'site_page':5})]
+        self.assertEqual(select_site_view(pages), {'site_page':4})
+        self.assertIsNone(select_site_view(pages + [('unknown', {'site_page':6})]))
+        self.assertIsNone(select_site_view(pages + [('proposed', {'site_page':6})]))
+        self.assertIsNone(select_site_view(pages[:1]))
+
+
 class Terrain(unittest.TestCase):
     def test_grid_keeps_measured_relief_and_north_up(self):
         result = terrain_grid([[200, 201], [199, 200]], (100, 200, 108, 208), (100, 200))
