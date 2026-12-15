@@ -232,6 +232,9 @@ def assemble(doc, pdf, model, offsets):
         portal = repair_pantry(doc[pages[0]-1], lower, offsets[0])
         if portal is not None:
             audit['reviewed_pantry_portal'] = portal
+    from native_garage_portal import open_garage_passage
+    if portal := open_garage_passage(doc[pages[0]-1], lower, offsets[0], 9):
+        audit['garage_passage'] = portal
     lower.update(complete_support(lower | dict(raster_page=pages[0])))
     upper.update(complete_support(upper | dict(raster_page=pages[1], floor_voids=upper['stair_openings'])))
     for f in (lower,upper):
