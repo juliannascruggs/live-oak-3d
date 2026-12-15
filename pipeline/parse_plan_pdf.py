@@ -89,6 +89,10 @@ def level_of(info, order):
     if re.search(r'LOWER|1ST|FIRST|LEVEL\s*1|ENTRY|MAIN|GROUND', t): return 0
     return order
 
+SWING_LEGACY_MAX_FT = 4.2
+SWING_MEASURED_MAX_FT = 5.0
+
+
 def segments(page, ppf):
     """axis-aligned segments (pt) as ('h'|'v', coord, lo, hi, width) + thin/solid filled rect walls + arcs"""
     H, V, FILLW, ARCS = [], [], [], []
@@ -116,7 +120,10 @@ def segments(page, ppf):
         if not hascurve and is_poly_arc(d, ppf): ARCS.append(r0); continue  # door swing drawn as short-line chain
         if hascurve:
             n = sum(1 for it in d['items'] if it[0] == 'c')
-            if 1 <= n <= 4 and 1.5 * ppf <= max(r0.width, r0.height) <= 4.2 * ppf and min(r0.width, r0.height) > 0.8 * ppf:
+            size = max(r0.width, r0.height) / ppf
+            if (1 <= n <= 4 and 1.5 <= size <= SWING_MEASURED_MAX_FT
+                    and min(r0.width, r0.height) > 0.8 * ppf
+                    and (size <= SWING_LEGACY_MAX_FT or abs(r0.width-r0.height) <= .1*ppf)):
                 ARCS.append(r0)
     H, V = drop_hatch(H, ppf), drop_hatch(V, ppf)
     return H, V, FILLW, ARCS
@@ -283,7 +290,7 @@ def swing_jambs(rect, H, V, ppf):
     for axis, jambs, faces in ((0, V, H), (1, H, V)):
         lo, hi, near, far = ((rect.x0, rect.x1, rect.y0, rect.y1) if axis == 0 else
                              (rect.y0, rect.y1, rect.x0, rect.x1))
-        if not 1.5 * ppf <= hi - lo <= 4.2 * ppf:
+        if not 1.5 * ppf <= hi - lo <= SWING_MEASURED_MAX_FT * ppf:
             continue
         for u in (near, far):
             def candidates(at):
@@ -309,6 +316,21 @@ def swing_jambs(rect, H, V, ppf):
            for m in matches):
         return None
     return best[1:]
+
+
+def swing_returns(lo, hi, side1, side2, faces, ppf):
+    """Retain the common drawn extent of both faces of short jamb returns."""
+    eps = .045 * ppf
+    for jamb, direction in ((lo, -1), (hi, 1)):
+        ends = []
+        for side in (side1, side2):
+            lengths = [direction * ((a if direction < 0 else b) - jamb)
+                       for c, a, b, ink in faces if ink > 0 and abs(c-side) <= eps
+                       and a-eps <= jamb <= b+eps]
+            ends.append(max(lengths, default=0))
+        length = min(ends)
+        if .20 * ppf <= length < 1.4 * ppf:
+            yield jamb, jamb + direction * length
 
 
 def parse_sheet(page, pno, ppf, level, garage_bays):
@@ -355,7 +377,10 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
         W.append(dict(id=f"w{level}_{i}", a=list(a), b=list(b), t=round(t / ppf, 3), exterior=False, src=f"pdf:p{pno + 1}:{k}"))
     # door leaf: a short wall-like pair lying wholly inside a door swing's box is the door panel, not a wall
     leafbox = []
-    for r in ARCS:
+    measured_swings = [(r, swing_jambs(r, H, V, ppf)) for r in ARCS]
+    measured_swings = [(r, match) for r, match in measured_swings
+                       if match is not None or max(r.width, r.height) <= SWING_LEGACY_MAX_FT * ppf]
+    for r, _ in measured_swings:
         R_ = max(r.width, r.height) / ppf
         a0, b0 = P(r.x0, r.y0); a1, b1 = P(r.x1, r.y1)
         leafbox.append((box(min(a0, a1), min(b0, b1), max(a0, a1), max(b0, b1)).buffer(0.2), R_))
@@ -373,11 +398,10 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
             ls = LineString([w['a'], w['b']]); d = ls.distance(Point(px, py))
             if d < 2.5 and (best is None or d < best[0]): best = (d, w, ls.project(Point(px, py)))
         return best
-    for r in ARCS:
+    for r, measured in measured_swings:
         cx, cy = P((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2)
         # The arc's projection must span the jambs, not start at its center.
         # A split wall gets a short portal carrier, leaving its real wall runs intact.
-        measured = swing_jambs(r, H, V, ppf)
         if measured is not None:
             axis, lo, hi, side1, side2 = measured
             c = (side1 + side2) / 2
@@ -408,6 +432,13 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
             W = clipped
             w = dict(id=f'portal{level}_{len(ops)}',a=list(a),b=list(b),t=(side2-side1)/ppf,exterior=False,src=src)
             W.append(w)
+            for j, (start, end) in enumerate(swing_returns(lo, hi, side1, side2, H if axis == 0 else V, ppf)):
+                u, v = (P(start,c), P(end,c)) if axis == 0 else (P(c,start), P(c,end))
+                segment = LineString([u, v])
+                if any(segment.difference(LineString([q['a'], q['b']]).buffer(.09)).length < .025 for q in clipped if q is not w):
+                    continue
+                W.append(dict(w, id=f"{w['id']}.return{j}", a=list(u), b=list(v),
+                              src=f'pdf:p{pno+1}:swing-return'))
             side = (b[0]-a[0])*(cy-a[1])-(b[1]-a[1])*(cx-a[0])
             ops.append(dict(wall=w['id'],kind='door',at=0,width=round(math.dist(a,b),4),hinge=None,
                             swing='left' if side>0 else 'right',sill=0,head=6.67,src=src))

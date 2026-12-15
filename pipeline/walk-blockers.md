@@ -47,4 +47,17 @@ Nearest-contact tally on the remaining 26 polygons: 24 wall-plus-floor-gap, one 
 
 A floor-only diagnostic (not a production change) held Banister's walls constant and added a continuous temporary support mesh. It raised 8/16 to 11/16, reaching `r0_2`, `r0_3` and `r0_5`. The new route into the merged office/bath/closet face squeezed through a narrow gap between `w0_6` and `w0_10` near plan x 49.22 ft, crossing a strip with no normal floor support. That does not verify the gap as the actual entrance. Plan p. 5 independently shows a 4 ft 6 in entry swing that exceeds the current swing detector's size range; the swing alone does not establish both jambs. Do not replace the real floor or cut the flanking walls based on the support-only run.
 
-The broader training scoreboard preserved mean label recall across Hank, Banister and Herndon (0.8673), but regressed its only available dimension-based area metric, Banister, from 1.8767 to 2.01 median relative error on five samples. Merle produced zero parsed floors, so it provides no transfer evidence. The walk repair is a local candidate, not a passing corpus ratchet.
+The broader training scoreboard preserved mean label recall across Hank, Banister and Herndon (0.8673), but regressed its only available dimension-based area metric, Banister, from 1.8767 (three samples) to 2.01 (five samples). Merle produced zero parsed floors, so it provides no transfer evidence.
+
+## Retest: short wall returns and wide entry
+
+- **Area regression (Banister p. 6):** the new carrier for the 2½ ft swing near PDF x 1325.36 pt kept the aperture but lost the two short flanking wall returns. The resulting discontinuity connected the primary bedroom to adjacent circulation: its face occupied 472.0 sq ft and was newly compared on its own against the 96 sq ft callout. The prior face was a merged 548.5 sq ft face with two callouts, excluded by the unchanged scoring rule. Restore the common drawn length of both faces beside a proven jamb, not an arbitrary gap seal. With plan/elevation pages supplied, the primary face is now 271.2 sq ft. Auto-detected parser area error is **1.7719 on five samples**, below the pre-regression 1.8767, with label recall still 21/25. This is a recovered metric, not proof the room areas are accurate.
+- **Wide swing (Banister p. 5):** the 4 ft 6 in swing is at PDF x 1687.04–1697.60 pt across y 988.28–1069.28 pt. Both drawn jambs and outward returns independently verify the opening. Wide curved candidates require measured jambs; they cannot fall back to a nearby wall or remove a leaf-like wall without them. Chromium reached the added ground-floor face. The office/bath/closet face is still unreachable; this entry does not prove that separate route.
+
+| Editable walk | Control | Short returns | Wide entry after short returns |
+|---|---:|---:|---:|
+| Banister total | 8/16 | 9/17 | 10/18 |
+| Banister upstairs | 6/9 | 7/10 | 7/10 |
+| Live Oak default editor | 27/27 (17/17 upstairs) | unchanged code path | unchanged code path |
+
+Hank's parsed geometry was unchanged by the two rules (15/18 labels; no scoreable areas); Herndon retained 26/28 labels and the same wall-overlap and doorless counts (no scoreable areas). Live Oak's DXF validation bundle reran at 24/3/7. Browser acceptance is still red for the generated homes. Banister's current remaining polygons are `r0_2`, `r0_4`–`r0_7`, `r1_1.1` (stair-cut sliver), `r1_6` and `r1_7`; its eight unreached/unassigned labels are unchanged. Keep the source-label gate and do not interpret a newly separated polygon as an additional named room. No release.

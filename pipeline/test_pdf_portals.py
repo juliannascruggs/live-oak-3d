@@ -18,6 +18,33 @@ class PortalTest(unittest.TestCase):
             self.assertAlmostEqual(wall['a'][1], -153.5/18)
             self.assertAlmostEqual(door['width'], 3)
 
+    def test_short_drawn_returns_close_room_boundary_beside_door(self):
+        with pymupdf.open() as pdf:
+            page = pdf.new_page(width=480, height=400)
+            for r in [(60,60,300,69),(60,240,300,249),(60,69,69,240),(291,69,300,240),
+                      (69,145,83,152),(137,145,151,152),(151,145,291,152)]:
+                page.draw_rect(r, width=.8)
+            page.draw_bezier((83,206),(113,206),(137,181),(137,152),width=.5)
+            page.insert_text((120,115), 'BEDROOM', fontsize=8)
+            page.insert_text((120,225), 'LIVING', fontsize=8)
+            floor = parse_sheet(page, 0, 18, 0, ())
+            self.assertCountEqual([r['labels'] for r in floor['rooms']], [['BEDROOM'], ['LIVING']])
+            self.assertEqual(len([o for o in floor['openings'] if o['kind']=='door']), 1)
+
+    def test_wide_single_entry_swing_requires_measured_jambs(self):
+        for has_jamb in (True, False):
+            with self.subTest(has_jamb=has_jamb), pymupdf.open() as pdf:
+                page = pdf.new_page(width=480, height=400)
+                for r in [(60,60,300,69),(60,240,300,249),(60,69,69,240),(291,69,300,240),
+                          (69,150,116,160)]:
+                    page.draw_rect(r, width=.8)
+                if has_jamb:
+                    page.draw_rect((197,150,291,160), width=.8)
+                page.draw_bezier((116,241),(161,241),(197,205),(197,160),width=.5)
+                floor = parse_sheet(page, 0, 18, 0, ())
+                doors = [o for o in floor['openings'] if o['kind']=='door']
+                self.assertEqual([o['width'] for o in doors], [4.5] if has_jamb else [])
+
     def test_entry_door_annotation_is_not_a_room(self):
         self.assertIsNone(classify_room('4\'6" ENTRY DOOR'))
         self.assertEqual(classify_room('ENTRY'), 'hall')
