@@ -1,0 +1,5 @@
+# Unattended Austin reconstruction
+
+This is the Austin mode of `~/.hermes/workflows/learning-loop/AGENT.md`, not the daily reflection or the legacy House-3D cron. Run the local `pipeline/learn/round.py` from the Live Oak 3D project with pinned dependencies. First read the workflow contract and project direction. Keep output private; do not publish, edit the production parser unattended, change gates, or upload the PDFs. The current lane is shadow-only. It consumes cached, verified City Record Sets and records each input hash, fresh floor parse, failed check and unknown. Review the scorecard and verification debt in the run directory. Never treat unscored checks as passes or claim that the shadow cases are blind.
+
+Production promotion stays off until independent, group-isolated holdouts and parser-change comparisons exist. No metered calls. No portal harvesting in cron. Stop on disk pressure, overlap, or failure; jobrun limits wall clock to 15 minutes. Routine success goes to local logs only.
