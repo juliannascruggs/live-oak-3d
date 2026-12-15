@@ -70,6 +70,28 @@ def site_view_kind(page):
     return next(iter(kinds)) if len(kinds) == 1 else 'unknown'
 
 
+def site_artwork(page):
+    """Fingerprint visible permit artwork, not PDF encoding/object numbers."""
+    from hashlib import sha256
+    pix = page.get_pixmap(alpha=False)
+    text = ' '.join(page.get_text().split())
+    return ((pix.width,pix.height),sha256(pix.samples).digest(),text)
+
+
+def distinct_site_views(results):
+    """A duplicate within the same stamped attachment is one candidate."""
+    distinct = {}
+    for kind, result, artwork in results:
+        if isinstance(artwork, pymupdf.Page):
+            artwork = site_artwork(artwork)
+        key = (kind,result['permit_sha256'],artwork)
+        if key in distinct:
+            distinct[key][1].setdefault('duplicate_site_pages',[]).append(result['site_page'])
+        else:
+            distinct[key] = (kind,result)
+    return list(distinct.values())
+
+
 def select_site_view(results):
     design = [result for kind,result in results if kind == 'proposed']
     if len(design) == 1 and all(kind != 'unknown' for kind,_ in results):
@@ -113,9 +135,11 @@ def register_site(topo, permit, out, *, paving=None):
                 error, transform, ppf, sheet_lot, edges = lot_on_sheet(
                     page,topo['lot'],topo.get('frontage'),topo['address'],
                     paving=paving,origin=topo['origin_xy'],audit=registration_audit)
-                from scene_registration import proposed_site_unit, site_outline_diagnostics
+                from scene_registration import numbered_house_footprints, proposed_site_unit, site_outline_diagnostics
                 unit = proposed_site_unit(doc,page,Polygon(sheet_lot),ppf)
-                footprints = [(unit['label'],unit['polygon'])] if unit else site_footprints(page,sheet_lot,ppf)
+                numbered = numbered_house_footprints(doc,page,Polygon(sheet_lot),ppf) if not unit else []
+                footprints = [(unit['label'],unit['polygon'])] if unit else (
+                    [(r['label'],r['polygon']) for r in numbered] if numbered else site_footprints(page,sheet_lot,ppf))
                 outline_audit = None if footprints else site_outline_diagnostics(page,sheet_lot,ppf,geometry=True)
                 mixed = None
                 if outline_audit and (ring := outline_audit.pop('polygon',None)) is not None:
@@ -134,12 +158,15 @@ def register_site(topo, permit, out, *, paving=None):
                 failures.append(str(exc))
                 continue
             structures=[]
+            numbered_by_label = {d['label']:d for d in numbered}
             for label,poly in footprints:
                 ffe=FFE.findall(label)
+                evidence = unit or numbered_by_label.get(label)
                 structures.append(dict(name=label, footprint=[transform(p) for p in list(poly.exterior.coords)[:-1]],
-                                       ground_ffe_ft=float(ffe[0]) if len(set(ffe))==1 else None,
+                                       ground_ffe_ft=evidence['ffe'] if label in numbered_by_label else
+                                           (float(ffe[0]) if len(set(ffe))==1 else None),
                                        src=f'{row["name"]}#page={pno}',
-                                       **({'attribution':{k:v for k,v in unit.items() if k not in ('polygon','label')}} if unit else {})))
+                                       **({'attribution':{k:v for k,v in evidence.items() if k not in ('polygon','label','ffe')}} if evidence else {})))
             benchmark = next((' '.join(b[4].split()) for b in page.get_text('blocks')
                               if re.search(r'\b(?:SITE )?BENCHMARK\b', b[4], re.I)
                               and re.search(r'\bNAVD\s*88\b', b[4], re.I)
@@ -196,7 +223,8 @@ def register_site(topo, permit, out, *, paving=None):
                 permit_retrieved_at=report['retrieved_at'], freshness='cached' if folder!=out/'city' else 'live folder',
                 sheet_to_local=[transform(p) for p in [(0,0),(1,0),(0,1)]],
                 coverage='Only unambiguous labeled vector footprints. Paving, setbacks and trees are not modeled.',
-                caveat='Registered permit intent; GIS parcel is not a legal survey and this is not as-built geometry.')))
+                caveat='Registered permit intent; GIS parcel is not a legal survey and this is not as-built geometry.'), site_artwork(page)))
+    results = distinct_site_views(results)
     selected = select_site_view(results)
     if selected is None:
         reason=f'Expected one registered site sheet, found {len(results)}: '+('; '.join(dict.fromkeys(failures)) or 'competing sheets')
@@ -207,6 +235,8 @@ def register_site(topo, permit, out, *, paving=None):
 
 
 def place_floors(topo,site,out):
+    if len(site['structures']) > 1:
+        raise ValueError('Building footprints are placed; full model needs floor-to-building attribution')
     folder=Path(site['city_dir'])
     report=json.loads((folder/'report.json').read_text())
     if (report.get('parser') or {}).get('status')!='provisional':
@@ -256,8 +286,6 @@ def place_floors(topo,site,out):
         except ValueError as exc:
             result['checks']['unplaced_roof'] = dict(errors=[str(exc)])
         return {**result,'reason':'No verified building footprint on the registered site sheet'}
-    if len(site['structures'])!=1:
-        return {**result,'reason':'Multiple building footprints; floor-to-building attribution not verified'}
     structure=site['structures'][0]
     ffe=structure['ground_ffe_ft']
     if ffe is not None:

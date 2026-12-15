@@ -135,6 +135,48 @@ def tier_candidates(drawings, arrows, scale):
             and (hits:=[(g,k) for point,g,k in arrows if p.contains(point)])]
 
 
+def assemble_projected_planes(cells, anchors, continuous_edges, occupied, *, tolerance=.25):
+    """Propagate intercepts along evidenced continuous seams, never tier breaks.
+
+    Coordinates and plane intercepts must already share the same metric frame.
+    The caller must distinguish drawn continuous seams from projected overlap.
+    """
+    if not cells or not anchors or any(i not in range(len(cells)) for i in anchors):
+        raise ValueError('Roof has unanchored planes or invalid anchors')
+    graph = defaultdict(list)
+    ink = unary_union([line for line in continuous_edges if line.length >= .1]).buffer(.01)
+    for i,(a,g) in enumerate(cells):
+        for j,(b,h) in enumerate(cells[:i]):
+            if a.intersection(b).area > .035:
+                raise ValueError('Ambiguous roof face overlap')
+            common = a.boundary.intersection(b.boundary).intersection(ink)
+            for edge in getattr(common, 'geoms', [common]):
+                if edge.geom_type != 'LineString' or edge.length < .1:
+                    continue
+                delta = [sum((u-v)*x for u,v,x in zip(g,h,p)) for p in edge.coords]
+                if max(delta)-min(delta) > .055:
+                    raise ValueError('Continuous roof seam disagrees with drawn pitch')
+                value = median(delta)
+                graph[i].append((j,value))
+                graph[j].append((i,-value))
+    solved = dict(anchors)
+    pending = list(solved)
+    while pending:
+        i = pending.pop()
+        for j,delta in graph[i]:
+            z = solved[i]+delta
+            if j not in solved:
+                solved[j] = z
+                pending.append(j)
+            elif abs(solved[j]-z) > tolerance:
+                raise ValueError('Continuous roof seam disagrees with independently anchored height')
+    if len(solved) != len(cells):
+        raise ValueError('Roof has unanchored planes')
+    if occupied.difference(unary_union([p for p,_ in cells]).buffer(1/12)).area > .25:
+        raise ValueError('Roof coverage misses occupied geometry')
+    return solved
+
+
 def projection_preview(doc, page, drawings, arrows, scale):
     """Partial elevation-backed mesh in roof sheet feet; never a placed roof.
 
@@ -149,13 +191,19 @@ def projection_preview(doc, page, drawings, arrows, scale):
     cells = [(resize(p,1/scale,1/scale,origin=(0,0)),hits) for p,hits in cells]
     controls = projected_controls(doc,scale,cells)
     faces = []
-    for shape, hits in cells:
+    face_checks = []
+    for index, (shape, hits) in enumerate(cells):
         if len(hits)!=1:
+            face_checks.append(dict(cell=index,status='multiple pitch arrows',arrows=[k for _,k in hits]))
             continue
         g, arrow = hits[0]
         matches=[(n,d,z) for axis,views in controls.items() for n,d,profile,_ in views
                  for z in anchor_by_profile(shape,g,axis,profile)]
-        if not matches or max(m[2] for m in matches)-min(m[2] for m in matches)>.25:
+        reason = ('no homologous sloped profile' if not matches else
+                  'conflicting elevation heights' if max(m[2] for m in matches)-min(m[2] for m in matches)>.25 else
+                  'matched')
+        face_checks.append(dict(cell=index, status=reason, arrows=[arrow], views=sorted({d for _,d,_ in matches})))
+        if reason != 'matched':
             continue
         offset=median(m[2] for m in matches)
         sources=', '.join(sorted({f'p{n} {d.lower()}' for n,d,_ in matches}))
@@ -165,7 +213,7 @@ def projection_preview(doc, page, drawings, arrows, scale):
                               vertices=[[round(x,5),round(-y,5),round(offset+g[0]*x+g[1]*y,5)]
                                         for x,y in list(p.exterior.coords)[:-1]]))
     return dict(coordinates='roof sheet feet, relative to the architectural finished floor',
-                cells=len(cells),projected_faces=faces,
+                cells=len(cells),projected_faces=faces,face_checks=face_checks,
                 elevation_pages=sorted({n for views in controls.values() for n,_,_,_ in views}),
                 registrations=[dict(page=n,view=d,**audit) for views in controls.values() for n,d,_,audit in views],
                 status='diagnostic only: elevation matches do not verify registration or coverage')

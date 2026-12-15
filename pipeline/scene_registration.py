@@ -501,6 +501,47 @@ def proposed_site_unit(doc, page, lot, scale):
     return candidates[0] if len(candidates)==1 else None
 
 
+def numbered_house_footprints(doc, page, lot, scale):
+    """Recover complete site footprints, not floor or vertical placement, for a numbered group."""
+    from auto_permit_roof import center, text_rows
+    rows = list(text_rows(page))
+    labels = [(t,Point(center(r))) for t,r in rows if re.fullmatch(r'HOUSE-\d+',t)]
+    if len(labels)<2 or len({t for t,_ in labels})!=len(labels) or any(not lot.covers(p) for _,p in labels):
+        return []
+    areas = {}
+    for sheet in doc:
+        pieces = re.split(r'SQUARE FOOTAGE TABLE \(HOUSE-([\d &]+)\)\s*\n',sheet.get_text().upper())
+        for ids, body in zip(pieces[1::2],pieces[2::2]):
+            ground = re.match(r'LOWER LEVEL\s*\n([\d,]+)\s*S\.?F\.?',body)
+            if not ground:
+                continue
+            # Stop at the end of the area table, never take an unrelated garage note.
+            tail = re.match(r'(?:[A-Z0-9 &-]+\n[\d,]+\s*S\.?F\.?\n?)*',body[ground.end():].lstrip()).group()
+            garage = re.search(r'(?m)^\d+ CAR GARAGE\n([\d,]+)\s*S\.?F\.?',tail)
+            refs = [int(ground[1].replace(',',''))]
+            if garage:
+                refs.append(refs[0] + int(garage[1].replace(',','')))
+            for n in re.findall(r'\d+',ids):
+                areas.setdefault('HOUSE-'+n,set()).add((tuple(refs),sheet.number+1))
+    loops = list(ink_loops(page,scale,lot))
+    found = []
+    for label,anchor in labels:
+        if len(areas.get(label,()))!=1:
+            return []
+        refs, source = next(iter(areas[label]))
+        matches = [(p,ref) for _,p in loops for ref in refs if p.covers(anchor) and abs(p.area/(scale**2*ref)-1)<=.01]
+        if len(matches)!=1:
+            return []
+        polygon, expected = matches[0]
+        if any(polygon.intersection(row['polygon']).area>.01 for row in found):
+            return []
+        ffe = {float(m[1]) for t,r in rows if (m:=re.fullmatch(r"F\.?F\.?E\.?[-:= ]+([\d.]+)'?",t)) and polygon.covers(Point(center(r)))}
+        found.append(dict(label=label, polygon=polygon, area_sqft=round(polygon.area/scale**2,2),
+                          area_page=source, expected_ground_sqft=expected,
+                          ffe=next(iter(ffe)) if len(ffe)==1 else None))
+    return found
+
+
 def site_footprints(page, sheet_lot, ppf):
     inside = Polygon(sheet_lot)
     candidates = [poly for d in page.get_drawings() for poly in path_polygons(d)

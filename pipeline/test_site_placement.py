@@ -39,6 +39,42 @@ class RegistrationTest(unittest.TestCase):
             page.insert_text((150,y-5),label)
         self.assertEqual([f for f,_,_ in survey_edges(page)], [54.81,143.09,54.82])
 
+    def test_duplicate_site_artwork_does_not_hide_a_distinct_layout(self):
+        from scene_permits import distinct_site_views
+        doc = pymupdf.open()
+        for x in (75, 75, 90):
+            page = doc.new_page(width=400, height=300)
+            page.insert_text((60, 190), 'SITE PLAN')
+            page.draw_rect((x, 40, x+110, 112))
+        def row(i):
+            return ('unknown', dict(site_page=i, permit_sha256='same',
+                                    sheet_to_local=[[0,0],[1,0],[0,1]], structures=[]), doc[i-1])
+        # Reopen to verify that export/storage does not change equivalence.
+        doc = pymupdf.open(stream=doc.tobytes(), filetype='pdf')
+        result = distinct_site_views([row(i) for i in (1,2,3)])
+        self.assertEqual([r['site_page'] for _,r in result], [1,3])
+        self.assertEqual(result[0][1]['duplicate_site_pages'], [2])
+
+    def test_numbered_house_loops_require_their_own_ground_area(self):
+        from scene_registration import numbered_house_footprints
+        doc = pymupdf.open()
+        site = doc.new_page(width=700,height=600)
+        site.draw_rect((40,40,160,190), width=2)
+        site.draw_rect((200,40,300,140), width=2)
+        site.draw_rect((400,40,500,140), width=2)
+        for n,x in enumerate((65,225,425),1):
+            site.insert_text((x,85), f'HOUSE-{n}')
+            site.insert_text((x,99), f"F.F.E.- {99+n:.2f}'")
+        cover = doc.new_page(width=700,height=600)
+        cover.insert_text((50,70),'SQUARE FOOTAGE TABLE (HOUSE-1)\nLOWER LEVEL\n140 S.F.\n1 CAR GARAGE\n40 S.F.')
+        cover.insert_text((50,200),'SQUARE FOOTAGE TABLE (HOUSE-2 & 3)\nLOWER LEVEL\n100 S.F.')
+        lot = Polygon([(0,0),(620,0),(620,500),(0,500)])
+        rows = numbered_house_footprints(doc,doc[0],lot,10)
+        self.assertEqual([(r['label'],r['area_sqft'],r['ffe']) for r in rows],
+                         [('HOUSE-1',180,100),('HOUSE-2',100,101),('HOUSE-3',100,102)])
+        # Missing architectural footprint: do not silently emit an incomplete group.
+        self.assertFalse(numbered_house_footprints(doc,doc[0],lot.intersection(Polygon([(0,0),(350,0),(350,500),(0,500)])),10))
+
     def test_floor_offset_uses_permit_freeboard_on_terrain(self):
         from scene_registration import terrain_floor
         dem = dict(grid_size=[3,3],cell_ft=[10,10],origin_elevation_ft=700,vertical_datum="NAVD88",
