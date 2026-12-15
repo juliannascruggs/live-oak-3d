@@ -121,6 +121,15 @@ export const BLOOMS = {
     return {parts, seat: [0, r * .05, 0]};
   },
 };
+// Largest flower radius (ft) whose biggest printed part (one petal, or the centre) still fits the bed, measured from the shape itself.
+const TYPE_MAX = new Proxy({}, {get(c, type) {
+  if (!(type in c)) {
+    const spec = BLOOMS[type](1, rng(7)), size = new T.Vector3(); let big = 0;
+    for (const part of spec.parts) { part.geo.computeBoundingBox(); big = Math.max(big, ...part.geo.boundingBox.getSize(size).toArray()); }
+    c[type] = big ? BED_MM * .92 / FT_MM / big : Infinity;
+  }
+  return c[type];
+}});
 const TYPE_SCALE = {cup: 1, star: 1.1, orb: .85, calla: .85, spray: .9, hydrangea: 1.55, poppy: 1, ruffle: 1.05, lace: 1};
 function pick(mix, R) {
   const entries = Object.entries(mix), total = entries.reduce((s, [, w]) => s + w, 0);
@@ -167,7 +176,7 @@ export function plan(box, s, back = true) {
   const tMax = lerp(1.38, .42, up), side = R() < .5 ? -1 : 1;
   const blooms = [];
   for (let i = 0; i < n; i++) {
-    const type = pick(st.mix, R), r = r0 * lerp(.7, 1.3, R()) * TYPE_SCALE[type];
+    const type = pick(st.mix, R), r = Math.min(r0 * lerp(.7, 1.3, R()) * TYPE_SCALE[type], TYPE_MAX[type]);
     const th = tMax * Math.sqrt(R());
     let ph = R() * Math.PI * 2; if (back && Math.sin(ph) < 0 && R() < .6) ph = -ph; // favour the open side
     const f = lerp(.5, 1, Math.pow(R(), .7)), hs = Math.sin(th) / Math.max(Math.sin(tMax), .4);

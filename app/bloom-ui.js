@@ -215,7 +215,8 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     box.W = Math.max(12, +$('bl-w').value) / 12; box.H = Math.max(12, +$('bl-h').value) / 12; box.D = Math.max(6, +$('bl-d').value) / 12;
     box.touch = contacts(); drawGuide(); if (step === 'studio') { for (const it of ideas) { it.state = 'queued'; it.thumb = null; } show(cur); pump(); } save();
   };
-  $('bl-draw').onclick = () => { reset(); step = 'draw'; ui(); say('Drag on the floor, a wall, or any surface to draw the bloom\u2019s footprint.'); };
+  const startDraw = () => { reset(); step = 'draw'; ui(); say('Click the floor, a wall, or any surface to place a bloom box, or drag to size it.'); };
+  $('bl-draw').onclick = startDraw;
   $('bl-go').onclick = () => {
     if (!box) return; step = 'studio'; box.touch = contacts(); drawGuide(); frameBox();
     if (!ideas.length) ideas.push(newIdea(0)); ui(); show(Math.max(cur, 0)); pump();
@@ -228,7 +229,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   function ui() {
     $('bl-start').hidden = step === 'studio'; $('bl-go').hidden = step !== 'ready'; $('bl-size').hidden = !box;
     $('bl-draw').setAttribute('aria-pressed', String(step === 'draw' || step === 'height'));
-    $('bl-studio').hidden = step !== 'studio'; orbit.enabled = !['draw'].includes(step);
+    $('bl-studio').hidden = step !== 'studio'; orbit.enabled = !drag;
     $('bl-tray').hidden = !(step === 'studio' && active()); drawGuide();
   }
 
@@ -244,7 +245,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
       if (!floor && n.lengthSq() < .01) return;
       const u = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), n).normalize();
       const plane = floor ? new T.Plane(new T.Vector3(0, 1, 0), -s.p.y) : new T.Plane().setFromNormalAndCoplanarPoint(s.n.clone().setY(0).normalize(), s.p);
-      drag = {kind: 'draw', floor, n, u, plane, a: s.p.clone(), id: e.pointerId}; canvas.setPointerCapture(e.pointerId); e.stopImmediatePropagation(); e.preventDefault(); return;
+      drag = {kind: 'draw', floor, n, u, plane, a: s.p.clone(), id: e.pointerId}; orbit.enabled = false; canvas.setPointerCapture(e.pointerId); e.stopImmediatePropagation(); e.preventDefault(); return;
     }
     if ((step === 'ready' || step === 'height') && ray(e).intersectObject(handle, false)[0] && handle.parent) {
       drag = {kind: 'height', id: e.pointerId}; orbit.enabled = false; canvas.setPointerCapture(e.pointerId); e.stopImmediatePropagation(); e.preventDefault(); return;
@@ -286,7 +287,12 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   canvas.addEventListener('pointerup', e => {
     const d = drag; drag = null; brush.hidden = true; if (!d) return;
     if (d.kind === 'draw') {
-      if (!box || box.W < .9 || (box.floorDrawn ? box.D : box.H) < .9) { box = null; drawGuide(); say('Drag a bigger box (at least 1 ft each way).'); return; }
+      if (!box || box.W < .9 || (box.floorDrawn ? box.D : box.H) < .9) { // a click (or tiny drag): drop a ready-made box centred where they clicked
+        const W = 3, S = drag0Size(d), c = d.a.clone();
+        const o = d.floor ? c.clone().sub(d.u.clone().multiplyScalar(W / 2)).sub(d.n.clone().multiplyScalar(S / 2)) : c.clone().sub(d.u.clone().multiplyScalar(W / 2)).sub(new T.Vector3(0, S / 2, 0)).add(d.n.clone().multiplyScalar(.02));
+        box = d.floor ? {o: o.toArray(), u: d.u, n: d.n, W, D: S, H: .05, floorDrawn: true} : {o: o.toArray(), u: d.u, n: d.n, W, H: S, D: .05, floorDrawn: false};
+        setFrame();
+      }
       if (box.floorDrawn) { box.H = clamp(Math.max(box.W, box.D) * 1.3, 2, 12); }
       else { box.D = clamp(Math.min(box.W, box.H) * .45, .75, 6); const o = new T.Vector3(...box.o); if (o.y - floorBelow(o) < 1.2) { box.H += o.y - floorBelow(o); o.y = floorBelow(o); box.o = o.toArray(); } setFrame(); }
       box.touch = contacts(); step = 'ready'; orbit.enabled = true; ui(); frameBox();
@@ -295,6 +301,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     } else if (d.kind === 'height') { orbit.enabled = true; box.touch = contacts(); drawGuide(); frameBox(); save(); }
     else if (d.kind === 'paint') { orbit.enabled = true; drawSel(); }
   }, true);
+  function drag0Size(d) { return d.floor ? 2 : 4; }
   function floorBelow(p) { const h = new T.Raycaster(p.clone().add(new T.Vector3(0, .2, 0)), new T.Vector3(0, -1, 0), 0, 30).intersectObject(root, true).find(h => visible(h.object) && h.face && worldNormal(h).y > .7); return h ? h.point.y : p.y; }
   addEventListener('keydown', e => { if (e.key === 'Escape' && active() && step === 'studio' && sel.size) { sel.clear(); drawSel(); say('Whole bloom selected.'); } });
 
@@ -403,7 +410,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
 
   return {
     busy: () => active() && ['draw', 'height', 'ready', 'studio'].includes(step),
-    tabShown: () => { ui(); if (active() && step === 'studio' && !piece) { show(Math.max(cur, 0)); pump(); } },
+    tabShown: () => { if (active() && step === 'idle') startDraw(); ui(); if (active() && step === 'studio' && !piece) { show(Math.max(cur, 0)); pump(); } },
     frame: () => { if (selFx.children.length) billboard(); },
     qa: () => ({step, box: box && {...box, u: box.u.toArray(), n: box.n.toArray()}, cur, ideas: ideas.map(x => ({state: x.state, s: structuredClone(x.s), thumb: !!x.thumb})), sel: [...sel],
       handle: handle.parent ? handle.getWorldPosition(new T.Vector3()).toArray() : null, frameInverse: frame.matrixWorld.clone().invert().toArray(), frameMatrix: frame.matrixWorld.toArray(),
