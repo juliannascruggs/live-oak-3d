@@ -1,0 +1,48 @@
+"""Same-hash private replay through the actual address placement entry point."""
+import json
+from pathlib import Path
+import shutil
+
+import pytest
+
+from scene_pipeline import run_placement
+
+
+def test_checked_setback_reaches_private_numbered_stack_without_sheet_overrides(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    name = '8510-basil-hayden-ln'
+    seed = root/'build/cold-address-setback-paired'/name
+    if not (seed/'site-plan.json').is_file():
+        pytest.skip('Private City evidence unavailable')
+    out = tmp_path/name
+    out.mkdir()
+    for filename in ('topo.json', 'site-plan.json'):
+        shutil.copyfile(seed/filename, out/filename)
+    result = run_placement(name.replace('-', ' '), root=tmp_path)
+    assert result['status'] == 'preview', result['reason']
+    assert result['checks']['floor_to_slab']['held_out_overall_max_in'] < .3
+    assert not result['checks']['terrain_grade']['datum_verified']
+    assert result['checks']['sheet_selection'] == dict(floors=[7, 9], stair_notes=[6, 8], elevations=[3, 4, 5])
+    assert (out/'editor/house.json').is_file()
+    lower, upper = json.loads((out/'editor/house.json').read_text())['floors']
+    assert lower['stairs'][0]['risers'] == 16
+    assert sum(l['text'] == 'PRIMARY BATH' for l in lower['labeled_spaces']) == 1
+    assert sum(l['text'] == 'BATH' for l in lower['labeled_spaces']) == 1
+    assert any('tag-40/80+jambs' in o['src'] for o in lower['openings'])
+    assert any('tag-30/80+jambs' in o['src'] for o in upper['openings'])
+    assert any('opposed-faceted-swings' in o['src'] for o in lower['openings'])
+
+
+def test_inline_size_cannot_open_an_unwitnessed_wall():
+    import pymupdf
+    from witnessed_stack import slash_plan_portals
+
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((17, 103), '40/80', fontsize=5)
+        walls = [(99, -50, 10, .36), (103, -50, 10, .36),
+                 (99, 46, 100, .36), (103, 46, 100, .36)]
+        caps = [(10, 99, 103, .36), (46, 99, 103, .36)]
+        assert len(list(slash_plan_portals(page, walls, caps, 9))) == 1
+        assert not list(slash_plan_portals(page, walls, caps[:1], 9))
+        assert not list(slash_plan_portals(page, walls + [(101, 10, 46, .24)], caps, 9))

@@ -264,6 +264,17 @@ def place_floors(topo,site,out):
         return place_buildings(topo, site, out, found[0][1])
     folder=Path(site['city_dir'])
     report=json.loads((folder/'report.json').read_text())
+    if len(site['structures']) == 1 and 'setback_placement' in site['structures'][0]:
+        found = candidates(report, folder)
+        if len(found) != 1 or found[0][0]['sha256'] != site['permit_sha256']:
+            raise ValueError('Checked slab and floor plans need the same verified Record Set')
+        from resume_slab_stack import replay
+        from witnessed_stack import discover_stack
+        with pymupdf.open(found[0][1]) as doc:
+            sheets = discover_stack(doc)
+            result = replay(doc, topo, site, sheets['floors'], sheets['stair_notes'], sheets['elevations'])
+        result['checks']['sheet_selection'] = sheets
+        return result
     if (report.get('parser') or {}).get('status')!='provisional':
         raise ValueError('No current verified vector floor-plan parse')
     house=json.loads((folder/'house.json').read_text())

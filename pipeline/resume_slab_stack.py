@@ -81,15 +81,16 @@ def map_floor(floor, fn, phase, spin, z):
 
 def replay(doc, topo, site, floor_pages, note_pages, elevation_pages):
     from learn.native_scale import check
-    from witnessed_stack import fragmented_swings
+    from witnessed_stack import double_fragmented_portals, fragmented_swings
     class SwingView:
         def __init__(self, view, ppf):
             self.view=view
             h,v,*_=segments(view,ppf,keep_annotations=True)
             from parse_plan_pdf import swing_jambs
+            fragments = fragmented_swings(view, ppf)
             self.extra=[{**d,'type':'s','fill':None,'width':.24,'dashes':'[] 0'}
-                        for d in fragmented_swings(view,ppf)
-                        if swing_jambs(d['rect'],h,v,ppf,finish_offset=True)]
+                        for d in fragments if swing_jambs(d['rect'],h,v,ppf,finish_offset=True)]
+            self.measured_double_swings = list(double_fragmented_portals([d['rect'] for d in fragments], h, v, ppf))
 
         def __getattr__(self, name):
             return getattr(self.view,name)
@@ -98,6 +99,8 @@ def replay(doc, topo, site, floor_pages, note_pages, elevation_pages):
             return self.view.get_drawings(*args,**kwargs)+self.extra
 
     rows=[]; floors=[]; schedule=garage_schedule(doc)
+    slash_legend = any(re.search(r'DOOR TAGS ARE READ IN\s+FEET/INCHES X FEET/INCHES',
+                                 doc[n-1].get_text(), re.I) for n in floor_pages)
     for i,n in enumerate(floor_pages):
         p=doc[n-1]; scale=check(p,18,False)
         if scale['status']!='PASS':
@@ -106,9 +109,32 @@ def replay(doc, topo, site, floor_pages, note_pages, elevation_pages):
         view=window(p,sc)
         if view is None:
             raise ValueError(f'p{n}: no dimension-supported view')
-        floor=parse_sheet(SwingView(view,sc),n-1,sc,i,schedule,unit='VIEWPORT')
+        view = SwingView(view, sc)
+        view.slash_door_legend = slash_legend
+        floor=parse_sheet(view,n-1,sc,i,schedule,unit='VIEWPORT')
         if floor is None or not floor['labels']:
             raise ValueError(f'p{n}: no spatially supported room inventory')
+        from learn.native_label_ink import false_label_pairs
+        from learn.noted_leaf_ink import remove_leaf_pairs
+        from learn.noted_room_portals import recover_clipped_portals
+        from learn.noted_room_support import offplan_room_leaders
+        from learn.noted_room_text import annotate_option_references, base_room_labels
+        from learn.painted_room_faces import backed_partitions
+        outline = Polygon(floor['outline'])
+        origin = (0, 0)  # parse_sheet has not translated out of the native frame
+        floor['labels'] = base_room_labels(view, floor['labels'], origin, sc, outline)
+        annotate_option_references(p, floor, origin, sc)
+        protected = {o['wall'] for o in floor['openings']}
+        rejected = false_label_pairs(view, floor['walls'], sc, origin, protected)
+        floor['walls'] = [w for w in floor['walls'] if w['id'] not in rejected]
+        h,v,_,arcs = segments(view, sc, keep_annotations=True)
+        remove_leaf_pairs(view, floor, origin, sc, arcs, (h, v))
+        floor['_room_leaders'] = offplan_room_leaders(view, floor, origin, sc, outline)
+        floor['walls'].extend(backed_partitions(view, origin, sc, outline, floor['walls'], shade=(.50,.75)))
+        old_count = len(floor['openings'])
+        recover_clipped_portals(view, floor, origin, sc, (h,v))
+        for index, opening in enumerate(floor['openings'][old_count:], old_count):
+            opening['id'] = f'o{i}_{index}'
         floors.append(floor)
     lo,hi=floors
     structure,=site['structures']; slab=Polygon(structure['footprint']).buffer(0)
@@ -164,6 +190,10 @@ def replay(doc, topo, site, floor_pages, note_pages, elevation_pages):
     cut_room_void(hi,Polygon(hole));lo['preview_cap_faces']=preview_cap_faces(lo['outline'],[stair])
     from learn.floor_support import complete_support
     for floor in floors:
+        from learn.noted_room_support import bind_closet_leaders, bind_offplan_leaders
+        page = doc[floor['_page']]
+        bind_closet_leaders(page, floor, (0, 0), floor['_ppf'])
+        bind_offplan_leaders(floor, floor['_room_leaders'])
         classify_floor_inventory(floor)
         floor['raster_page']=floor['_page']+1
         floor['floor_voids']=floor.get('stair_openings', [])

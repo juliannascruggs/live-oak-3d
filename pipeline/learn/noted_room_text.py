@@ -45,16 +45,32 @@ def base_room_labels(page, labels, origin, ppf, outline):
     from shapely.geometry import Point
 
     x,y = origin
-    from parse_plan_pdf import CEILING_SUFFIX
+    from parse_plan_pdf import CEILING_SUFFIX, plan_room_lines
 
     base = [(title, Point(x+(a+(c-a)*len(title)/(2*len(t)))/ppf, y-(b+d)/(2*ppf)))
             for t,(a,b,c,d) in room_lines(page) if t and (title:=CEILING_SUFFIX.sub('', t))]
+    # Stacked titles have a synthetic anchor between lines; preserve only
+    # actual joins whose constituent lines survived the option filter.
+    from parse_plan_pdf import STACKED_ROOM
+    joined_components = set()
+    for title, u, v in plan_room_lines(page):
+        a, _, b = title.partition(' ')
+        if b.upper() not in STACKED_ROOM.get(a.upper(), ()):
+            continue
+        at = Point(x+u/ppf, y-v/ppf)
+        members = [[(t,p) for t,p in base if t.casefold() == part.casefold() and p.distance(at) < 1]
+                   for part in (a,b)]
+        if all(len(member) == 1 for member in members):
+            base.append((title, at))
+            joined_components.update((t.casefold(),p.x,p.y) for [(t,p)] in members)
     # Match the anchor as well as the text: the same title can occur in an
     # option callout and a genuine room elsewhere on the sheet.
     kept = [l for l in labels if any(t.casefold().startswith(l['text'].casefold()) and
             p.distance(Point(l['at'])) < .12 for t,p in base)]
     for label in native_room_labels(page,origin,ppf):
         point = Point(label['at'])
+        if (label['text'].casefold(), point.x, point.y) in joined_components:
+            continue
         if outline.distance(point) <= 3 and not any(l['text'].casefold()==label['text'].casefold() and
                 point.distance(Point(l['at'])) < .12 for l in kept):
             kept.append(label)

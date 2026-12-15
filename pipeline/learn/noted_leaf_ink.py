@@ -5,7 +5,7 @@ from shapely.ops import unary_union
 
 def remove_leaf_pairs(page, floor, origin, ppf, arcs, axes):
     from parse_plan_pdf import swing_jambs
-    from painted_room_faces import painted_partitions
+    from learn.painted_room_faces import painted_partitions
 
     ox,oy=origin
     def xy(p): return (ox+p.x/ppf,oy-p.y/ppf)

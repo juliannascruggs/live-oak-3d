@@ -93,6 +93,68 @@ def fragmented_swings(page, ppf):
     return list(hits.values())
 
 
+def double_fragmented_portals(arcs, h, v, ppf):
+    """Two adjoining half-swings need one structural aperture at their outer jambs."""
+    from parse_plan_pdf import swing_jambs
+    for i, a in enumerate(arcs):
+        for b in arcs[i+1:]:
+            if abs(a.width-b.width)>.04*ppf or abs(a.height-b.height)>.04*ppf:
+                continue
+            merged = a | b
+            horizontal = (abs(a.y0-b.y0)<.04*ppf and abs(a.y1-b.y1)<.04*ppf
+                          and min(abs(a.x1-b.x0),abs(b.x1-a.x0))<.04*ppf)
+            vertical = (abs(a.x0-b.x0)<.04*ppf and abs(a.x1-b.x1)<.04*ppf
+                        and min(abs(a.y1-b.y0),abs(b.y1-a.y0))<.04*ppf)
+            if not (horizontal or vertical):
+                continue
+            match = swing_jambs(merged, h, v, ppf, finish_offset=True)
+            if match and match[0] == int(vertical):
+                yield match
+
+
+def slash_plan_portals(page, h, v, ppf):
+    """Bind an inline nominal size to squared, returned jambs on the same axis.
+
+    The caller has verified the document's door-tag legend. Do not treat
+    sash lines across a window band as a floor-level opening.
+    """
+    eps = .045 * ppf
+    for text, rect in sheet_rows(page):
+        m = re.fullmatch(r'([1-9])([0-9])/([67]|8)([0-9])', text)
+        if not m:
+            continue
+        wf, wi, hf, hi = map(int, m.groups())
+        width, head = wf + wi/12, hf + hi/12
+        if not (1.75 <= width <= 5 and 6.5 <= head <= 9):
+            continue
+        x0,y0,x1,y1 = rect
+        axis = int(y1-y0 > x1-x0)
+        at, normal = [(x0+x1)/2,(y0+y1)/2][::1 if axis==0 else -1]
+        faces, jambs = (h,v) if axis==0 else (v,h)
+        pen = max((w for n,u,z,w in faces if abs(n-normal)<ppf and z-u>4*ppf
+                   and u-width*ppf<at<z+width*ppf), default=0)
+        if pen <= .24:
+            continue
+        caps = {(c,a,b) for c,a,b,w in jambs if abs(w-pen)<.02 and
+                .25*ppf <= b-a <= .95*ppf and a-eps <= normal <= b+eps and abs(c-at) < width*ppf}
+        hits = set()
+        for lo,a,b in caps:
+            for end,c,d in caps:
+                if not lo<at<end or abs((end-lo)/ppf-width)>.085 or max(abs(a-c),abs(b-d))>eps:
+                    continue
+                if not all(any(abs(w-pen)<.02 and abs(n-side)<eps and u-eps<=jamb<=z+eps
+                               and (jamb-u if sign<0 else z-jamb)>=.24*ppf
+                               for n,u,z,w in faces)
+                           for side in (a,b) for jamb,sign in ((lo,-1),(end,1))):
+                    continue
+                if any(w>=.20 and a+eps < n < b-eps and min(z,end)-max(u,lo)>.6*(end-lo)
+                       for n,u,z,w in faces):
+                    continue
+                hits.add((axis,lo,end,a,b))
+        if len(hits)==1:
+            yield hits.pop(), dict(tag=text, head=head, src=f'pdf:p{page.number+1}:inline-door-size')
+
+
 def window(page, ppf):
     from floor_viewports import Viewport
     from learn.native_scale import check
@@ -179,6 +241,30 @@ def story_fit(lo, hi):
             raise ValueError('Insufficient distinct shared runs')
         proposals.append((median(matches),len(matches)))
     return tuple(r[0] for r in proposals),[r[1] for r in proposals]
+
+
+NUMBERED_RISERS = re.compile(r'''(\d+) RISERS\s+(\d+) (\d+)/(\d+)" HIGH\s+(\d+)" TREADS''')
+
+
+def discover_stack(doc):
+    """Distinguish base plans from companion notes; reject ambiguous revisions."""
+    floors, notes = ({0: [], 1: []} for _ in range(2))
+    elevations = []
+    for page in doc:
+        rows = {text.upper() for text, _ in sheet_rows(page)}
+        for level, ordinal in enumerate(('FIRST', 'SECOND')):
+            title = f'{ordinal} FLOOR PLAN'
+            if title in rows:
+                floors[level].append(page.number+1)
+            if (any(re.fullmatch(title + r' @ [A-Z][\w-]*', row) for row in rows)
+                    and len(NUMBERED_RISERS.findall(' '.join(page.get_text().split()))) == 1):
+                notes[level].append(page.number+1)
+        if any(re.fullmatch(r'(?:(?:FRONT|REAR|SIDE|EXTERIOR) )?ELEVATIONS?(?: @ [A-Z][\w-]*)?', row)
+               for row in rows) and re.search(r'HGT\. [O0]F PLT\.', page.get_text()):
+            elevations.append(page.number+1)
+    if any(len(group[level]) != 1 for group in (floors, notes) for level in (0, 1)) or len(elevations) < 2:
+        raise ValueError('No unique pair of numbered companion and base plan sheets with elevations')
+    return dict(floors=[floors[i][0] for i in (0, 1)], stair_notes=[notes[i][0] for i in (0, 1)], elevations=elevations)
 
 
 def numbered_flight(low, high, lower, upper, shift):

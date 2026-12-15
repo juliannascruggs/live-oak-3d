@@ -4,14 +4,14 @@ from shapely.geometry import Polygon, LineString, box
 from shapely.ops import polygonize, unary_union
 
 
-def painted_partitions(page, origin, ppf, scope):
+def painted_partitions(page, origin, ppf, scope, *, shade=(.65, .75)):
     ox,oy=origin
     def point(p):
         return (round(ox+p.x/ppf,5),round(oy-p.y/ppf,5))
     tiles=[]
     for d in page.get_drawings():
         fill=d.get('fill')
-        if not fill or not (.65 < min(fill) <= max(fill) < .75 and max(fill)-min(fill)<.005):
+        if not fill or not (shade[0] < min(fill) <= max(fill) < shade[1] and max(fill)-min(fill)<.005):
             continue
         items=d['items']
         if len(items)==1 and items[0][0]=='re':
@@ -60,7 +60,7 @@ def painted_partitions(page, origin, ppf, scope):
     return out
 
 
-def backed_partitions(page, origin, ppf, scope, walls):
+def backed_partitions(page, origin, ppf, scope, walls, *, shade=(.65, .75)):
     existing=unary_union([LineString([w['a'],w['b']]).buffer(w['t']/2,cap_style='flat') for w in walls])
-    return [w for w in painted_partitions(page,origin,ppf,scope)
+    return [w for w in painted_partitions(page,origin,ppf,scope,shade=shade)
             if LineString([w['a'],w['b']]).difference(existing.buffer(.05)).length>.45]
