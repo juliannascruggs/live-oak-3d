@@ -185,6 +185,15 @@ def compile_banister_balcony(floor, page, digest):
     return len(floor['walls']) != before
 
 
+def compile_herndon_bath(floor, page, digest):
+    if digest != HERNDON or page.number != 4 or floor['_ppf'] != 18:
+        return
+    from permit_walk_portals import cut_measured_jamb
+    cut_measured_jamb(floor, {d['seqno']:d for d in page.get_drawings()},
+                      caps=((10024,10026),(10025,)), span=(1053.26,1101.33),
+                      faces=(971.68,978.44), leaf=10171, target='BATH 2')
+
+
 def recover_traced_floors(floor, digest, *, origin=(0,0)):
     ppf = floor['_ppf']
     page = floor['_page']+1

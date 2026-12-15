@@ -1746,8 +1746,11 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
             cut_room_void(f,Polygon(assembly['poly']))
     # Reconcile both sides of every stair before adding reviewed floor traces:
     # the stair pass can rebuild the room faces of the preceding story.
-    for f in floors:
-        recover_traced_floors(f, digest, origin=f['_org'])
+    if floors:
+        from permit_floor_recovery import compile_herndon_bath
+        for f in floors:
+            compile_herndon_bath(f, doc[f['_page']], digest)
+            recover_traced_floors(f, digest, origin=f['_org'])
     for f in floors:
         for lst in (f['walls'], f['openings'], f['rooms']):
             for o in lst:

@@ -1,6 +1,47 @@
 """Compile an independently witnessed sliding portal for a walk preview."""
 
 
+def cut_measured_jamb(floor, drawings, *, caps, span, faces, leaf, target):
+    """Cut only a fully witnessed wall-depth aperture; preserve room faces."""
+    ppf = floor['_ppf']
+    lo,hi = span
+    a,b = faces
+    for ids,x in zip(caps,span):
+        if not all(i in drawings for i in ids):
+            return False
+        spans = [(min(p.y,q.y),max(p.y,q.y)) for i in ids for k,*pts in drawings[i]['items']
+                 if k=='l' for p,q in [pts] if max(abs(p.x-x),abs(q.x-x))<.05]
+        if not spans or min(s for s,t in spans)>a+.05 or max(t for s,t in spans)<b-.05:
+            return False
+    if leaf not in drawings:
+        return False
+    rect = drawings[leaf]['rect']
+    # A pocket leaf may be drawn retracted into the wall, so its tip
+    # can be just inside the aperture rather than spanning its middle.
+    if not (a<rect.y0<=rect.y1<b and .5*(hi-lo)<rect.width<1.1*(hi-lo) and
+            (lo<rect.x0<rect.x1<hi or rect.x0<lo<rect.x1<lo+.25*(hi-lo))):
+        return False
+    x0,x1 = (lo/ppf-floor['_org'][0], hi/ppf-floor['_org'][0])
+    y = -(a+b)/2/ppf-floor['_org'][1]
+    protected = {o['wall'] for o in floor['openings']}
+    hosts = [w for w in floor['walls'] if w['id'] not in protected and w['src'].endswith(':pairs') and
+             abs(w['a'][1]-w['b'][1])<.002 and abs(w['a'][1]-y)<.18 and
+             w['a'][0] < x0 < x1 < w['b'][0]]
+    if len(hosts)!=1:
+        return False
+    w, = hosts
+    center = w['a'][1]
+    wid = w['id']+'.measured'
+    src=f"pdf:p{floor['_page']+1}:two-full-depth-jambs+leaf"
+    floor['walls'].remove(w)
+    floor['walls'].extend([dict(w,id=wid+'.a',b=[x0,center]),dict(w,id=wid+'.b',a=[x1,center]),
+                           dict(w,id=wid,a=[x0,y],b=[x1,y],t=(b-a)/ppf,src=src)])
+    floor['openings'].append(dict(id=wid,wall=wid,kind='opening',at=0,width=(hi-lo)/ppf,sill=0,head=6.67,
+                                  open_to=target,src=src,
+                                  threshold_extension_ft=.85))
+    return True
+
+
 def measured_slider(floor, drawings, panels, jambs, arrow, *, x_faces, stations, size_word, target, head):
     ppf = floor['_ppf']
     xl,xr = x_faces
