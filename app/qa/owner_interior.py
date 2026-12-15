@@ -92,11 +92,20 @@ def check(source, rows, overlay):
            shortReturn=wall(0,('4C','4D','A3','A4','D0','CF'),4))
     living=box(-.6,-23,11.6,2)
     glazing=[footprint(r) for r in rows[0] if r['kind']=='glazing']
+    # FPG 444/446 measures the separate 39-in sash, ending 6 in
+    # before the continuous patio slider. Check both jambs, not a
+    # centroid in the narrow wall pier between the openings.
+    sash = symbol_bounds(0, '444', '446')
+    _, a, _, b = sash.bounds
+    separate_sash = any(r.get('openingId') == 'F1-W11-0' and
+                        r.get('facadeWall') == 'Facade 12' and r['kind'] == 'glazing' and
+                        p.intersects(sash) and max(abs(p.bounds[1]-a), abs(p.bounds[3]-b)) <= 2/12
+                        for r in rows[0] if r['kind'] == 'glazing' for p in [footprint(r)])
     record('livingFit', fireplace=fit(0,'Low firebox',living), desk=fit(0,'Built-in desk top',living),
            skylight=any(r['name']=='Skylight glazing' and min(q[1] for q in r['pts'])>8
                         and any(d['name']=='Built-in desk top' and footprint(r).intersection(footprint(d)).area>2 for d in rows[0]) for r in rows[0]),
            fireplaceLeftWindow=any(p.distance(LineString(source.line('446',0)))<.26 for p in glazing),
-           distinctLeftOfSliderWindow=any(-.5<p.centroid.x<.6 and -13.0<p.centroid.y<-12.6 for p in glazing))
+           distinctLeftOfSliderWindow=separate_sash)
     record('upperRoomLayout', partitions=wall(1,('650','651','712','713','658','659','655','656','6AB','6AA'),y_up),
            openPrimary=parts(1,primary.buffer(-.25),y_up).area<.01,
            openDen=parts(1,box(26,-14.6,35.2,-7.6),y_up).area<.01)

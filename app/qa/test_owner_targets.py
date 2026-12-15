@@ -127,3 +127,18 @@ def test_laundry_rejects_real_mistakes(scene, mistake, failed_check):
     if mistake == 'old A/C bay':
         assert not checks['dryer'], checks
     assert checks['door'] == (mistake != 'door removed'), checks
+
+
+@pytest.mark.parametrize('change', ['unchanged', 'removed', 'shifted four inches', 'merged with slider'])
+def test_living_window_matches_measured_jambs(scene, change):
+    source, original = scene
+    rows = deepcopy(original)
+    window, = [r for r in rows[0] if r.get('openingId') == 'F1-W11-0' and r['kind'] == 'glazing']
+    if change == 'removed':
+        rows[0].remove(window)
+    elif change == 'shifted four inches':
+        window['pts'] = [(x,y,z+4/12) for x,y,z in window['pts']]
+    elif change == 'merged with slider':
+        window['pts'] += patio(rows)['pts']
+    result = interior_results(source, rows)['livingFit']['checks']
+    assert result['distinctLeftOfSliderWindow'] == (change == 'unchanged'), result
