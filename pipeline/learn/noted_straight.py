@@ -66,8 +66,9 @@ def compile_straight(doc, model, offsets, notes):
         dn=[uv(q) for q in terminal_markers(high,r'DN|DOWN')]
         layout=straight_layout(ground,upper,sides,up,dn,pitch,n)
         if layout is not None: choices.append((axis,layout))
-    if len(choices)!=1: return None
-    axis,(start,end,lo,hi,cut)=choices[0]
+    from noted_turn import turn_layout
+    turn=turn_layout((a,b),(c,d),terminal_markers(low,r'UP'),terminal_markers(high,r'DN|DOWN'),pitch,n)
+    if turn is None and len(choices)!=1: return None
     lower,upper=deepcopy(model['floors'])
     # Stations and both side walls corroborate the common native sheet frame.
     x,y=offsets[0]
@@ -78,15 +79,34 @@ def compile_straight(doc, model, offsets, notes):
     def rect(a,b):
         def p(u,v): return (u/9+x,-v/9+y) if axis==0 else (v/9+x,-u/9+y)
         return box(*[v for pt in (p(min(a,b),lo),p(max(a,b),hi)) for v in pt])
-    flight,hole=rect(start,end),rect(cut,end)
     def ring(shape): return list(shape.exterior.coords)[:-1]
-    s=1 if end>start else -1
     rise=notes['rise_inches']; risers=notes['risers']
     plate=lower['ceiling']*12
-    covered_treads=int(abs(cut-start)/(abs(end-start)/n))+1
-    if plate-covered_treads*rise/risers <80: return None
-    parts=[dict(poly=ring(flight),run_dir=[s,0] if axis==0 else [0,-s],steps=risers,base_step=0)]
-    source=f'pdf:p{pages[0]},p{pages[1]}:shared-stations+UP+DN+enclosure;p{notes["section_page"]}:corroborated-rise'
+    if not 6 <= rise/risers <= 7.75: return None
+    landings=[]
+    kind='straight'
+    if turn:
+        from shapely.affinity import affine_transform
+        def place(shape): return affine_transform(shape,[1/9,0,0,-1/9,x,y])
+        kind=turn['kind']
+        hole=place(turn['opening'])
+        parts=[]
+        for i,(bounds,(rx,ry),count) in enumerate(turn['flights']):
+            parts.append(dict(poly=ring(place(box(*bounds))),run_dir=[rx,-ry],steps=count+1,
+                              base_step=0 if not i else turn['landings'][-1][1]))
+        landings=[dict(poly=ring(place(box(*bounds))),step=step) for bounds,step in turn['landings']]
+        flight=unary_union([Polygon(p['poly']) for p in parts+landings])
+        # The enclosed plan footprint is a provisional opening, not proof of
+        # vertical clearance. Require the final rise at the upstairs threshold.
+        if parts[-1]['base_step'] + parts[-1]['steps'] != risers: return None
+    else:
+        axis,(start,end,lo,hi,cut)=choices[0]
+        flight,hole=rect(start,end),rect(cut,end)
+        s=1 if end>start else -1
+        covered_treads=int(abs(cut-start)/(abs(end-start)/n))+1
+        if plate-covered_treads*rise/risers <80: return None
+        parts=[dict(poly=ring(flight),run_dir=[s,0] if axis==0 else [0,-s],steps=risers,base_step=0)]
+    source=f'pdf:p{pages[0]},p{pages[1]}:shared-stations+UP+DN+{kind}+enclosure;p{notes["section_page"]}:corroborated-rise'
     for f,p,need in ((lower,pages[0],flight),(upper,pages[1],hole)):
         outline = Polygon(f['outline'])
         if not outline.buffer(2/12).covers(need):
@@ -100,7 +120,16 @@ def compile_straight(doc, model, offsets, notes):
         f['labels'] = base_room_labels(page,f['labels'],(x,y),9,outline)
         protected={o['wall'] for o in f['openings']}
         annotations=false_label_pairs(page,f['walls'],9,(x,y),protected)
-        rejected=tread_pairs(f['walls'],parts,protected) | annotations
+        if turn:
+            from shapely.geometry import LineString
+            from noted_turn import interior_ink_pairs
+            from painted_room_faces import painted_partitions
+            backing = [LineString([w['a'],w['b']]).buffer(w['t']/2,cap_style='flat')
+                       for w in painted_partitions(page,(x,y),9,need.buffer(.2))]
+            marks = [(u/9+x,-v/9+y) for u,v in terminal_markers(page,r'UP' if f is lower else r'DN|DOWN')]
+            rejected=interior_ink_pairs(f['walls'],parts,protected,backing,marks) | annotations
+        else:
+            rejected=tread_pairs(f['walls'],parts,protected) | annotations
         f['walls']=[w for w in f['walls'] if w['id'] not in rejected]
         f['openings']=[o for o in f['openings'] if o['wall'] not in rejected]
         from painted_room_faces import backed_partitions
@@ -127,9 +156,9 @@ def compile_straight(doc, model, offsets, notes):
         classify_floor_inventory(f)
         f.pop('stair_unresolved',None)
     upper.update(z=rise/12, datum_src=source, registration_src=source, stair_openings=[dict(poly=ring(hole),src=source)])
-    lower.update(preview_cap_faces=preview_cap_faces(lower['outline'],upper['stair_openings']),
-                 stairs=[dict(id='noted-straight',up_to=upper['level'],risers=risers,rise_inches=rise,
-                              riser_inches=rise/risers,flights=parts,landings=[],poly=ring(hole),src=source)])
+    stair=dict(id=f'noted-{kind}',up_to=upper['level'],risers=risers,rise_inches=rise,
+               riser_inches=rise/risers,flights=parts,landings=landings,poly=ring(hole),src=source)
+    lower.update(preview_cap_faces=preview_cap_faces(lower['outline'],upper['stair_openings']),stairs=[stair])
     lower.update(complete_support(lower | dict(raster_page=pages[0])))
     upper.update(complete_support(upper | dict(raster_page=pages[1],floor_voids=upper['stair_openings'])))
     return model | dict(floors=[lower,upper],roofless_preview=True,release_ready=False)
