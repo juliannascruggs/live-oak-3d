@@ -2,6 +2,8 @@
 from io import BytesIO
 from pathlib import Path
 import argparse
+import json
+import subprocess
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright, expect
 from photo_views import capture
@@ -14,6 +16,10 @@ def main():
     parser.add_argument('--output',type=Path,default=ROOT/'build/quick')
     args=parser.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)
+    # Temporary ratchets for saved permit scenes; a passing ratchet does not
+    # mean the strict (zero-leak) enclosure check passed.
+    budgets={'4513-hank-ave':136,'4700-banister-ln':31640}
+    failed=[]
     with sync_playwright() as api, serve(APP) as url:
         browser=api.chromium.launch(channel='chromium',args=['--enable-unsafe-swiftshader'])
         for scene, name, front in [('4513-hank-ave','hank',[.48,-.88]),('4700-banister-ln','banister',[.44,.90])]:
@@ -45,6 +51,19 @@ def main():
             assert not errors, errors
             print(name,info,flush=True)
             context.close()
+    for scene, budget in budgets.items():
+        scan=subprocess.run(['node',str(ROOT/'pipeline/check_shell.mjs'),str(args.snapshots/scene),
+                             '--max-leaks',str(budget)],capture_output=True,text=True,timeout=180)
+        (args.output/f'shell-{scene}.json').write_text(scan.stdout)
+        if scan.returncode:
+            failed.append(scene)
+        if scan.stdout:
+            report=json.loads(scan.stdout)
+            print(f"{scene}: {report['leaks']} sampled sightlines (baseline {budget}; strict {report['status']})",flush=True)
+        if scan.stderr:
+            print(scan.stderr,flush=True)
+    if failed:
+        raise SystemExit(f'Exterior sightline check regressed or unscored: {failed}')
 
 
 if __name__ == '__main__':

@@ -27,6 +27,16 @@ def trim_skin(rows, facets, *, require_roof=False):
                     stations.add(u+(v-u)*(top-za)/(zb-za))
                 if (za-base)*(zb-base)<0:
                     stations.add(u+(v-u)*(base-za)/(zb-za))
+        # The lowest cover can change inside an overlap, not just at its edge.
+        for i,(a,b,eq) in enumerate(intervals):
+            for c,d,other in intervals[:i]:
+                lo,hi=max(a,c),min(b,d)
+                if hi-lo<.0001:
+                    continue
+                p,q=(line.interpolate(t).coords[0] for t in (lo,hi))
+                za,zb=(height(eq,r)-height(other,r) for r in (p,q))
+                if za*zb<0:
+                    stations.add(lo+(hi-lo)*za/(za-zb))
         stations=sorted(stations)
         for u,v in zip(stations,stations[1:]):
             if v-u<.0001:
@@ -39,6 +49,25 @@ def trim_skin(rows, facets, *, require_roof=False):
             z0,z1=(max(base,min(top,height(cap,xy))) if cap else top for xy in (p,q))
             if max(z0,z1)>base+.0001:
                 yield {**row,'vertices':[(*p,base),(*q,base),(*q,z1),(*p,z0)]}
+
+
+def cut_assembled_glazing(floor, panes):
+    """Cut parallel infill fragments at already installed, sourced glazing."""
+    for pane in panes:
+        a,b,c,_=pane['vertices']
+        line=LineString([a[:2],b[:2]])
+        for wall in floor['walls']:
+            run=LineString([wall['a'],wall['b']])
+            if run.length<.01 or not line.buffer(wall['t']/2+.05).covers(run):
+                continue
+            lo,hi=sorted(run.project(Point(p[:2])) for p in (a,b))
+            if hi-lo<.9*run.length or (hi-lo)/line.length<.9:
+                continue
+            if any(o['wall']==wall['id'] for o in floor['openings']):
+                continue
+            floor['openings'].append(dict(id='assembled-glazing-'+wall['id'],wall=wall['id'],
+                                        kind='opening',at=lo,width=hi-lo,sill=a[2]-floor['z'],
+                                        head=c[2]-floor['z'],src=pane['src']))
 
 
 def facade_skin(ring, floor, top, src, explicit=()):

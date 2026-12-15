@@ -24,3 +24,26 @@
 - Check actual rendered surface ownership in three dimensions, not just named leak pixels or coplanar overlaps. Run `node pipeline/check_shell.mjs <generated-scene-directory>`; any sampled first interior hit causes a nonzero exit, while installed glazing counts as part of the enclosure. The report includes the first interior mesh and world-space samples. Do not interpret a sampled check as a mathematical watertightness certificate.
 - The independent A1/A2 loops recover exterior runs dropped by the wall-pair parser. Clip partition geometry behind the outer face and clear the installed window reveals. Use the registered roof crossing to stop facade infill rather than leaving exposed tops at the ceiling datum. Recovered aperture heights without an independent elevation match are provisional.
 - Hank preview: 50,632 baseline interior-first samples versus 188 after repairs (48 views, about 949,000 rays each). These are ray hits, not 188 separate holes. Remaining hits include the master-side roof/wall crossing and other wall/roof junctions; the strict check remains red. The same scanner also flags Banister. Removing an exterior wall, an installed pane, or a roof from a closed test model independently trips the check.
+
+## Follow-up: eave contact and window ownership
+
+- Where a sourced soffit meets a zero-thickness roof, close the intervening edge with a vertical face rather than making the soffit coplanar with the roof. At a crossing of roof planes, split facade panels at the crossing before choosing the enclosing plane.
+- Hank: closed the short master eave end and capped the soffit clearance. Removed A1 mark 275's duplicate pane over the three existing windows. The existing A2/A4 dormer glazing now cuts the opaque wall fragments in front of it without creating a second pane; 18/18 aperture rays hit glazing and 0/18 do if the cut is removed. Fresh rear view still shows patchiness; do not call the window appearance finished.
+- Banister: closed the plate-to-roof span using the independently registered upper conditioned perimeter and the existing upper roof planes. No plan openings moved. Twelve generated builds scanned at 48 views each:
+
+| Build | Before | After |
+|---|---:|---:|
+| Hank | 188 | 136 |
+| Banister | 34,407 | 31,640 |
+| Live Oak generated control (not saved default editor) | 37,522 | — |
+| Herndon | 44,656 | — |
+| Raleigh | 57,772 | — |
+| Merle A | 6,707 | — |
+| Merle B | 9,026 | — |
+| Park View | 14,519 | — |
+| 12916 Staywell | 1,400 | — |
+| 13008 Staywell | 1,621 | — |
+| 13028 Osimiri | 1,703 | — |
+| 13301 Riversdale | 1,991 | — |
+
+- Counts are sampled interior-first hits, not gap counts. The floor-only previews lack independent roof assemblies; do not fill from the failing rays alone. The saved permit exterior runner records the metric and fails above the reconciled Hank/Banister baselines. The strict zero-leak check remains unchanged by default and still fails.

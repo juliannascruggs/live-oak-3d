@@ -4,7 +4,7 @@ from math import dist
 from permit_envelope import facade_skin, trim_skin
 
 
-def compile_hank_facades(doc, floors, facets):
+def compile_hank_facades(doc, floors, facets, dormer_glazing=()):
     # A1/A2 outer faces are independently registered. Unlike the paired
     # partitions, the two paths include short returns and continuous jambs.
     # These opening symbols were not parsed as exterior apertures. Retain the
@@ -12,7 +12,7 @@ def compile_hank_facades(doc, floors, facets):
     # individually verified outer-frame matches.
     specs = [
         [(240,0,8,'glass',True), (313,3,8,'glass',True),
-         (113,0,8,'garage',False), (275,2,7,'glass',True),
+         (113,0,8,'garage',False),  # 275 encloses three existing jamb cuts; it is not a fourth window.
          (331,0,8,'glass',False), (330,0,7,'glass',False),
          (260,2,7,'glass',True)],
         [(147,2,7,'glass',True), (532,2,7,'glass',True),
@@ -51,6 +51,10 @@ def compile_hank_facades(doc, floors, facets):
             z=floor['z']
             panels.append(dict(name='Reconciled exterior opening',src=source,material=material if material=='glass' else 'metal_black',
                                vertices=[(*p,z+sill),(*q,z+sill),(*q,z+head),(*p,z+head)]))
+        if level:
+            for pane in dormer_glazing:
+                a,b,c,_=pane['vertices']
+                explicit.append((a[:2],b[:2],a[2]-floor['z'],c[2]-floor['z'],pane['src']))
         source=f'pdf:p{3+level}:A{1+level} outer wall path {selector}; pdf:p8:A6 roof and pdf:p5/p6 elevations'
         # Upper attic faces already verified where the gable runs beyond the
         # normal wall plate. Fill only up to the plate here, or the earlier

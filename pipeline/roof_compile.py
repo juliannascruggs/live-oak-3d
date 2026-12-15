@@ -495,10 +495,25 @@ def compile_permit_roof(file, house):
                 a,b=row['vertices'][3],row['vertices'][2]
                 walls.append(dict(name='Master eave soffit',src=master_src,
                     material='roof',vertices=[a,b,(b[0]+dx,b[1],b[2]),(a[0]+dx,a[1],a[2])]))
+                # This is a zero-thickness roof facet. Close the tiny
+                # anti-coincidence clearance at the roofward soffit edge
+                # with a vertical face; the soffit itself stays below it.
+                p,q=(a[0]+dx,a[1],a[2]),(b[0]+dx,b[1],b[2])
+                walls.append(dict(name='Master soffit roof contact',src=master_src,
+                    material='roof',vertices=[p,q,(q[0],q[1],q[2]+ATTIC_CLEARANCE),
+                                              (p[0],p[1],p[2]+ATTIC_CLEARANCE)]))
             # Across the projecting shed, bring the upper gable face down to
             # the shed head, not down through the projection's eave/window.
             shed=next(f for f in facets if f['name']=='Master lower shed')
             shed_head=height(plane(shed['vertices']),xy(968,390.92))
+            # A1 turns at the outside face, but A6 starts the sloped roof
+            # at the inset framing line. Close the end of the soffit return
+            # against the same registered master plane (not a guessed cap).
+            p,q=xy(853.25,390.918),xy(858.50,390.918)
+            master_eq=plane(next(f for f in facets if f['name']=='master gable west')['vertices'])
+            z=height(master_eq,q)-ATTIC_CLEARANCE
+            walls.append(dict(name='Master eave end return',src=master_src,
+                              vertices=[(*p,start),(*q,start),(*q,z),(*p,z)]))
             for a,b,base in [((858.5,390.92),(968,390.92),start),
                              ((968,390.92),(1098.55,390.92),shed_head),
                              ((1098.55,390.92),(1213.25,390.92),start),
@@ -566,7 +581,8 @@ def compile_permit_roof(file, house):
                 walls.append(dict(name='East gable eave fascia',src=fascia_src,material='roof',
                     vertices=[(a[0],a[1],a[2]-10.08/18),(b[0],b[1],b[2]-10.08/18),b,a]))
             from hank_facade import compile_hank_facades
-            walls.extend(compile_hank_facades(doc, house['floors'], facets))
+            dormer_glazing=[row for row in dormer_walls if row.get('material')=='glass']
+            walls.extend(compile_hank_facades(doc, house['floors'], facets, dormer_glazing))
             limitations.append('Hank: remaining roof and facade junctions require exterior sightline verification')
             # Keep the parent roof available for review, not as an accepted
             # shell. Some contacts depend on the missing subsidiary roofs.

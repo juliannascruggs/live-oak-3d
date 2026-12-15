@@ -319,6 +319,25 @@ def place_floors(topo,site,out):
         shell.update(roof_facets=placed['facets'],roof_walls=placed['walls'])
         if placed.get('members'):
             shell['roof_members']=placed['members']
+        if house['permit_source']['sha256']==HANK:
+            from permit_envelope import cut_assembled_glazing
+            cut_assembled_glazing(floors[1], [row for row in placed['walls']
+                                   if row.get('material')=='glass' and row['name'].startswith('Dormer window')])
+        if len(upper_rows)==1 and result['checks'].get('story_band',{}).get('wall_supported_fraction')==1:
+            # The independently registered conditioned perimeter includes
+            # exterior runs omitted by the paired-wall parser. Use it for
+            # the wall above the plate as well, not just the slab edge.
+            from permit_envelope import facade_skin, trim_skin
+            from shapely.geometry.polygon import orient
+            upper=floors[1]
+            attics={**upper,'z':upper['z']+upper['ceiling'],'openings':[]}
+            registered_roofs=[f for f in placed['facets'] if f['name'].startswith('Upper hip')]
+            if registered_roofs:
+                ridge=max(p[2] for f in registered_roofs for p in f['vertices'])
+                ring=list(orient(mapped).exterior.coords)
+                source=upper_rows[0]['src']+'; '+registered_roofs[0]['src']
+                placed['walls'].extend(trim_skin(facade_skin(ring,attics,ridge,source),
+                                                 registered_roofs,require_roof=True))
         for fl in floors:
             skins=[f for f in placed['facets'] if max(v[2] for v in f['vertices']) >= fl['z'] and
                    (fl is floors[-1] or max(v[2] for v in f['vertices']) <= floors[fl['level']+1]['z'])]

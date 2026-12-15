@@ -94,6 +94,32 @@ test('Hank awnings, canopies and master shed attach along their high edges',()=>
   }
 });
 
+test('Hank dormer apertures are clear of parsed wall fragments',()=>{
+  function visiblePanes(data) {
+    const root=buildHouse(T,{house:data});
+    root.updateMatrixWorld(true);
+    const meshes=[];root.traverse(o=>{if(o.isMesh)meshes.push(o)});
+    return meshes.filter(o=>o.name.startsWith('Dormer window')).map(pane=>{
+      const p=pane.geometry.attributes.position;
+      const [a,b,c]=[0,1,2].map(i=>new T.Vector3().fromBufferAttribute(p,i).applyMatrix4(pane.matrixWorld));
+      const along=b.clone().sub(a),up=c.clone().sub(b);
+      const normal=along.clone().cross(up).normalize();
+      if(normal.dot(a.clone().sub(new T.Vector3(2,a.y,-14)))<0)normal.negate();
+      let count=0;
+      for(const u of [.25,.5,.75])for(const v of [.25,.75]){
+        const start=a.clone().addScaledVector(along,u).addScaledVector(up,v).addScaledVector(normal,2);
+        const ray=new T.Raycaster(start,normal.clone().negate(),0,2.01);
+        if(ray.intersectObjects(meshes,false)[0]?.object===pane)count++;
+      }
+      return count;
+    });
+  }
+  assert.deepEqual(visiblePanes(house),[6,6,6]);
+  const broken=structuredClone(house);
+  broken.floors[1].openings=broken.floors[1].openings.filter(o=>!o.id.startsWith('assembled-glazing-'));
+  assert.deepEqual(visiblePanes(broken),[0,0,0]);
+});
+
 test('Hank walls, slabs, rim and roof assembly have no competing surfaces',()=>{
   const root=buildHouse(T,{house});
   assert.equal(check(root,{planeIn:.1,filter:wide}).conflicts,0);
