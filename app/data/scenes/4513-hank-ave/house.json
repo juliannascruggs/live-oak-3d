@@ -4003,16 +4003,16 @@
         {
           "id": "w1_31",
           "a": [
-            1.016,
-            23.9522
+            1.0146,
+            23.9529
           ],
           "b": [
-            -2.2891,
-            25.7679
+            -8.6263,
+            29.2494
           ],
           "t": 0.292,
           "exterior": true,
-          "src": "pdf:p4:pairs"
+          "src": "pdf:p4:A2 outline 87 and wall faces 561"
         },
         {
           "id": "w1_32",
@@ -4214,34 +4214,6 @@
           ],
           "t": 0.333,
           "exterior": false,
-          "src": "pdf:p4:pairs"
-        },
-        {
-          "id": "w1_55",
-          "a": [
-            -5.3199,
-            27.4329
-          ],
-          "b": [
-            -7.5478,
-            28.6569
-          ],
-          "t": 0.292,
-          "exterior": false,
-          "src": "pdf:p4:pairs"
-        },
-        {
-          "id": "w1_56",
-          "a": [
-            -2.6905,
-            25.9884
-          ],
-          "b": [
-            -4.9184,
-            27.2124
-          ],
-          "t": 0.292,
-          "exterior": true,
           "src": "pdf:p4:pairs"
         },
         {
@@ -6719,9 +6691,9 @@
           "id": "o1_16"
         },
         {
-          "wall": "w1_56",
+          "wall": "w1_31",
           "kind": "window",
-          "at": 0.0018056911892472272,
+          "at": 4.229275173611114,
           "width": 2.5401943088107544,
           "hinge": null,
           "swing": null,
@@ -6733,7 +6705,7 @@
         {
           "wall": "w1_31",
           "kind": "window",
-          "at": 1.2308056911892464,
+          "at": 1.2292751736111143,
           "width": 2.5401943088107544,
           "hinge": null,
           "swing": null,
@@ -6777,6 +6749,16 @@
           "head": 7.020987955729172,
           "src": "pdf:p4:outer jamb 104, glazed insert 105; nominal window callout; pdf:p6:elevation outer frame 51",
           "id": "o1_7"
+        },
+        {
+          "id": "hank-bay-third",
+          "wall": "w1_31",
+          "kind": "window",
+          "at": 7.229275173611111,
+          "width": 2.5416124131944446,
+          "sill": 4.5,
+          "head": 8,
+          "src": "pdf:p4:A2 third bay jamb 569 and glass 570; pdf:p6:A4 matching bay heights"
         }
       ],
       "stairs": [],
@@ -10012,27 +9994,27 @@
     {
       "vertices": [
         [
-          1.016,
-          23.9522,
+          1.0146,
+          23.9529,
           21.842926
         ],
         [
-          -2.2891,
-          25.7679,
+          -8.6263,
+          29.2494,
           21.842926
         ],
         [
-          -2.2891,
-          25.7679,
+          -8.6263,
+          29.2494,
           26.687134
         ],
         [
-          1.016,
-          23.9522,
+          1.0146,
+          23.9529,
           26.687134
         ]
       ],
-      "src": "pdf:p4:pairs; pdf:p8:roof plan; pdf:p5,6:elevations",
+      "src": "pdf:p4:A2 outline 87 and wall faces 561; pdf:p8:roof plan; pdf:p5,6:elevations",
       "name": "Upper wall to roof"
     },
     {
@@ -10108,32 +10090,6 @@
           17.1757,
           -6.0393,
           22.118275
-        ]
-      ],
-      "src": "pdf:p4:pairs; pdf:p8:roof plan; pdf:p5,6:elevations",
-      "name": "Upper wall to roof"
-    },
-    {
-      "vertices": [
-        [
-          -2.6905,
-          25.9884,
-          21.842926
-        ],
-        [
-          -4.9184,
-          27.2124,
-          21.842926
-        ],
-        [
-          -4.9184,
-          27.2124,
-          26.687134
-        ],
-        [
-          -2.6905,
-          25.9884,
-          26.687134
         ]
       ],
       "src": "pdf:p4:pairs; pdf:p8:roof plan; pdf:p5,6:elevations",

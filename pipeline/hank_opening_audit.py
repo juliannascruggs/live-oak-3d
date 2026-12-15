@@ -140,4 +140,26 @@ def reviewed_openings(doc, floors, original):
             changes[oid]=replacement
             results.append({**row,'at_ft':at,'width_ft':width,'sill_ft':sill,'head_ft':head})
         floor['openings']=[o for o in floor['openings'] if o['id'] not in changes]+[o for o in changes.values() if o]
+        if level==1:
+            # This façade is one wall, not an alternating series of short
+            # walls and window symbols. A2 path 87 fixes the end stations;
+            # path 561 supplies the two faces between the three jambs.
+            by_id={w['id']:w for w in floor['walls']}
+            if {'w1_31','w1_55','w1_56'} <= by_id.keys():
+                ids={'w1_31','w1_55','w1_56'}
+                host=by_id['w1_31']
+                outline=paths[87]['items']
+                lo,hi=next(sorted((a.x,b.x)) for k,*pts in outline if k=='l' for a,b in [pts]
+                           if abs(a.y-1151.418)<.01 and abs(a.y-b.y)<.01 and a.x>1400 and b.x<1650)
+                left=(lo-x)/18
+                for op in floor['openings']:
+                    if op['wall'] in ids:
+                        op['at']+=by_id[op['wall']]['a'][0]-left
+                        op['wall']=host['id']
+                jamb=paths[569]['rect']; model_y=host['a'][1]
+                floor['openings'].append(dict(id='hank-bay-third',wall=host['id'],kind='window',
+                    at=(jamb.x0-lo)/18,width=jamb.width/18,sill=4.5,head=8,
+                    src='pdf:p4:A2 third bay jamb 569 and glass 570; pdf:p6:A4 matching bay heights'))
+                host.update(a=[left,model_y],b=[(hi-x)/18,model_y],src='pdf:p4:A2 outline 87 and wall faces 561')
+                floor['walls']=[w for w in floor['walls'] if w['id'] not in {'w1_55','w1_56'}]
     return results

@@ -20,7 +20,11 @@ def test_hank_opening_candidates_reconciled_to_city_ink():
     for ident,minimum in [('w1_238',3.9),('w0_156',15.85)]:
         w=walls[ident]
         assert math.dist(w['a'],w['b'])>minimum, f'{ident} ends before the drawn corner'
+    bay=walls['w1_31']
+    assert math.dist(bay['a'],bay['b'])==pytest.approx(11,abs=.02)
+    assert 'w1_55' not in walls and 'w1_56' not in walls
     assert len({r['id'] for r in checks['hank_openings']})==13
+    assert len([o for o in placed['house']['floors'][1]['openings'] if o['wall']=='w1_31'])==3
     stair=next(r for r in checks['hank_openings'] if r['id']=='o1_17')
     assert stair['host']=='w1_180' and stair['path']==188
     openings={o['id']:o for f in placed['house']['floors'] for o in f['openings']}
