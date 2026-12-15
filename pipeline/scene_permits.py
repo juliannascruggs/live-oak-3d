@@ -271,11 +271,33 @@ def place_floors(topo,site,out):
         ground['fixtures']=[f for f in ground['fixtures'] if shape.covers(Polygon(f['poly']).representative_point())]
     floors[0]['datum_src']=datum or f'{structure["src"]}: permit clearance applied to LiDAR terrain'
     shell = {**house, 'floors':floors}
+    upper_rows = [r for r in (roof or {}).get('areas', []) if r['kind']=='upper_conditioned' and r['outline']]
+    if len(floors)==2 and len(upper_rows)==1:
+        from roof_compile import registered_area, story_band
+        row = upper_rows[0]
+        try:
+            rim, audit = registered_area(row, parsed[1])
+            mapped = Polygon([transform(p) for p in rim.exterior.coords])
+            shell['story_bands'] = [story_band(floors[0],floors[1],mapped,row['src'])]
+            result['checks']['story_band'] = {**audit,'outline_sqft':round(mapped.area,2),
+                                              'depth_in':round((floors[1]['z']-floors[0]['z']-floors[0]['ceiling'])*12,2)}
+        except ValueError as exc:
+            result['checks']['story_band'] = dict(error=str(exc))
     roof_errors = result['checks'].get('roof',{}).get('errors',[])
     if roof and not roof_errors:
         placed=place_roof(roof,transform,floor-origin-parsed[0]['z'])
         shell.update(roof_facets=placed['facets'],roof_walls=placed['walls'])
+    unresolved = []
+    for fl in floors:
+        lengths = {w['id']:math.dist(w['a'],w['b']) for w in fl['walls']}
+        for opening in fl['openings']:
+            length = lengths.get(opening['wall'])
+            if length is None or opening['at']<-.001 or opening['width']<=0 or opening['at']+opening['width']>length+.001:
+                unresolved.append(opening['id'])
+    result['checks']['unresolved_opening_hosts'] = unresolved
     notes = list(filter(None, (
+        f'{len(unresolved)} opening spans need permit jamb reconciliation' if unresolved else None,
+        'Interstory band unresolved' if 'error' in result['checks'].get('story_band',{}) else None,
         'Grade estimated from terrain' if grade['estimated'] else None,
         'Floor shell differs from the site footprint' if wall_fit and ground_source == structure['src'] else None,
         'Permit roof reconstruction incomplete' if roof_errors or (roof and roof['limitations']) else None,

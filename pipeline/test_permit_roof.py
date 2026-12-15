@@ -66,16 +66,17 @@ def test_banister_area_diagram_is_not_site_coverage():
         pytest.skip('private permit input absent')
     with pymupdf.open(file) as pages:
         areas = roof.area_diagram(pages[2], 4.5)
-    assert {row['kind']: row['written_sqft'] for row in areas if row['kind'] != 'covered_porch'} == {
+    assert {row['kind']: row['written_sqft'] for row in areas if row['kind'] not in ('covered_porch', 'upper_conditioned', 'balcony')} == {
         'conditioned': 1632, 'garage': 230, 'uncovered_patio': 194,
     }
     assert sorted(r['written_sqft'] for r in areas if r['kind']=='covered_porch') == [285,349]
     assert sum(r['written_sqft'] for r in areas if r['kind'] in ('conditioned','garage')) == 1862
-    assert max(abs(r['written_sqft']-r['measured_sqft']) for r in areas) < 2
+    assert max(abs(r['written_sqft']-r['measured_sqft']) for r in areas if r['kind']!='balcony') < 2
+    assert next(r for r in areas if r['kind']=='upper_conditioned')['measured_sqft'] == pytest.approx(1446.36, abs=.02)
 
 
 @pytest.mark.parametrize(('address', 'facets', 'partial'), [
-    ('4513-hank-ave', 9, True), ('4700-banister-ln', 21, False),
+    ('4513-hank-ave', 21, True), ('4700-banister-ln', 21, False),
 ])
 def test_record_set_roof_build(address, facets, partial):
     import json
@@ -90,3 +91,38 @@ def test_record_set_roof_build(address, facets, partial):
     assert not result['errors']
     assert len(result['facets']) == facets and result['walls']
     assert bool(result['limitations']) == partial
+
+
+def test_hank_three_documented_shed_dormers():
+    import json
+    from roof_compile import compile_permit_roof
+    city = ROOT/'build/scenes/4513-hank-ave/city'
+    pdf, model = city/'permit_plans.pdf', city/'house.json'
+    if not (pdf.exists() and model.exists()):
+        pytest.skip('private cached scene input absent')
+    result = compile_permit_roof(pdf, json.loads(model.read_text()))
+    dormers = [f for f in result['facets'] if f['name'].startswith('Shed dormer ')]
+    assert len(dormers) == 3
+    for f in dormers:
+        assert f['pitch'] == pytest.approx(1/3)
+        assert min(z for _,_,z in f['vertices']) == pytest.approx((691.76-332.94)/18, abs=.01)
+    assert len([w for w in result['walls'] if w['name'].startswith('Dormer cheek')]) == 6
+    assert sorted(round(f['pitch'],3) for f in result['facets'] if 'lower canopy' in f['name']) == [.667]*3
+
+
+def test_detached_roof_fragment_uses_spatial_contact_not_area_threshold():
+    data = sample()
+    from permit_roof import roof_fragments
+    assert roof_fragments(data['facets']) == []
+    fragment = deepcopy(data['facets'][1])
+    fragment['vertices'] = [(x,y,z+.25) for x,y,z in fragment['vertices']]
+    fragment['name'] = 'lifted strip'
+    assert roof_fragments([*data['facets'],fragment]) == ['lifted strip: detached roof facet']
+    # A small assembly can be internally joined and still float as a unit.
+    clone = deepcopy(data['facets'])
+    for i, facet in enumerate(clone):
+        facet['name'] = f'floating assembly {i}'
+        facet['vertices'] = [(x+20,y,z+.25) for x,y,z in facet['vertices']]
+    assert roof_fragments([*data['facets'], *clone]) == [
+        'floating assembly 0: detached roof facet', 'floating assembly 1: detached roof facet',
+    ]

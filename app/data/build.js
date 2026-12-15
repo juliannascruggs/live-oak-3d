@@ -42,6 +42,12 @@ export function buildHouse(THREE, data, opts = {}) {
   for (const fl of floors) {
     const g = grp('floor' + fl.level);
     const zTop = fl.z + fl.ceiling;
+    // A registered permit assembly has its own rim and stair cut. Room slabs
+    // are finish/walk surfaces; their polygons stop at the inside wall face.
+    for(const band of (house.story_bands || []).filter(b=>b.level===fl.level)){
+      for(const {poly,holes} of band.sections)
+        add(g,slab(poly,band.bottom,band.top,mat(PALETTE.stucco_white),holes),band.src,'story-band');
+    }
     // floor slabs per room (ground) or outline when no rooms
     const rooms = fl.rooms && fl.rooms.length ? fl.rooms : [{ poly: fl.outline, src: fl.src || 'outline' , id: 'outline'}];
     for (const r of rooms) {
@@ -97,7 +103,14 @@ export function buildHouse(THREE, data, opts = {}) {
             mesh.userData.wall = w.id; mesh.userData.editableWall=!w.exterior&&tag==='full'; mesh.userData.outerFace=outSign>0?2:3; mesh.userData.part = tag; if (zn) mesh.userData.zone = zn.src; }
         }
       };
-      const ops = (fl.openings || []).filter(o => o.wall === w.id).sort((a, b) => a.at - b.at);
+      const ops = (fl.openings || []).filter(o => {
+        if(o.wall!==w.id)return false;
+        if(fl.outline_src && (!Number.isFinite(o.at) || !Number.isFinite(o.width) || o.width<=0 || o.at<-.001 || o.at+o.width>L+.001)){
+          (g.userData.unresolvedOpenings??=[]).push(o.id);
+          return false;
+        }
+        return true;
+      }).sort((a, b) => a.at - b.at);
       let cur = 0;
       for (const o of ops) {
         const sill = o.sill ?? 0, head = o.head ?? (o.kind === 'window' ? 7 : 6.8);

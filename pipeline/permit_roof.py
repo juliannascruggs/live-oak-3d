@@ -8,9 +8,10 @@ from shapely.ops import polygonize, unary_union
 
 
 def area_diagram(page, ppf):
-    """Pair ground-only area labels with closed vector boundaries and measured areas."""
+    """Pair story-specific area labels with closed vector boundaries and measured areas."""
     kinds = {'1ST FLOOR': 'conditioned', 'FIRST FLOOR': 'conditioned', 'LOWER FLOOR': 'conditioned',
-             'GARAGE': 'garage', 'COVERED PORCH': 'covered_porch', 'UNCOVERED PATIO': 'uncovered_patio'}
+             'GARAGE': 'garage', 'COVERED PORCH': 'covered_porch', 'UNCOVERED PATIO': 'uncovered_patio',
+             '2ND FLOOR': 'upper_conditioned', 'SECOND FLOOR': 'upper_conditioned', 'BALCONY': 'balcony'}
     polygons = {}
     for path in page.get_drawings():
         segments = [LineString([tuple(a), tuple(b)]) for k,*pts in path['items'] if k == 'l' for a,b in [pts]]
@@ -62,6 +63,30 @@ def plane(vertices):
 
 def height(eq, p):
     return eq[0]*p[0]+eq[1]*p[1]+eq[2]
+
+
+def roof_fragments(facets, *, supported=(), step_seams=(), tolerance=1/12):
+    """Find isolated skins; independently wall-supported canopies are explicit roots."""
+    shapes = [(Polygon([(x,y) for x,y,_ in f['vertices']]), plane(f['vertices'])) for f in facets]
+    if not shapes:
+        return []
+    linked = {0, *supported}
+    edges = [set() for _ in shapes]
+    steps = unary_union([LineString(s) for s in step_seams]).buffer(.001)
+    for (i,(a,ap)),(j,(b,bp)) in combinations(enumerate(shapes),2):
+        common = a.boundary.intersection(b.boundary)
+        for edge in getattr(common,'geoms',[common]):
+            if edge.geom_type!='LineString' or edge.length<tolerance:
+                continue
+            if steps.covers(edge) or all(abs(height(ap,p)-height(bp,p)) <= tolerance for p in edge.coords):
+                edges[i].add(j)
+                edges[j].add(i)
+    queue = list(linked)
+    while queue:
+        for neighbor in edges[queue.pop()] - linked:
+            linked.add(neighbor)
+            queue.append(neighbor)
+    return [f"{f.get('name',i)}: detached roof facet" for i,f in enumerate(facets) if i not in linked]
 
 
 def check_shell(footprint, facets, walls=(), ridge_controls=(), *, step_seams=(), tolerance=1/12):

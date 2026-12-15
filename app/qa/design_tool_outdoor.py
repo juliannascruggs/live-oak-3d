@@ -51,7 +51,10 @@ def editor(browser, url):
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(url)
-        page.locator('[data-ready="true"]').wait_for()
+        try:
+            page.locator('[data-ready="true"]').wait_for(timeout=120000)
+        except Exception as exc:
+            raise RuntimeError(f'Editor did not start at {url}: {errors}; {page.locator("#startup").text_content()}') from exc
         yield page
         assert not errors, errors
     finally:

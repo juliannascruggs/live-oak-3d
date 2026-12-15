@@ -8,10 +8,10 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import polygonize, unary_union
 
 from city_plans import sha
-from permit_roof import area_diagram, check_shell, height, plane
+from permit_roof import area_diagram, check_shell, height, plane, roof_fragments
 from scene_registration import fit_floor_walls
 from roof_record_sets import (BANISTER, BANISTER_LOWER, BANISTER_PATHS, BANISTER_UPPER,
-                              HANK, HANK_FACETS, LAYOUTS)
+                              HANK, HANK_CANOPIES, HANK_DORMERS, HANK_FACETS, LAYOUTS)
 
 
 def sheet_origin(doc, cfg, floor):
@@ -67,6 +67,57 @@ def project_facets(doc, key, xy):
             mass=name.split()[0]
             add(name,points,(gx,gy),(gx or gy)*station,z,{'west':2,'central':3,'east':4,'master':5}[mass])
     return out,tiers
+
+
+def hank_additions(xy, facets):
+    """Shed dormers replace part of their host; canopies are independent lower skins."""
+    parent = next(f for f in facets if f['name']=='east gable north')
+    equation = plane(parent['vertices'])
+    source = 'pdf:p8:A6 roof layout; pdf:p6:A4 right elevation'
+    skins, cheeks = [], []
+    def quad(x0,y0,x1,y1):
+        return [xy(x,y) for x,y in [(x0,y0),(x1,y0),(x1,y1),(x0,y1)]]
+    def skin(name, points, fn, pitch, src):
+        return dict(name=name, src=src, pitch=pitch,
+                    vertices=[(round(x,6),round(y,6),round(fn((x,y)),6)) for x,y in points])
+    front, outer, back = 780.92, 783.92, 902.32
+    eave = (691.76-332.94)/18
+    # The elevation's eave and the drawn pitch break control the shed plane.
+    # The traced parent is provisional; join it at the actual plane intersection
+    # near the drawn break so no overlapping roof strips remain visible.
+    def dormer(p):
+        return eave + (xy(0,outer)[1]-p[1])/3
+    z0 = dormer(xy(0,front))-height(equation,xy(1453,front))
+    z1 = dormer(xy(0,back))-height(equation,xy(1453,back))
+    join = front + (back-front)*z0/(z0-z1)
+    if not outer < join <= back:
+        raise ValueError('Dormer roof does not intersect the host within its A6 footprint')
+    intervals = [1425.50, *(v for pair in HANK_DORMERS for v in pair), 1791.50]
+    for i,(x0,x1) in enumerate(zip(intervals,intervals[1:])):
+        start = join if i%2 else front
+        skins.append(skin(parent['name'],quad(x0,start,x1,1008.17),
+                          lambda p:height(equation,p),1,parent['src']))
+        if not i%2:
+            continue
+        n = (i+1)//2
+        skins.append(skin(f'Shed dormer {n}',quad(x0,outer,x1,join),dormer,1/3,source))
+        for x in (x0,x1):
+            a,b = xy(x,outer),xy(x,join)
+            lo,hi=height(equation,a),dormer(a)
+            # Triangle with one collapsed endpoint at the pitch break.
+            cheeks.append(dict(name=f'Dormer cheek {n}',src=source,
+                               vertices=[(*a,lo),(*b,dormer(b)),(*b,dormer(b)),(*a,hi)]))
+        a,b=xy(x0,outer),xy(x1,outer)
+        # Measured 7.51 pt fascia on the right elevation, not a solid infill
+        # across the window locations. Window detailing is separate.
+        cheeks.append(dict(name=f'Dormer fascia {n}',src=source,
+                           vertices=[(*a,eave-7.51/18),(*b,eave-7.51/18),(*b,eave),(*a,eave)]))
+    faceted = [f for f in facets if f is not parent] + skins
+    for name, bounds, (gx,gy), station, z in HANK_CANOPIES:
+        anchor = xy(station,0)[0]
+        faceted.append(skin(name,quad(*bounds),lambda p:z+gx*(p[0]-anchor),abs(gx),
+                             'pdf:p8:A6 roof layout and 8:12 pitch; pdf:p5:A3 eave and FFE'))
+    return faceted, cheeks
 
 
 def roof_closures(facets, tiers, floors):
@@ -157,7 +208,12 @@ def compile_permit_roof(file, house):
         limitations=[]
         wall_conflicts = wall_poke_checks(facets, tiers, house['floors'])
         if key==HANK:
-            limitations.append('Hank: dormer, canopy and lower roof profiles not verified')
+            facets, dormer_walls = hank_additions(xy, facets)
+            walls.extend(dormer_walls)
+            canopy_names = {row[0] for row in HANK_CANOPIES}
+            errors.extend(roof_fragments(facets, step_seams=steps,
+                                        supported=[i for i,f in enumerate(facets) if f['name'] in canopy_names]))
+            limitations.append('Hank: dormer pitch-break station and other lower roof profiles not fully reconciled to A6')
             # Keep the parent roof available for review, not as an accepted
             # shell. Some contacts depend on the missing subsidiary roofs.
             limitations.extend(wall_conflicts)
@@ -171,6 +227,31 @@ def compile_permit_roof(file, house):
                 errors.append(f'Ridge height differs from p11 by {abs(ridge-peak)*12:.2f} in')
         areas=area_diagram(doc[2],4.5) if key==BANISTER else []
     return dict(facets=facets,walls=walls,errors=errors,limitations=limitations,areas=areas)
+
+
+def registered_area(row, floor):
+    """Recover a labeled footprint in the registered floor frame, without stretching it."""
+    diagram = Polygon([(x/4.5, -y/4.5) for x,y in row['outline']])
+    fit, audit = fit_floor_walls(floor['walls'], diagram)
+    o = fit((0,0)); u = fit((1,0)); v = fit((0,1))
+    points = [tuple(sum((p[i]-o[i])*(axis[i]-o[i]) for i in range(2))
+                    for axis in (u,v)) for p in diagram.exterior.coords]
+    return Polygon(points), audit
+
+
+def story_band(lower, upper, outline, source):
+    """Structural envelope between sourced plate and upper FFE, minus the stair void."""
+    bottom, top = lower['z'] + lower['ceiling'], upper['z']
+    if not upper.get('datum_src') or not upper.get('registration_src') or top <= bottom:
+        raise ValueError('Story band requires ordered, registered permit datums')
+    if lower.get('stairs') and not upper.get('stair_openings'):
+        raise ValueError('Story band requires a registered stair cut')
+    cut = unary_union([Polygon(row['poly']) for row in upper.get('stair_openings', [])])
+    sections = outline.difference(cut)
+    return dict(level=upper['level'], bottom=bottom, top=top, src=f"{source}; {upper['datum_src']}",
+                sections=[dict(poly=list(p.exterior.coords)[:-1],
+                               holes=[list(r.coords)[:-1] for r in p.interiors])
+                          for p in getattr(sections,'geoms',[sections]) if p.geom_type=='Polygon' and p.area>0])
 
 
 def reconcile_ground(areas, floor, to_site, site_shape):
@@ -193,7 +274,7 @@ def reconcile_ground(areas, floor, to_site, site_shape):
     classifications, exterior = [], []
     for row in areas:
         shape = mapped(local(row['outline'])) if row['outline'] else None
-        if shape is not None and row['kind'] not in ('conditioned','garage'):
+        if shape is not None and row['kind'] in ('covered_porch','uncovered_patio'):
             exterior.append(shape)
         classifications.append(dict(kind=row['kind'], src=row['src'], written_sqft=row['written_sqft'],
             measured_sqft=row['measured_sqft'],
