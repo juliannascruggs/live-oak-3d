@@ -32,12 +32,54 @@ ROOMS = [(re.compile(a, re.I), b) for a, b in ROOMS]
 NOTE_BAD = re.compile(r'\bTO\b|\bALL\b|\bAT\b|PROVIDE|SEE |VERIFY|NOTE|DIMENSION|PLAN|ELEV|DETAIL|CLG|HT\b|\bTYP|SQ|ABOVE|BELOW|\bOF\b|\bAND\b|EQUIP|SLOPE', re.I)
 
 CEILING_SUFFIX = re.compile(r"\s+\d+['′]\s*-?\s*(?:\d+[\"″])?\s+CLG\.?$", re.I)
+COMPACT_ROOM = {'MSTR':'bedroom', 'PWDR':'powder', 'LNDRY':'laundry', 'MECH':'other',
+                'PANT':'other', 'CLO':'closet', 'CLST':'closet', 'TLT':'bath', 'RR':'bath'}
+STACKED_ROOM = {'FRONT': {'PORCH'}, 'REAR': {'PORCH'}, 'POOL': {'BATH', 'RR'},
+                'PRIMARY': {'CLST', 'RR', 'BATH', 'BEDROOM'}}
+
+
+def plan_room_lines(page):
+    """Join only uniquely aligned two-line architectural room titles."""
+    words = []
+    for block in page.get_text('dict')['blocks']:
+        for line in block.get('lines', []):
+            txt = ' '.join(s['text'] for s in line['spans']).strip()
+            if txt:
+                label = CEILING_SUFFIX.sub('', txt)
+                x0, y0, x1, y1 = line['bbox']
+                words.append((label, x0+(x1-x0)*len(label)/(2*len(txt)), (y0+y1)/2,
+                              line.get('dir'), y1-y0))
+    joined, taken = {}, set()
+    for i,(t,x,y,d,h) in enumerate(words):
+        suffixes = STACKED_ROOM.get(t.upper())
+        if not suffixes or d != (1., 0.):
+            continue
+        matches = [j for j,(s,u,v,e,k) in enumerate(words) if s.upper() in suffixes
+                   and d == e and abs(h-k) <= .12*h and abs(x-u) <= .4*h
+                   and .7*h <= v-y <= 1.45*h]
+        if len(matches) == 1:
+            joined[i] = matches[0]
+    counts = collections.Counter(joined.values())
+    taken.update(j for j in joined.values() if counts[j] == 1)
+    for i,(t,x,y,_,_) in enumerate(words):
+        if i in taken:
+            continue
+        if (j := joined.get(i)) in taken:
+            s,u,v,_,_ = words[j]
+            yield f'{t} {s}', (x+u)/2, (y+v)/2
+        else:
+            yield t,x,y
 
 
 def classify_room(t):
     t = CEILING_SUFFIX.sub('', t.strip())
     if re.search(r'\b(?:ENTRY|GARAGE)\s+DOOR\b', t, re.I): return None
     if len(t) > 24 or len(t) < 2 or NOTE_BAD.search(t) or re.search(r'[a-z]{4}', t) and not t.isupper(): return None
+    compact = re.fullmatch(r'(?:(?:PRIMARY|MSTR\.?|MASTER)\s+)?([A-Z]+)\.?', t)
+    if compact and compact[1] in COMPACT_ROOM:
+        return COMPACT_ROOM[compact[1]]
+    if re.match(r'^MECH\b', t, re.I):
+        return None
     for rx, n in ROOMS:
         if rx.search(t): return n
     return None
@@ -1088,17 +1130,7 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
         line = LineString([w['a'], w['b']])
         w['exterior'] |= line.centroid.distance(outline.exterior) < w['t']+.3
     # text
-    words = []
-    for b in page.get_text('dict')['blocks']:
-        for l in b.get('lines', []):
-            txt = ' '.join(s['text'] for s in l['spans']).strip()
-            if txt:
-                label = CEILING_SUFFIX.sub('', txt)
-                x0, y0, x1, y1 = l['bbox']
-                # The suffix can be wider than the room name. Anchor the
-                # label to its own glyphs rather than the entire note.
-                x = x0 + (x1-x0)*len(label)/(2*len(txt))
-                words.append((label, x, (y0+y1)/2))
+    words = list(plan_room_lines(page))
     room_names = {t.casefold() for t, _, _ in words if classify_room(t)}
     lab = []
     dims = []
