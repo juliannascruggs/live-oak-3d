@@ -58,7 +58,11 @@ let roomData=[];
 if(gen){try{
  const [{buildHouse},parts]=await Promise.all([import('./data/build.js'),sceneParts(selectedScene)]);
  const data={house:parts[0],facades:parts[1],site:parts[2]},built=buildHouse(T,data,{site:!data.site?.terrain});root.add(built);
- if(data.site?.terrain)addMeasuredSite(T,built,data.site);
+ if(data.site?.terrain){
+  const line=addMeasuredSite(T,built,data.site), button=$('parcel-guide');
+  button.hidden=false;
+  button.onclick=()=>button.setAttribute('aria-pressed',String(line.visible=!line.visible));
+ }
  built.updateMatrixWorld(true);
  const fl=data.house.floors;roomData=fl;root.name=data.house.name||'Generated house';document.querySelector('h1').textContent=root.name;document.title=`${root.name} · Design Studio`;document.querySelector('.edition').textContent='GENERATED HOUSE';
  const top=fl.at(-1),bb=p=>{const x=p.map(a=>a[0]),y=p.map(a=>a[1]);return [Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)];};
@@ -172,7 +176,7 @@ function refreshDesignFinishes(){
     }
     m.material=list;continue;
    }
-   if((changed||key!==g)&&!(g==='floors'&&spec.shopId&&m.parent!==built.patches)){const mat=paint(m,spec,key);if(mat)m.material=mat;}
+   if((changed||key!==g)&&!(g==='floors'&&spec.shopId&&m.parent!==built.patches)){const mat=paint(m,spec,key);if(mat)m.material=g==='floors'&&Array.isArray(original)?[mat,...original.slice(1)]:mat;}
    if(changed&&m.material!==original){m.userData.finish=[spec.w,spec.l];m.userData.designFinish={key,w:spec.w,l:spec.l,...(spec.productUrl?{productUrl:spec.productUrl}:{})};}else delete m.userData.designFinish;
   }
  }

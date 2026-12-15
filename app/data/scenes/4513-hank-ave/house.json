@@ -8635,7 +8635,8 @@
           ],
           "holes": []
         }
-      ]
+      ],
+      "align_wall_faces": true
     }
   ],
   "roof_facets": [
@@ -9340,7 +9341,7 @@
     },
     {
       "name": "Rear lower canopy 1",
-      "src": "pdf:p8:A6 roof layout and 8:12 pitch; pdf:p5:A3 eave, fascia and FFE",
+      "src": "pdf:p8:A6 roof layout and 8:12 pitch; pdf:p5:A3 eave, fascia and FFE; pdf:p5:A3 fascia profile 2479 and metal seams 2480",
       "pitch": 0.6666666666666666,
       "vertices": [
         [
@@ -9365,11 +9366,17 @@
         ]
       ],
       "thickness": 0.47555555555555556,
-      "material": "awning_metal"
+      "material": "awning_metal",
+      "panel_seams": [
+        0.04597482638888817,
+        0.2830118634259252,
+        0.5200489004629623,
+        0.7570859374999993
+      ]
     },
     {
       "name": "Rear lower canopy 2",
-      "src": "pdf:p8:A6 roof layout and 8:12 pitch; pdf:p5:A3 eave, fascia and FFE",
+      "src": "pdf:p8:A6 roof layout and 8:12 pitch; pdf:p5:A3 eave, fascia and FFE; pdf:p5:A3 fascia profile 2473 and metal seams 2474",
       "pitch": 0.6666666666666666,
       "vertices": [
         [
@@ -9394,11 +9401,17 @@
         ]
       ],
       "thickness": 0.47555555555555556,
-      "material": "awning_metal"
+      "material": "awning_metal",
+      "panel_seams": [
+        0.04595553626543138,
+        0.2829925733024684,
+        0.5200296103395055,
+        0.7570666473765425
+      ]
     },
     {
       "name": "Front lower canopy",
-      "src": "pdf:p8:A6 roof layout and 8:12 pitch; pdf:p5:A3 eave, fascia and FFE",
+      "src": "pdf:p8:A6 roof layout and 8:12 pitch; pdf:p5:A3 eave, fascia and FFE; pdf:p5:A3 fascia profile 3860 and metal seams 3846",
       "pitch": 0.6666666666666666,
       "vertices": [
         [
@@ -9423,11 +9436,21 @@
         ]
       ],
       "thickness": 0.47555555555555556,
-      "material": "awning_metal"
+      "material": "awning_metal",
+      "panel_seams": [
+        0.11468037496357777,
+        0.2265684868516896,
+        0.33845659873980144,
+        0.45034471062791326,
+        0.5622328225160251,
+        0.6741209344041375,
+        0.7860090462922493,
+        0.8978971581803611
+      ]
     },
     {
       "name": "Rear upper awning",
-      "src": "pdf:p5:A3 upper metal awning profiles 2467/3860; pdf:p8:A6 path 54",
+      "src": "pdf:p5:A3 upper metal awning; pdf:p8:A6 path 54; pdf:p5:A3 fascia profile 2467 and metal seams 2459",
       "pitch": 0.6666666666666666,
       "vertices": [
         [
@@ -9452,11 +9475,22 @@
         ]
       ],
       "thickness": 0.47555555555555556,
-      "material": "awning_metal"
+      "material": "awning_metal",
+      "panel_seams": [
+        0.024315306517454137,
+        0.13242341462556223,
+        0.24053152273367034,
+        0.34863963084177846,
+        0.4567477389498866,
+        0.5648558470579946,
+        0.6729639551661027,
+        0.7810720632742109,
+        0.889180171382319
+      ]
     },
     {
       "name": "Front upper awning",
-      "src": "pdf:p5:A3 upper metal awning profiles 2467/3860; pdf:p8:A6 path 54",
+      "src": "pdf:p5:A3 upper metal awning; pdf:p8:A6 path 54; pdf:p5:A3 fascia profile 3860 and metal seams 3856",
       "pitch": 0.6666666666666666,
       "vertices": [
         [
@@ -9481,7 +9515,17 @@
         ]
       ],
       "thickness": 0.47555555555555556,
-      "material": "awning_metal"
+      "material": "awning_metal",
+      "panel_seams": [
+        0.11468037496357777,
+        0.2265684868516896,
+        0.33845659873980144,
+        0.45034471062791326,
+        0.5622328225160251,
+        0.6741209344041375,
+        0.7860090462922493,
+        0.8978971581803611
+      ]
     }
   ],
   "roof_walls": [
@@ -12090,6 +12134,84 @@
       ],
       "src": "pdf:p3:A1 exterior run 97; pdf:p6:A4 master gable and walls; pdf:p8:roof plan; pdf:p5,6:elevations",
       "name": "Upper wall to roof"
+    },
+    {
+      "vertices": [
+        [
+          -4.7186,
+          36.3976,
+          11.246926
+        ],
+        [
+          -22.9256,
+          46.4001,
+          11.246926
+        ],
+        [
+          -22.9256,
+          46.4001,
+          18.20447
+        ],
+        [
+          -4.7186,
+          36.3976,
+          18.20447
+        ]
+      ],
+      "src": "pdf:p3:A1 outer face 97; pdf:p6:A4 garage wall below eave; pdf:p8:A6 lower east eave; pdf:p8:roof plan; pdf:p5,6:elevations",
+      "name": "Garage wall to eave"
+    },
+    {
+      "vertices": [
+        [
+          -6.6286,
+          32.8832,
+          11.246926
+        ],
+        [
+          -4.7027,
+          36.389,
+          11.246926
+        ],
+        [
+          -4.7027,
+          36.389,
+          18.204371
+        ],
+        [
+          -6.6286,
+          32.8832,
+          22.204371
+        ]
+      ],
+      "src": "pdf:p3:A1 outer face 97; pdf:p6:A4 garage wall below eave; pdf:p8:A6 lower east eave; pdf:p8:roof plan; pdf:p5,6:elevations",
+      "name": "Garage return to eave"
+    },
+    {
+      "name": "Recessed wall at floor rim",
+      "src": "pdf:p3:A1 outer face 97; pdf:p6:A4 interstory datums",
+      "vertices": [
+        [
+          20.3951,
+          18.0369,
+          11.246926
+        ],
+        [
+          -6.6286,
+          32.8832,
+          11.246926
+        ],
+        [
+          -6.6286,
+          32.8832,
+          12.842926
+        ],
+        [
+          20.3951,
+          18.0369,
+          12.842926
+        ]
+      ]
     },
     {
       "name": "East gable eave fascia",

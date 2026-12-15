@@ -94,7 +94,8 @@ export function createSurfaceEdits({root,levels,roof,rooms,placed,patches,floorY
     const patch=patches.children.find(m=>m.userData.roomScope===roomKey(row.room));
     if(deleted){if(row.m)hide(row.m);if(patch)hide(patch);}
     if(!deleted&&(finish||label)){
-     const g=new T.Group(),m=floorMesh(row,finish?mat(finish.finish):patch?.material??row.m?.material??mat('white'));g.add(m);
+     const base=patch?.material??row.m?.material;
+     const g=new T.Group(),m=floorMesh(row,finish?mat(finish.finish):(Array.isArray(base)?base[0]:base)??mat('white'));g.add(m);
      attach(row,g);m.updateWorldMatrix(true,false);if(finish)setUV(m,...palette[finish.finish].slice(1,3),false,true);
     }
     continue;

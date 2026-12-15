@@ -42,5 +42,6 @@ export function addMeasuredSite(T,group,site){
   }
  }
  const line=new T.LineLoop(new T.BufferGeometry().setFromPoints(path),new T.LineBasicMaterial({color:'#fff5ba'}));
- line.name='Mapped property line';line.userData={kind:'parcel-boundary',src:site.lot_src};group.add(line);
+ line.name='Mapped property line';line.userData={kind:'parcel-boundary',src:site.lot_src};line.visible=false;group.add(line);
+ return line;
 }

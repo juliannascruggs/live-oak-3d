@@ -231,6 +231,21 @@ def hank_additions(doc, xy, facets, upper_ffe):
     z_eave=(691.76-547.01)/18
     faceted.append({**skin('Master lower shed',quad(968,363.98,1098.55,strip_y),
         lambda p:z_eave+(xy(0,363.98)[1]-p[1])*2/3,2/3,strip_src),'thickness':8.56/18})
+    # A3 panel marks run down the slope. Take their repeated 24-point pitch
+    # and their phase from the profile's first panel mark, not a texture scale.
+    a3 = {p['seqno']: p for p in doc[4].get_drawings()}
+    def metal_finish(canopy, bounds, profile, marks, rear):
+        edge = a3[profile]['rect'].x1 if rear else a3[profile]['rect'].x0
+        runs = sorted({round(a.x,2) for kind,*pts in a3[marks]['items'] if kind=='l'
+                       for a,b in [pts] if abs(a.x-b.x)<.05 and abs(a.y-b.y)>15})
+        # Each drawn seam is represented by paired strokes 1.2 pt apart.
+        centers = [(a+b)/2 for a,b in zip(runs,runs[1:]) if 1.1<b-a<1.3]
+        stations = sorted(bounds[1]+(edge-s if rear else s-edge) for s in centers)
+        if len(stations)<3 or not all(bounds[1]<s<bounds[3] for s in stations):
+            raise ValueError('A3 metal panel marks do not register to the awning')
+        return {**canopy, 'thickness':8.56/18,'material':'awning_metal',
+                'panel_seams': [(s-bounds[1])/(bounds[3]-bounds[1]) for s in stations],
+                'src': f"{canopy['src']}; pdf:p5:A3 fascia profile {profile} and metal seams {marks}"}
     for name, bounds, (gx,gy), station, z in HANK_CANOPIES:
         anchor = xy(station,0)[0]
         canopy = skin(name,quad(*bounds),lambda p:z+gx*(p[0]-anchor),abs(gx),
@@ -238,7 +253,9 @@ def hank_additions(doc, xy, facets, upper_ffe):
         # A3 outer fascia: rear y=1206.35–1214.91, front y=469.13–477.69.
         # Preserve the top skin and build down to the drawn underside; that
         # underside at the high edge overlaps the existing ground-floor wall.
-        faceted.append({**canopy, 'thickness':8.56/18, 'material':'awning_metal'})
+        profile, marks = {'Rear lower canopy 1':(2479,2480), 'Rear lower canopy 2':(2473,2474),
+                          'Front lower canopy':(3860,3846)}[name]
+        faceted.append(metal_finish(canopy,bounds,profile,marks,gx>0))
         # A6 paths 57/59 and 65/67 draw the two transverse supports for
         # these window awnings. Use the A4 side profile, not ground posts.
         rear = gx>0
@@ -267,9 +284,9 @@ def hank_additions(doc, xy, facets, upper_ffe):
         ('Front upper awning',(1782.50,900.92,1827.50,1115.42),-2/3,1827.50,(627.19-267.76)/18),
     ):
         x=xy(anchor,0)[0]
-        canopy = {**skin(name,quad(*bounds),lambda p:z+gx*(p[0]-x),abs(gx),
-          'pdf:p5:A3 upper metal awning profiles 2467/3860; pdf:p8:A6 path 54'),
-          'thickness':8.56/18,'material':'awning_metal'}
+        profile, marks = (2467,2459) if gx>0 else (3860,3856)
+        canopy = metal_finish(skin(name,quad(*bounds),lambda p:z+gx*(p[0]-x),abs(gx),
+          'pdf:p5:A3 upper metal awning; pdf:p8:A6 path 54'),bounds,profile,marks,gx>0)
         faceted.append(canopy)
         # A3 fixes brace stations; A4 supplies the corresponding side profile.
         paths={d['seqno']:d['rect'] for d in doc[4].get_drawings()}
@@ -490,6 +507,29 @@ def compile_permit_roof(file, house):
             # Use the A4 side-eave fascia depth already carried by the bay.
             # Do not add faces along ridges, shared tier edges or dormer cuts.
             eave = next(f for f in facets if f['name']=='east gable south')
+            # Close the A1 garage wall beneath the low eave. It is outside
+            # the conditioned A2 outline, so the upper wall parser cannot
+            # provide this face. Without it the interior partition caps
+            # show through as pale lines in elevated exterior views.
+            a1 = next(d for d in doc[2].get_drawings() if d['seqno']==97)
+            garage_run, = [(a,b) for kind,*pts in a1['items'] if kind=='l'
+                           for a,b in [pts] if abs(a.y-1223.42)<.02 and abs(b.y-1223.42)<.02
+                           and abs(a.x-b.x)>350]
+            garage_src='pdf:p3:A1 outer face 97; pdf:p6:A4 garage wall below eave; pdf:p8:A6 lower east eave'
+            face=LineString([xy(*p) for p in garage_run])
+            skin_poly=Polygon([p[:2] for p in eave['vertices']])
+            walls.extend({**row,'name':'Garage wall to eave'} for row in wall_roof_returns(
+                face,[(skin_poly,plane(eave['vertices']),eave['src'])],start,garage_src,clearance=0))
+            # The lower roof wraps the corner. Close the return to the same
+            # roof and continue the recessed A1 wall up to the second-floor
+            # datum below the A4 three-window bay (leave its glazing open).
+            p,q=xy(1408.25,1151.42),xy(1408.25,1223.42)
+            walls.extend({**row,'name':'Garage return to eave'} for row in wall_roof_returns(
+                LineString([p,q]),[(skin_poly,plane(eave['vertices']),eave['src'])],start,garage_src,clearance=0))
+            p,q=xy(853.25,1151.42),xy(1408.25,1151.42)
+            upper=house['floors'][1]['z']
+            walls.append(dict(name='Recessed wall at floor rim',src='pdf:p3:A1 outer face 97; pdf:p6:A4 interstory datums',
+                              vertices=[(*p,start),(*q,start),(*q,upper),(*p,upper)]))
             fascia_src='pdf:p8:A6 outer gable edges; pdf:p6:A4 fascia profile 450'
             for a,b in zip(eave['vertices'],eave['vertices'][1:]+eave['vertices'][:1]):
                 # Only the long outer eave (A6 y=1235.42) in this repair.

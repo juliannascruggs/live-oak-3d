@@ -311,7 +311,8 @@ def place_floors(topo,site,out):
     if 'upper_envelope' in result['checks']:
         from roof_compile import story_band
         upper_outline=Polygon(floors[1]['outline'])
-        shell['story_bands']=[story_band(floors[0],floors[1],upper_outline,'pdf:p4:upper enclosed perimeter')]
+        shell['story_bands']=[{**story_band(floors[0],floors[1],upper_outline,'pdf:p4:upper enclosed perimeter'),
+                               'align_wall_faces':True}]
     roof_errors = result['checks'].get('roof',{}).get('errors',[])
     if roof and not roof_errors:
         placed=place_roof(roof,transform,floor-origin-parsed[0]['z'])

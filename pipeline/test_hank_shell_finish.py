@@ -144,6 +144,27 @@ def test_generated_attic_wall_tops_do_not_coincide_with_roof_skin(compiled):
     assert checked
 
 
+def test_garage_wall_closes_to_the_lower_east_eave(compiled):
+    from shapely.geometry import LineString, Point
+    roof, xy = compiled
+    for u in (1420, 1500, 1650, 1775):
+        p = Point(xy(u,1223.42))
+        assert any(w['name']=='Garage wall to eave' and
+                   LineString([v[:2] for v in w['vertices'][:2]]).distance(p)<.001 and
+                   w['vertices'][0][2] == pytest.approx(10.092,abs=.001) and
+                   w['vertices'][2][2] == pytest.approx(17.04,abs=.03) for w in roof['walls']), u
+
+
+def test_recessed_facade_keeps_plate_to_floor_infill(compiled):
+    from shapely.geometry import LineString, Point
+    roof, xy = compiled
+    rim, = [w for w in roof['walls'] if w['name']=='Recessed wall at floor rim']
+    edge = LineString([p[:2] for p in rim['vertices'][:2]])
+    assert all(edge.distance(Point(xy(u,1151.42)))<.001 for u in (860,1080,1225,1405))
+    assert [p[2] for p in rim['vertices']] == pytest.approx([10.092,10.092,11.688,11.688],abs=.001)
+    assert any(w['name']=='Garage return to eave' for w in roof['walls'])
+
+
 def test_east_gable_fascia_runs_continuously_under_its_exposed_eave(compiled):
     roof, xy = compiled
     fascia, = [w for w in roof['walls'] if w['name']=='East gable eave fascia']

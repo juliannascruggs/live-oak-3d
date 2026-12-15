@@ -48,9 +48,19 @@ def main():
                       foundation:!!base,gapIn:12*gap,burialIn:12*burial};
             }'''
             meshes=page.evaluate(grade_probe)
+            guide=page.locator('#parcel-guide')
             if address.startswith('900-'):
                 assert meshes is None, meshes
+                expect(guide).to_be_hidden()
                 continue
+            expect(guide).to_have_attribute('aria-pressed','false')
+            visible="qaScene.getObjectByName('Mapped property line').visible"
+            assert not page.evaluate(visible), 'Lot line leaks into the default view'
+            guide.click()
+            expect(guide).to_have_attribute('aria-pressed','true')
+            assert page.evaluate(visible), 'Lot line must still be available for inspection'
+            guide.click()
+            assert not page.evaluate(visible), 'Lot line did not turn off'
             expect(page.locator('.edition')).to_contain_text('GRADE ESTIMATED FROM TERRAIN' if args.snapshots else 'GRADE UNVERIFIED')
             if args.snapshots:
                 assert meshes['foundation'] and max(meshes['gapIn'],meshes['burialIn'])<=1,meshes

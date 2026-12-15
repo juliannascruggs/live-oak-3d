@@ -1,11 +1,12 @@
 // Generic JSON -> three.js house builder. Plan x east, y north, z up (group is rotated so z is world-up).
 import {roofWallPiece} from './roof-wall-mesh.js';
 import {assignSharedSurfaces} from './shared-surface.js';
+import {alignRim} from './story-rim.js';
 import {terrainHeight} from '../site-terrain.js';
 export const PALETTE = {
   stucco_white:'#ece8de', cmu_gray:'#8d8f8c', wood_black:'#2b2723', wood_light:'#c49a62',
   glass:'#9fc4d6', metal_black:'#2f3335', interior:'#e9e4d8', floor:'#b89a72', roof:'#4a4d4f',
-  awning_metal:'#767b7a', door:'#6b4a2e', ground_gravel_orange:'#c98a4b', ground_grass:'#6f9a4f', driveway:'#9a9791',
+  awning_metal:'#484e4c', awning_fascia:'#333a38', door:'#6b4a2e', ground_gravel_orange:'#c98a4b', ground_grass:'#6f9a4f', driveway:'#9a9791',
   neighbor:'#bdb6aa', trunk:'#5a4026', leaf:'#4f7f3a', stair:'#a97343'
 };
 const FIX = { toilet:[1.3,'#f4f4f4'], tub:[1.8,'#fafafa'], shower:[7,'#cfe3ea'], vanity:[2.8,'#8a6a48'], sink:[3,'#e8e8e8'],
@@ -49,12 +50,19 @@ export function buildHouse(THREE, data, opts = {}) {
     // are finish/walk surfaces; their polygons stop at the inside wall face.
     for(const band of (house.story_bands || []).filter(b=>b.level===fl.level)){
       for(const {poly,holes} of band.sections)
-        add(g,slab(poly,band.bottom,band.top,mat(PALETTE.stucco_white),holes),band.src,'story-band');
+        add(g,slab(band.align_wall_faces?alignRim(poly,fl.walls):poly,band.bottom,band.top,
+          mat(band.align_wall_faces?PALETTE.interior:PALETTE.stucco_white),holes),band.src,'story-band');
     }
-    // floor slabs per room (ground) or outline when no rooms
-    const rooms = fl.rooms && fl.rooms.length ? fl.rooms : [{ poly: fl.outline, src: fl.src || 'outline' , id: 'outline'}];
+    // Room inventory is not the structural floor surface. Keep unresolved
+    // faces as anonymous support without promoting them to room targets.
+    const faces = [...(fl.rooms || []), ...(fl.uncounted_floor_faces || [])];
+    const rooms = faces.length ? faces : [{ poly: fl.outline, src: fl.src || 'outline', id: 'outline'}];
     for (const r of rooms) {
-      const m = add(g, slab(r.poly, fl.z - 0.4, fl.z, mat(PALETTE.floor), r.holes), r.src, 'floor'); if (m) {m.userData.room = r.name || r.id; m.userData.roomId=r.id; m.userData.stair=/^stairs?$/i.test(r.name||'');}
+      const exposed=/^(carport|garage|balcony|porch|patio|deck)$/i.test(r.name||'');
+      const finish=mat(exposed&&house.permit_source?PALETTE.driveway:PALETTE.floor);
+      const m = add(g, slab(r.poly, fl.z - 0.4, fl.z,
+        house.story_bands?.length?[finish,mat(fl.level?PALETTE.interior:PALETTE.driveway)]:finish, r.holes), r.src, 'floor');
+      if (m) {m.userData.room = r.name || r.id; m.userData.roomId=r.id; m.userData.stair=/^stairs?$/i.test(r.name||'');}
     }
     // walls
     for (const w of fl.walls) {
@@ -212,7 +220,7 @@ export function buildHouse(THREE, data, opts = {}) {
   // roof: one slab per floor outline at its ceiling, covers union; no holes
   const rg = grp('roof'); rg.userData.roof = true;
     if(house.roof_facets?.length){
-    for(const {vertices,src,name,thickness=0,material='roof'} of house.roof_facets){
+    for(const {vertices,src,name,thickness=0,material='roof',panel_seams=[]} of house.roof_facets){
       if(!src || vertices.length<3 || vertices.some(p=>p.length!==3||!p.every(Number.isFinite)) || !Number.isFinite(thickness) || thickness<0) throw Error('Invalid sourced roof facet');
       const xy=vertices.map(([x,y])=>new THREE.Vector2(x,y));
       const triangles=THREE.ShapeUtils.triangulateShape(xy,[]);
@@ -229,9 +237,26 @@ export function buildHouse(THREE, data, opts = {}) {
       }
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
       geometry.setIndex(indices);geometry.computeVertexNormals();
-      const mesh=add(rg,new THREE.Mesh(geometry,mat(col(material),thickness
-        ? {side:THREE.DoubleSide,flatShading:true} : {side:THREE.DoubleSide})),src,'roof');
+      const finish={side:THREE.DoubleSide,flatShading:!!thickness};
+      let materials=mat(col(material),finish);
+      if(material==='awning_metal' && thickness){
+        geometry.addGroup(0,triangles.length*3,0);
+        geometry.addGroup(triangles.length*3,indices.length-triangles.length*3,1);
+        materials=[mat(PALETTE.awning_metal,{...finish,roughness:.78}),mat(PALETTE.awning_fascia,finish)];
+      }
+      const mesh=add(rg,new THREE.Mesh(geometry,materials),src,'roof');
       mesh.name=name??'';
+      if(material==='awning_metal' && n===4){
+        const [a,b,c,d]=vertices.map(p=>new THREE.Vector3(...p));
+        for(const t of panel_seams.filter(t=>t>0&&t<1)){
+          const start=a.clone().lerp(d,t), end=b.clone().lerp(c,t);
+          const run=end.clone().sub(start), midpoint=start.clone().lerp(end,.5);
+          const seam=new THREE.Mesh(new THREE.BoxGeometry(run.length()-.04,.064,.055),mat('#303734',{roughness:.79}));
+          seam.position.copy(midpoint).add(new THREE.Vector3(0,0,.02));
+          seam.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),run.normalize());
+          add(rg,seam,src,'roof-detail').name=name+' panel seam';
+        }
+      }
     }
   }else for (const fl of floors) add(rg, slab(fl.outline, fl.z + fl.ceiling, fl.z + fl.ceiling + 0.5, mat(PALETTE.roof)), fl.outline_src || fl.walls[0]?.src, 'roof');
   for(const {vertices,src,name,material} of house.roof_walls || []){
