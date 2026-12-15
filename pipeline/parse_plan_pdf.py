@@ -494,6 +494,22 @@ def tagged_portals(page, H, V, ppf, schedule):
     eps = .035 * ppf
     words = page.get_text('words')
     curves = [it[1:] for d in page.get_drawings() for it in d['items'] if it[0]=='c'] if any(e.get('style') in ('partial-swing','frsc') for e in schedule) else []
+    # Sub-threshold face returns are only evidence at a scheduled jamb
+    # when they actually terminate on a perpendicular structural stroke.
+    short = {'h': [], 'v': []}
+    if any(e.get('schedule_layout') == 'height-width' for e in schedule):
+        for path in page.get_drawings():
+            ink = path.get('width') or 0
+            if ink < .7 or path.get('dashes') not in (None, '', '[] 0'):
+                continue
+            for kind, *pts in path['items']:
+                if kind != 'l':
+                    continue
+                for orientation, axis in (('h', 0), ('v', 1)):
+                    p, q = pts
+                    lo, hi = sorted((p[axis], q[axis]))
+                    if abs(p[1-axis]-q[1-axis]) < eps and .12*ppf <= hi-lo < .24*ppf:
+                        short[orientation].append((p[1-axis],lo,hi))
     for entry in schedule:
         style = entry.get('style')
         anchors = [entry['anchor']] if 'anchor' in entry else [((x0+x1)/2,(y0+y1)/2)
@@ -525,6 +541,15 @@ def tagged_portals(page, H, V, ppf, schedule):
                                            and (at-lo if sign<0 else hi-at)>=.20*ppf
                                            and (hi if sign<0 else lo) * sign >= at * sign - eps
                                            for n,lo,hi,ink in faces) for side in (a,b)]
+                            if entry.get('schedule_layout') == 'height-width':
+                                for i, side in enumerate((a,b)):
+                                    returns[i] |= any(
+                                        abs(n-side)<eps and abs(start-at)<eps
+                                        and any(ink>=.7 and abs(k-end)<eps and
+                                                (abs(m-side)<eps or abs(z-side)<eps)
+                                                and z-m>=.5*ppf for k,m,z,ink in jambs)
+                                        for n,lo,hi in short['h' if axis==0 else 'v']
+                                        for start,end in [(hi,lo) if sign<0 else (lo,hi)])
                             # At a T junction the inner face can turn into the
                             # perpendicular partition rather than continue.
                             return any(returns) if style=='partial-swing' else all(returns)
@@ -541,7 +566,7 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
     # A dimension chain can artificially close an otherwise incomplete shell;
     # removing it upstream can cause extraction to discard an entire wing.
     H, V, FILLW, ARCS = segments(page, ppf, keep_annotations=True)
-    from permit_stairs import stair_breaks, terminal_markers
+    from permit_stairs import diagonal_strokes, stair_breaks, terminal_markers
     TREAD = tread_lines(H, V, ppf)  # candidate evidence, independent of the wall pass
     stair_ink = dict(runs=TREAD['_runs'], axes={'v': (V,H), 'h': (H,V)},
                      breaks=stair_breaks(page,TREAD['_runs'],ppf) if TREAD['_runs'] else [],

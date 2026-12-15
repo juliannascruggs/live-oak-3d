@@ -9,6 +9,7 @@ import re
 import statistics
 
 from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import polygonize, unary_union
 
 
 def detect_tread_banks(horizontal, vertical, ppf, *, minimum=6):
@@ -181,6 +182,60 @@ def upper_return(lower, upper):
     return matches[0] if len(matches)==1 else None
 
 
+def diagonal_strokes(page, ppf):
+    """Straight diagonal pen strokes, not the sides of filled paths."""
+    return [tuple(sorted((tuple(a), tuple(b)))) for path in page.get_drawings()
+            if not path.get('fill') and path.get('width') and path.get('color') == (0,0,0)
+            and path.get('dashes') in (None, '', '[] 0')
+            for kind,*pts in path['items'] if kind=='l' for a,b in [pts]
+            if min(abs(a.x-b.x),abs(a.y-b.y)) > .12*ppf]
+
+
+def corner_treads(landing, incoming, outgoing, diagonals, eps):
+    """Split a measured landing only on continuous, boundary-to-boundary ink.
+
+    Return pieces in ascending order. Disconnected slivers, crossings and
+    hatching that doesn't form a simple chain cannot determine riser count.
+    All inputs here are in sheet points.
+    """
+    rim = landing.boundary
+    edges = [LineString([a,b]) for a,b in zip(landing.exterior.coords, list(landing.exterior.coords)[1:])]
+    cuts = set()
+    for a,b in diagonals:
+        line = LineString([a,b])
+        if not landing.buffer(eps).covers(line) or line.length < landing.area**.5*.4:
+            continue
+        ends = [Point(q) for q in (a,b)]
+        if any(rim.distance(q)>eps for q in ends):
+            continue
+        def snap(q):
+            for v in landing.exterior.coords[:-1]:
+                if q.distance(Point(v))<=eps:
+                    return v
+            edge = min(edges,key=lambda e:e.distance(q))
+            return tuple(edge.interpolate(edge.project(q)).coords[0])
+        coords = tuple(sorted(snap(q) for q in ends))
+        cut = LineString(coords)
+        if landing.contains(cut.interpolate(.5, normalized=True)):
+            cuts.add(coords)
+    if not cuts:
+        return [landing]
+    if len(cuts)>2:
+        return None
+    parts = list(polygonize(unary_union([rim, *(LineString(c) for c in cuts)])))
+    if len(parts)!=len(cuts)+1 or any(p.area<.08*landing.area for p in parts):
+        return None
+    def touching(segment):
+        return [p for p in parts if p.boundary.intersection(segment).length > .8*segment.length]
+    first,last = touching(incoming),touching(outgoing)
+    if len(first)!=1 or len(last)!=1 or first==last:
+        return None
+    ordered = [first[0], *(p for p in parts if p not in (first[0],last[0])), last[0]]
+    if any(a.boundary.intersection(b.boundary).length<=eps for a,b in zip(ordered,ordered[1:])):
+        return None
+    return ordered
+
+
 def quarter_turn(lower, upper):
     """Register an L stair with a drawn landing and shared foot-side treads."""
     ppf = lower['_ppf']
@@ -240,7 +295,15 @@ def quarter_turn(lower, upper):
                         starts = [(min(witness,key=lambda n:abs(n-before)),len(first)+1)]
                     for start_at, n0 in starts:
                         n1 = len(second)+extra
-                        risers = n0+n1
+                        corner = Polygon([(turn,c),(outside,c),(outside,d),(turn,d)])
+                        pieces = corner_treads(corner, LineString([(turn,c),(turn,d)]),
+                                               LineString([(turn,inner),(outside,inner)]),
+                                               [(uv(a),uv(b)) for a,b in top.get('diagonals', ())], .055*ppf)
+                        if pieces is None:
+                            continue
+                        risers = n0+n1+len(pieces)-1
+                        if top.get('riser_notes') and str(risers) not in top['riser_notes']:
+                            continue
                         if not 6<=12*(upper['z']-lower['z'])/risers<=8:
                             continue
                         marks = [start_at]+[x[0] for x in first if abs(x[0]-start_at)>.1]
@@ -264,15 +327,19 @@ def quarter_turn(lower, upper):
                             def direction(u,v):
                                 x,y=uv((u,v)); return [x,-y]
                             flights=[dict(poly=rect(start_at,turn,c,d),run_dir=direction(sign,0),steps=n0,base_step=0),
-                                     dict(poly=rect(turn,outside,inner,exit_at),run_dir=direction(0,exit_sign),steps=n1,base_step=n0)]
+                                     dict(poly=rect(turn,outside,inner,exit_at),run_dir=direction(0,exit_sign),steps=n1,base_step=risers-n1)]
                             landing=rect(turn,outside,c,d)
+                            treads=[dict(poly=[[round(x/ppf,4),round(-y/ppf,4)]
+                                               for x,y in map(uv,p.exterior.coords[:-1])],step=n0+k)
+                                    for k,p in enumerate(pieces)]
+                            turn_source = 'quarter-winders' if len(pieces)>1 else 'quarter-landing'
                             hole=Polygon(flights[0]['poly']).union(Polygon(landing)).union(Polygon(flights[1]['poly']))
                             if not isinstance(hole,Polygon):
                                 continue
                             dx,dy=uv((du,dv))
                             assembly=dict(id=f"turn{lower['level']}",risers=risers,up_to=upper['level'],flights=flights,
-                                          landings=[dict(poly=landing,step=n0)],poly=[list(p) for p in hole.exterior.coords[:-1]],
-                                          src=f"pdf:p{lower['_page']+1},p{upper['_page']+1}:registered-treads+UP+DN+quarter-landing;{upper['datum_src']}")
+                                          landings=treads,poly=[list(p) for p in hole.exterior.coords[:-1]],
+                                          src=f"pdf:p{lower['_page']+1},p{upper['_page']+1}:registered-treads+UP+DN+{turn_source};{upper['datum_src']}")
                             shift=(dx/ppf,-dy/ppf)
                             if not any(s['poly']==assembly['poly'] and max(abs(a-b) for a,b in zip(shift,t))<.035
                                        for s,t in matches):

@@ -64,6 +64,33 @@ def test_quarter_turn_requires_both_landing_edges_and_witnessed_terminals():
     assert quarter_turn(ground,dict(top,_stair_ink=dict(ink,axes={'v':(broken,h),'h':(h,broken)}))) is None
 
 
+def test_drawn_corner_riser_produces_two_ordered_treads_not_a_flat_landing():
+    from permit_stairs import quarter_turn
+    ppf = 18
+    # Travel right, then up. The lower plan shows only three of the common
+    # tread stations and has a different drafting origin.
+    first = [(24+15*i, 130, 190) for i in range(10)]
+    second = [(55+15*i, 159, 219) for i in range(6)]
+    ground = dict(level=0,z=0,_page=0,_ppf=ppf,_stair_ink=dict(
+        axes={'v': ([(x+7,a+12,b+12,.24) for x,a,b in first[:3]],[])},up=[(25,171)]))
+    h=[(*x,.24) for x in second]+[(190,159,219,.24),(130,24,159,.24),(190,24,219,.24)]
+    v=[(*x,.24) for x in first]+[(219,55,190,.24),(159,55,130,.24)]
+    top = dict(level=1,z=10,datum_src='pdf:p3',_page=1,_ppf=ppf)
+    ink = dict(axes={'v': (v,h),'h':(h,v)},down=[(188,48)])
+    # Tile the drawn corner with two treads, anchored to the turn edges.
+    diagonal = ((159, 130), (219, 190))
+    raised = dict(top,z=10.8333,_stair_ink=dict(ink,diagonals=[diagonal]))
+    stair, _ = quarter_turn(ground, raised)
+    assert stair['risers'] == 17
+    assert [p['step'] for p in stair['landings']] == [10,11]
+    assert [len(p['poly']) for p in stair['landings']] == [3,3]
+    assert stair['flights'][1]['base_step'] == 11
+    assert sum(Polygon(p['poly']).area for p in stair['landings']) == pytest.approx((60/18)**2,abs=.01)
+    # A clipped stroke or dense fill hatch is not evidence for another rise.
+    for suspect in [[((174,145),(205,176))], [diagonal,((159,190),(219,130))]]:
+        assert quarter_turn(ground,dict(raised,_stair_ink=dict(ink,diagonals=suspect))) is None
+
+
 @pytest.mark.parametrize('key,pages,datums,risers', [
     ('hank', [3, 4], [5, 6, 7], 19),
     ('banister', [5, 6], [10, 11], 18),

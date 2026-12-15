@@ -216,3 +216,22 @@ Fresh Chromium builds (`build/detector-suite/schedule-pass/`) from normal spawn.
 - **Raleigh:** p9's attic section and pp. 12–13 corroborate 11 ft 6 in to Level 2, but do not show the missing Level 1-to-2 flight/profile or riser schedule. OCR of the structural sheets did not yield a verified riser count. On the guest bath opening, p8 shows the SW3 swing and 21.12-pt structural span (y 570.36–591.48, x 388.56–392.16). At its north end the outer wall return is only 1.92 pt and terminates at a T; the axis stroke intake drops it, while a continuous gray fill remains across the door. The schedule matcher therefore cannot establish both returns and the fill survives as a solid. No guest-bath or stair route credited.
 
 Fresh browser reports: `build/detector-suite/section-final/` (controls) and `build/detector-suite/hank-keep/` (Hank). Live Oak DXF validation remained 24 pass / 3 fail / 7 skip. No publish.
+
+
+## Short guest-bath jamb and quarter-turn winder evidence
+
+| Model | Spawn reach before → after | Upstairs before → after |
+|---|---:|---:|
+| Live Oak | 27/27 → 27/27 | 17/17 → 17/17 |
+| Hank | 16/29 → 16/29 | 9/18 → 9/18 |
+| Banister | 16/20 → 16/20 | 10/12 → 10/12 |
+| Herndon | 5/24 → 5/24 | 0/14 → 0/14 |
+| Merle A | 7/11 → 7/11 | 4/5 → 4/5 |
+| Merle B | 4/16 → 4/16 | 0/5 → 0/5 |
+| Raleigh | 2/34 → 3/34 | 0/14 → 0/14 |
+
+- **Raleigh SW3 (p8):** recovered both 1.92-pt north jamb returns only where each meets the perpendicular structural wall. Recovered the 21.12-pt (28.16 in) rough opening at x 388.56–392.16, y 570.36–591.48 pt; the rendered wall fill no longer closes it. Production collision search reaches the labeled guest bath `r0_11` from normal spawn. A different horizontal SW3 did not count as evidence for this aperture. Synthetic control rejects the same jambs when the short strokes lack a structural termination.
+- **Herndon (pp4–5):** the p5 66-by-63-pt corner has a white landing knockout and segmented light diagonal hatch, matching the hatch palette/pattern elsewhere on the stair. No continuous structural diagonal divides the landing. The 16-rise candidate remains at 8.125 in per rise, outside the unchanged band. No seventeenth rise or slab cut was added.
+- **Raleigh stair (pp8–9):** p8's red parallel diagonals at x 275.52–298.08/y 342.24–364.80 are also used in a small fixture elsewhere on the same sheet; they do not divide the stair bay. P9's 11 full-width upper stations at about 7.9 pt pitch have a break symbol near y 422–433; the visible adjoining orthogonal bank is by a separate `UP` marker. The section rise of 138 in does not tie those marks to a complete Level 1 departure or winder turn. No count or stair built.
+- **Merle B (pp10–11):** five lower stations and fifteen upper stations spaced 15 pt with equal 57-pt bank width, but no independent along-run terminal registration. A 140-in working story rise and the unchanged 6–8-in band alone allow 18–23 rises; they do not pick a run. The partial chains can slide by a full 10-in pitch without breaking their spacing match, above the 2-in placement tolerance. The adjacent transverse lines are not proven start/clearance controls. No unique feasible position verified; no stair or upper void added.
+- **Shared detector:** a drawn, enclosed quarter turn can now be split into ordered tread polygons by fully witnessed diagonal risers, with each accepted division adding one rise. Synthetic 16/17-rise, clipped diagonal and crossing-ink controls exercise the height gate and verify ordering; these do not establish a field count. Existing source labels and traced room areas on all three scored permit houses were unchanged. Fresh DXF with supporting site/facade inputs remained 24/3/7. Local evidence: `build/detector-suite/winder-verified/` and `winder-final/raleigh/guest-bath.png`. No publish.

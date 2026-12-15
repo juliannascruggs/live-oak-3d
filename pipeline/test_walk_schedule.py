@@ -31,5 +31,32 @@ def test_dimensional_plan_models_tagged_guest_suite_jambs(tmp_path):
     assert len(spans) == len(set(spans))
     assert any('tag-SW2+jambs;pdf:p6:' in o['src'] and abs(o['width'] - 8/3) < .02
                for o in openings)
+    # A different SW3 elsewhere is horizontal; the guest bath cut is vertical.
+    assert any('tag-SW3+jambs;pdf:p6:' in o['src'] and abs(o['width'] - 21.12/9) < .02
+               and abs(walls[o['wall']]['a'][0] - walls[o['wall']]['b'][0]) < .001
+               for o in openings)
     assert any('tag-DS1+jambs' in o['src'] and abs(o['width'] - 13/3) < .02
                for o in floor['openings'])
+
+
+def test_subthreshold_face_return_must_end_at_structural_t():
+    from parse_plan_pdf import segments, tagged_portals
+
+    def matches(terminate):
+        with pymupdf.open() as doc:
+            page = doc.new_page()
+            page.insert_text((120, 116), 'SW3', fontsize=5)
+            for y in (100, 121):
+                page.draw_line((122,y),(126,y),width=.72)
+            for x in (122,126):
+                for a,b in ((98.08,100),(121,150)):
+                    page.draw_line((x,a),(x,b),width=.72)
+            if terminate:
+                page.draw_line((105,98.08),(122,98.08),width=.72)
+                page.draw_line((126,98.08),(145,98.08),width=.72)
+            horizontal, vertical, *_ = segments(page, 9)
+            return list(tagged_portals(page, horizontal, vertical, 9, [dict(
+                tag='SW3', width=21/9, schedule_layout='height-width')]))
+
+    assert not matches(False)
+    assert [gap for gap, _ in matches(True)] == [(1,100,121,122,126)]
