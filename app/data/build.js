@@ -47,11 +47,7 @@ export function buildHouse(THREE, data, opts = {}) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(row.vertices.flat(),3));
     geometry.setIndex([0,1,2,0,2,3]);geometry.computeVertexNormals();
-    // The permit facade is the visible face where it and a wall solid
-    // coincide. Give it depth priority rather than displacing the geometry
-    // or deleting the editable/collidable wall behind it.
-    const finish={side:THREE.DoubleSide,...(house.facade_depth_priority?{
-      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}: {})};
+    const finish={side:THREE.DoubleSide};
     const m = add(grp('floor'+row.level),new THREE.Mesh(geometry,mat(PALETTE.interior,finish)),row.src,row.kind);
     m.userData.exterior=true;
     m.name = {'exterior-shell':'Plan exterior face','upper-shell':'Wall to roof underside','story-band':'Interstory rim'}[row.kind];
@@ -394,15 +390,14 @@ export function buildHouse(THREE, data, opts = {}) {
     (site.poles || []).forEach((p, i) => add(sg, box(p[0], p[1], 14, .6, .6, 32, 0, mat(PALETTE.trunk)), 'site:pole' + i, 'pole'));
   }
   if(house.permit_source){
-    // The room finish owns the slab top; the exterior wall owns its face
-    // ahead of a parser's overlapping partition or duplicate wall run.
-    const priority=m=>({floor:0,wall:m.userData.exterior?1:2,'story-band':3})[m.userData.kind];
-    for(const fl of floors)assignSharedSurfaces(THREE,grp('floor'+fl.level).children
-      .filter(m=>priority(m)!==undefined).sort((a,b)=>priority(a)-priority(b)));
-    if(house.roof_members?.length)assignSharedSurfaces(THREE,[
-      ...rg.children.filter(m=>m.userData.kind!=='roof-glass'),
-      ...floors.flatMap(fl=>grp('floor'+fl.level).children.filter(m=>priority(m)!==undefined)),
-      ...rg.children.filter(m=>m.userData.kind==='roof-glass')]);
+    // Resolve ownership once across the installed shell, not separately per
+    // story or only on roofs that happen to contain support members.
+    const priority=m=>({
+      'exterior-shell':0,'upper-shell':0,'roof':0,'roof-wall':0,'roof-detail':0,'roof-member':0,
+      floor:1,wall:m.userData.exterior?2:3,'story-band':4,'roof-glass':5,
+    })[m.userData.kind];
+    const shell=[...rg.children,...floors.flatMap(fl=>grp('floor'+fl.level).children)];
+    assignSharedSurfaces(THREE,shell.filter(m=>priority(m)!==undefined).sort((a,b)=>priority(a)-priority(b)));
   }
   return root;
 }

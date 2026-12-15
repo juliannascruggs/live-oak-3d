@@ -45,7 +45,7 @@ def finish_banister(house, site):
     # Thickness is a nominal preview finish, not a surveyed dimension.
     fascia, soffits = finish_eaves(house['roof_facets'], {0: polygon(lower['outline']), 1: outline},
         .4, 'pdf:p7:roof perimeter; pdf:p10,11:eave profiles; nominal preview finish depth')
-    house['roof_walls'].extend(fascia)
+    house['roof_walls'] = [w for w in house['roof_walls'] if w['name'] != 'Permit fascia'] + fascia
     house['roof_details'] = soffits
 
 
@@ -85,7 +85,7 @@ def main():
         inp, out = args.input/ident, args.output/ident
         house, site, facades = [json.loads((inp/f'{k}.json').read_text()) for k in ('house', 'site', 'facades')]
         finish(house, site)
-        house['facade_depth_priority'] = True
+        house.pop('facade_depth_priority', None)  # Surface ownership is enforced in the builder.
         site['placement']['foundation_status'] = 'Conceptual foundation and localized cut grade; not a survey or structural design'
         if ident == HERNDON:
             site['placement']['reason'] = 'Permit p2 parcel registration; p7–8 relative FFE/AAG; no verified absolute datum'

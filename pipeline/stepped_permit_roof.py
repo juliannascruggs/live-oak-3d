@@ -209,6 +209,10 @@ def compile_herndon(doc,house):
             max(v[2] for f in upper_skins for v in f['vertices']), src), upper_skins, require_roof=True))
         out['walls'].extend(fascia)
         out['details'] = soffits
+        # Keep already-supported eaves and soffits intact when closing small
+        # internal cracks in the roof skin.
+        from roof_seam_finish import seam_infill
+        out['facets'].extend(seam_infill(out['facets']))
         # P4's carport paving fill is independent of the roof outline. The
         # adjacent slab detail gives its top 1 3/8 in below the entry FFE.
         _, scale, (x, y) = floor_frame(doc, house, lower)
