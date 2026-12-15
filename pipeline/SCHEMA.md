@@ -20,6 +20,8 @@ Permit `labeled_spaces` counts individual extracted label anchors separately fro
 
 For private scan/outlined previews, `floor_coverage` compares floor meshes against the provisional clear interior in the page frame, not against an independent as-built trace. `circulation_traces` are separately sourced floor-only repairs, not a change to `outline` or `rooms`. `floor_voids` are explicitly supplied, sourced no-floor polygons; missing evidence is not proof that an upper slab has no stair or double-height void.
 
+An interior wall with a reviewed stair-over-wall crossing may carry `under_stair: [{start, end, top, src}]` (one span currently compiled). Stations are feet from endpoint `a`; `top` is feet above the wall's floor. Only that span changes in the render and collision solid; the source wall footprint and room polygons stay unchanged. A tread-derived top with an assumed construction allowance is provisional, not a measured soffit.
+
 ## facades.json (from read_photos.py)
 { "sides": { "north|south|east|west": { "floors": { "0": {"zones":[{"material":"stucco_white|cmu_gray|wood_black|wood_light|glass|metal_black","from":0..1,"to":0..1,"src":"photo:img6#left"}],
                                                "openings_seen": n, "sconces": n },

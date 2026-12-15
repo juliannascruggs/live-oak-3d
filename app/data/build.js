@@ -116,7 +116,14 @@ export function buildHouse(THREE, data, opts = {}) {
         const f0 = frac(0), f1 = frac(L); if (Math.abs(f1 - f0) < 1e-9) continue;
         const u = (f - f0) / (f1 - f0) * L; if (u > u0 + 1e-6 && u < u1 - 1e-6) c.push(u); }
         return [...new Set(c)].sort((a, b) => a - b); };
-      const piece = (u0, u1, z0, z1, tag, aperture) => {
+      const under = !w.exterior && w.under_stair?.find(c=>c.src && c.start>=0 && c.end<=L+1e-4 && c.end>c.start && c.top>0 && c.top<fl.ceiling);
+      const piece = (u0, u1, z0, z1, tag, aperture, clipped = false) => {
+        if (under && !clipped && tag==='full' && u0<under.end && u1>under.start) {
+          piece(u0,Math.min(u1,under.start),z0,z1,tag,aperture,true);
+          piece(Math.max(u0,under.start),Math.min(u1,under.end),z0,Math.min(z1,fl.z+under.top),tag,aperture,true);
+          piece(Math.max(u0,under.end),u1,z0,z1,tag,aperture,true);
+          return;
+        }
         if (u1 - u0 < 1e-4 || z1 - z0 < 1e-4) return;
         const cuts = cutsFor(u0, u1);
         for (let i = 0; i < cuts.length - 1; i++) {
@@ -302,7 +309,11 @@ export function buildHouse(THREE, data, opts = {}) {
         }
       }
     }
-  }else for (const fl of floors) add(rg, slab(fl.outline, fl.z + fl.ceiling, fl.z + fl.ceiling + 0.5, mat(PALETTE.roof)), fl.outline_src || fl.walls[0]?.src, 'roof');
+  }else for (const fl of floors) {
+    const z = fl.z + fl.ceiling;
+    for (const {poly,holes} of fl.preview_cap_faces ?? [{poly:fl.outline}])
+      add(rg,slab(poly,z,z+.5,mat(PALETTE.roof),holes),fl.outline_src || fl.walls[0]?.src,'roof');
+  }
   for(const {vertices,src,name,material} of house.roof_walls || []){
     if(!src || vertices.length!==4 || vertices.some(p=>p.length!==3||!p.every(Number.isFinite))) throw Error('Invalid sourced roof wall');
     const geometry=new THREE.BufferGeometry();

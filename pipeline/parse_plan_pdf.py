@@ -1748,6 +1748,9 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
             cut_room_void(f,Polygon(assembly['poly']))
             lower = floors[i-1]
             lower['preview_cap_faces'] = preview_cap_faces(lower['outline'], f['stair_openings'])
+            if digest == '18f8db56d148d15932573b6b3b5a44a3537393ffcf3807406372ec6b1bd995ec' and 'count_by_sheet' in assembly:
+                from permit_under_stairs import apply_reviewed_under_stair
+                apply_reviewed_under_stair(lower, f, assembly)
     # Reconcile both sides of every stair before adding reviewed floor traces:
     # the stair pass can rebuild the room faces of the preceding story.
     if floors:

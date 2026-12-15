@@ -389,3 +389,21 @@ Fresh Chromium runs from the normal spawn (`build/detector-suite/stairs-final/`)
 
 - **Raleigh:** `w0_21` pairs the p8 11′–10½″ dimension baseline (y458.64, seq 22380, slash ticks at both ends) with thin linework at y461.64 (seq 14333). It is not a documented handrail. Remove the mixed pair, not the filled partition `w0_16`. P8's individually dashed projected nosings span x251.52–283.08 even on both sides of the filled y438.36–442.56 partition; the corresponding p9 bank projects into approximately the same x range. A side shift big enough to clear the partition would move the stairs off those nosings. Headroom and the partition's vertical extent remain unresolved; retain the structural wall and do not claim an upstairs route. Fresh Chromium: 13/13 ground, 0/7 upper.
 - **Herndon:** p4 shows a 36-in swing between the screened porch and south deck. Retain the jambs, remove the competing edge pair only within the aperture, and reject the 7′–8¾″ dimension backing in the deck approach plus board/edge false walls. The deck is three inches below the entry datum on p2. A direct production-browser crossing from the porch now lands on the deck at −0.25 ft; before the dimension-backing repair it stopped short. The north deck's three bays are windows over brick (photos 03 and 04); the recessed entry door is the supported lead but its exterior approach to the deck is not yet modeled or verified. Do not cut glazing or claim access to both decks.
+
+## Under-stair partition preview
+
+Raleigh p8 projected noses straddle the actual p8 filled partition and align with the p9 bank. Retain the whole wall footprint; cap only the 3.20-ft overlap at 4 ft 11 in above Level 1 (lowest tread over wall thickness minus a provisional 10-in assembly allowance). The preview is not a measured soffit or structural alteration. The editor now also respects the sourced opening in its fallback ceiling, as the standalone builder did. The normal-spawn Chromium solver reaches 5/7 upstairs at 11 ft 6 in; the Flex Room and one unlabeled face remain blocked. Upward mesh rays at 34 intermediate positions on a successful route found no obstruction within 6 ft 8 in. The synthetic ray check fails on the untrimmed wall and verifies the retained height and unchanged remainder after clipping.
+
+Merle B p10 gives five 38-in-wide full-width stations at 10-in pitch, and p11 gives fifteen stations and a break. That is not a unique full registered flight, so the under-wall rule cannot recover it. No wall was cut and Unit A did not supply substitute geometry.
+
+| Model | Ground | Upper | Whole (before → after) |
+|---|---:|---:|---:|
+| Live Oak | 10/10 | 17/17 | 27/27 → 27/27 |
+| Hank | 8/8 | 10/10 | 18/18 → 18/18 |
+| Banister | 8/8 | 12/12 | 20/20 → 20/20 |
+| Herndon | 8/10 | 11/12 | 19/22 → 19/22 |
+| Merle A | 3/3 | 4/4 | 7/7 → 7/7 |
+| Merle B | 4/4 | 0/6 | 4/10 → 4/10 |
+| Raleigh | 13/13 | 5/7 | 13/20 → 18/20 |
+
+Fresh Chromium and parse artifacts: `build/detector-suite/understair-baseline/` and `understair-final/`; no previously reached target was lost. All ten traced room-area rows and source-label assignments were identical. Fresh Live Oak DXF: the same 24 pass / 3 fail / 7 skip rows. No publication.
