@@ -749,6 +749,7 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
     TREAD = tread_lines(H, V, ppf)  # candidate evidence, independent of the wall pass
     stair_ink = dict(runs=TREAD['_runs'], axes={'v': (V,H), 'h': (H,V)},
                      breaks=stair_breaks(page,TREAD['_runs'],ppf) if TREAD['_runs'] else [],
+                     diagonals=diagonal_strokes(page,ppf),
                      up=terminal_markers(page, 'UP'), down=terminal_markers(page, 'DN|DOWN'),
                      riser_notes=[''.join(pair) for pair in
                                   re.findall(r'\b(\d)\s*(\d)\s+eq\s+r\b', page.get_text(), re.I)])
@@ -1694,19 +1695,23 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
     if floors:
         with open(pdf, 'rb') as source:
             digest = hashlib.file_digest(source, 'sha256').hexdigest()
-        from permit_floor_recovery import correct_paired_ink, recover_named_floors, compile_herndon_interior
+        from permit_floor_recovery import correct_paired_ink, recover_named_floors, recover_traced_floors, compile_herndon_interior
         for f in floors:
             if correct_paired_ink(f, digest):
                 f['rooms'] = rooms_with_bypass(Polygon(f['outline']), f['walls'], f['_bypass_room_barriers'],
                                                f['labels'], f['dims_key'], f['_page'], f['level'])
-            recover_named_floors(f, digest, garage_bays)
+            if not f['level']:
+                recover_named_floors(f, digest, garage_bays)
         from permit_split_levels import compile_local_steps
         compile_local_steps(doc, floors[0])
         compile_herndon_interior(floors[0], doc[floors[0]['_page']], digest)
+    from permit_split_stairs import raleigh_split, add_stair_foot_support
     assemblies = {i: candidate for i in range(1,len(floors))
                   if (candidate := (upper_return(floors[i-1], floors[i]) or
                                     straight_stair(floors[i-1], floors[i]) or
-                                    quarter_turn(floors[i-1], floors[i]))) is not None}
+                                    quarter_turn(floors[i-1], floors[i]) or
+                                    (raleigh_split(floors[i-1], floors[i]) if digest ==
+                                     '18f8db56d148d15932573b6b3b5a44a3537393ffcf3807406372ec6b1bd995ec' else None))) is not None}
     reject_incomplete_stairs(floors)
     for i, f in enumerate(floors):
         b = bb(f); c = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
@@ -1731,10 +1736,17 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
                 removed = reconcile_stair_ink(side, assembly, upper)
                 if removed:
                     side['stair_ink_rejected'] = sorted(removed)
+                if removed and (upper or not (assembly.get('base_offset') or assembly.get('foot_support'))):
                     side['rooms'] = rooms_with_bypass(Polygon(side['outline']),
                                                side['walls'], side['_bypass_room_barriers'],
                                                side['labels'], side['dims_key'], side['_page'], side['level'])
+            if foot := assembly.pop('foot_support', None):
+                add_stair_foot_support(floors[i-1], shift(foot), assembly['src']+';p8:UP-floor-seam')
             cut_room_void(f,Polygon(assembly['poly']))
+    # Reconcile both sides of every stair before adding reviewed floor traces:
+    # the stair pass can rebuild the room faces of the preceding story.
+    for f in floors:
+        recover_traced_floors(f, digest, origin=f['_org'])
     for f in floors:
         for lst in (f['walls'], f['openings'], f['rooms']):
             for o in lst:

@@ -351,3 +351,22 @@ Fresh Chromium reports: `build/detector-suite/honest-base/` and `honest-mask/ral
 - Raleigh p8: the existing east SW3 door was correctly cut; a second annotation-derived horizontal solid, `w0_22`, interrupted the primary-bath-side floor between the reached bath and closet threshold. Remove the traced false pair, not the separate west SW3 into the WC. Restore slab support from painted patio edges and dining glazing faces; preserve the existing open connection to Dining. The patio passage follows the drawn SL.1 jambs (x 523.44–663.24 pt) and the p6 15′6″ two-panel schedule; walkthrough stages the western half open with the other half glazed.
 - Banister p5: the covered porch and second Bath Room are genuine labels; the porch edge at x1858.4 is outside the retained floor envelope, and Bath Room's text anchor is in the modeled solid strip, 0.45 ft from the nearest unlabelled face. P6: the Master Balcony has independent decking strokes outside the retained envelope; the Master Closet anchor sits against the omitted/misread enclosure, only 0.19 ft from the master bedroom face. Trial bath/closet trace subtraction did not yield new uniquely supported anchors. No nearest-room reassignment or unsupported access was credited. Hank p4's unassigned `36″ H. LINEN` continues on the next line as `CABINET`; its leader points to a fixture, not a walk-in closet. Retained in the source ledger for comparison.
 - Chromium: `build/detector-suite/followthrough-verified/` for Raleigh and Herndon; unchanged controls in `followthrough-try/`. All ten pre-existing traced area errors held; neither Raleigh nor Merle gains an independent area score from these modeled floor traces. Fresh Live Oak DXF validator held 24 pass / 3 fail / 7 skip. No publish.
+
+## Registered stairs and retained floor traces
+
+Fresh Chromium runs from the normal spawn (`build/detector-suite/stairs-final/`):
+
+| Model | Ground | Upstairs | Whole |
+|---|---:|---:|---:|
+| Live Oak | 10/10 | 17/17 | 27/27 |
+| Hank | 8/8 | 10/10 | 18/18 |
+| Banister | 8/8 | 11/12 | 19/20 |
+| Herndon | 7/10 | 9/12 | 16/22 |
+| Merle A | 3/3 | 4/4 | 7/7 |
+| Merle B | 4/4 | 0/6 | 4/10 |
+| Raleigh | 13/13 | 0/7 | 13/20 |
+
+- Herndon: 16 rises of 7 in from the hall 18 in above the ground datum, matching the 130-in story separation. Upstairs Bath 2, the nearby closet and the separate shower face remain unreachable; adding the two ground deck faces did not verify deck access.
+- Banister: stair reconciliation rebuilt the lower room polygons and overwrote the recovered porch and second bath. Apply the surveyed-in-plan traces after all stair-related room rebuilds, preserving existing room boundaries and the upper void. All 16 previously reachable targets remain accessible; the newly traced master balcony is the sole unreached target. All four Banister area controls are unchanged.
+- Raleigh: 18 rises at 7⅔ in from p8/p9 (one shared station counted once) agree with the p12/p13 story datum. The foot seam lets the walker climb; from spawn the solver reaches 5.75 ft but no upstairs target. A ray at x28.6/z−39 hits `w0_16` ahead, while direct tests above that contact reach the 11.5-ft landing. The wall comes from a 137.04 × 4.2 pt, 50%-gray structural fill on p8 (native x146.40–283.44, y438.36–442.56), not tread paint or a dimension knockout; the present p8/p9 stair fit is local to the lower flight, not independent proof of the position or vertical extent at the crossing. A scratch build omitting only this wall still reaches 0/7 upstairs, so the contact is not sufficient to explain the whole blockage. Keep the wall and the upstairs route flagged; verify the return-bank placement and wall/headroom in section before changing either.
+- Ten independent area controls across Hank, Banister and Herndon held. Raleigh and Merle are unscored for independent area. The Live Oak DXF rebuild still has 24 pass / 3 fail / 7 skip. No publish.

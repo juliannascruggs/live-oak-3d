@@ -194,7 +194,8 @@ export function buildHouse(THREE, data, opts = {}) {
     for (const s of fl.stairs || []) {
       if (s.flights) {
         const next=floors.find(f=>f.level===s.up_to);
-        const rise=(next.z-fl.z)/s.risers;
+        const base=fl.z+(s.base_offset ?? 0);
+        const rise=(next.z-base)/s.risers;
         for (const f of s.flights) {
           const [rx,ry]=f.run_dir, px=-ry,py=rx;
           const r=f.poly.map(([x,y])=>rx*x+ry*y), p=f.poly.map(([x,y])=>px*x+py*y);
@@ -202,11 +203,11 @@ export function buildHouse(THREE, data, opts = {}) {
           const run=(Math.max(...r)-start)/(f.steps-1);
           for(let i=0;i<f.steps-1;i++){
             const h=rise*(f.base_step+i+1), rc=start+run*(i+.5);
-            add(g,box(rc*rx+pc*px,rc*ry+pc*py,fl.z+h/2,run,width,h,Math.atan2(ry,rx),mat(PALETTE.stair)),s.src,'stair');
+            add(g,box(rc*rx+pc*px,rc*ry+pc*py,base+h/2,run,width,h,Math.atan2(ry,rx),mat(PALETTE.stair)),s.src,'stair');
           }
         }
         for(const l of s.landings){
-          const z=fl.z+l.step*rise;
+          const z=base+l.step*rise;
           add(g,slab(l.poly,z-.35,z,mat(PALETTE.stair)),s.src,'stair');
         }
         continue;

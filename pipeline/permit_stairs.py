@@ -304,8 +304,6 @@ def quarter_turn(lower, upper):
                         risers = n0+n1+len(pieces)-1
                         if top.get('riser_notes') and str(risers) not in top['riser_notes']:
                             continue
-                        if not 6<=12*(upper['z']-lower['z'])/risers<=8:
-                            continue
                         marks = [start_at]+[x[0] for x in first if abs(x[0]-start_at)>.1]
                         low_raw = ground.get('axes',{}).get(axis,([],[]))[0]
                         for u,x,y,w in low_raw:
@@ -341,6 +339,22 @@ def quarter_turn(lower, upper):
                                           landings=treads,poly=[list(p) for p in hole.exterior.coords[:-1]],
                                           src=f"pdf:p{lower['_page']+1},p{upper['_page']+1}:registered-treads+UP+DN+{turn_source};{upper['datum_src']}")
                             shift=(dx/ppf,-dy/ppf)
+                            base = lower.get('_stair_base', {}).get('offset', 0)
+                            rise = upper['z'] - lower['z'] - base
+                            if not 6 <= 12*rise/risers <= 8:
+                                continue
+                            if base:
+                                # The separate split-level hall must meet the actual foot.
+                                foot = rect(start_at, start_at-sign*ppf/4, c, d)
+                                approach = Polygon(foot).buffer(.025)
+                                shifted = Polygon([(x+shift[0], y+shift[1]) for x,y in foot])
+                                supports = [Polygon(s['poly']) for s in lower.get('local_steps', ())
+                                            if abs(s['rise']-base)<.001]
+                                if not supports or unary_union(supports).intersection(shifted).area < .3*approach.area:
+                                    continue
+                                assembly.update(base_offset=base, rise_inches=round(12*rise,3),
+                                                riser_inches=round(12*rise/risers,3))
+                                assembly['src'] += ';'+lower['_stair_base']['src']
                             if not any(s['poly']==assembly['poly'] and max(abs(a-b) for a,b in zip(shift,t))<.035
                                        for s,t in matches):
                                 matches.append((assembly,shift))
@@ -372,6 +386,30 @@ def stair_breaks(page, runs, ppf):
                     if .4*ppf<abs(u-v)<1.9*ppf:
                         result.append((axis,min(u,v),max(u,v),lo,hi))
     return sorted(set(result))
+
+
+def split_stations(lower, upper, upper_to_lower, pitch, tolerance):
+    """Merge two witnessed sets in a common ascending plan frame.
+
+    The shift comes from registration, not the pitch grid or desired count.
+    Entries include the upper finished-floor edge (last rise), and lower
+    entries begin at the first nosing, not at the bottom floor datum.
+    """
+    bottom = sorted(lower)
+    top = sorted(x+upper_to_lower for x in upper)
+    if not bottom or not top or bottom[0] >= top[0] or bottom[-1] >= top[-1]:
+        return None
+    unique = bottom.copy()
+    shared = 0
+    for x in top:
+        if any(abs(x-y)<=tolerance for y in bottom):
+            shared += 1
+        else:
+            unique.append(x)
+    unique.sort()
+    if any(abs(b-a-pitch)>tolerance for a,b in zip(unique,unique[1:])):
+        return None
+    return unique, [len(bottom), len(top)-shared, shared]
 
 
 def straight_stair(lower, upper):
@@ -527,7 +565,14 @@ def reconcile_stair_ink(floor, stair, upper):
         overhead = (not upper and abs(a-b)<.02 and start<at<end and
                     abs(wall['t']-pitch)<.04 and
                     abs((at-start)/pitch % 1-.5)<.06 and bank.buffer(.03).covers(line))
-        if overhead or (line.intersection(core).length > .65*line.length and
+        # Some CAD exports paint the projected treads as gray bands. In a
+        # split plan, discard those only where the two-sheet count corroborates
+        # the perpendicular run and the band is contained in its measured bay.
+        projected = (not upper and stair.get('count_by_sheet') and
+                     wall['src'].endswith(':fill') and not wall.get('exterior') and
+                     abs(a-b)<.02 and start-.65<at<start+2*pitch and
+                     abs(wall['t']-pitch)<.16 and bank.buffer(.30).covers(line))
+        if overhead or projected or (line.intersection(core).length > .65*line.length and
                         line.intersection(clear).length > .92*line.length):
             bad.add(wall['id'])
     floor['walls'] = [piece for w in floor['walls']

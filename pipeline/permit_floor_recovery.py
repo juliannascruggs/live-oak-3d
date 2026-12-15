@@ -38,6 +38,7 @@ def compile_herndon_interior(floor, page, digest):
             (Polygon(r).covers(Point(1315,1000)) or Polygon(r).covers(Point(820,1000)))]
     if len(hall)!=2: return
     src='pdf:p4:interior-UP+two-treads+raised-hall-datum;pdf:p7,p8,p9:bedroom-datum'
+    floor['_stair_base'] = dict(offset=1.5, src='pdf:p4:604ft6in-approach;pdf:p7,p8,p9:raised-datum')
     def add(poly, rise, **extra):
         floor['local_steps'].append(dict(poly=poly,rise=rise,src=src,**extra))
     for i,d in enumerate(panels,1):
@@ -111,6 +112,60 @@ def correct_paired_ink(floor, digest):
         walls[:] = [w for w in walls if w['id'] not in cut]
         openings[:] = [o for o in openings if o['wall'] not in cut]
     return bool(cut)
+
+
+BANISTER = '95c886591dbfb3accbe61a76f7fa1ab51885f6ebd21dcfd03d5470a6b8ee1324'
+MERLE = '5bcf2ee08eb7c7833a2e40e63ee2ba394ca380ce17973be85f00086ca537848d'
+
+# Reviewed clear faces in native sheet points. Keep these separate from the
+# inferred wall envelope; repeated labels must match the specific traced face.
+FLOOR_TRACES = {
+    (BANISTER, 5): [
+        ('PORCH', (1697.6, 857.5, 1858.4, 1067.5), 'covered-porch-slab-edge'),
+        ('BATH RM', (1483.8, 1088.48, 1573.8, 1206.44), 'bath-wall-faces'),
+    ],
+    (BANISTER, 6): [
+        ('MASTER BALCONY', [(839.8,779.24),(1023.56,779.24),(1023.56,1250.36),
+                            (833.84,1250.36)], 'decking-perimeter'),
+        ('MASTER CLOSET', [(1289,1095),(1294,1090.2),(1397,1090.2),(1397,1250.4),
+                           (1289,1250.4)], 'closet-wall-faces'),
+    ],
+    (HERNDON, 4): [
+        ('DECK', (940, 560.3, 1218.66, 671.5), 'north-deck-board-terminations'),
+        ('DECK', [(1218.66,1119.88),(1377.9,1119.88),(1377.9,1333.9),
+                  (1211.1,1333.9),(1211.1,1203.3),(1218.66,1203.3)], 'south-deck-board-terminations'),
+    ],
+    (MERLE, 11): [
+        ('BALCONY', (1110.5, 637.6, 1281.5, 681.9), 'balcony-landing-edge'),
+        ('PRIMARY BATH', (903.1, 574.6, 1052, 673.6), 'bath-wall-faces'),
+    ],
+}
+
+
+def recover_traced_floors(floor, digest, *, origin=(0,0)):
+    ppf = floor['_ppf']
+    page = floor['_page']+1
+    for label, coords, kind in FLOOR_TRACES.get((digest,page), ()):
+        polygon = (box(coords[0], coords[1], coords[2], coords[3]) if isinstance(coords,tuple)
+                   else Polygon(coords))
+        trace = Polygon([(x/ppf-origin[0],-y/ppf-origin[1]) for x,y in polygon.exterior.coords])
+        voids = [Polygon(s['poly']) for s in floor.get('stair_openings', ())]
+        if voids:
+            trace = trace.difference(unary_union(voids))
+        # Remove an enclosed annotation band only when it coincides with
+        # the source label and has no real opening host. Never trim perimeter.
+        hosts = {o['wall'] for o in floor['openings']}
+        anchors = [Point(l['at']) for l in floor['labels'] if l['text']==label and trace.covers(Point(l['at']))]
+        if len(anchors)==1:
+            bad = {w['id'] for w in floor['walls'] if w['id'] not in hosts and
+                   w['src'].endswith(':pairs') and
+                   (not w.get('exterior') or (digest, page, label) in {
+                       (BANISTER, 5, 'PORCH'), (BANISTER, 6, 'MASTER CLOSET')}) and
+                   trace.buffer(.015).covers(LineString([w['a'],w['b']])) and
+                   LineString([w['a'],w['b']]).distance(anchors[0]) < w['t']/2}
+            floor['walls'] = [w for w in floor['walls'] if w['id'] not in bad]
+            floor['dimension_walls_rejected'].extend(sorted(bad))
+        add_traced_face(floor,label,trace,f'pdf:p{page}:{kind}')
 
 
 def recover_named_floors(floor, digest, schedule):

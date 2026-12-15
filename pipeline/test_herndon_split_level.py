@@ -21,13 +21,21 @@ def test_lower_plan_builds_only_the_documented_bedroom_step_and_opens_porch(tmp_
     assert any(s['rise']==1.5 and s.get('threshold') for s in interior)
     bath, = [r for r in floor['rooms'] if 'BATH 1' in r['labels']]
     assert bath['floor_offset'] == 1.5
-    assert not upper.get('stair_openings')  # not a Level 1–2 stair
+    # Local raised treads and the separately registered story stair coexist.
+    story, = floor['stairs']
+    assert (story['risers'], story['base_offset'], story['up_to']) == (16, 1.5, 1)
+    assert story['riser_inches'] == pytest.approx(7)
+    assert floor['z'] + story['base_offset'] + story['rise_inches']/12 == pytest.approx(upper['z'], abs=.001)
+    opening, = upper['stair_openings']
+    assert opening['src'] == story['src']
+    assert ':interior-UP' not in opening['src']
     door, = [o for o in floor['openings'] if o.get('open_to') == 'PORCH']
     assert door['width'] == pytest.approx(3.0043, abs=.001)
     assert door['open_angle_deg'] == 90
     assert door['threshold_extension_ft'] > 0
     assert len(floor['labeled_spaces']) == len(floor['labels'])
-    assert sum(s['room_id'] is None for s in floor['labeled_spaces']) == 2
+    assert all(s['room_id'] for s in floor['labeled_spaces'])
+    assert len({s['room_id'] for s in floor['labeled_spaces'] if s['text']=='DECK'}) == 2
 
 
 def test_short_flight_rejected_without_its_direction_mark():
