@@ -28,6 +28,17 @@ class AddressControls(unittest.TestCase):
         self.assertEqual(judge(options,lot,road,(100,-50),(150,0),drive),options[:1])
         self.assertEqual(judge(options,lot,road,(100,-50),(20,0),drive),[])
 
+    def test_right_of_way_on_second_pdf_block_keeps_road_control(self):
+        import pymupdf
+        with pymupdf.open() as doc:
+            page = doc.new_page()
+            page.insert_text((120, 150), '123 TEST ST')
+            page.insert_text((129, 174), "(50' R.O.W.)")
+            page.insert_text((420, 485), '123 TEST ST')  # title block copy
+            frontage = {'name':'TEST ST','paths':[[(-100,0),(100,0)]]}
+            road, mark = registration.right_of_way_control(page, frontage, '123 TEST ST')
+            self.assertLess(mark.distance(registration.Point(150, 160)), 25)
+
     def test_curve_has_to_close_with_separate_straight_courses(self):
         import pymupdf
         with pymupdf.open() as d:

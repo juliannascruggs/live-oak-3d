@@ -111,6 +111,20 @@ class Terrain(unittest.TestCase):
         self.assertAlmostEqual(result['vertices'][1][2] - result['vertices'][0][2], 1/.3048, places=4)
         self.assertEqual(len(result['triangles']), 2)
 
+    def test_large_crop_keeps_extent_under_mesh_budget(self):
+        from scene_pipeline import terrain_size
+        w, h = terrain_size((0, 0, 3500, 2200))
+        self.assertLessEqual(w*h, 160000)
+        self.assertAlmostEqual(3500/w, 2200/h, delta=.05)
+        self.assertEqual(terrain_size((0, 0, 100, 200)), (30, 60))
+
+    def test_very_narrow_crop_respects_both_export_limits(self):
+        from scene_pipeline import terrain_size
+        w, h = terrain_size((0, 0, 20, 50000))
+        self.assertLessEqual(max(w, h), 8000)
+        self.assertLessEqual(w*h, 160000)
+        self.assertGreaterEqual(min(w, h), 2)
+
     def test_no_fabricated_ground_when_nodata(self):
         with self.assertRaisesRegex(ValueError, 'NoData'):
             terrain_grid([[200, -9999], [201, 202]], (100, 200, 108, 208), (100, 200))

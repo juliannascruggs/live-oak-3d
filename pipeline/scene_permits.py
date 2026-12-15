@@ -384,12 +384,15 @@ def place_floors(topo,site,out):
         except ValueError as exc:
             result['checks']['footprint_categories'] = dict(error=str(exc))
     result['ground_preview']={'outline':ground_outline,'source':ground_source}
+    outline_fallback = site.get('placement_route') == 'city_building_outline'
+    if outline_fallback:
+        result['checks']['city_footprint'] = site['footprint_fit']
     if any(not level.get('registration_src') for level in parsed[1:]):
         return {**result,'reason':'Upper-floor horizontal registration is not independently supported; parser may center upper floors provisionally'}
     if any(not level.get('datum_src') for level in parsed[1:]):
         return {**result,'reason':'Not all upper floors have a source-backed vertical datum'}
-    if ffe is None:
-        return {**result,'reason':'No written finished floor elevation tied to the site footprint'}
+    if ffe is None and not (outline_fallback and structure.get('clearance_src')):
+        return {**result,'reason':'No written finished floor elevation or documented clearance tied to the footprint'}
     datum=site.get('benchmark_navd88')
     perimeter=result['ground_preview']['outline']
     floor, grade=terrain_floor(topo['terrain'],perimeter,ffe,datum,
@@ -398,11 +401,11 @@ def place_floors(topo,site,out):
         return {**result,'reason':'No verified datum or documented relative clearance to place the floor'}
     if grade['below_grade']:
         return {**result,'reason':'Design finished floor falls below LiDAR ground at the perimeter'}
-    grade['source']=datum if grade['datum_verified'] else structure['src']
+    grade['source']=datum if grade['datum_verified'] else structure.get('clearance_src',structure['src'])
     result['checks']['terrain_grade']=grade
     origin=topo['terrain']['origin_elevation_ft']
     foundation={'perimeter':[[x,y,z-origin] for x,y,z in terrain_perimeter(topo['terrain'],perimeter)],
-                'top_ft': floor-origin, 'src':structure['src']+' + '+topo['terrain']['src']}
+                'top_ft': floor-origin, 'src':' + '.join(dict.fromkeys((structure['src'],grade['source'],topo['terrain']['src'])))}
     floors=deepcopy(parsed)
     for fl in floors:
         fl['outline']=[transform(p) for p in fl['outline']]
@@ -460,7 +463,7 @@ def place_floors(topo,site,out):
                 ground.setdefault('uncounted_floor_faces', []).append(room)
         ground['rooms']=rooms
         ground['fixtures']=[f for f in ground['fixtures'] if shape.covers(Polygon(f['poly']).representative_point())]
-    floors[0]['datum_src']=datum or f'{structure["src"]}: permit clearance applied to LiDAR terrain'
+    floors[0]['datum_src']=datum or f'{grade["source"]}: permit clearance applied to LiDAR terrain'
     shell = {**house, 'floors':floors}
     if frame and len(floors)==2:
         from roof_compile import story_band

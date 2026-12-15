@@ -115,12 +115,22 @@ def terrain_grid(rows, bbox, origin):
                 origin_elevation_ft=midpoint/METERS_PER_US_FOOT)
 
 
+def terrain_size(bbox):
+    """Keep the entire crop and native sampling where the mesh budget allows."""
+    width, height = bbox[2]-bbox[0], bbox[3]-bbox[1]
+    step = max(1/METERS_PER_US_FOOT, math.sqrt(width*height/160000), max(width,height)/8000)
+    # The two-pixel minimum on an unusually narrow axis also spends budget.
+    w, h = (max(2,min(8000,math.floor(d/step))) for d in (width,height))
+    return min(w,160000//h), h
+
+
 def lidar(ring, origin):
     from PIL import Image
     from shapely.geometry import Polygon, box
 
     bounds = Polygon(ring).bounds
-    # At least 30 feet past the parcel even after converting pixels to center vertices.
+    # The raster bounds extend 32 feet past the parcel. Report the mesh
+    # margin separately because large crops use coarser, center-based samples.
     bbox = tuple(v-32 if i<2 else v+32 for i, v in enumerate(bounds))
     extent = dict(zip(('xmin','ymin','xmax','ymax'), bbox), spatialReference={'wkid':SR})
     tiles, catalog = query(DEM+'/query', inSR=SR, outSR=SR, geometry=json.dumps(extent),
@@ -137,10 +147,7 @@ def lidar(ring, origin):
     if not choices:
         raise ValueError('No verified single 1 m 3DEP bare-earth tile covers parcel and margin')
     info = max(choices, key=lambda t: (str(t.get('EndDate') or ''), -t['OBJECTID']))
-    step = 1/METERS_PER_US_FOOT
-    w, h = (max(2, math.floor((b-a)/step)) for a, b in ((bbox[0],bbox[2]), (bbox[1],bbox[3])))
-    if w*h > 160000:
-        raise ValueError('Parcel exceeds terrain mesh sample budget')
+    w, h = terrain_size(bbox)
     data, src = fetch(DEM+'/exportImage', f='image', bbox=','.join(map(str,bbox)), bboxSR=SR,
                       imageSR=SR, size=f'{w},{h}', format='tiff', pixelType='F32', adjustAspectRatio='false',
                       mosaicRule=json.dumps(dict(mosaicMethod='esriMosaicLockRaster', lockRasterIds=[info['OBJECTID']])))
@@ -158,9 +165,14 @@ def lidar(ring, origin):
         if any(abs(a-b) > .05 for a,b in zip(actual,bbox)) or tie[:3] != (0.,0.,0.):
             raise ValueError('3DEP raster transform differs from the requested extent')
         pixels = list(img.get_flattened_data())
-    return {**terrain_grid([pixels[i*w:(i+1)*w] for i in range(h)], actual, origin),
-            'src':src, 'catalog_src':catalog, 'dataset':info, 'native_resolution_m':1,
-            'vertical_datum':'NAVD88', 'raster_input_units':'meters', 'margin_ft':30}
+    mesh = terrain_grid([pixels[i*w:(i+1)*w] for i in range(h)], actual, origin)
+    dx,dy = mesh['cell_ft']
+    margin = min(bounds[0]-actual[0]-dx/2, bounds[1]-actual[1]-dy/2,
+                 actual[2]-bounds[2]-dx/2, actual[3]-bounds[3]-dy/2)
+    if margin <= 0:
+        raise ValueError('Terrain mesh does not cover the full mapped parcel')
+    return {**mesh, 'src':src, 'catalog_src':catalog, 'dataset':info, 'native_resolution_m':1,
+            'vertical_datum':'NAVD88', 'raster_input_units':'meters', 'margin_ft':math.floor(margin)}
 
 
 def stamp():
@@ -208,7 +220,19 @@ def run_site_plan(address_value, *, cached=False, root=None):
     def build(out):
         from scene_permits import load_permit, register_site
         topo = prerequisite(out,'topo',address_value)
-        return register_site(topo,load_permit(address_value,out,cached=cached),out)
+        permit = load_permit(address_value,out,cached=cached)
+        try:
+            site = register_site(topo,permit,out)
+        except (ValueError, OSError, subprocess.SubprocessError) as exc:
+            site = dict(status='blocked',reason=str(exc))
+        if site['status']=='ready':
+            return {**site,'placement_route':'permit_site_sheet'}
+        from outline_site import register_outline_site
+        try:
+            fallback = register_outline_site(topo,permit,out)
+        except (ValueError, OSError, subprocess.SubprocessError) as exc:
+            return {**site,'outline_fallback':dict(status='blocked',reason=str(exc))}
+        return {**fallback,'permit_site':site}
     return save_stage(address_value,'site-plan',build,root)
 
 

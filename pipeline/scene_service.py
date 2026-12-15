@@ -85,7 +85,9 @@ class Jobs:
                 run('city_plans',[job['address'],'--out',str(city),'--refresh'],720)
             report=json.loads((city/'report.json').read_text()) if (city/'report.json').is_file() else {}
             counts=report.get('counts',{})
-            stage(1,'Permit site registered to parcel' if site.get('status')=='ready' else 'Site not verified on parcel')
+            stage(1, 'City building outline matched; permit site not verified'
+                  if site.get('placement_route')=='city_building_outline' else
+                  'Permit site registered to parcel' if site.get('status')=='ready' else 'Site not verified on parcel')
             parsed=report.get('parser',{}).get('status')=='provisional'
             stage(2,('Permit preview built'+(' with elevation sheets' if counts.get('elevations') else '; no elevation sheets confirmed')) if parsed else 'No editable plan could be verified')
             stage(3,'Checking permit placement')

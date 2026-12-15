@@ -161,11 +161,24 @@ def right_of_way_control(page, frontage, address):
     if road.is_empty:
         return None
     labels = []
-    for x0,y0,x1,y1,text,*_ in page.get_text('blocks'):
-        row = re.search(r'''[\s(]*\d+(?:\.\d+)?\s*['′]\s*R\s*\.\s*O\s*\.\s*W\s*\.?\s*\)?\s*$''', text, re.I)
+    blocks = page.get_text('blocks')
+    right_of_way = re.compile(r'''[\s(]*\d+(?:\.\d+)?\s*['′]\s*R\s*\.\s*O\s*\.\s*W\s*\.?\s*\)?\s*$''', re.I)
+    for x0,y0,x1,y1,text,*_ in blocks:
+        row = right_of_way.search(text)
         if not row:
             continue
         prefix = normalize(text[:row.start()].strip())
+        if not prefix:
+            # Some CAD exports break the street caption and R.O.W. onto
+            # separate text blocks. Require aligned adjacent text above it.
+            candidates = [(a,b,c,d) for a,b,c,d,label,*_ in blocks
+                          if normalize(label.strip()) in (base,street)
+                          and 0 <= y0-d <= 1.5*max(y1-y0,d-b)
+                          and abs((a+c)-(x0+x1)) <= max(y1-y0,d-b)]
+            if len(candidates)==1:
+                a,b,c,d = candidates[0]
+                labels.append(Point((a+c)/2,(b+y1)/2))
+            continue
         if prefix != street and prefix != base:
             # A single missing letter in either dataset is admissible only if
             # the printed house number and street suffix match exactly.

@@ -45,6 +45,9 @@ def standalone_street_labels(rows, street):
 def register_outlined_lot(page, lot, frontage, address):
     from city_plans import normalize, split_address
     _,_,street = split_address(address)[0].partition(' ')
+    parcel = Polygon(lot)
+    # Collapse only redundant GIS stations; still judge against the full ring.
+    lot = list(parcel.simplify(.05, preserve_topology=True).exterior.coords)[:-1]
     if (len(lot)!=4 or not frontage or normalize(frontage['name'])!=street
             or not shutil.which('tesseract')):
         raise ValueError('Outlined survey needs four GIS corners, OCR and mapped street')
@@ -100,7 +103,6 @@ def register_outlined_lot(page, lot, frontage, address):
     if not 4<=len(hints)<=16:
         raise ValueError(f'Expected four nearby length captions, found {len(hints)} candidates')
     road=unary_union([LineString(p) for p in frontage['paths'] if len(p)>=2])
-    parcel=Polygon(lot)
     found=[]
     for group in itertools.combinations(hints,4):
         center=[sum(q[k] for q,_ in group)/4 for k in (0,1)]
