@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {tag} from './model.js';
+import {tag, inheritFinish} from './model.js';
 
 export const widths=Array.from({length:14},(_,i)=>9+i*3);
 export const heights={base:[36],upper:[30,36,42],tall:[84,90,96]};
@@ -38,6 +38,7 @@ export function modularize(cabinets){
     m.geometry=new T.BoxGeometry(...size.toArray());m.position.copy(pos);m.name=p.role==='body'?name:p.m.name;
     m.userData={...p.m.userData,cabinet:{...p.m.userData.cabinet,module:module.id,moduleLabel:name}};
     p.m.parent.add(m);if(m.userData.surface)tag(m,m.userData.surface);
+    inheritFinish(m,p.m);
     const part={...p,m,size,pos};module.parts.push(part);run.parts.push(part);
    }
    module.mid=mid;row.modules.push(module);a=b;
