@@ -1741,10 +1741,18 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None, *, story_stack
         lvl = level_of(inf, order)
         nominal = ppf
         ppf, controls = measured_plan_scale(doc[i], nominal) if inf['scale_src'] else (nominal, {})
+        scale_source = inf['scale_src'] or 'ASSUMED 1/4"=1\''
+        if not inf['scale_src']:
+            from learn.native_scale import check
+            measured = check(doc[i], nominal, False)
+            if measured['status'] == 'PASS':
+                ppf = measured['pt_per_ft']
+                scale_source = 'witnessed native dimensions on both axes'
+                controls = {axis: [r for r in measured['controls'] if r['axis']==axis] for axis in 'xy'}
         fl = parse_sheet(doc[i], i, ppf, lvl, [d for d in garage_bays if lvl == 0 or d.get('kind')=='door'], unit=unit)
         log.append(dict(page=i + 1, title=inf['title'], vp=inf['vp'], scale_ppf=ppf,
                         scale_src=('paired marked dimensions on both axes' if ppf != nominal else
-                                   inf['scale_src'] or 'ASSUMED 1/4"=1\''),
+                                   scale_source),
                         scale_controls_pt=controls, level=lvl, ok=fl is not None))
         if fl: floors.append(fl)
     # dedupe levels (keep sheet with most wall length), sort

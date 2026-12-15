@@ -177,6 +177,15 @@ def register_site(topo, permit, out, *, paving=None):
                                            (float(ffe[0]) if len(set(ffe))==1 else None),
                                        src=f'{row["name"]}#page={pno}',
                                        **({'attribution':{k:v for k,v in evidence.items() if k not in ('polygon','label','ffe')}} if evidence else {})))
+            if not structures:
+                from setback_site import slab_candidate
+                setback = slab_candidate(page,sheet_lot,ppf)
+                if setback:
+                    slab, evidence = setback
+                    structures.append(dict(name='Permit slab including attached covered areas',
+                        footprint=[transform(p) for p in list(slab.exterior.coords)[:-1]],
+                        ground_ffe_ft=None, src=f'{row["name"]}#page={pno}: slab and lot-line dimensions',
+                        setback_placement=evidence))
             benchmark = next((' '.join(b[4].split()) for b in page.get_text('blocks')
                               if re.search(r'\b(?:SITE )?BENCHMARK\b', b[4], re.I)
                               and re.search(r'\bNAVD\s*88\b', b[4], re.I)
@@ -232,7 +241,7 @@ def register_site(topo, permit, out, *, paving=None):
                 benchmark_navd88=f'{row["name"]}#page={pno}: {benchmark}' if benchmark else None,
                 permit_retrieved_at=report['retrieved_at'], freshness='cached' if folder!=out/'city' else 'live folder',
                 sheet_to_local=[transform(p) for p in [(0,0),(1,0),(0,1)]],
-                coverage='Only unambiguous labeled vector footprints. Paving, setbacks and trees are not modeled.',
+                coverage='Unambiguous permit footprints, including a setback-checked slab when available. Not a paving, zoning or tree inventory.',
                 caveat='Registered permit intent; GIS parcel is not a legal survey and this is not as-built geometry.'), site_artwork(page)))
     results = distinct_site_views(results)
     selected = select_site_view(results)

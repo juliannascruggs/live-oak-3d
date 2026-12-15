@@ -60,8 +60,9 @@ def register_outlined_lot(page, lot, frontage, address):
             texts.extend(ocr_rows(page,angle))
         except (subprocess.SubprocessError,OSError) as exc:
             raise ValueError('Outlined survey OCR failed') from exc
-    from city_plans import SITE_TITLE
-    if not any(SITE_TITLE.fullmatch(' '.join(t for t,_ in row)) for row in texts):
+    from city_plans import classify, SITE_TITLE
+    captions = [' '.join(t for t,_ in row) for row in texts]
+    if not any(SITE_TITLE.fullmatch(s) for s in captions) and classify('\n'.join(captions),False)['kind'] != 'site_plan':
         raise ValueError('Outlined sheet has no OCR site-plan title')
     # Title-block addresses are not independent labels in the drawing.
     labels=standalone_street_labels(texts,street)

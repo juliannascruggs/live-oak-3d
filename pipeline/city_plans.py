@@ -162,6 +162,7 @@ def attachment_rank(name):
 SITE_TITLE = re.compile(
     r'(?:ARCHITECTURAL |PROPOSED |COMPOSITE )?(?:SITE(?: LAYOUT)?|PLOT) PLAN'
     r'(?: & [A-Z &]+|\s*-\s*LOT \d+[A-Z]?|\s+SCALE:\s*[\d\s/"“”°=\'’.-]+)?'
+    r'|(?:SITE|PLOT) PLAN FOR\s*:'
     r'|PL(?:O)?T[ _-]PLAN\s*-\s*\d+', re.I)
 
 
@@ -186,7 +187,12 @@ def classify(text, vector):
         elif re.search(r'THIRD|3RD|LEVEL ?3', title): level = 3
         elif re.search(r'FOURTH|4TH|LEVEL ?4', title): level = 4
         elif 'BASEMENT' in title: level = 0
-    elif any(SITE_TITLE.fullmatch(s) for s in fused):
+    elif any(SITE_TITLE.fullmatch(s) for s in fused) or (
+            re.search(r'\bLOT\s*[:#]?\s*\d+[A-Z]?\b', overall)
+            and re.search(r'\b(?:PROPERTY|BOUNDARY) LINES?\b', overall)
+            and len(re.findall(r'''[NS$]\s*\d{1,3}\s*[°º]\s*\d{1,2}\s*['’]''', overall)) >= 2):
+        # Titleless builder plots still carry a lot identifier, course
+        # captions, and a property-line legend. This only nominates a sheet.
         kind = 'site_plan'
     elif any(re.fullmatch(r'(?:COMPOSITE |PROPOSED )?ROOF (?:PLAN|LAYOUT)', s) for s in fused):
         kind = 'roof_plan'
@@ -242,11 +248,14 @@ def index_pdf(path, *, ocr=False):
             if result['kind'] == 'unclassified' and (image or vectors) and ocr:
                 # Architectural lettering may be traced into vector paths, not PDF text.
                 zoom = min(3, 2500 / max(page.rect.width, page.rect.height))
-                angles = (270, 0, 90) if image and page.rect.height > 1.2 * page.rect.width else (0,)
+                portrait = page.rect.height > 1.2 * page.rect.width
+                passes = [(0, zoom)]
+                if portrait:
+                    passes.extend([(0, 2), (270, zoom), (90, zoom)])
                 if len(pending) == 3:
                     finish(pending.pop(0))
-                images = [(angle, page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom).prerotate(angle),
-                           colorspace=pymupdf.csGRAY).tobytes('png')) for angle in angles]
+                images = [(angle, page.get_pixmap(matrix=pymupdf.Matrix(factor, factor).prerotate(angle),
+                           colorspace=pymupdf.csGRAY).tobytes('png')) for angle, factor in passes]
                 pending.append((len(pages),workers.submit(read_ocr,images,(result,method,rotation))))
             pages.append(dict(page=page.number + 1, method=method, ocr_rotation=rotation, image=image, **result))
         for task in pending:
