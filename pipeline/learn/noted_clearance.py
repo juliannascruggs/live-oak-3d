@@ -40,6 +40,65 @@ def landing_check(turn, axes, pages, ppf):
     return results
 
 
+def landing_wall_faces(flight, landing, walls, first, openings=()):
+    """Screen modeled clear dimensions using near wall surfaces, never centers.
+
+    Match planar wall segments near the independently drawn stair edge. Require
+    full span coverage, rejecting apertures and competing wall stations. Offset
+    the centerline by half the modeled wall thickness toward the stair.
+    """
+    run = 0 if flight['run_dir'][0] else 1
+    cross = 1-run
+    def limits(poly, axis):
+        return min(p[axis] for p in poly), max(p[axis] for p in poly)
+    r0, r1 = limits(flight['poly'], run)
+    c0, c1 = limits(flight['poly'], cross)
+    lip = r1 if first == (flight['run_dir'][run] > 0) else r0
+    far = max(limits(landing['poly'], run), key=lambda q:abs(q-lip))
+    land0, land1 = limits(landing['poly'], cross)
+    tol = .03
+
+    def surface(axis, station, interior, lo, hi):
+        along = 1-axis
+        hits = []
+        for w in walls:
+            a, b = w['a'], w['b']
+            if abs(a[axis]-b[axis]) > .005:
+                continue
+            face = (a[axis]+b[axis])/2 + (1 if interior>station else -1)*w['t']/2
+            if abs(face-station) > .35:
+                continue
+            start, end = sorted((a[along],b[along]))
+            if min(hi,end)-max(lo,start) <= tol:
+                continue
+            if any(o['wall']==w['id'] and min(hi, max(p,q))-max(lo,min(p,q))>tol
+                   for o in openings
+                   for sign in (1 if b[along]>a[along] else -1,)
+                   for p,q in ((a[along]+sign*o['at'],a[along]+sign*(o['at']+o['width'])),)):
+                continue
+            hits.append((face,max(start,lo),min(end,hi),w['id']))
+        if not hits or max(h[0] for h in hits)-min(h[0] for h in hits)>tol:
+            return None
+        cursor=lo
+        for _, start, end, _ in sorted(hits,key=lambda h:h[1]):
+            if start>cursor+tol:
+                return None
+            cursor=max(cursor,end)
+        if cursor < hi-tol:
+            return None
+        closest = max if interior>station else min
+        return dict(station_ft=closest(h[0] for h in hits),walls=sorted({h[3] for h in hits}))
+
+    back = surface(run,far,lip,land0,land1)
+    left = surface(cross,c0,c1,r0,r1)
+    right = surface(cross,c1,c0,r0,r1)
+    depth = round(abs(back['station_ft']-lip)*12,2) if back else None
+    width = round((right['station_ft']-left['station_ft'])*12,2) if left and right else None
+    screen = ('UNVERIFIED' if depth is None or width is None else
+              'SHORT' if depth<max(36,width)-.05 else 'NO_SHORTFALL')
+    return dict(depth_in=depth,width_in=width,screen=screen,back=back,left=left,right=right)
+
+
 def stair_headroom(stair, opening, upper_outline, soffit_in=None):
     """Test every tread/landing footprint below a sourced interstory soffit.
 
