@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.13"
-# dependencies = ["pymupdf==2.2", "shapely==2.2.0"]
+# dependencies = ["pymupdf==2.2", "shapely==2.2.0", "opencv-python-headless==5.1.0.95"]
 # ///
 """Private Austin permit reconstruction round. No publication or source writes."""
 import argparse
@@ -20,7 +20,7 @@ import uuid
 
 HERE = Path(__file__).resolve().parent
 PIPE = HERE.parent
-RUNS = Path.home()/'.hermes/workflows/learning-loop/runs'
+RUNS = Path(os.environ.get('HERMES_HOME') or Path.home()/'.hermes')/'workflows/learning-loop/runs'
 DEV = {'4513-hank-ave', '4700-banister-ln', '900-w-live-oak-st'}
 
 
@@ -117,8 +117,23 @@ def build(row, out):
         raise ValueError('Input changed since intake')
     plans = [s['page'] for s in row['pages'] if s['kind']=='floor_plan' and s['method']=='pdf_text' and s['vector']]
     datums = [s['page'] for s in row['pages'] if s['kind'] in ('sections','elevations') and s['method']=='pdf_text']
+    raster_pages = [s for s in row['pages'] if s['kind']=='floor_plan' and s['page'] not in plans]
+    t = time.monotonic()
+    raster = []
+    if raster_pages:
+        import pymupdf
+        sys.path.insert(0, str(PIPE))
+        from raster import extract
+        with pymupdf.open(pdf) as doc:
+            for sheet in raster_pages:
+                if time.monotonic()-t > 90:
+                    raster.append(dict(page=sheet['page'], status='UNKNOWN', reason='Per-house raster budget'))
+                else:
+                    raster.append(extract(doc[sheet['page']-1], sheet, out))
     if not plans:
-        return {'status':'UNKNOWN','reason':'No supported native vector floor plan'}
+        return {'status':'UNKNOWN','reason':'No verified metric reconstruction from raster',
+                'seconds':round(time.monotonic()-t,2),'raster':raster}
+    extra = {'raster':raster} if raster else {}
     t = time.monotonic()
     cmd = [sys.executable,str(PIPE/'parse_plan_pdf.py'),str(pdf),str(out),'--pages',','.join(map(str,plans)),
            '--datums',','.join(map(str,datums))]
@@ -126,11 +141,11 @@ def build(row, out):
         try:
             child = subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,timeout=180)
         except subprocess.TimeoutExpired:
-            return {'status':'FAIL','reason':'Parser timed out','seconds':round(time.monotonic()-t,2)}
+            return extra | {'status':'FAIL','reason':'Parser timed out','seconds':round(time.monotonic()-t,2)}
     geometry = out/'house.json'
     if child.returncode or not geometry.is_file() or not read(geometry)['floors']:
-        return {'status':'FAIL','reason':'No fresh floor geometry','seconds':round(time.monotonic()-t,2)}
-    return {'status':'PASS','seconds':round(time.monotonic()-t,2),'sha256':sha(geometry),'vector_pages':plans}
+        return extra | {'status':'FAIL','reason':'No fresh floor geometry','seconds':round(time.monotonic()-t,2)}
+    return extra | {'status':'PASS','seconds':round(time.monotonic()-t,2),'sha256':sha(geometry),'vector_pages':plans}
 
 
 def challenge(row, built, out):
@@ -143,8 +158,17 @@ def challenge(row, built, out):
     result = dict.fromkeys(('geometry','level_count','dimensions','room_label_coverage','closed_rooms','stairs',
                             'reachability_proxy','site_footprint','elevation_height','camera_alignment'),'UNKNOWN')
     result['geometry'] = built['status']
+    raster = built.get('raster', [])
+    detail = {'raster': raster} if raster else {}
+    # Separate raster evidence checks from the legacy geometry benchmark.
+    detail['raster_evidence_checks'] = {str(s['page']): {
+        'label_read': 'PASS' if s['status']=='READ' else 'UNKNOWN',
+        'label_ink_association': ('PASS' if any(l['candidate_cell'] is not None for l in s.get('labels', []))
+                                  else 'FAIL' if s['status']=='READ' else 'UNKNOWN'),
+        'metric_scale': 'UNKNOWN',
+    } for s in raster}
     if built['status']!='PASS':
-        return result, {}
+        return result, detail
     path=out/'house.json'
     if sha(path)!=built['sha256']:
         raise ValueError('Build changed before challenge')
@@ -160,16 +184,35 @@ def challenge(row, built, out):
     labels=[sum(g.is_valid and g.covers(Point(l['at'])) for g in ps)==1 for f,ps in zip(floors,polys) for l in f['labels']]
     if labels:
         result['room_label_coverage']='PASS' if all(labels) else 'FAIL'
+    from room_audit import audit_labels
+    indoor_verdict, room_audit = audit_labels(floors)
+    room_audit['indoor_diagnostic'] = indoor_verdict
+    if room_audit['legacy_matched'] != sum(labels):
+        raise RuntimeError('Audit disagrees with legacy label predicate')
     validate.RESULTS.clear()
     validate.chk_reach(model)
-    result['reachability_proxy']=validate.RESULTS[-1][2] if all(polys) else 'UNKNOWN'
+    reach = validate.RESULTS[-1]
+    result['reachability_proxy']=reach[2] if all(polys) else 'UNKNOWN'
+    # An ID bijection must leave the graph result unchanged. Also check wall
+    # references separately; a mismatched wall key would drop a real opening.
+    renamed = json.loads(json.dumps(model))
+    for fl in renamed['floors']:
+        for i, room in enumerate(fl['rooms']):
+            room['id'] = f'audit-{i}'
+    validate.RESULTS.clear()
+    validate.chk_reach(renamed)
+    reach_audit = dict(verdict=reach[2], invariant_under_room_id_rename=(reach[2]==validate.RESULTS[-1][2]),
+        room_count=sum(len(f['rooms']) for f in floors),
+        duplicate_room_ids=sum(len(f['rooms'])-len({r['id'] for r in f['rooms']}) for f in floors),
+        dangling_opening_wall_refs=sum(o['wall'] not in {w['id'] for w in f['walls']} for f in floors for o in f['openings']))
     with pymupdf.open(row['path']) as doc:
         controls = {str(s['page']):dimension_scale_control(doc[s['page']-1],s['scale_ppf'])
                     for s in model['scale_log'] if s['ok']}
     if controls and all(controls.values()):
         result['dimensions']='PASS'
-    return result, {'matched_parser_room_labels':sum(labels),'parser_room_labels':len(labels),
-                    'dimension_controls':controls,'reachability_detail':validate.RESULTS[-1][3],
+    return result, detail | {'matched_parser_room_labels':sum(labels),'parser_room_labels':len(labels),
+                    'room_label_audit':room_audit, 'reach_audit':reach_audit,
+                    'dimension_controls':controls,'reachability_detail':reach[3],
                     'site_footprint':'No independently matched footprint type and area',
                     'elevation_height':'No independent holdout datum in this round',
                     'camera_alignment':'No listing-photo asset or verified camera used'}
@@ -182,7 +225,10 @@ def main():
     parser.add_argument('--sources',type=Path,default=PIPE/'inputs')
     parser.add_argument('--extra-sources',type=Path, action='append', default=[])
     parser.add_argument('--with-challenger', action='store_true')
+    parser.add_argument('--scheduled', action='store_true', help='Ingest collector output and perform bounded acquisition/review')
     args=parser.parse_args()
+    os.environ['PATH'] = '/opt/homebrew/bin:'+os.environ.get('PATH','/usr/bin:/bin')
+    os.umask(0o077)
     root=(args.run_dir or RUNS/(datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:6])).resolve()
     if root.parent!=RUNS.resolve() or not re.fullmatch(r'\d{8}-\d{6}-[a-f0-9]+',root.name):
         parser.error('Use a fresh workflow runs/ directory with date, time and random suffix')
@@ -206,9 +252,40 @@ def main():
         atomic(root/'run.md','\n'.join(manifest)+'\n')
         atomic(root/'digest.md','\n'.join(digest)+'\n')
     evidence=root/'evidence'
-    rows,rejected=intake(read(args.city),[args.sources, *args.extra_sources],evidence/'corpus.json')
-    stage('intake',f'{len(rows)} exact-address City sets; {len(rejected)} excluded. See `evidence/corpus.json`.','City sets inspected and hash-checked')
-    builds={r['house']:build(r,evidence/r['house']) for r in rows}
+    bulk = PIPE/'corpus/data'
+    acquisition = {'status':'disabled'}
+    if args.scheduled:
+        from acquire import acquire
+        acquisition = acquire(PIPE, args.city.resolve(), bulk, evidence/'acquisition.log')
+    dump(evidence/'acquisition.json', acquisition)
+    rows,rejected=intake(read(args.city),list(dict.fromkeys([args.sources, *([bulk] if args.scheduled else []), *args.extra_sources])),evidence/'corpus.json')
+    roster = RUNS.parent/'austin-reviewed-split.json'
+    split_status = 'No reviewed, never-exposed parcel/plan-family roster; shadow only'
+    if roster.is_file():
+        from split import seal_assignments
+        try:
+            sealed = seal_assignments(rows, read(roster))
+        except ValueError as exc:
+            # An incomplete/stale roster must not leak potentially reserved houses.
+            for row in rows:
+                row['split'] = 'unreviewed'
+            split_status = 'Roster rejected; challenger excludes unreviewed cases: '+str(exc)
+        else:
+            dump(evidence/'split.json', sealed)
+            for row, assignment in zip(sorted(rows, key=lambda r:r['house']), sealed['assignments'], strict=True):
+                row['split'] = assignment['split']
+            split_status = 'Reviewed split sealed for this corpus; independent gold still pending'
+        updated = read(evidence/'corpus.json')
+        updated['accepted'] = rows
+        dump(evidence/'corpus.json', updated)
+    stage('intake',f'{len(rows)} exact-address City sets; {len(rejected)} excluded. Acquisition: {acquisition["status"]}. See `evidence/corpus.json`.','City sets inspected and hash-checked')
+    builds={}
+    for row in rows:
+        slug = row['house']
+        if args.scheduled and time.monotonic()-start > 650:
+            builds[slug] = {'status':'UNKNOWN','reason':'Round time budget; not built'}
+        else:
+            builds[slug] = build(row,evidence/slug)
     dump(evidence/'builds.json',builds)
     stage('build','Fresh parser outputs only, never cached geometry. See `evidence/builds.json`.','Fresh permit parses complete')
     results={}
@@ -219,7 +296,7 @@ def main():
     fail=Counter(k for r in results.values() for k,v in r['checks'].items() if v=='FAIL')
     worst=', '.join(k for k,n in fail.most_common() if n==max(fail.values())) if fail else 'none measured'
     review = {'status':'not_run','reason':'challenger not enabled'}
-    if args.with_challenger:
+    if args.with_challenger or args.scheduled:
         from challenger import challenge_round
         review = challenge_round(results)
     dump(evidence/'challenger.json',review)
@@ -231,19 +308,40 @@ def main():
     for row in rows:
         k=row['house']; s=results[k]['score']; b=builds[k]
         lines.append(f'| {row["address"]} | {row["split"]} | {s["pass"]} | {s["fail"]} | {s["unknown"]} | {b.get("seconds","—")} |')
+    scans = [scan for b in builds.values() for scan in b.get('raster', [])]
+    label_rows = [l for r in results.values() for l in r['measurement'].get('room_label_audit', {}).get('labels', [])]
+    misses = [l for l in label_rows if l['polygon_hits'] != 1]
     lines.extend(['',f'Most frequent measured failure(s): **{worst}**.',
+                  f'Raster: {sum(s["status"]=="READ" for s in scans)}/{len(scans)} sheets yielded label evidence; '
+                  f'{sum(len(s.get("labels", [])) for s in scans)} OCR label candidates. Raster metric geometry is still unverified.',
+                  f'Legacy label misses: {len(misses)}; {sum(l["kind"]=="outdoor_scope" for l in misses)} are explicitly outdoor labels. '
+                  'This diagnostic does not change scores.',
+                  f'Claude review: {review["status"]} ({review.get("effective_model") or review.get("reason", "unknown model")}).',
                   'Site area, independent elevation agreement and photo alignment were not verified.',
                   'Reachability is a plan-graph check, not browser walking. A floor model here is local permit geometry, not a verified placed scene.',
                   f'Round elapsed: {time.monotonic()-start:.1f} s (warm source files; not a cold intake benchmark).'])
     score='\n'.join(lines)+'\n'
     atomic(root/'scorecard.md',score)
     stage('score',score,'Shadow baseline scored; promotion held')
-    atomic(root/'verification-debt.md','# Verification debt\n\n- LIVE VERIFY PENDING: further public Record Set acquisition; browser attempts did not complete.\n- Ten parcel/plan-family-isolated holdouts and independent reference measurements not established.\n- Independent site, elevation, walk and camera evaluation and cross-family model challenge not yet run.\n- External training authorization not inferred from public records access.\n')
+    atomic(root/'verification-debt.md', '# Verification debt\n\n'
+           f'- Acquisition: {acquisition["status"]}; see the intake receipt and collector ledger.\n'
+           f'- {split_status}.\n'
+           '- Metric raster geometry, independent room recall, site, elevation, browser walk and camera evaluation are not verified.\n'
+           f'- Claude review: {review["status"]}; advisory only.\n'
+           '- External training authorization not inferred from public records access.\n')
     raw=[f.read_text() for f in refs]
     found=read(evidence/'results.json')
     if len(raw)!=4 or not all('**Workflow artifact status:** COMPLETE' in s for s in raw) or score not in raw[-1] or any(r['score']!=judge(r['checks']) for r in found.values()) or set(found)!=set(builds) or (root/'scorecard.md').read_text()!=score:
         raise RuntimeError('Final readback failed')
     atomic(root/'scorecard.final-validation.md','# Final readback\n\n| Step | Checked |\n| --- | --- |\n| Intake | Manifest sample keyed to exact City cases; citations and PDF hashes checked |\n| Build | Fresh artifacts recorded; excluded cases did not build |\n| Challenge | Each recorded check recomputed into totals from raw statuses |\n| Score | Output copy matches the scorecard; unknowns remain in the denominator |\n\nMechanical readback only. No independent panel or product release validation.\n')
+    if args.scheduled:
+        # Counts only: no private plan, address, or free-form provider output in Git.
+        with (HERE/'REPORT.md').open('a') as log:
+            log.write(f'\n- `{root.name}`: {len(rows)} verified City sets, '
+                      f'{sum(b["status"]=="PASS" for b in builds.values())} fresh vector models, '
+                      f'{sum(s["status"]=="READ" for s in scans)}/{len(scans)} raster sheets read; '
+                      f'acquisition {acquisition["status"]}; Claude review {review["status"]}; '
+                      f'{len(misses)} legacy label misses; no promotion.\n')
     print(root)
 
 

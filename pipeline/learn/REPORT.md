@@ -11,3 +11,9 @@ First round: 101 seconds, cached permits. The scheduled command reproduced all r
 Local workflow receipts: `~/.hermes/workflows/learning-loop/runs/20261214-175642-ae59/scorecard.md`, `verification-debt.md`, `run.md`, and `evidence/corpus.json` in the same folder. Scheduled-command replay: `20261214-181145-25c32b`.
 
 Next evaluation work: separately enumerate source room labels and entry/portal geometry, compare to fresh parses before interpreting graph failures, and add a source-derived geometry check on grouped unseen plan families before evaluating a parser fix.
+
+## Updated three-hour lane
+
+- `20261214-193543-29948f`: manually verified through the Hermes cron script runner in 108.4 seconds. Indexed 13 City sets (five more than round two), built eight fresh vector models, read 11/11 raster/outlined sheets with 148 OCR label candidates, and verified the Claude-family response with cited evidence. The live downloader was already running; the job consumed its verified output without starting a second process.
+- Room IDs did not explain the failures: renaming room IDs left every reach verdict unchanged, with no duplicate room IDs or dangling opening-wall references in eight models. Eight of 28 legacy polygon misses were explicitly outdoor labels; 20 were not. Keep the legacy score and the narrower diagnostic separate. The reachable-room graph and OCR are not independent correctness evidence.
+- Raster extraction produced provisional line-ink cells and OCR boxes. No independent metric scale, raster floor models, sealed group evaluation, or production promotion was verified.

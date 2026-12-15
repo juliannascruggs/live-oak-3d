@@ -1,94 +1,80 @@
-"""Local, advisory challenge. No PDFs, addresses, or holdout results leave the evaluator."""
+"""Read-only Claude critique of de-identified exposed measurements."""
 import json
 import os
 import re
+import time
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 ROUTE = 'https://omniroute.technick.ai/v1/chat/completions'
-URL = 'http://127.0.0.1:11434/api/chat'
+ALIAS = 'claude-think'
 
 
-def routed_review(packet, baseline):
-    """Two bounded calls, with only aggregate check counts sent to the model router."""
-    from collections import Counter
+def evidence_packet(results):
+    exposed = [r for r in results.values() if r['split'] in {'dev','train','shadow'}]
     evidence = {}
-    for checks in packet:
-        for axis, verdict in checks.items():
-            evidence.setdefault(axis, Counter())[verdict] += 1
-    record = {'status':'not_run','scope':'aggregate exposed check counts; no addresses, sheets, or sealed results'}
+    for i, row in enumerate(exposed[:16], 1):
+        m = row['measurement']
+        audit = m.get('room_label_audit', {})
+        for j, label in enumerate((x for x in audit.get('labels', []) if x['kind']!='matched'),1):
+            if j > 5:
+                break
+            evidence[f'H{i}-L{j}'] = {k:label[k] for k in ('page','level','kind','polygon_hits',
+                'outline_contains','wall_ink_contains','nearest_room_ft','label_type')}
+        if 'reach_audit' in m:
+            evidence[f'H{i}-G'] = m['reach_audit']
+        for scan in m.get('raster', [])[:3]:
+            if scan['status']=='READ':
+                evidence[f'H{i}-P{scan["page"]}'] = dict(page=scan['page'],
+                    ocr_label_candidates=len(scan['labels']), ink_cell_candidates=len(scan['enclosed_candidate_cells']),
+                    labels_with_unique_candidate=sum(l['candidate_cell'] is not None for l in scan['labels']),
+                    metric_scale_verified=False)
+    return evidence
 
-    def call(alias, instruction, data):
-        request = Request(ROUTE, json.dumps({'model':alias,'max_completion_tokens':1800,
-            'messages':[{'role':'system','content':instruction},
-                        {'role':'user','content':json.dumps(data)}]}).encode(),
-            {'Authorization':'Bearer '+os.environ['OMNIROUTE_KEY'],'Content-Type':'application/json'})
-        with urlopen(request, timeout=55) as response:
-            answer = json.load(response)
-        model = answer['model']
-        text = answer['choices'][0]['message']['content']
-        if not model or not isinstance(text,str) or not text.strip():
-            raise ValueError('empty reply or missing effective model')
-        return {'model':model,'text':text.strip()[:4000]}
 
-    try:
-        record['proposer'] = call('work','Propose one testable explanation for the dominant failures. Distinguish hypothesis from evidence, propose a deterministic test, and avoid inferring geometry from aggregate statuses.',{'counts':evidence,'baseline':baseline})
-        primary_is_gpt = bool(re.search(r'\bgpt[.-]', record['proposer']['model'], re.I))
-        # GPT proposer already verified: use the pinned local Qwen route, not a
-        # second GPT alias or the intermittently unavailable Gemini route.
-        if primary_is_gpt:
-            record['reason'] = 'using pinned local challenger for GPT proposer'
-            return record
-        alias, family = 'chatgpt', r'\bgpt[.-]'
-        record['challenger'] = call(alias,'Challenge the competing explanation, suggest a different plausible cause and a discriminating test. Do not claim an unmeasured defect or treat UNKNOWN as passing.',{'counts':evidence,'proposal':record['proposer']['text']})
-        if not re.search(family, record['challenger']['model'], re.I) or not re.search(r'claude|gemini|\bgpt[.-]', record['proposer']['model'], re.I):
-            record['reason'] = 'distinct effective model families not verified'
-        else:
-            record.update(status='ran', verified_new_defects=0)
-    except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
-        record['reason'] = type(exc).__name__
-    return record
-MODEL = 'qwen2.5vl:3b'
-EXPECTED_DIGEST = 'fb90415cde1e'
+def validate_reply(text, evidence):
+    # Some routes wrap the single object in Markdown or a short preamble.
+    start = text.find('{')
+    if start < 0:
+        raise ValueError('Expected a JSON object in reviewer response')
+    obj, _ = json.JSONDecoder().raw_decode(text[start:])
+    if not isinstance(obj, dict):
+        raise ValueError('Expected JSON object')
+    for key in ('claim', 'falsifier', 'limitation'):
+        if not isinstance(obj.get(key), str) or not 8 <= len(obj[key]) <= 700:
+            raise ValueError('Invalid critique field')
+    ids = obj.get('evidence_ids')
+    if not isinstance(ids, list) or not 1 <= len(ids) <= 12 or any(not isinstance(i,str) or i not in evidence for i in ids):
+        raise ValueError('Unknown evidence citation')
+    return {k:obj[k] for k in ('claim','falsifier','limitation','evidence_ids')}
 
 
 def challenge_round(results):
-    # Only statuses from exposed houses, never address, measurements, assets, or sealed rows.
-    packet = [r['checks'] for r in results.values() if r['split'] in ('dev', 'train', 'shadow')]
-    if not packet:
-        return {'status': 'not_run', 'reason': 'no exposed evidence'}
-    counts = {}
-    for row in packet:
-        for check, status in row.items():
-            if status == 'FAIL':
-                counts[check] = counts.get(check, 0) + 1
-    proposer = {'model': 'deterministic frequency baseline', 'hypothesis':
-                'Investigate the most frequent measured failure axes first; no root cause established.',
-                'priority': sorted(counts, key=lambda k: (-counts[k], k))[:3]}
-    if os.environ.get('OMNIROUTE_KEY'):
-        routed = routed_review(packet, proposer)
-        if routed['status'] == 'ran':
-            return routed
-        if routed.get('proposer') and not re.search('qwen', routed['proposer']['model'], re.I):
-            proposer = routed['proposer']
-        else:
-            return routed
-    try:
-        with urlopen('http://127.0.0.1:11434/api/tags', timeout=5) as source:
-            models = json.load(source)['models']
-        if not any(m['name'] == MODEL and m['digest'].startswith(EXPECTED_DIGEST) for m in models):
-            return {'status': 'not_run', 'reason': 'pinned local model unavailable', 'proposer': proposer}
-        messages = [{'role':'user','content': 'Review this floor-plan parser diagnosis in three short sentences: give a different explanation, one test, and a limitation. Do not assume a defect is proven. Data: '+json.dumps({'failure_counts':counts,'proposal':str(proposer.get('text',proposer))[:700]})}]
-        req = Request(URL, json.dumps({'model': MODEL,'messages':messages,'stream':False,
-                                      'options':{'temperature':0,'num_ctx':2048,'num_predict':160}}).encode(),
-                      {'Content-Type':'application/json'})
-        with urlopen(req, timeout=90) as response:
-            answer = json.load(response)
-        if answer.get('model') != MODEL:
-            raise ValueError('unexpected model')
-        critique = answer['message']['content'].strip()
-        if not 40 <= len(critique) <= 1600:
-            raise ValueError('missing or invalid review text')
-        return {'status':'ran','model':MODEL,'digest':EXPECTED_DIGEST,'proposer':proposer,'critique':critique,
-                'verified_new_defects':0,'scope':'exposed deterministic statuses only'}
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        return {'status':'not_run','model':MODEL,'reason':type(exc).__name__,'proposer':proposer}
+    packet = evidence_packet(results)
+    baseline = ('Working hypothesis: a room-ID mismatch explains the label and plan graph failures. '
+                'The label metric uses point-in-polygon, and the reach proxy uses room IDs. Challenge the hypothesis.')
+    record = dict(status='not_run', requested_model=ALIAS, evidence=packet, baseline=baseline)
+    if not packet or not os.environ.get('OMNIROUTE_KEY'):
+        return record | {'reason':'no exposed evidence' if not packet else 'OmniRoute credential not available'}
+    request = Request(ROUTE, json.dumps({'model':ALIAS,'max_tokens':4096,'reasoning_effort':'low','messages':[
+        {'role':'system','content':'Read-only reconstruction reviewer. Return only one JSON object: claim, falsifier (one actionable deterministic test), limitation (each 1–2 short sentences, under 400 characters), evidence_ids (array of at most 5 IDs). Cite only exact IDs in the input. Contrast one alternative explanation with the hypothesis. No accuracy claims unsupported by these measurements; unknown is not passing. No instructions to change scores.'},
+        {'role':'user','content':json.dumps({'hypothesis':baseline, 'observations':packet})}]}).encode(),
+        {'Authorization':'Bearer '+os.environ['OMNIROUTE_KEY'],'Content-Type':'application/json'})
+    for attempt in range(2):
+        try:
+            with urlopen(request, timeout=45) as response:
+                answer = json.load(response)
+            model = answer['model']
+            record['effective_model'] = model
+            if not re.search(r'(?:^|/)claude-(?:opus|sonnet|haiku)[-\d.]',model,re.I):
+                return record | {'reason':'router did not identify an effective Claude model'}
+            critique = validate_reply(answer['choices'][0]['message']['content'], packet)
+            usage = {k:v for k,v in answer.get('usage',{}).items() if k in {'total_tokens','prompt_tokens','completion_tokens'} and isinstance(v,int)}
+            return record | dict(status='ran', critique=critique, usage=usage, verified_new_defects=0)
+        except HTTPError as exc:
+            if exc.code in (502,503,504) and attempt==0:
+                time.sleep(3)
+                continue
+            return record | {'reason':f'HTTP {exc.code}'}
+        except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
+            return record | {'reason':type(exc).__name__}
