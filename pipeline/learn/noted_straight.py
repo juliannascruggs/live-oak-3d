@@ -94,19 +94,17 @@ def compile_straight(doc, model, offsets, notes):
         if not outline.buffer(2/12).covers(need): return None
         # Recover exact lowercase CAD room titles; keep unmatched anchors so
         # a merged or missing room never silently becomes a passing route.
-        from noted_room_text import native_room_labels
+        from noted_room_text import base_room_labels
         from native_label_ink import false_label_pairs
         page=doc[p-1]
-        for label in native_room_labels(page,(x,y),9):
-            point=Point(label['at'])
-            if outline.distance(point)<=3 and not any(l['text'].casefold()==label['text'].casefold() and
-                    point.distance(Point(l['at']))<.06 for l in f['labels']):
-                f['labels'].append(label)
+        f['labels'] = base_room_labels(page,f['labels'],(x,y),9,outline)
         protected={o['wall'] for o in f['openings']}
         annotations=false_label_pairs(page,f['walls'],9,(x,y),protected)
         rejected=tread_pairs(f['walls'],parts,protected) | annotations
         f['walls']=[w for w in f['walls'] if w['id'] not in rejected]
         f['openings']=[o for o in f['openings'] if o['wall'] not in rejected]
+        from painted_room_faces import backed_partitions
+        f['walls'].extend(backed_partitions(page,(x,y),9,outline,f['walls']))
         f['outline']=ring(outline)
         f['rooms']=room_faces(outline,f['walls'],f['labels'],[],p-1,f['level'])
         f.pop('uncounted_floor_faces',None)
