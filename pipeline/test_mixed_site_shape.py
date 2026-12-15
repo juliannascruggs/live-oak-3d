@@ -23,6 +23,9 @@ def test_cached_permit_slab_checks_house_plus_carport():
         assert built['carport'].intersection(built['conditioned']).area < .001
         union = built['carport'].union(built['conditioned'])
         assert union.symmetric_difference(built['outline']).area < .001
+        porches = built['porches']
+        assert sorted(round(p['polygon'].area, 2) for p in porches) == [58.25,188.67]
+        assert all(p['polygon'].intersection(union).area < .001 for p in porches)
 
 
 def test_mixed_site_exact_shape_and_frozen_frame():

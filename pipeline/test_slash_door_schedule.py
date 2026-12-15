@@ -1,6 +1,28 @@
 import pymupdf
 
-from parse_plan_pdf import garage_schedule
+from parse_plan_pdf import garage_schedule, segments, tagged_portals
+
+
+def test_double_swing_needs_both_leaves_and_measured_jambs():
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((117, 110), '103')
+        for a,b in [((70,120),(100,120)), ((70,128),(100,128)),
+                    ((208,120),(238,120)), ((208,128),(238,128)),
+                    ((100,120),(100,128)), ((208,120),(208,128))]:
+            page.draw_line(a,b,width=1.4)
+        for a,b,c,d in [((100,66),(130,66),(154,90),(154,120)),
+                        ((208,66),(178,66),(154,90),(154,120))]:
+            page.draw_bezier(a,b,c,d,width=.96)
+        entry = dict(tag='103', width=6., head=9., style='double-swing',
+                     schedule_layout='slash-columns', src='pdf:p1:door-schedule')
+        def matches():
+            h,v,*_ = segments(page,18,keep_annotations=True)
+            return list(tagged_portals(page,h,v,18,[entry]))
+        assert [span for span, _ in matches()] == [(0,100,208,120,128)]
+        page.add_redact_annot(pymupdf.Rect(185,62,218,117))
+        page.apply_redactions(graphics=2)
+        assert not matches()
 
 
 def test_native_slash_schedule_requires_column_header_and_unique_rows():

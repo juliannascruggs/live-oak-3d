@@ -163,6 +163,7 @@ def register_site(topo, permit, out, *, paving=None):
                 structure = dict(name='House excluding the open carport', footprint=mapped(p), ground_ffe_ft=ffe,
                                  src=f'{row["name"]}#page={audit["slab_page"]}: slab joint; site p{pno}',
                                  carport_footprint=mapped(mixed['carport']),
+                                 porch_footprints=[dict(poly=mapped(p['polygon']), src=p['src']) for p in mixed['porches']],
                                  floor_frame_to_local=[transform(to_native(q)) for q in ((0,0),(1,0),(0,1))])
                 if ffe is not None and len(avg)==1 and 0<ffe-next(iter(avg))<=6:
                     structure['average_clearance_ft']=round(ffe-next(iter(avg)),3)
@@ -395,6 +396,24 @@ def place_floors(topo,site,out):
                 if p.geom_type=='Polygon' and p.area>1:
                     rooms.append({**room,'id':room['id'] if not i else f'{room["id"]}-site-{i}',
                                   'poly':list(p.exterior.coords)[:-1], 'holes':[list(r.coords)[:-1] for r in p.interiors]})
+        # Retain separately drawn porch slabs without treating them as conditioned
+        # outline or moving the foundation. A nominal level is preview only.
+        for index, row in enumerate(structure.get('porch_footprints', [])):
+            slab = Polygon(row['poly'])
+            hits = [label for label in ground.get('labeled_spaces', [])
+                    if re.fullmatch(r'(?:FRONT |REAR |COVERED )?PORCH', label['text'], re.I)
+                    and slab.covers(Point(label['at']))]
+            if not slab.is_valid or len(hits) > 1:
+                continue
+            label = hits[0] if hits else None
+            room = dict(id=f'permit-porch-{index}', name='porch', poly=row['poly'],
+                        area_sf=round(slab.area,2), src=row['src'], labels=[label['text']] if label else [],
+                        datum_status='preview only: porch finish datum not independently verified')
+            if label:
+                label.update(room_id=room['id'], status='assigned')
+                rooms.append(room)
+            else:
+                ground.setdefault('uncounted_floor_faces', []).append(room)
         ground['rooms']=rooms
         ground['fixtures']=[f for f in ground['fixtures'] if shape.covers(Polygon(f['poly']).representative_point())]
     floors[0]['datum_src']=datum or f'{structure["src"]}: permit clearance applied to LiDAR terrain'
@@ -506,6 +525,7 @@ def place_floors(topo,site,out):
             for r in result['checks'].get('window_elevations',[])) else None,
         'Interstory band unresolved' if 'error' in result['checks'].get('story_band',{}) else None,
         'Grade estimated from terrain' if grade['estimated'] else None,
+        'Porch finish datum not independently verified' if structure.get('porch_footprints') else None,
         'Floor shell differs from the site footprint' if wall_fit and ground_source == structure['src'] else None,
         'Permit roof reconstruction incomplete' if roof_errors or (roof and roof['limitations']) else None,
     )))

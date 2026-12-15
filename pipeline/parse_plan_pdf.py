@@ -647,7 +647,22 @@ def tagged_portals(page, H, V, ppf, schedule):
     """A numbered schedule row must match both structural jambs and returns."""
     eps = .035 * ppf
     words = page.get_text('words')
-    curves = [it[1:] for d in page.get_drawings() for it in d['items'] if it[0]=='c'] if any(e.get('style') in ('partial-swing','frsc') for e in schedule) else []
+    curves = [it[1:] for d in page.get_drawings() for it in d['items'] if it[0]=='c'] if any(e.get('style') in ('partial-swing','frsc','double-swing') for e in schedule) else []
+
+    def double_swing(axis, lo, hi, a, b):
+        radius = (hi-lo)/2
+        middle = (hi+lo)/2
+        tol = .07*ppf
+        for edge in (a,b):
+            for side in (-1,1):
+                def has_leaf(jamb):
+                    return any(abs(start[axis]-jamb) <= tol and abs(start[1-axis]-edge-side*radius) <= tol
+                               and abs(end[axis]-middle) <= tol
+                               and abs(end[1-axis]-edge) <= tol
+                               for first,_,__,last in curves for start,end in ((first,last),(last,first)))
+                if has_leaf(lo) and has_leaf(hi):
+                    return True
+        return False
     # Sub-threshold face returns are only evidence at a scheduled jamb
     # when they actually terminate on a perpendicular structural stroke.
     short = {'h': [], 'v': []}
@@ -682,7 +697,7 @@ def tagged_portals(page, H, V, ppf, schedule):
                 u,v = (x,y) if axis==0 else (y,x)
                 pairs = {(round(c,3),round(a,3),round(b,3)) for c,a,b,ink in jambs
                          if (ink>=.7 or style in ('bypass','slider')) and .25*ppf <= b-a <= max_jamb*ppf
-                         and abs((a+b)/2-v)<(2 if column_swing else 1.75 if style=='frsc' else .8)*ppf
+                         and abs((a+b)/2-v)<(2 if column_swing or style=='double-swing' else 1.75 if style=='frsc' else .8)*ppf
                          and abs(c-u)<(entry['width']+.3)*ppf}
                 for l,a,b in pairs:
                     for r,c,d in pairs:
@@ -697,6 +712,8 @@ def tagged_portals(page, H, V, ppf, schedule):
                                 and .15*ppf < abs(other[1-axis]-pt[1-axis]) < (.8 if style=='frsc' else .65)*(r-l)
                                 and l-eps<=other[axis]<=r+eps
                                 for first,_,__,last in curves for pt,other in ((first,last),(last,first)) for j in (l,r)):
+                            continue
+                        if style=='double-swing' and not double_swing(axis,l,r,(a+c)/2,(b+d)/2):
                             continue
                         points = ((l,(a+b)/2),(r,(a+b)/2))
                         painted = column_swing and any(

@@ -47,7 +47,7 @@ def slash_rows(page, words):
             (w,wi),(h,hi) = [tuple(map(int,m.groups())) for m in matches]
             if not (wi<12 and hi<12 and 2<=w+wi/12<=18 and 6<=h+hi/12<=12):
                 continue
-            style = {'PKT':'pocket','SLD':'slider','RH':'partial-swing','LH':'partial-swing'}.get(swing)
+            style = {'PKT':'pocket','SLD':'slider','RH':'partial-swing','LH':'partial-swing','DBL':'double-swing'}.get(swing)
             result = dict(tag=tag,width=w+wi/12,head=h+hi/12,kind='garage' if swing=='GR' else 'door',
                           schedule_layout='slash-columns',src=f'pdf:p{page.number+1}:door-schedule')
             if style:

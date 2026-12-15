@@ -125,8 +125,11 @@ def recover_mixed_outline(doc, house, site_poly, site_scale, areas, site_page):
                     if (conditioned.geom_type!='Polygon' or conditioned.interiors or
                             abs(conditioned.area/areas['conditioned_sqft']-1)>.01):
                         continue
+                    porches = [dict(polygon=map_poly(poly), path=seq,
+                                     src=f'pdf:p{page.number+1}:slab cut {seq}; p{site_page}:porch area schedule')
+                               for seq,poly in picks]
                     hits.append(dict(fit=fit,conditioned=conditioned,carport=carport,outline=candidate,
-                                     audit={**reg,**audit,'floor_page':pn,'slab_page':page.number+1,
+                                     porches=porches, audit={**reg,**audit,'floor_page':pn,'slab_page':page.number+1,
                                             'slab_path':stroke['seqno'],'porch_paths':[k for k,_ in picks],
                                             'carport_joint_path':seq,'conditioned_preview_sqft':round(conditioned.area,2),
                                             'carport_joint_sqft':round(carport.area,2)}))
