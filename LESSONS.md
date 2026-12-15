@@ -221,3 +221,8 @@ For height/width door schedules, inventory pocket, bypass, overhead and slider r
 
 ## Scanned plans — Separate verified resize from room and wall evidence
 When the legend disagrees, require distinct ink-witnessed spans on both axes and corroborate the same small isotropic resize across floors before trusting a dimension-only scale. Reject stretch, outliers and duplicate OCR votes. Use a merged bedroom label only to trigger a local retry for paired wall faces and a separate door seal; never use text as geometry. Keep raw, retained, and rejected bands and compare missing walls and false positives in both scoring directions.
+
+## Downstairs routes — Separate paint, openings, and floor support
+- A thick wall can carry a scheduled glazed swing; permit the extra depth only for that style and keep both rough jambs. For painted swing knockouts require both gray caps, a white aperture, the nominal mark and nearby swing. Deduplicate against already open measured spans even when frame offsets alter the width.
+- A witnessed dimension can pair with a thin nonstructural edge to fabricate a wall and split its underlying floor. Keep the provisional shell separate, reject the pair only where independent structural faces do not corroborate it, then rebuild room floor polygons. Test actual reach to the label, not just to a merged polygon.
+- Before making a threshold coplanar, compare finished levels on both sides. At a raised room with drawn treads, retain the vertical datum; a doorway cut or a flat diagnostic support sheet is not evidence of a same-level route.
