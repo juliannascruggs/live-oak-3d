@@ -1,5 +1,9 @@
 # Austin new-construction corpus — 2026-12-14
 
+## Round 2 intake update
+
+The public UI downloader saved six additional PDFs (265 pages, all 2026 applications) in the first batch. Four had recognized floor sheets; one of those was titled “Pages from …-record.pdf” and was not admitted as a complete Record Set. Two had unverified floor sheets. Round 2 admitted three new cases plus the five cached cases (eight total; six native floor-model builds). The sheet index for the six new PDFs has 30 native-text vector pages, 230 OCR-classified or attempted pages, and five OCR failures. It recorded seven floor, two site, 29 elevation and 12 section pages; labels do not establish completeness. No training/holdout assignment was made. `data/acquisition.jsonl` records subsequent acquisition results privately.
+
 **Discovery index, not training data.** The date window is inclusive, 2023-12-14 through 2026-12-14, on *plan-review application date*, not listing date or date of construction. Scope is City of Austin R-101 and R-103 new construction PR metadata, plus a non-exhaustive new-home listing discovery pass and two legacy leads with matching City PDFs. A mailing address of Austin is not proof of City jurisdiction. No new images or PDFs were saved.
 
 | Application year | City plan-review cases | Exact single-case address joins | Training-ready gold |
