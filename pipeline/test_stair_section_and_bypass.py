@@ -42,7 +42,9 @@ def test_hank_bypass_preserves_traced_room_areas(tmp_path):
     apertures = [o for o in top['openings'] if 'tag-5080' in o['src'] and o.get('door_style') == 'bypass']
     assert len(apertures) == 1
     assert apertures[0]['width'] == pytest.approx(62/12, abs=.002)
-    assert len(top['rooms']) == 18
+    # The room inventory excludes drawing scraps, but the bypass repair must
+    # still conserve the same floor geometry and retain the closet enclosure.
+    assert len(top['rooms']) + len(top['uncounted_floor_faces']) == 18
     extra, = [r for r in top['rooms'] if r.get('boundary_status') == 'painted bypass enclosure']
     assert extra['area_sf'] == pytest.approx(12.0, abs=.1)
     areas = {r['label']: r['model_area_sf'] for r in top['room_size_checks']}

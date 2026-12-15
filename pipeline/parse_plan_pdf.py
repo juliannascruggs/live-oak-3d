@@ -490,6 +490,69 @@ def pocket_portals(page, ppf, schedule):
             yield (axis,lo,hi,s,t),dict(entries[0],style=style,src=f"{entries[0]['src']};{style}-knockout")
 
 
+def split_pocket_portals(page, ppf, schedule):
+    """A split pocket can close against a perpendicular structural wall face."""
+    pockets = {e['tag']: e for e in schedule if e.get('style') == 'pocket' and 'anchor' not in e}
+    if not pockets:
+        return
+    tags = [(x0/2+x1/2, y0/2+y1/2, pockets[tag]) for x0,y0,x1,y1,tag,*_ in page.get_text('words') if tag in pockets]
+    if not tags:
+        return
+    draws = page.get_drawings()
+    for axis in (0, 1):
+        eps = .025*ppf
+        rails, crosses, fills = [], [], []
+        for d in draws:
+            if d.get('fill') and .15 < d['fill'][0] < .85 and max(d['fill'])-min(d['fill']) < .01:
+                fills.extend((r[axis],r[axis+2],r[1-axis],r[3-axis]) for k,r,*_ in d['items'] if k=='re')
+            if d.get('color') != (0,0,0):
+                continue
+            for k,*pts in d['items']:
+                if k!='l': continue
+                a,b = pts
+                u,v = sorted((a[axis],b[axis])); s,t = sorted((a[1-axis],b[1-axis]))
+                if t-s < eps and v-u > .5*ppf:
+                    rails.append(((s+t)/2,u,v,d['width']))
+                if v-u < eps and t-s > .045*ppf:
+                    crosses.append(((u+v)/2,s,t,d['width']))
+        for x,y,entry in tags:
+            a,b = (x,y) if axis==0 else (y,x)
+            width = entry['width']*ppf
+            nearby = [(u,s,t,pen) for u,s,t,pen in crosses if abs(u-a)<width and s-ppf<b<t+ppf]
+            matches = set()
+            for mouth,s,m,pen in nearby:
+                if not .09*ppf < m-s < .23*ppf:
+                    continue
+                for u,n,t,qpen in nearby:
+                    if abs(u-mouth)>eps or abs(qpen-pen)>eps or not .09*ppf < t-n < .23*ppf or not .17*ppf < n-m < .36*ppf:
+                        continue
+                    for direction in (-1,1):
+                        def extends(edge):
+                            return any(abs(c-edge)<eps and abs((hi if direction==1 else lo)-mouth)<eps
+                                       for c,lo,hi,_ in rails)
+                        if not all(extends(edge) for edge in (s,m,n,t)):
+                            continue
+                        if not any(s-eps<=l< m and n<h<=t+eps and abs((v if direction==1 else u)-mouth)<eps for u,v,l,h in fills):
+                            continue
+                        if not any(.025*ppf < direction*(tip-mouth) < .75*ppf and m+eps<l<h<n-eps
+                                   and .07*ppf < h-l < .19*ppf
+                                   and all(any(abs(c-edge)<eps and abs((v if direction==1 else u)-tip)<eps
+                                               and abs((v-u)-width)<.15*ppf for c,u,v,_ in rails) for edge in (l,h))
+                                   for tip,l,h,_ in nearby):
+                            continue
+                        for stop,l,h,stop_pen in nearby:
+                            if not -.03*ppf <= direction*(stop-mouth)-width <= .20*ppf or not min(stop,mouth)<=a<=max(stop,mouth):
+                                continue
+                            if l>s+eps or h<t-eps or stop_pen+eps<pen:
+                                continue
+                            # Painted perpendicular wall behind the stop, not a dimension-rule crossing.
+                            if any(-eps<=direction*((u if direction==1 else v)-stop)<=.09*ppf and
+                                   .25*ppf<=v-u<=.95*ppf and l1<=s+.065*ppf and h1>=t-.065*ppf for u,v,l1,h1 in fills):
+                                matches.add((axis,min(stop,mouth),max(stop,mouth),s,t))
+            if len(matches)==1:
+                yield matches.pop(), dict(entry, src=entry['src']+';split-pocket-t-stop')
+
+
 def painted_swing_portals(page, ppf, schedule):
     """Bind a nominal leaf and swing to the two caps of a painted rough gap."""
     nominal = {e['tag']: e for e in schedule if e['src'].endswith(':door-callout') and not e.get('style')}
@@ -838,6 +901,7 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
     tagged = list(tagged_portals(page, H, V, ppf, schedule))
     if schedule:
         tagged.extend(pocket_portals(page, ppf, schedule))
+        tagged.extend(split_pocket_portals(page, ppf, schedule))
         if level == 0:
             tagged.extend(painted_swing_portals(page, ppf, schedule))
     if not ops and (not tagged or all(entry.get('schedule_layout') == 'height-width' for _, entry in tagged)) and re.search(r'\bDIMENSIONS? PLAN\b', page.get_text(), re.I):
@@ -1129,6 +1193,21 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
                            min(b,y)-max(a,x)>.15*ppf for z,x,y,th in clean):
                     mixed.append((axis,c,a,b,t))
     hosts = {o['wall'] for o in ops}
+    # A white text backing can look like paired wall faces. Only reject it
+    # here when it crosses a verified pocket aperture and contains a dimension.
+    from permit_annotations import DIMENSION
+    masks = []
+    pocket_hosts = [w for w in W if 'split-pocket-t-stop' in w['src'] and w['id'] in hosts]
+    if pocket_hosts:
+        for draw in page.get_drawings():
+            if draw.get('fill') != (1,1,1) or len(draw['items']) != 1 or draw['items'][0][0] != 're':
+                continue
+            r = draw['rect']
+            if not DIMENSION.fullmatch(' '.join(text for text,x,y in words if r.x0<=x<=r.x1 and r.y0<=y<=r.y1)):
+                continue
+            a,b = P(r.x0,r.y0),P(r.x1,r.y1)
+            if any(LineString([w['a'],w['b']]).intersection(box(*a,*b)).length > .15 for w in pocket_hosts):
+                masks.append((a,b))
     rejected = []
     for w in W:
         if w['id'] in hosts or not w['src'].endswith(':pairs'):
@@ -1136,6 +1215,12 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
         (x,y),(u,v) = w['a'],w['b']
         spec = ('h',-y*ppf,x*ppf,u*ppf) if y==v else ('v',x*ppf,-y*ppf,-v*ppf)
         o,c,a,b = spec
+        if any(abs(x-a[0])<.02 and abs(u-b[0])<.02 and abs(y-(a[1]+b[1])/2)<.02
+               and y==v and abs(w['t']-abs(a[1]-b[1]))<.02 or
+               abs(y-a[1])<.02 and abs(v-b[1])<.02 and abs(x-(a[0]+b[0])/2)<.02
+               and x==u and abs(w['t']-abs(a[0]-b[0]))<.02 for a,b in masks):
+            rejected.append(w['id'])
+            continue
         candidates = (annotations if not w['exterior'] else []) + mixed
         if any(o==axis and abs(c-center)<.1 and abs(w['t']*ppf-t)<.02*ppf
                and lo-.1<=a and b<=hi+.1 for axis,center,lo,hi,t in candidates):
@@ -1448,6 +1533,37 @@ def apply_room_controls(floor, controls):
             floor['dims_key'].append(ref)
 
 
+def classify_floor_inventory(floor):
+    """A floor mesh is not evidence of a room; partition inventory after stair cuts."""
+    hosts = {w['id']: w for w in floor['walls']}
+    approaches = []
+    for opening in floor['openings']:
+        w = hosts.get(opening['wall'])
+        if not w or opening['kind'] not in ('door', 'opening', 'garage') or (opening.get('sill') or 0) > .1:
+            continue
+        length = math.dist(w['a'], w['b'])
+        if length <= 0 or opening['at'] < -.001 or opening['at']+opening['width'] > length+.001:
+            continue
+        u,v = [(b-a)/length for a,b in zip(w['a'],w['b'])]
+        d = opening['at']+opening['width']/2
+        x,y = [a+d*k for a,k in zip(w['a'],(u,v))]
+        approaches.append([(x-v*s,y+u*s) for s in (w['t']/2+.14,-w['t']/2-.14)])
+    traced = {c['room_id'] for c in floor.get('room_size_checks', []) if c.get('room_id')}
+    rooms, uncounted = [], []
+    for face in floor['rooms']:
+        poly = Polygon(face['poly'], face.get('holes', []))
+        if face['labels'] or face['id'] in traced:
+            rooms.append(face)
+        elif poly.buffer(-.65).is_empty:
+            uncounted.append(dict(face, inventory_reason='no walk-width interior or room evidence'))
+        elif any(poly.covers(Point(p)) for pair in approaches for p in pair):
+            rooms.append(face)
+        else:
+            uncounted.append(dict(face, inventory_reason='no room label, independent trace or verified doorway approach'))
+    floor['rooms'] = rooms
+    floor['uncounted_floor_faces'] = uncounted
+
+
 UNIT_TITLE = re.compile(r'UNIT\s+([A-Z0-9]+)\s*[-–—]\s*LEVEL\s+([1-9]\d*)', re.I)
 
 
@@ -1583,6 +1699,7 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
         for f in floors:
             apply_room_controls(f, controls.get(digest, {}).get('rooms', []))
     for f in floors:
+        classify_floor_inventory(f)
         out['answer_key'] += [dict(level=f['level'], **d) for d in f['dims_key']]
         out['floors'].append({k: v for k, v in f.items() if not k.startswith('_') and k not in ('dims_key', 'overlay')})
         out['floors'][-1]['label_count'] = len(f['labels'])

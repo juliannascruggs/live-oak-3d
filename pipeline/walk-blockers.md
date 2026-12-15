@@ -288,3 +288,31 @@ Fresh Chromium walks from normal spawn in `build/detector-suite/downstairs-basel
 - **Herndon:** Bed 1's p4 aperture at x 883.21–937.29 pt is already cut. The cross-jamb support probe has no wall contact and no floor on the approach. The plan draws DN at the two tread lines y 1077.63 and 1098.66 pt beyond the jamb, and pp7–9 show a bedroom datum 18 in above Level 1. This is a raised-room approach, not a coplanar threshold. Do not flatten or bridge it with a continuous support slab; no change to stairs or credited route.
 - **Merle A:** the three unreachable ground fragments contain only dimension text; their center probes fall in the dimension band alongside the garage. None establishes an omitted room or doorway. Existing ten extracted ground labels remain assigned; the garage is still grouped with kitchen/circulation, so that grouping is not evidence of independent garage access. No speculative cut.
 - **Hank:** p3 `LDRY` was missed at label intake and the painted `2880` swing was missed because the leaf and rough jamb stations differ. Two gray caps, white knockout, nominal mark and swing establish the aperture at x 1309.25–1360.25 pt, y 976.67–981.92 pt. The 34-in rough gap (32-in leaf) opens the laundry in Chromium; removing a cap or swing rejects the synthetic copy. A first trial double-cut an existing bedroom route; the retained rule deduplicates overlapping apertures and preserves both guest-bedroom/office labels. Other unreached ground faces include the plunge-pool/pavers and pool equipment, not verified interior rooms.
+
+## Evidence-backed room inventory and Raleigh pocket-door retest
+
+A parsed face counts if it has a room label, an independent area trace, or a walk-width interior at a modeled door approach. The other 44 faces are retained in `uncounted_floor_faces` for audit and unchanged floor support; absence of evidence does not establish that every excluded polygon is an artifact. Mixed labels on one polygon still count once; separately unassigned source labels remain failures, not passes. The “before” column uses the cleaned inventory before P1, so removing scraps is not counted as improved access.
+
+| Model | Old raw total | Counted ground reach before → after | Counted total reach before → after |
+|---|---:|---:|---:|
+| Live Oak | 27 | 10/10 → 10/10 | 27/27 → 27/27 |
+| Hank | 29 | 8/8 → 8/8 | 17/17 → 17/17 |
+| Banister | 20 | 6/6 → 6/6 | 16/16 → 16/16 |
+| Herndon | 24 | 5/8 → 5/8 | 5/20 → 5/20 |
+| Merle A | 11 | 3/3 → 3/3 | 7/7 → 7/7 |
+| Merle B | 14 | 4/4 → 4/4 | 4/8 → 4/8 |
+| Raleigh | 34 | 8/12 → 11/12 | 8/20 → 11/20 |
+
+Raleigh p6 lists P1 as a nominal 36-in pocket door. P8 independently draws two pocket cheeks at y 338.76 pt, the projecting slide leaf, and the perpendicular jamb face at y 365.88 pt. At 9 pt/ft this yields a 36.16-in jamb span. The 5½-in dimension's white text backing also compiled into perpendicular solid `w0_121` across that span. Cutting the verified aperture alone left reach at eight; rejecting the matching dimension mask opened the primary bedroom, primary bath and powder from normal spawn. Removing one cheek, the leaf tip or the perpendicular return rejects P1 in the drawing mutation. P2 is still unresolved.
+
+| Ground target still out of reach | Blocker / evidence limit |
+|---|---|
+| Raleigh primary closet `r0_8` | SW3 is modeled, but a second perpendicular-to-route pair `w0_106` sits inside the approach, on the white backing of the p8 `10′–8¼″` dimension. A separate west SW3 is also unresolved; neither has been retested as a repair. |
+| Raleigh dining | Permit label is still unassigned to a room polygon; this is an envelope/segmentation failure, not a verified blocked door. |
+| Herndon Bedroom 1 / closet `r0_1` | Door is already cut. The support probe stops at the approach: p4 shows two treads; pp7–9 put the bedroom 18 in above Level 1. The room needs the raised support and steps, not a wider cut. |
+| Herndon porch `r0_2` (exterior) | Nearest probe hits exterior wall `w0_2.j4.0`; this is a contact, not proof the wall is wrong or that it is the intended access. |
+| Herndon unlabeled `r0_8` | p4 arc-derived opening `o0_3` on `w0_40` meets this 13.4-sq-ft face. Nearest frontier contacts `w0_39/w0_40`; room identity and whether the arc is the intended entrance remain unverified. |
+
+Upstairs: Raleigh's flex room, game room, Bedrooms 2 and 3, Baths 2 and 3, and two unlabeled door-adjacent faces share the missing verified Level 1–2 stair. Herndon's upstairs office/utility, Beds 2–4, Baths 2–3, shower, four closet faces and balcony are likewise behind its unresolved turn/landing. Merle B's Bedroom 3/closet, mechanical room, walk-in closet and Bath 3 share the unresolved stair registration; Primary Bath and balcony additionally lack assigned target faces. No stair geometry was changed. Banister and Hank reach all counted faces, but not all source labels are independently resolved; e.g. Banister's porch, ground bath, master closet and balcony labels remain on the unresolved ledger. Herndon's two unassigned deck labels are also separate from room reach.
+
+Fresh Chromium reports: `build/detector-suite/honest-base/` and `honest-mask/raleigh/`; first W ≥5.85 ft. Ten independent area controls held, with no lost assigned labels. Raleigh and Merle remain unscored for area; Live Oak DXF stayed 24 pass / 3 fail / 7 skip. No publish.

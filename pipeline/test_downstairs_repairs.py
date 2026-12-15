@@ -26,6 +26,39 @@ def test_glazed_swing_keeps_thick_wall_rough_jambs(tmp_path):
     assert wall['a'][0] == wall['b'][0]
 
 
+def test_t_jamb_pocket_uses_structural_span_not_leaf_tip(tmp_path):
+    f = load_model(ROOT / 'pipeline/inputs/1802-raleigh-ave/city/permit_plans.pdf', tmp_path)['floors'][0]
+    o, = [o for o in f['openings'] if 'tag-P1+jambs' in o['src']]
+    assert o['door_style'] == 'pocket'
+    assert o['width'] == pytest.approx((365.88 - 338.76)/9, abs=.002)
+    w, = [w for w in f['walls'] if w['id'] == o['wall']]
+    assert w['a'][0] == w['b'][0] == pytest.approx(32.585, abs=.1)
+    # The dimension's text mask crosses the opening, but isn't a wall.
+    assert 'w0_121' in f['dimension_walls_rejected']
+
+
+@pytest.mark.parametrize('missing', ['cheek', 'leaf', 'return'])
+def test_split_pocket_rejects_missing_independent_ink(missing):
+    import pymupdf
+    from parse_plan_pdf import garage_schedule, split_pocket_portals
+
+    path = ROOT / 'pipeline/inputs/1802-raleigh-ave/city/permit_plans.pdf'
+    if not path.exists():
+        pytest.skip('private permit fixture unavailable')
+    with pymupdf.open(path) as doc:
+        source = doc[7]
+        schedule = garage_schedule(doc)
+        assert {e['tag'] for _, e in split_pocket_portals(source, 9, schedule)} == {'P1'}
+        class MissingInk:
+            get_text = source.get_text
+
+            def get_drawings(self):
+                sequence = {'cheek': 1891, 'leaf': 14410, 'return': 4732}[missing]
+                return [d for d in source.get_drawings() if d['seqno'] != sequence]
+
+        assert not list(split_pocket_portals(MissingInk(), 9, schedule))
+
+
 def test_painted_laundry_swing_uses_structural_caps_not_leaf_ends(tmp_path):
     path = ROOT / 'training/houses/4513-hank-ave/plans/Record Set.pdf'
     f = load_model(path, tmp_path, datum_pages=(5, 6, 7))['floors'][0]
