@@ -650,6 +650,30 @@ export function createHouse(root){
    const openings=facadeOpenings(i,j);
    const facade=wall(g,`Facade ${j+1}`,a,b,y,i?CEILING2-FF2:10,f.facadeDepths[j],'exterior',openings,true,finish,treatment);
    const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+   // Where the upper stair void crosses a lower exterior wall, the upper
+   // slab does not close that wall head. Continue the wall through the rim
+   // zone only at the void crossing; do not change the opening or the stair.
+   if(!i&&plan.stair?.hole?.length){
+    const ring=plan.stair.hole, stations=[0,len];
+    const local=([x,z])=>[(x-a[0])*ux+(z-a[1])*uz,(z-a[1])*ux-(x-a[0])*uz];
+    const points=ring.map(local);
+    points.forEach(([s,n],k)=>{
+     const [e,m]=points[(k+1)%points.length];
+     if((n>0)!==(m>0)){
+      const u=s+(e-s)*n/(n-m);
+      if(u>0&&u<len)stations.push(u);
+     }
+    });
+    stations.sort((a,b)=>a-b);
+    for(let k=1;k<stations.length;k++){
+     const lo=stations[k-1],hi=stations[k], mid=(lo+hi)/2;
+     if(hi-lo>1e-5&&contains(points,mid,0)){
+      const d=f.facadeDepths[j], h=FF2-10;
+      const rim=box(facade,'Wall head at stair void',hi-lo,h,d,mid,10+h/2,-d/2,finish);
+      rim.userData.src='Lower exterior wall and measured upper stair opening';
+     }
+    }
+   }
    if(!i&&j===4){
     // Finish the exposed slab face without moving either the slab or grade datum.
     box(facade,'Dark foundation finish',len,1.94,.024,len/2,-1.03,.001,charcoal)
