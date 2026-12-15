@@ -16,6 +16,12 @@ def test_last_private_room_geometry(number, tmp_path):
     if number in (4501, 4620):
         bedroom, = [l for l in high['labeled_spaces'] if l['text'] == 'bedroom 4']
         assert bedroom['room_id']
+        from shapely.geometry import LineString
+        door, = [w for w in low['walls'] if w['id']=='portal0_5']
+        mid = LineString([door['a'],door['b']]).interpolate(.5,normalized=True)
+        across = LineString([(mid.x, mid.y-.2), (mid.x,mid.y+1.)])
+        assert not any(w['id']!=door['id'] and LineString([w['a'],w['b']]).buffer(
+            w['t']/2,cap_style='flat').intersection(across).length>.25 for w in low['walls'])
     if number == 4521:
         pdr, = [l for l in low['labeled_spaces'] if l['text'] == 'pdr']
         assert pdr['room_id'] and pdr['printed_at'] != pdr['at']

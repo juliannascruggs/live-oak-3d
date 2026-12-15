@@ -891,7 +891,8 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
             clipped = []
             for w in W:
                 if (abs(w['a'][1-axis]-w['b'][1-axis])>.001 or
-                        abs(w['a'][1-axis]-station) > (w['t']+(side2-side1)/ppf)/2 or
+                        # Preserve face contact through the .001-ft thickness quantization.
+                        abs(w['a'][1-axis]-station) > (w['t']+(side2-side1)/ppf)/2 + .0005 or
                         any(o['wall']==w['id'] for o in ops)):
                     clipped.append(w)
                     continue
