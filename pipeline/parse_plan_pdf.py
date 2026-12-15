@@ -1411,7 +1411,10 @@ def shift_floor(fl, dx, dy):
             r['holes'] = [[S(p) for p in ring] for ring in r['holes']]
     for l in fl['labels']: l['at'] = S(l['at'])
     for d in fl['dims_key']: d['at'] = S(d['at'])
-    for st in [*fl['stairs'], *fl.get('local_steps', [])]: st['poly'] = [S(p) for p in st['poly']]
+    for st in [*fl['stairs'], *fl.get('local_steps', [])]:
+        st['poly'] = [S(p) for p in st['poly']]
+        if support := st.get('exterior_support'):
+            support['poly'] = [S(p) for p in support['poly']]
 
 def overlay(doc, fl, path, ppf, org):
     page = doc[fl['_page']]

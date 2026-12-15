@@ -15,7 +15,11 @@ def test_lower_plan_builds_only_the_documented_bedroom_step_and_opens_porch(tmp_
     bedroom, = [r for r in floor['rooms'] if 'BED 1' in r['labels']]
     assert bedroom.get('floor_offset') == 1.5
     treads = floor['local_steps']
-    assert [s['rise'] for s in treads if 'two-dn-treads' in s['src']] == [.5,1.,1.5]
+    approach = [s for s in treads if 'two-dn-treads' in s['src']]
+    assert [s['rise'] for s in approach] == [.5,1.,1.5]
+    assert [s['exterior_support']['kind'] for s in approach[:2]] == ['exterior-step']*2
+    assert all('nosings' in s['exterior_support']['src'] for s in approach[:2])
+    assert 'exterior_support' not in approach[-1]  # jamb threshold remains in the wall
     interior = [s for s in treads if ':interior-UP' in s['src']]
     assert [s['rise'] for s in interior[:2]] == [.5,1.]
     assert any(s['rise']==1.5 and s.get('threshold') for s in interior)

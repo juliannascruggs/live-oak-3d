@@ -33,6 +33,8 @@ def test_herndon_installs_distinct_permit_roof_tiers(tmp_path):
     assert moved['top'] == band['top']+2
     x,y = band['sections'][0]['holes'][0][0]
     assert moved['sections'][0]['holes'][0][0] == (x+3,y-4)
+    assert 'area diagram path 1632' in band['wall_envelope']['src']
+    assert moved['wall_envelope']['poly'] == [(x+3,y-4) for x,y in band['wall_envelope']['poly']]
     ridge = roof['audit']['ridge_decision']
     assert ridge['architectural_relative_ft'] == pytest.approx(25 + 7.625/12)
     assert ridge['pitch_profile_residual_in'] < 1

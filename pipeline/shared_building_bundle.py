@@ -41,6 +41,8 @@ def combine_buildings(houses, checks, topo, site):
                     for part in (item, *item.get('flights', []), *item.get('landings', [])):
                         if 'poly' in part:
                             part['poly'] = [xy(p) for p in part['poly']]
+                        if support := part.get('exterior_support'):
+                            support['poly'] = [xy(p) for p in support['poly']]
                         if 'holes' in part:
                             part['holes'] = [[xy(p) for p in ring] for ring in part['holes']]
                         if 'run_dir' in part and part['run_dir']:

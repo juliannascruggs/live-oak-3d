@@ -692,7 +692,10 @@ def place_roof(evidence, transform, dz):
     for row in evidence['facets']+evidence['walls']+evidence.get('members',[])+evidence.get('details',[]):
         row['vertices']=[[*transform((x,y)),round(z+dz,6)] for x,y,z in row['vertices']]
     for band in evidence.get('story_bands',[]):
-        band['bottom']+=dz; band['top']+=dz
+        band['bottom'] += dz
+        band['top'] += dz
+        if envelope := band.get('wall_envelope'):
+            envelope['poly']=[transform(p) for p in envelope['poly']]
         for section in band['sections']:
             section['poly']=[transform(p) for p in section['poly']]
             section['holes']=[[transform(p) for p in ring] for ring in section['holes']]

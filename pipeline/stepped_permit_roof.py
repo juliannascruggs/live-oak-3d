@@ -185,7 +185,8 @@ def compile_herndon(doc,house):
         perimeter, audit = registered_area(dict(outline=[(x/2,y/2) for x,y in diagram.exterior.coords]), upper)
         # Start at the modeled lower wall top to close the entire visual
         # gap to the independently sourced upper finished floor.
-        out['story_bands'] = [story_band(lower, upper, perimeter, src)]
+        out['story_bands'] = [dict(story_band(lower, upper, perimeter, src),
+            wall_envelope=dict(poly=list(perimeter.exterior.coords)[:-1],src=src))]
         out['audit']['upper_perimeter'] = {**audit, 'area_sqft': round(perimeter.area,2)}
         from permit_eaves import finish_eaves
         # The upper area diagram excludes balcony/deck ink. At grade the

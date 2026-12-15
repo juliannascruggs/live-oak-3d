@@ -19,11 +19,26 @@ function boolean(subject, mask, method) {
   return result;
 }
 
-function wallAllowance(path) {
+// Parser room faces and their outline were simplified independently at .05 ft.
+// Repair only that legacy drafting fringe, before extrusion; the mesh judge
+// still uses the original half-inch budget and sees all larger crossings.
+export function repairDerivedFace(poly, holes, ring) {
+  const perimeter=winding(ring.map(intPoint));
+  const subject=[winding(poly.map(intPoint)),...(holes??[]).map(h=>winding(h.map(intPoint)).reverse())];
+  const excess=boolean(subject,[perimeter],C.ClipType.ctDifference);
+  if(!excess.length || boolean(excess,wallAllowance(perimeter,5000),C.ClipType.ctDifference).length) return {poly,holes};
+  const clipped=boolean(subject,[perimeter],C.ClipType.ctIntersection);
+  const outer=clipped.filter(path=>signedArea(path)>0);
+  if(outer.length!==1)return {poly,holes};
+  const toFeet=path=>path.map(({X,Y})=>[X/units,Y/units]);
+  return {poly:toFeet(outer[0]),holes:clipped.filter(path=>signedArea(path)<0).map(toFeet)};
+}
+
+function wallAllowance(path, distance=tolerance) {
   const offset=new C.ClipperOffset(2, 2);
   offset.AddPath(path,C.JoinType.jtRound,C.EndType.etClosedPolygon);
   const result=new C.Paths();
-  offset.Execute(result,tolerance);
+  offset.Execute(result,distance);
   return result;
 }
 
@@ -81,6 +96,8 @@ export function checkContainment(T, frame, stories, classify) {
 
 export function generatedPart(mesh) {
   const d=mesh.userData;
+  if(d.kind==='story-band'&&d.rimEnvelope)return {kind:'floor',allowed:d.rimEnvelope.poly};
+  if(d.kind==='stair'&&d.exteriorSupport?.kind==='exterior-step')return {kind:'exteriorStep',allowed:d.exteriorSupport.poly};
   if(d.exteriorFloorBoundary)return {kind:'exteriorFloor',allowed:d.exteriorFloorBoundary};
   if(d.kind==='stair')return {kind:d.stairLanding?'landing':'tread'};
   if(d.kind==='floor'||d.kind==='slab-edge'||d.kind==='story-band'&&!d.exterior)return {kind:'floor'};

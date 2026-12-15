@@ -2,7 +2,7 @@
 import {roofWallPiece} from './roof-wall-mesh.js';
 import {exteriorEnvelope} from './exterior-envelope.js';
 import {assignSharedSurfaces} from './shared-surface.js';
-import {checkContainment, generatedPart} from './containment.js';
+import {checkContainment, generatedPart, repairDerivedFace} from './containment.js';
 import {alignRim} from './story-rim.js';
 import {terrainHeight} from '../site-terrain.js';
 export const PALETTE = {
@@ -15,6 +15,13 @@ const FIX = { toilet:[1.3,'#f4f4f4'], tub:[1.8,'#fafafa'], shower:[7,'#cfe3ea'],
   range:[3,'#444a4d'], fridge:[6,'#cfd2d3'], washer:[3,'#dde0e1'], dryer:[3,'#dde0e1'], fireplace:[4,'#555'], closet:[7,'#a58f72'],
   island:[3,'#d9d2c4'], counter:[3,'#d9d2c4'], desk:[2.5,'#8a6a48'], skylight:[0.3,'#9fc4d6'], builtin:[6,'#a58f72'] };
 const SIDES = { north:{n:[0,1]}, south:{n:[0,-1]}, east:{n:[1,0]}, west:{n:[-1,0]} };
+// Legacy snapshots encode reviewed trace types in their source records. Names
+// such as “porch” are not evidence and do not qualify a mesh for outdoor scope.
+const outdoorTraces = new Set(['A2 balcony outline','north-deck-board-terminations',
+  'south-deck-board-terminations','covered-porch-slab-edge','patio-slab-edges',
+  'balcony-landing-edge','decking-perimeter']);
+const tracedOutdoor = src => typeof src==='string' &&
+  (outdoorTraces.has(src.split(':').at(-1)) || /:slab cut \d+; p\d+:porch area schedule$/.test(src));
 
 export function buildHouse(THREE, data, opts = {}) {
   const { house, facades, site } = data;
@@ -63,9 +70,11 @@ export function buildHouse(THREE, data, opts = {}) {
     // A registered permit assembly has its own rim and stair cut. Room slabs
     // are finish/walk surfaces; their polygons stop at the inside wall face.
     for(const band of (house.story_bands || []).filter(b=>b.level===fl.level)){
-      for(const {poly,holes} of band.sections)
-        add(g,slab(band.align_wall_faces?alignRim(poly,fl.walls):poly,band.bottom,band.top,
+      for(const {poly,holes} of band.sections) {
+        const mesh=add(g,slab(band.align_wall_faces?alignRim(poly,fl.walls):poly,band.bottom,band.top,
           mat(band.align_wall_faces?PALETTE.interior:PALETTE.stucco_white),holes),band.src,'story-band');
+        if(mesh && band.wall_envelope?.src)mesh.userData.rimEnvelope=band.wall_envelope;
+      }
     }
     for (const s of (house.exterior_slabs ?? []).filter(s=>s.level===fl.level)) {
       const mesh=add(g,slab(s.poly,s.top-s.depth,s.top,mat(PALETTE.driveway),s.holes),s.src,'floor');
@@ -85,11 +94,13 @@ export function buildHouse(THREE, data, opts = {}) {
       const floorZ = fl.z + (r.floor_offset ?? 0);
       const exposed=/^(carport|garage|balcony|porch|patio|deck)$/i.test(r.name||'');
       const finish=mat(exposed&&house.permit_source?PALETTE.driveway:PALETTE.floor);
-      const m = add(g, slab(r.poly, floorZ - (fl.preview_slab_faces?.length ? .005 : .4), floorZ,
-        house.story_bands?.length?[finish,mat(fl.level?PALETTE.interior:PALETTE.driveway)]:finish, r.holes), r.src, 'floor');
+      const face=/^pdf:p\d+:wall-envelope(?::provisional-gap-closure)?$/.test(fl.outline_src??'') &&
+        /^pdf:p\d+:face(?::label)?$/.test(r.src??'') ? repairDerivedFace(r.poly,r.holes,fl.outline) : r;
+      const m = add(g, slab(face.poly, floorZ - (fl.preview_slab_faces?.length ? .005 : .4), floorZ,
+        house.story_bands?.length?[finish,mat(fl.level?PALETTE.interior:PALETTE.driveway)]:finish, face.holes), r.src, 'floor');
       // Allow only explicitly traced outdoor surfaces, never just a room label.
       // Existing permit snapshots store the trace category in their source.
-      if(m && r.src && (r.exterior === true || /:A2 balcony outline$|:slab cut \d+; p\d+:porch area schedule$|:(?:north|south)-deck-board-terminations$/i.test(r.src))) {
+      if(m && r.src && (r.exterior === true || tracedOutdoor(r.src))) {
         m.userData.exteriorFloorBoundary=r.poly;
       }
       if (m) {m.userData.room = r.name || r.id; m.userData.roomId=r.id; m.userData.stair=/^stairs?$/i.test(r.name||'');}
@@ -253,8 +264,11 @@ export function buildHouse(THREE, data, opts = {}) {
       }
       piece(cur, L, fl.z, zTop, 'full');
     }
-    for (const step of fl.local_steps || [])
-      add(g, slab(step.poly, fl.z, fl.z+step.rise, mat(PALETTE.stair)), step.src, 'stair');
+    for (const step of fl.local_steps || []) {
+      const mesh=add(g, slab(step.poly, fl.z, fl.z+step.rise, mat(PALETTE.stair)), step.src, 'stair');
+      if(mesh && step.exterior_support?.kind==='exterior-step' && step.exterior_support.src)
+        mesh.userData.exteriorSupport=step.exterior_support;
+    }
     // stairs
     for (const s of fl.stairs || []) {
       if (s.flights) {

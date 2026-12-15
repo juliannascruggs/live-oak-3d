@@ -70,8 +70,14 @@ def compile_local_steps(doc, floor):
                 if not 5 <= rise/3 <= 7.75:
                     continue
                 src = f"pdf:p{page.number+1}:two-dn-treads+"+','.join(f'p{p}' for p in pages)+':bedroom-datum'
-                matches.append((targets[0],o,[dict(poly=poly(b.x0,b.y0,b.x1,b.y1),rise=rise/36,src=src),
-                    dict(poly=poly(a.x0,edge,a.x1,a.y1),rise=rise/18,src=src),
+                def tread(bounds, height):
+                    row = dict(poly=poly(*bounds),rise=height,src=src)
+                    if w.get('exterior') and not Polygon(floor['outline']).covers(Polygon(row['poly']).centroid):
+                        row['exterior_support'] = dict(kind='exterior-step', poly=poly(*bounds),
+                            src=f"pdf:p{page.number+1}:shaded tread panels, black nosings, DN mark and exterior door jambs")
+                    return row
+                matches.append((targets[0],o,[tread((b.x0,b.y0,b.x1,b.y1),rise/36),
+                    tread((a.x0,edge,a.x1,a.y1),rise/18),
                     dict(poly=poly(x0,y-w['t']*ppf/2-.24*ppf,x1,edge),rise=rise/12,threshold=True,src=src)]))
     if len(matches)==1:
         room, door, steps = matches[0]

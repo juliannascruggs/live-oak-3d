@@ -19,7 +19,9 @@ export function alignRim(poly, walls) {
     const offsets=candidates.map(c=>c.shift);
     const shift=covered>=len*.75 && Math.max(...offsets)-Math.min(...offsets)<=.25/12
       ? offsets.reduce((a,b)=>a+b,0)/offsets.length:0;
-    return {n,shift};
+    // Paired parser ink can corroborate an inset, but cannot move a rim
+    // beyond the independently drawn exterior wall face.
+    return {n,shift:Math.min(0,shift)};
   });
   return poly.map((p,i)=>{
     const a=edges.at(i-1),b=edges[i], det=a.n[0]*b.n[1]-a.n[1]*b.n[0];

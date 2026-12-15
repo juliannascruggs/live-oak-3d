@@ -438,11 +438,13 @@ def place_floors(topo,site,out):
         fl['outline']=[transform(p) for p in fl['outline']]
         for wall in fl['walls']:
             wall['a'],wall['b']=transform(wall['a']),transform(wall['b'])
-        for key in ('rooms','fixtures','stairs','stair_openings','preview_cap_faces','uncounted_floor_faces'):
+        for key in ('rooms','fixtures','stairs','local_steps','stair_openings','preview_cap_faces','uncounted_floor_faces'):
             for obj in fl.get(key,[]):
                 for part in (obj,*obj.get('flights',[]),*obj.get('landings',[])):
                     if 'poly' in part:
                         part['poly']=[transform(p) for p in part['poly']]
+                    if support := part.get('exterior_support'):
+                        support['poly']=[transform(p) for p in support['poly']]
                     if 'holes' in part:
                         part['holes']=[[transform(p) for p in ring] for ring in part['holes']]
                     if 'run_dir' in part:
