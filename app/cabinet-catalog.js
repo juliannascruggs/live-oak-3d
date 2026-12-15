@@ -20,8 +20,8 @@ export const LEGS_IN = 4.5, COUNTER_IN = 1.5, UPPER_AT_IN = 54;
 
 const slug = s => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '');
 
-export async function loadCatalog(base = './data/') {
-  const [cat, hw] = await Promise.all(['cabinet-catalog.json', 'cabinet-hardware.json'].map(f => fetch(base + f).then(r => { if (!r.ok) throw Error(f); return r.json(); })));
+export async function loadCatalog() { // bundled with the app, so it also works in the single-file published page
+  const [{default: cat}, {default: hw}] = await Promise.all([import('./data/cabinet-catalog.data.js'), import('./data/cabinet-hardware.data.js')]);
   return indexCatalog(cat, hw);
 }
 

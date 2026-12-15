@@ -85,7 +85,7 @@ export function wireWallStudio({$, scene, root, camera, orbit, canvas, ray, visi
   let data = null, faces = [], options = [], cur = -1, tap = null, lastQ = null;
   const fx = new T.Group(); fx.name = 'Wall finish preview'; scene.add(fx);
   const hl = new T.Group(); hl.name = 'Wall finish selection'; scene.add(hl);
-  const ready = fetch('./data/wall-finishes.json').then(r => r.json()).then(d => { data = d; }).catch(e => console.error('wall finishes', e));
+  const ready = import('./data/wall-finishes.data.js').then(m => { data = m.default; }).catch(e => console.error('wall finishes', e));
   const chat = $('wf-chat'), log = $('wf-log');
   const say = (t, who = 'ace') => { const p = document.createElement('p'); p.className = `wf-${who}`; p.innerHTML = t; log.append(p); log.scrollTop = log.scrollHeight; if (who === 'ace') status(p.textContent); };
   const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
