@@ -46,8 +46,11 @@ def check(source, rows, overlay):
     primary=box(-2.33,-14.92,8.67,3.33)
     west_bath=box(9.08,-14.92,17.75,-3.58)
     east_bath=box(54.25,-14.92,59.25,-3.58)
-    # The appliance square is on the bath side of the hall wall, not in the hall.
-    laundry=symbol_bounds(1,'9D1','9D3')
+    # Permit p11 W/D next to Bedroom 02 W.I.C. registers to the FPG
+    # cell entered at A28/A2A. The 9D1/9D3 footprint is marked A/C (9D5).
+    left, right = (source.line(h, 1)[0][0] for h in ('6DE', '74C'))
+    back, front = (source.line(h, 1)[0][1] for h in ('658', '663'))
+    laundry = box(left, back, right, front)
     bounds=box(-5,-24,61,5)
     y_up=min(y for r in rows[1] if r['kind']=='wall' for _,y,_ in r['pts'])+4
     # #13: the FPG back run starts past the refrigerator and ends at
@@ -101,14 +104,21 @@ def check(source, rows, overlay):
            bathEntries=doors(1,'9B8:9BA','A46:A48'))
     record('primaryPartitionsClear', middle=parts(1,primary.buffer(-.25),y_up).area<.01,
            hall=parts(1,box(-2,-2.85,8.45,1.25),y_up).area<.01)
+    # The permit locates the closet, not appliance jambs. Retain the 3-in
+    # fit tolerance for the provisional 2-ft-square proxy against its far wall.
+    far = right - 1/12
+    middle = (back+front)/2
+    envelope = box(far-2, middle-1, far, middle+1)
+
     def laundry_appliance(name):
-        return next((r for r in rows[1] if r['name']==name and
-                     footprint(r).hausdorff_distance(laundry)<=TOL), None)
+        return next((r for r in rows[1] if r['kind']=='fixture' and r['name']==name
+                     for p in [footprint(r)]
+                     if laundry.covers(p) and p.hausdorff_distance(envelope)<=TOL), None)
 
     washer, dryer = (laundry_appliance(name) for name in ('Washer', 'Dryer'))
-    record('laundryFit', door=doors(1,'9C7:9C9'), washer=washer is not None, dryer=dryer is not None,
-           stack=bool(washer and dryer and abs(max(y for _,y,_ in washer['pts']) -
-                                                min(y for _,y,_ in dryer['pts'])) < .05))
+    record('laundryFit', door=doors(1,'A28:A2A'), washer=washer is not None, dryer=dryer is not None,
+           stack=bool(washer and dryer and footprint(washer).hausdorff_distance(footprint(dryer))<=TOL
+                      and abs(max(y for _,y,_ in washer['pts']) - min(y for _,y,_ in dryer['pts'])) < .05))
     record('primaryFurniture', builtin=matches_symbol(1,'Blocky built-in','B85','B86'),
            **{name: any(r['name']==name and primary.buffer(-.07).covers(footprint(r))
                         for r in rows[1] if r['kind']=='fixture') for name in ('Desk top','Desk base')})

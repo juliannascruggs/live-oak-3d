@@ -90,3 +90,40 @@ def test_kitchen_rejects_broken_cabinet_run(scene, mistake):
     checks = interior_results(source, rows)['kitchenFit']['checks']
     assert not checks['cabinetRun'], checks
     assert checks['island'] and checks['noPartition'], checks
+
+
+def test_laundry_matches_permit_wd_closet(scene):
+    source, rows = scene
+    result = interior_results(source, rows)['laundryFit']
+    assert result['pass'], result
+
+
+@pytest.mark.parametrize('mistake, failed_check', [
+    ('old A/C bay', 'washer'), ('outside W/D closet', 'dryer'),
+    ('unstacked', 'stack'), ('door removed', 'door'),
+])
+def test_laundry_rejects_real_mistakes(scene, mistake, failed_check):
+    source, original = scene
+    rows = deepcopy(original)
+    appliances = [r for r in rows[1] if r['name'] in ('Washer', 'Dryer')]
+    assert len(appliances) == 2
+    if mistake == 'door removed':
+        doors = [r for r in rows[1] if r['kind'] == 'door' and r['source'] == 'fpg:A28/A2A']
+        assert len(doors) == 1
+        rows[1].remove(doors[0])
+    else:
+        for r in appliances:
+            if mistake == 'old A/C bay':
+                x, z = min(x for x, _, _ in r['pts']), min(z for _, _, z in r['pts'])
+                ac_x, ac_z = source.line('9D1', 1)[1]
+                dx, dy, dz = ac_x-x, 0, ac_z-z
+            elif r['name'] == 'Dryer':
+                dx, dy, dz = (3, 0, 0) if mistake == 'outside W/D closet' else (0, .1, 0)
+            else:
+                continue
+            r['pts'] = [(x+dx, y+dy, z+dz) for x,y,z in r['pts']]
+    checks = interior_results(source, rows)['laundryFit']['checks']
+    assert not checks[failed_check], checks
+    if mistake == 'old A/C bay':
+        assert not checks['dryer'], checks
+    assert checks['door'] == (mistake != 'door removed'), checks
