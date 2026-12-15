@@ -1,6 +1,27 @@
 # Live Oak camera evidence
 
-## Independent named pointers
+## Numbered native-photo corners
+
+`app/qa/marked_listing_cameras.py` uses the frozen unmerged design GLB and matching bake from the previous camera runner. Two verified model families independently identify the room and visible walls from labeled plan views. Only their shared walls and exact, unique landmark-to-mark matches are used. Marks come from intersecting supported OpenCV line segments on the native photo, not from a camera projection or a model's pixel guesses. A camera still needs at least six fitting points and three withheld points, with every withheld reprojection within 5 px, before the unchanged strict audit can compare the rendered result. Raw replies, native segments, image/model hashes, and rejection reasons stay in the run directory. Use hosted inference only for photos and plan derivatives approved for that route.
+
+```sh
+BASE=build/baked/photo-vs-model/kitchen-r2
+OUT=$(mktemp -d build/marked-cameras.XXXXXX)
+PYTHONDONTWRITEBYTECODE=1 uv run --python 3.12 --with onnxruntime --with scipy --with opencv-python --with pillow \
+  python3 app/qa/marked_listing_cameras.py --house liveoak --root . \
+  --index pipeline/photo_index.json --prefix photos/mls/ --plan app/legacy-rooms.js \
+  --design "$BASE/design.glb" --glb "$BASE/baked.glb" --weights build/camera-weights/segformer.onnx \
+  --out "$OUT" --log pipeline/training/cameras.jsonl --models cc/claude-sonnet-5-5 codex/gpt-5.6-sol
+PYTHONDONTWRITEBYTECODE=1 uv run --python 3.12 --with scipy --with opencv-python --with pillow --with playwright \
+  python3 app/qa/listing_bake_audit.py "$BASE/baked.glb" "$OUT/strict" \
+  --debate "$OUT/cameras.json" --masks "$OUT/masks.json" --gate
+```
+
+For a pilot pass, give the same `--only` IDs to both commands. An initial four-photo Claude/GPT pilot found six exact shared marks in exterior P29 and two in kitchen P26. Neither had enough controls; the other two views lacked wall agreement. The gate rejected all four. Avoid expanding the batch on a slow route until both models return usable image reads. A complete photo manifest with zero verified comparisons is a rejection, not a camera pass. The raster check still requires matching edges in both directions, silhouette overlap, and measured held-out render junctions. Do not tune the pose to these checks.
+
+Full Live Oak Claude/GPT run (initial catalog): strict audit **0/38**, exit 1. The two readers did not agree on a usable view for 22 photos. The other 16 had fewer than nine shared landmarks. Nonzero exact shared marks: P10 2, P15 2, P18 3, P21 2, P26 2, P28 2, P41 2; all other photos 0. Median 39.6 s/photo (concurrent calls across photos); no camera reached holdout scoring, so there are no holdout or raster residuals. Case artifacts: `build/marked-liveoak.f2BIUR/strict/manifest.json`. The catalog now includes split island worktops; the initial run did not use that addition.
+
+## Independent named pointers (previous baseline)
 
 Use the unmerged design GLB and its corresponding frozen bake. The design GLB supplies model-space junctions and a numbered plan sketch. Neither pointer sees the other's output or projected photo coordinates. Use `--models A B` for different local Ollama models, or the default for two blind prompts to the same model (not independent model families). Reject missing, reused or disagreeing picks (>2% of width) and require a supporting native-image edge intersection. Fit from the remaining controls, reserve about 30% for the 5 px reprojection check, and run the unchanged native-raster gate on the bake. The report stores raw replies, per-landmark status, model/photo hashes and elapsed time. Use a fresh output directory per run.
 

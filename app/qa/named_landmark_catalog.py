@@ -66,6 +66,8 @@ def catalog(path):
         name = node.get('name','')
         if name.startswith('floor') and name[5:].isdigit():
             level = int(name[5:])
+        elif name in ('Ground floor', 'Upper floor'):
+            level = int(name == 'Upper floor')
         level = e.get('designLevel',level)
         room = e.get('roomScope') or name
         if room and any(s in room.lower() for s in ('kitchen','bedroom','hall','bath','living','carport','facade')):
@@ -97,12 +99,20 @@ def catalog(path):
                 low, high = bounds(i)
                 if abs((high[0]-low[0])-span)<.01:
                     opening(key,label,m,lo,hi,0,2,1,e['src'],level,key)
-        if 'mesh' in node and e.get('cabinet',{}).get('id')=='island' and e['cabinet'].get('role')=='top' and e.get('src'):
-            lo,hi = bounds(i)
-            for x,z in product((0,1),repeat=2):
-                p = [(lo,hi)[x][0],hi[1],(lo,hi)[z][2]]
-                add(f'island-{x}{z}',f'kitchen island countertop top corner at plan {"east" if x else "west"}/{"near dining side" if z else "back kitchen side"}',
-                    m,p,(0,2),e['src'],level,'kitchen island')
+        if e.get('cabinet',{}).get('id')=='island' and e['cabinet'].get('role')=='top' and e.get('src'):
+            # A sink cut can split the top into multiple meshes under the assembly.
+            pieces = ([(i,np.eye(4))] if 'mesh' in node else
+                      [(j,transform(j)) for j in node.get('children', []) if 'mesh' in nodes[j]
+                       and nodes[j].get('extras',{}).get('src') == e['src']])
+            vertices = np.asarray([(t @ [*p,1])[:3] for j,t in pieces for p in product(*zip(*bounds(j)))])
+            if len(vertices):
+                lo,hi = vertices.min(axis=0),vertices.max(axis=0)
+                for x,z in product((0,1),repeat=2):
+                    p = [(lo,hi)[x][0],hi[1],(lo,hi)[z][2]]
+                    if np.min(np.linalg.norm(vertices-p,axis=1)) > .001:
+                        continue  # no actual piece supports this bounding-box corner
+                    add(f'island-{x}{z}',f'kitchen island countertop top corner at plan {"+X end" if x else "-X end"}/{"+Z side" if z else "-Z side"}',
+                        m,p,(0,2),e['src'],level,'kitchen island')
         for j in node.get('children',[]):
             visit(j,m,group,level)
 
