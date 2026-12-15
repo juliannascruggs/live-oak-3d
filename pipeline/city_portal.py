@@ -132,11 +132,15 @@ async def _fetch(case, stage, rank):
 
 def fetch_record_set(case, stage, rank):
     import time
-    # One retry for a local browser launch failure only, not for portal challenges.
+    # A cold search can stall before any download. Back off and try once in
+    # a fresh browser. Never retry access challenges or a partial download.
     for attempt in range(2):
         try:
-            return asyncio.run(_fetch(case, stage, rank))
+            result = asyncio.run(_fetch(case, stage, rank))
         except BrowserTimeout:
-            if attempt == 0:
-                time.sleep(10)
-    return {'status': 'browser_launch_timeout'}
+            result = {'status': 'browser_launch_timeout'}
+        retry = (result['status'] == 'browser_launch_timeout' or
+                 result['status'] == 'portal_timeout' and result.get('phase') == 'search')
+        if attempt or not retry:
+            return result
+        time.sleep(10)

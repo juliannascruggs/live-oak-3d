@@ -169,14 +169,43 @@ def right_of_way_control(page, frontage, address):
     return (road, labels[0]) if len(labels) == 1 else None
 
 
+def frontage_options(options, lot, road, street_label, curb_crossing, driveway):
+    """Street and driveway are checks, never fit controls."""
+    return [row for row in options if
+            Polygon([row[1](p) for p in row[3]]).boundary.hausdorff_distance(lot.boundary) <= LOT_LIMIT_FT
+            and road.distance(Point(row[1](street_label))) < 18
+            and lot.boundary.distance(Point(row[1](curb_crossing))) <= LOT_LIMIT_FT
+            and driveway.distance(Point(row[1](curb_crossing))) <= LOT_LIMIT_FT]
+
+
+def curved_paths(page):
+    """Recover the curved portion of a flattened CAD path with corner turns."""
+    for draw in page.get_drawings():
+        items = draw['items']
+        if ('s' not in draw['type'] or len(items) < 4
+                or any(v[0] != 'l' for v in items)
+                or any(a[2] != b[1] for a,b in zip(items,items[1:]))):
+            continue
+        points = [tuple(items[0][1]), *(tuple(v[2]) for v in items)]
+        cuts = [0]
+        for i, (a,b,c) in enumerate(zip(points,points[1:],points[2:]), 1):
+            turn = math.atan2(c[1]-b[1],c[0]-b[0])-math.atan2(b[1]-a[1],b[0]-a[0])
+            if abs(math.remainder(turn, 2*math.pi)) > math.radians(25):
+                cuts.append(i)
+        cuts.append(len(points)-1)
+        for i,j in zip(cuts,cuts[1:]):
+            if j-i >= 4:
+                line = LineString(points[i:j+1])
+                if line.length > LineString([points[i],points[j]]).length + .01:
+                    yield line
+
+
 def _lot_on_sheet(page, lot, frontage, address, *, dashed, street=None):
     groups = survey_edges(page, dashed=dashed)
     actual_lot = Polygon(lot)
     lot = list(actual_lot.simplify(.65,preserve_topology=True).exterior.coords)[:-1]
     edges = list(zip(lot,lot[1:]+lot[:1]))
-    curves = [LineString([tuple(p) for p in [items[0][1],*[v[2] for v in items]]])
-              for draw in page.get_drawings() if 's' in draw['type'] and len(items := draw['items']) >= 4
-              and all(v[0]=='l' for v in items) and all(a[2]==b[1] for a,b in zip(items,items[1:]))]
+    curves = list(curved_paths(page))
     scales = sorted({round(ppf,1) for _,_, ls in groups for _,ppf,_ in ls if 2 <= ppf <= 36})
     attempts = []
     directed = edges + [(b,a) for a,b in edges]
