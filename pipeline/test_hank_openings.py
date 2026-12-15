@@ -15,6 +15,11 @@ def test_hank_opening_candidates_reconciled_to_city_ink():
     placed=place_floors(topo,site,INTAKE)
     checks=placed['checks']
     assert checks['unresolved_opening_hosts']==[]
+    import math
+    walls={w['id']:w for f in placed['house']['floors'] for w in f['walls']}
+    for ident,minimum in [('w1_238',3.9),('w0_156',15.85)]:
+        w=walls[ident]
+        assert math.dist(w['a'],w['b'])>minimum, f'{ident} ends before the drawn corner'
     assert len({r['id'] for r in checks['hank_openings']})==13
     stair=next(r for r in checks['hank_openings'] if r['id']=='o1_17')
     assert stair['host']=='w1_180' and stair['path']==188

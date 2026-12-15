@@ -66,6 +66,25 @@ def reviewed_openings(doc, floors, original):
                     if abs(end-r.y1)<.12 and 0<corner-end<30:
                         wall['b']=[b[0],(y-corner)/18]
                         wall['src']+='; pdf:p3:A1 outer face 97 to corner'
+                    start=min(p.y for p in faces[0]); a=wall['a']
+                    delta=y-18*a[1]-start
+                    if 0<delta<8:
+                        wall['a']=[a[0],(y-start)/18]
+                        # Preserve the other opening on this host at the same station.
+                        for op in floor['openings']:
+                            if op['wall']==wall['id'] and op['id']!=oid:
+                                op['at']+=delta/18
+            if oid=='o1_18':
+                # A2 path 87 is the exterior return; 363 is just the window.
+                wall=next((w for w in floor['walls'] if w['id']==old['wall']),None)
+                runs=[sorted((a.y,b.y)) for kind,*pts in paths[87]['items'] if kind=='l'
+                      for a,b in [pts] if abs(a.x-b.x)<.01 and abs(a.x-r.x0)<1
+                      and min(a.y,b.y)<r.y0<r.y1<max(a.y,b.y)]
+                if wall and len(runs)==1 and abs(wall['a'][0]-wall['b'][0])<.001:
+                    low,high=runs[0]; a,b=wall['a'],wall['b']
+                    ends_y=(high,low) if a[1]<b[1] else (low,high)
+                    wall['a'],wall['b']=[[a[0],(y-t)/18] for t in ends_y]
+                    wall['src']+='; pdf:p4:A2 outline 87 corner return'
             if oid=='o1_17':
                 # A2 explicitly draws both wall faces and the stair window at
                 # the open-to-below edge. The conditioned floor perimeter is
