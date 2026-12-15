@@ -52,6 +52,15 @@ The foundation envelope is a development preview, not structural geometry or a s
 
 ### Interstory and roof preview checks
 
+**Rule: do not infer a roof from a floor outline or from leak rays.** Unreviewed record sets now attempt a separate vector roof reconstruction instead of falling through the reviewed-file list silently. The reader matches closed face fills to drawn pitch arrows, registers using homologous drawing runs with held-out checks on both axes, and requires labeled side-drawing eave, ridge, plate and ground-floor controls. It installs only a supported single continuous assembly; scans, unresolved tiers, ambiguous pitch or missing coverage remain explicitly unverified. This geometry check does not approve the whole exterior.
+
+| Private test scene | Automatic roof outcome |
+|---|---|
+| Herndon | p6 yielded 12 candidate faces, and four held-out lines agreed with p5. Enclosed-room coverage still disagreed (44.899 / 14.371 ft² across the two floors); no roof installed. |
+| Raleigh | p11 slope labels survived, but the roof perimeter/faces were raster rather than recoverable vector loops; no roof installed. |
+| Merle A/B | p7 has a composite roof and roof deck without readable pitch callouts in the supported format; no roof installed on either unit. |
+| Hank and Banister | Existing reviewed assemblies retained as controls. The 48-view scan stayed at 29 / 31,640 interior-first samples respectively; neither is a strict closure pass. |
+
 - Banister: the second-story room finish slabs did not reach the outside wall line or fill the 18-in plate-to-FFE interval. Register the p3 conditioned upper-floor diagram (1,446.36 ft², printed 1,446) separately from its balcony and lower floor. Fit its wall faces without scaling (60 withheld stations on four runs: p90 2.17 in, max 3.20 in). Extrude the rim up from the p10/p11 lower plate, preserving the registered stair cut. The scene test fires 570 rays across the built band; the synthetic half-inch lift must open a detectable strip. This is not a structural or cantilever verification.
 - Hank: A6 roof plan and A3/A4 elevations identify three 4:12 shed dormers and three 8:12 lower canopies. The joined preview replaces the host skin under the dormers, rather than layering them over it. The original parent roof's pitch-break disagreement, other subsidiary profiles, and 11 pre-existing wall-top conflicts remain explicitly provisional. The fragment check follows actual height-matched joints or documented tier closures back to an assembly, and rejects both a lifted skin and an internally joined floating assembly.
 - An opening assigned past its host wall cannot emit a wall strip or sash in space. Retain its ID as unresolved rather than resizing or deleting it from permit data. Current previews flag 12 such spans on Hank and six on Banister; these are not verified window placements.

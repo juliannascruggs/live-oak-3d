@@ -96,7 +96,7 @@ def check_shell(footprint, facets, walls=(), ridge_controls=(), *, step_seams=()
     A wall polygon's last edge chain (vertices after the first two) is its roof contact.
     """
     errors, valid = [], []
-    expected = Polygon(footprint)
+    expected = footprint if isinstance(footprint, Polygon) else Polygon(footprint)
     if not expected.is_valid or expected.area < tolerance**2:
         return ['invalid coverage control']
     for i, f in enumerate(facets):

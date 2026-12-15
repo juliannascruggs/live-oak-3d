@@ -455,7 +455,10 @@ def wall_poke_checks(facets, tiers, floors, tolerance=1/12):
 def compile_permit_roof(file, house):
     key=sha(file)
     cfg=LAYOUTS.get(key)
-    if not cfg: return None
+    if not cfg:
+        from auto_permit_roof import compile_auto_roof
+        with pymupdf.open(file) as doc:
+            return compile_auto_roof(doc, house)
     with pymupdf.open(file) as doc:
         floor = next((fl for fl in house['floors'] if fl.get('outline_src','').startswith(f"pdf:p{cfg['floor_page']}:")), None)
         if floor is None:

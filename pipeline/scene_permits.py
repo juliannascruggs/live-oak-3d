@@ -222,6 +222,9 @@ def place_floors(topo,site,out):
         if roof:
             result['checks']['roof'] = dict(errors=roof['errors'], limitations=roof['limitations'],
                                             facets=len(roof['facets']), walls=len(roof['walls']))
+            if roof.get('method'):
+                result['checks']['roof'].update(method=roof['method'], audit=roof['audit'],
+                                                status='unverified' if roof['errors'] else 'preview')
     except ValueError as exc:
         result['checks']['roof'] = dict(errors=[str(exc)])
     ground_outline = structure['footprint'] if wall_fit else [transform(p) for p in parsed[0]['outline']]
@@ -339,8 +342,10 @@ def place_floors(topo,site,out):
                 placed['walls'].extend(trim_skin(facade_skin(ring,attics,ridge,source),
                                                  registered_roofs,require_roof=True))
         for fl in floors:
-            skins=[f for f in placed['facets'] if max(v[2] for v in f['vertices']) >= fl['z'] and
-                   (fl is floors[-1] or max(v[2] for v in f['vertices']) <= floors[fl['level']+1]['z'])]
+            skins=[f for f in placed['facets'] if
+                   (f['wall_level']==fl['level'] if 'wall_level' in f else (
+                       max(v[2] for v in f['vertices']) >= fl['z'] and
+                       (fl is floors[-1] or max(v[2] for v in f['vertices']) <= floors[fl['level']+1]['z'])))]
             if skins:
                 from roof_wall_clip import clip_story_walls
                 enclosure = None
