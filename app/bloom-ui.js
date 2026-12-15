@@ -313,6 +313,12 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
       const id = String(st.i + 1).padStart(2, '0'), ro = Math.max(st.rad, (SPINE_BORE_MM / 2 + 1.6) / S);
       for (let k = 0; k < st.pieces; k++) add(`stem-${id}-part-${k + 1}-of-${st.pieces}`, tubePiece(st.curve, k / st.pieces, (k + 1) / st.pieces, ro, bore), `Stem ${st.i + 1}, piece ${k + 1} (slides onto the spine)`);
     }
+    for (const a of piece.userData.bloom.accents ?? []) { // twigs and vines: printed solid, ends glued into the planter lid
+      const id = String(a.k + 1).padStart(2, '0'), n = Math.max(1, Math.ceil(a.len / (BED_MM * .9 / S))), ro = Math.max(a.rad, 2.2 / S);
+      const label = a.kind === 'twig' ? 'Bare twig' : 'Ivy vine';
+      for (let k = 0; k < n; k++) add(`${a.kind}-${id}-part-${k + 1}-of-${n}`, tubePiece(a.curve, k / n, (k + 1) / n, ro, .4 / S), `${label} ${a.k + 1}, piece ${k + 1} (printed solid; glue end to end, base into the planter lid)`);
+      a.leaves.forEach((lg, j) => add(`${a.kind}-${id}-leaf-${j + 1}`, solidify(lg.clone().deleteAttribute('milk').deleteAttribute('path'), PETAL_MM / S), `${label} ${a.k + 1}, leaf ${j + 1} (glue onto the vine)`));
+    }
     piece.updateMatrixWorld(true);
     piece.traverse(o => {
       const b = o.userData.bloom; if (!o.isMesh || !b || b.flower === undefined || !o.geometry.attributes.milk) return;
@@ -362,10 +368,10 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   }
   function buildSheet(it, P, stems, rows, shop) {
     const s = it.s, inch = v => `${Math.round(v * 12)} in`, money = v => `$${v.toFixed(2)}`, esc = t => String(t).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
-    const counts = {stem: rows.filter(r => r.name.startsWith('stem')).length, flower: rows.filter(r => r.name.startsWith('flower')).length, leaf: rows.filter(r => r.name.startsWith('leaf')).length, planter: rows.filter(r => r.name.startsWith('planter')).length};
+    const counts = {stem: rows.filter(r => r.name.startsWith('stem')).length, flower: rows.filter(r => r.name.startsWith('flower')).length, leaf: rows.filter(r => r.name.startsWith('leaf')).length, planter: rows.filter(r => r.name.startsWith('planter')).length, accent: rows.filter(r => /^(twig|vine)/.test(r.name)).length};
     const fade = `Milky at the planter, turning to clear colour ${Math.round(s.fadeAt * 100)}% of the way up each stem, over ${Math.round(s.fadeLen * 100)}% of its length.`;
     const txt = [`BLOOM — idea ${cur + 1} build sheet`, '', `Size: ${inch(box.W)} wide × ${inch(box.H)} tall × ${inch(box.D)} deep`, `Style: ${STYLES[s.style].label} · Colours: ${PALETTES[s.palette].label}`,
-      `Printed pieces: ${rows.length} (${counts.stem} stem, ${counts.flower} flower, ${counts.leaf} leaf, ${counts.planter} planter). Every piece is ${BED_MM} mm or less unless marked.`, fade, '',
+      `Printed pieces: ${rows.length} (${counts.stem} stem, ${counts.flower} flower, ${counts.leaf} leaf, ${counts.planter} planter${counts.accent ? `, ${counts.accent} twig and vine` : ''}). Every piece is ${BED_MM} mm or less unless marked.`, fade, '',
       'SHOPPING LIST', ...shop.rows.map(r => `${r.qty} × ${r.part.name} — ${money(r.part.each)} each — ${r.note}\n   ${r.part.url}\n   ${r.part.why}`), `Parts total about ${money(shop.total)} before tax and shipping. Printing is quoted separately by the print service.`, '',
       'HOW TO PRINT', ...MAKING.print.map(x => `• ${x}`), MAKING.plastic, '', 'HOW IT GOES TOGETHER', ...MAKING.assembly.map((x, i) => `${i + 1}. ${x}`), '', MAKING.click, '', `Repair: ${MAKING.repair}`, `Moving it: ${MAKING.transport}`, '', `Test first: ${MAKING.risk}`, '',
       'PIECES', ...rows.map(r => `${r.name}.stl — ${r.what} — ${r.mm.join(' × ')} mm${r.fits ? '' : ' — LARGER THAN THE PRINTER, print at a service bureau or split'}`), '',

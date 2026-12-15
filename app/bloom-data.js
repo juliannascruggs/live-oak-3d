@@ -3,6 +3,10 @@
 // Styles are parameter sets; new bouquet references add new entries here.
 
 export const STYLES = {
+  // From Julianna's reference photo (Dec 14 2026): a low lush mound of hydrangea, poppies and ruffled roses,
+  // airy lace flowers on tall thin stems above, bare curling twigs, ivy vines spilling over the edge.
+  garden: {label: 'Lush garden (your photo)', mix: {hydrangea: .3, poppy: .2, ruffle: .22, lace: .16, spray: .12}, density: 1.7, leaves: 1, lean: .2,
+    low: .55, tall: ['lace'], twigs: 5, vines: 4, palette: 'studio'},
   abundant: {label: 'Abundant, old-master', mix: {cup: .45, star: .15, orb: .15, spray: .25}, density: 1.2, leaves: .6, lean: .25},
   ikebana: {label: 'Ikebana line', mix: {cup: .25, star: .4, calla: .35}, density: .55, leaves: .35, lean: .85},
   meadow: {label: 'Wild meadow', mix: {spray: .45, star: .25, orb: .3}, density: 1.05, leaves: .5, lean: .45},
@@ -12,6 +16,7 @@ export const STYLES = {
 export const STYLE_ORDER = Object.keys(STYLES);
 
 export const PALETTES = {
+  studio: {label: 'Studio garden (your photo)', petals: ['#ff8a6b', '#ffb733', '#f4ecd6', '#ff5b3a', '#e9a6c9'], byType: {hydrangea: '#cfe0a4', lace: '#f5f1e2'}, centers: '#ffe9a8', leaves: '#55803f'},
   quartz: {label: 'Rose quartz and amber', petals: ['#ee7f9e', '#f5a77a', '#d95c86'], centers: '#ffb347', leaves: '#a5d6b6'},
   seaglass: {label: 'Sea glass', petals: ['#33c4b8', '#4f9fe0', '#7fdcc0'], centers: '#e8fbff', leaves: '#2fa88f'},
   orchid: {label: 'Ultraviolet orchid', petals: ['#b48cf2', '#e08ff0', '#8d86f5'], centers: '#ffd1f7', leaves: '#a9c8e8'},
