@@ -33,7 +33,11 @@ def test_herndon_installs_distinct_permit_roof_tiers(tmp_path):
     assert moved['top'] == band['top']+2
     x,y = band['sections'][0]['holes'][0][0]
     assert moved['sections'][0]['holes'][0][0] == (x+3,y-4)
-    assert roof['audit']['tent_sheet_ridge']['discrepancy_in'] > 3
+    ridge = roof['audit']['ridge_decision']
+    assert ridge['architectural_relative_ft'] == pytest.approx(25 + 7.625/12)
+    assert ridge['pitch_profile_residual_in'] < 1
+    assert ridge['tent_label_conflict_in'] == pytest.approx(8.625)
+    assert not ridge['field_verified']
 
     # A changed crest pick must abort the assembly, not silently shift its eave.
     import pymupdf

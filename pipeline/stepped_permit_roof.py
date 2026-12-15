@@ -144,6 +144,19 @@ def compile_stepped(doc, house, *, tiers, unmarked, roof_page, floor_page, plane
                 audit=dict(registration=reg, assemblies=audit, uncovered_room_sqft=rooms_missing))
 
 
+def choose_ridge(pitched_ft, architectural, zoning, ffe):
+    """Prefer the labeled architectural profile only when its pitch corroborates it."""
+    relative = architectural-ffe
+    residual = abs(relative-pitched_ft)*12
+    if residual > 3:
+        raise ValueError('Architectural ridge is not corroborated by the pitched roof')
+    return dict(architectural_src='A3.1 p7 south elevation', zoning_src='A3.3 p9 north/south tent elevations',
+                datum_src='A3.1/A3.3 Level 1 603 ft', architectural_relative_ft=relative,
+                zoning_relative_ft=zoning-ffe, geometry_relative_ft=pitched_ft,
+                pitch_profile_residual_in=round(residual,3),
+                tent_label_conflict_in=round(abs(architectural-zoning)*12,3), field_verified=False)
+
+
 def compile_herndon(doc,house):
     out = compile_stepped(doc,house,tiers=HERNDON_TIERS,unmarked=HERNDON_UNMARKED,
                           roof_page=6,floor_page=5,plane_stations=HERNDON_PLANE_STATIONS)
@@ -157,13 +170,7 @@ def compile_herndon(doc,house):
         # gap to the independently sourced upper finished floor.
         out['story_bands'] = [story_band(lower, upper, perimeter, src)]
         out['audit']['upper_perimeter'] = {**audit, 'area_sqft': round(perimeter.area,2)}
-        # A3.3 labels 627'-11" against a 603'-0" FFE. A3.1/A3.2
-        # profiles depict the taller ridge used in this local preview.
-        # Do not let a match to one profile silently certify the set.
-        p9_ridge = 24 + 11/12
-        delta = abs(out['audit']['assemblies'][0]['peak_ft']-p9_ridge)*12
-        out['audit']['tent_sheet_ridge'] = dict(src='pdf:p9:T.O. ROOF RIDGE',
-            relative_ft=p9_ridge, discrepancy_in=round(delta,2))
-        if delta > 3:
-            out['limitations'].append('p9 labeled ridge differs from p7/p8 roof profiles; preview only')
+        out['audit']['ridge_decision'] = choose_ridge(
+            out['audit']['assemblies'][0]['peak_ft'], 628+7.625/12, 627+11/12, 603)
+        out['limitations'].append('Main ridge uses A3.1 architectural callout and corroborating pitched profile; A3.3 zoning label conflicts; field verification required')
     return out
