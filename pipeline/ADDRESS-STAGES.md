@@ -81,6 +81,20 @@ Fresh intake (`build/cold-address-final`), seconds:
 
 Pasadena's reviewed preview is a separate, explicitly invoked step, not included in the cold automation time. It reproduced identical house and terrain JSON from the fresh intake.
 
+### Unattended design-viewport follow-up
+
+The shared address stage now reads a separately captioned and scaled design viewport instead of projecting design ink through the survey inset. It joins property strokes, fits three corners with a fourth withheld, checks the complete boundary, then compares the drawn street label and driveway crossing with independent City geometry. Missing/ambiguous controls block; the mapped driveway is not imported as proposed paving.
+
+| Address | Run | Stage reached | Ground / upper walk | Shell closure |
+|---|---|---|---|---|
+| Pasadena | 39.70 s cold (4.19 s LiDAR, 35.29 s City + site, 0.22 s placement; diagnostic replay 0.90 s) | Parcel oriented, 2.336 ft max; both floor viewports parsed; no verified footprint | Not run on unattended output | Not run on unattended output |
+| Princeton | Same Record Set and GIS replay | Blocked at 3 ft; curved frontage recovered but does not register | Not run | Not run |
+| Hank / Banister / Park View | Same-evidence controls | 1.9937 ft / 0.713 ft / remains rejected | Not rerun | Not rerun |
+| Bellvue | Same-evidence control | 0.4724 ft; no verified proposed footprint | Not run | Not run |
+
+- **Pasadena:** both parcel orientations fit within 3 ft. The accepted street label is 5.44 ft from the mapped centerline and the captured crossing is inside feature 1079033. The opposite orientation is 167.48 ft from the street and 108.55 ft from the crossing. A separate reader isolates both p3 plans (185 walls and 55 opening candidates in total) and reads an 11 ft 6 in story rise from the repeated p6/p7 chain. It does not verify horizontal story registration. Placement logged one tread-bank candidate per level but no compiled story stair. Raw vectors show a solid bank and a dashed return on each plan; the nine full-width-line detector cannot consume the dashed bank. Roof p4 is now recognized by slash pitch captions; no closed filled facets with attached arrows pass the automatic compiler. The 2,969 sq ft closed site stroke group is not the 2,036 sq ft scheduled house footprint; accepting it as the wall perimeter would mix categories. No automatic shell, foundation or editor export was generated. The separately re-rendered reviewed preview still shows rough edges at grade and an unfinished entry; it is not the unattended result.
+- **Princeton:** on p2 the survey annotates a 65.90 ft arc at radius 456.77 ft. The eight drawn chords sum to 65.925 ft at the survey scale; the end-to-end chord is 65.867 ft, a difference of only 0.058 ft. The county frontage between matched corners has three simplified vertices and a length of 75.34 ft. Both frontages bow outward relative to their chords; the GIS bow is about 1.51 ft versus 1.20 ft on the survey. The adjacent straight courses also disagree in length (approximately 134.86 vs 129.64 ft and 128.46 vs 125.06 ft). The 5.35 ft whole-boundary residual is not explained by flattening the permit arc: the worst corner is at the frontage-to-side junction (5.56 ft), with discrepancies continuing along the adjoining straight runs. GIS area is 8,986.96 sq ft vs 8,648 sq ft written in the permit. Keep the 3 ft gate and do not edit either source; the recorded plat/survey and parcel GIS should be reconciled before placement.
+
 ### Interstory and roof preview checks
 
 **Rule: do not infer a roof from a floor outline or from leak rays.** Unreviewed record sets now attempt a separate vector roof reconstruction instead of falling through the reviewed-file list silently. The reader matches closed face fills to drawn pitch arrows, registers using homologous drawing runs with held-out checks on both axes, and requires labeled side-drawing eave, ridge, plate and ground-floor controls. It installs only a supported single continuous assembly; scans, unresolved tiers, ambiguous pitch or missing coverage remain explicitly unverified. This geometry check does not approve the whole exterior.

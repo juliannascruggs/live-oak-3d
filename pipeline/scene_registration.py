@@ -119,8 +119,11 @@ def survey_edges(page, *, dashed=False):
     return result
 
 
-def lot_on_sheet(page, lot, frontage=None, address=None):
-    """Use dimensions to calibrate scale; determine rotation from printed bearings."""
+def lot_on_sheet(page, lot, frontage=None, address=None, *, paving=None, origin=None, audit=None):
+    """Register the design viewport, never substituting a separate survey inset."""
+    from design_frontage import design_view, resolve_design_view
+    if view := design_view(page):
+        return resolve_design_view(page, lot, frontage, address, paving, origin, view, audit)
     for dashed in (False, True):
         try:
             return _lot_on_sheet(page, lot, frontage, address, dashed=dashed)

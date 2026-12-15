@@ -83,6 +83,18 @@ def frontage(attrs, origin):
             'paths':[[[x-origin[0],y-origin[1]] for x,y in path] for path in rows[0]['geometry']['paths']]}
 
 
+def driveway_evidence(topo):
+    """City planimetric paving near the parcel; not evidence of the new build."""
+    ox,oy=topo['origin_xy']
+    xs,ys=zip(*topo['lot'])
+    bounds=(ox+min(xs)-20,oy+min(ys)-20,ox+max(xs)+20,oy+max(ys)+20)
+    rows,src=query(f'{GIS}/PlanimetricsSurvey_1/MapServer/1/query',
+                   where="FEATURE='Paved Driveway'", geometry=','.join(map(str,bounds)),
+                   geometryType='esriGeometryEnvelope', inSR=SR, outSR=SR,
+                   spatialRel='esriSpatialRelIntersects', outFields='FEATURE,OBJECTID')
+    return dict(rows=rows,src=src)
+
+
 def terrain_grid(rows, bbox, origin):
     w, h = len(rows[0]), len(rows)
     if min(w, h) < 2 or any(len(r) != w for r in rows):

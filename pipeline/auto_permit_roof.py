@@ -20,7 +20,7 @@ from permit_roof import check_shell, height
 
 SCALE = re.compile(r'(\d+/\d+)\s*["”]\s*=\s*1\s*[\'’]\s*[-–]?\s*0\s*["”]')
 DIM = re.compile(r"(-?\d+)\s*'\s*-?\s*(\d+)?\s*(\d+/\d+)?\s*\"")
-PITCH = re.compile(r"(\d+(?:\.\d+)?(?:\s+\d+/\d+)?|\d+/\d+)\s*(?::\s*12|\"\s*/\s*1'\s*-\s*0\")")
+PITCH = re.compile(r"(\d+(?:\.\d+)?(?:\s+\d+/\d+)?|\d+/\d+)\s*(?:[:/]\s*12|\"\s*/\s*1'\s*-\s*0\")")
 ROOF_TITLE = re.compile(r'(?:\d+\s+)?(?:[A-Z]\s*-\s*)?(?:COMPOSITE\s+)?ROOF (?:PLAN|LAYOUT)$')
 GROUND = re.compile(r'(?:LEVEL\s*1|FIRST FLOOR|(?:GROUND|1ST|FIRST)[ .-]+F(?:IN(?:ISHED)?)?[ .-]*F(?:LOOR)?\.?|F\.?F\.?E\.?)$')
 PLATE = re.compile(r'(?:T\.?O\.?P\.?|TOP OF PLATE|LEVEL \d+ TOP|PLATE HEIGHT)(?:\s*L?\d+)?$')

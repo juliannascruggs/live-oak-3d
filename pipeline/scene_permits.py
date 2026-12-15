@@ -79,7 +79,9 @@ def select_site_view(results):
     return None
 
 
-def register_site(topo, permit, out):
+def register_site(topo, permit, out, *, paving=None):
+    from design_frontage import design_view
+    from scene_pipeline import driveway_evidence
     report,folder = permit
     selections = []
     for row,file in candidates(report,folder):
@@ -100,13 +102,21 @@ def register_site(topo, permit, out):
         raise ValueError('A newer approved attachment has no verified site sheet; revision scope needs review')
     results=[]
     failures=[]
+    audits=[]
     for _,row,file,pno in (s for s in selections if s[0]==rank):
         with pymupdf.open(file) as doc:
             page=doc[pno-1]
+            registration_audit={}
             try:
-                error, transform, ppf, sheet_lot, edges = lot_on_sheet(page,topo['lot'],topo.get('frontage'),topo['address'])
+                if paving is None and design_view(page) and topo.get('frontage'):
+                    paving=driveway_evidence(topo)
+                error, transform, ppf, sheet_lot, edges = lot_on_sheet(
+                    page,topo['lot'],topo.get('frontage'),topo['address'],
+                    paving=paving,origin=topo['origin_xy'],audit=registration_audit)
                 footprints=site_footprints(page,sheet_lot,ppf)
             except ValueError as exc:
+                if registration_audit:
+                    audits.append(dict(page=pno, **registration_audit))
                 failures.append(str(exc))
                 continue
             structures=[]
@@ -140,6 +150,7 @@ def register_site(topo, permit, out):
                 permit_number=report['selected']['permit_number'], permit_url=report['selected']['portal_url'],
                 permit_sha256=row['sha256'], source_file=str(file), city_dir=str(folder), topo_generated_at=topo['generated_at'],
                 parcel_fit_max_ft=round(error,4), dimensioned_edges=edges, sheet_points_per_ft=ppf,
+                **({'frontage_registration':registration_audit} if registration_audit else {}),
                 permit_lot_sqft=round(lot_sheet_sqft,2), gis_lot_sqft=topo['lot_area_sqft'],
                 benchmark_navd88=f'{row["name"]}#page={pno}: {benchmark}' if benchmark else None,
                 permit_retrieved_at=report['retrieved_at'], freshness='cached' if folder!=out/'city' else 'live folder',
@@ -148,7 +159,10 @@ def register_site(topo, permit, out):
                 caveat='Registered permit intent; GIS parcel is not a legal survey and this is not as-built geometry.')))
     selected = select_site_view(results)
     if selected is None:
-        raise ValueError(f'Expected one registered site sheet, found {len(results)}: '+('; '.join(dict.fromkeys(failures)) or 'competing sheets'))
+        reason=f'Expected one registered site sheet, found {len(results)}: '+('; '.join(dict.fromkeys(failures)) or 'competing sheets')
+        if audits:
+            return dict(status='blocked',reason=reason,registration_attempts=audits)
+        raise ValueError(reason)
     return selected
 
 
@@ -186,6 +200,19 @@ def place_floors(topo,site,out):
             else:
                 result['checks']['rise']=story_rise(doc,elev)
     if not site['structures']:
+        # Preserve locally measured source checks even when the global site
+        # transform cannot be applied to the building shell.
+        from roof_compile import compile_permit_roof
+        result['checks']['story_registration'] = [dict(level=f['level'],source=f.get('registration_src')) for f in parsed[1:]]
+        result['checks']['stairs'] = [dict(level=f['level'],built=len(f.get('stairs',[])),
+            candidate_count=len(f.get('stair_candidates',[]))) for f in parsed]
+        try:
+            roof = compile_permit_roof(found[0][1], house)
+            if roof:
+                result['checks']['unplaced_roof'] = dict(errors=roof['errors'], facets=len(roof['facets']),
+                                                         method=roof.get('method'), audit=roof.get('audit'))
+        except ValueError as exc:
+            result['checks']['unplaced_roof'] = dict(errors=[str(exc)])
         return {**result,'reason':'No verified building footprint on the registered site sheet'}
     if len(site['structures'])!=1:
         return {**result,'reason':'Multiple building footprints; floor-to-building attribution not verified'}

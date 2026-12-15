@@ -28,10 +28,13 @@ def main():
     start=perf_counter()
     site=register_site(topo,(report,city),intake)
     site.update(address=topo['address'],generated_at=stamp(),seconds=round(perf_counter()-start,3),freshness='previous live intake')
+    write_json(intake/'lot-snapshot-site.json',site)
+    if site['status']=='blocked':
+        print(site['reason'])
+        return 2
     start=perf_counter()
     placement=place_floors(topo,site,intake)
     placement.update(seconds=round(perf_counter()-start,3),generated_at=stamp())
-    write_json(intake/'lot-snapshot-site.json',site)
     write_json(intake/'lot-snapshot-placement.json',placement)
     print(placement['status'],placement['reason'],site['parcel_fit_max_ft'],site['seconds'],placement['seconds'])
     bundle=editor_bundle(topo,site,placement)

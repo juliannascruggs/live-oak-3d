@@ -1667,7 +1667,20 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
     t0 = time.time(); os.makedirs(outdir, exist_ok=True)
     floors, log = [], []
     garage_bays = garage_schedule(doc) if sheets else []
+    from floor_viewports import split_viewports, plate_stack
+    split = False
     for order, (i, inf) in enumerate(sheets):
+        if unit is None and (views := split_viewports(doc[i])):
+            split = True
+            for lvl, nominal, view in views:
+                ppf, controls = measured_plan_scale(view, nominal)
+                fl = parse_sheet(view, i, ppf, lvl, [d for d in garage_bays if lvl==0 or d.get('kind')=='door'], unit='VIEWPORT')
+                log.append(dict(page=i+1,title=inf['title'],vp=inf['vp'],scale_ppf=ppf,
+                                scale_src='paired marked dimensions on both axes' if ppf!=nominal else 'printed viewport scale',
+                                scale_controls_pt=controls, viewport_pt=list(view.rect), level=lvl, ok=fl is not None))
+                if fl:
+                    floors.append(fl)
+            continue
         ppf = inf['scale'] or 18.0
         if ppf < 5 or ppf > 80: ppf = 18.0
         lvl = level_of(inf, order)
@@ -1694,6 +1707,10 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
     for f in floors:
         f['z'] = round(9.5 * f['level'], 2)
     apply_story_datums(doc, floors, datum_pages)
+    if split and len(floors)==2 and not floors[1].get('datum_src') and (stack := plate_stack(doc, datum_pages)):
+        lower, band, upper, src = stack
+        floors[0]['ceiling'] = lower
+        floors[1].update(z=lower+band,ceiling=upper,datum_src=src)
     if floors:
         with open(pdf, 'rb') as source:
             digest = hashlib.file_digest(source, 'sha256').hexdigest()
