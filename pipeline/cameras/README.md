@@ -2,7 +2,7 @@
 
 ## Render-and-compare localization
 
-`app/qa/render_localization.py` uses the frozen baked GLB with all house layers visible. It samples cameras inside plan-room polygons (consensus room if available, all rooms otherwise), retrieves with DINOv2, and matches the shortlist with LoFTR or RoMa. RGB is rendered for retrieval; shortlisted views additionally get depth and mesh-ID passes. Correspondences are lifted from depth in scene feet, spatially deduplicated, and solved with PnP-RANSAC plus focal and vertical-center refinement. Whole photo tiles are excluded from fitting. Iterations and shortlisted cameras are ranked only on fitting data; named controls aren't used to fit or select either. Hundreds of dense matches can still describe one badly localized wall, so they do not replace the independent named controls. The strict raster checker is unchanged.
+`app/qa/render_localization.py` uses the frozen baked GLB with all house layers visible. It samples cameras inside plan-room polygons (consensus room if available, all rooms otherwise), retrieves with DINOv2, and matches the shortlist with LoFTR or RoMa. RGB is rendered for retrieval; shortlisted views additionally get depth and mesh-ID passes. Correspondences are lifted from depth in scene feet and spatially deduplicated. Before pose fitting, native photo lines determine a fixed focal length and vertical principal point under a centered-horizontal, square-pixel, zero-distortion model. The lens is rejected if three orthogonal line families cannot independently pin compatible intrinsics across split line sets. Pose uses fixed-intrinsic PnP-RANSAC and joint refinement on dense points and nearby structural edges, excluding the named junctions and their line support. Two well-spread nonparallel architectural planes must support the matches both before RANSAC and among its final inliers. Whole photo tiles are excluded from the dense residual; their scores are not independent of full-photo line calibration or retrieval. Iterations and shortlisted cameras are ranked only on fitting data; named controls aren't used to fit or select either. Hundreds of dense matches can still describe one badly localized wall, so they do not replace the independent named controls. The strict raster checker is unchanged.
 
 ```sh
 BASE=build/baked/photo-vs-model/kitchen-r2
@@ -10,11 +10,12 @@ OUT=build/loc-roma-new # new directory per run
 export QA_CHROMIUM='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 export PYTORCH_ENABLE_MPS_FALLBACK=1
 # In the local ML venv with torch, torchvision, kornia, transformers, romatch,
-# opencv-python, scipy, pillow, playwright and onnxruntime installed:
+# opencv-python, scipy, pillow, playwright, trimesh and onnxruntime installed:
 python3 app/qa/render_localization.py --plan app/legacy-rooms.js \
   --index pipeline/photo_index.json --prior build/marked-liveoak.f2BIUR/results.json \
   --glb "$BASE/baked.glb" --weights build/camera-weights/segformer.onnx \
-  --controls pipeline/cameras/liveoak-lines.json --out "$OUT" \
+  --controls pipeline/cameras/liveoak-render-holdouts.json --out "$OUT" \
+  --log pipeline/training/cameras.jsonl \
   --step 2.75 --yaw 20 --top 6 --matcher roma --exterior-min-grade-ft=-2.5
 python3 app/qa/listing_bake_audit.py "$BASE/baked.glb" "$OUT/strict" \
   --debate "$OUT/cameras.json" --masks "$OUT/masks.json" --gate
@@ -48,6 +49,20 @@ Exterior localization takes a documented conservative minimum grade in scene fee
 Dense tile residuals use native photo coordinates and exclude the selected tiles from pose fitting and candidate ranking. They are not independent localization evidence: full-image retrieval and correspondence inference see the photo, nearby tiles can share long edges, and a confidently wrong match can be consistent across tiles. Independent named photo corners remain separate. Three re-fits had held-tile medians of 2.82, 2.26, and 2.70 px (P11, P16, P42), but worst named checks of 8.37, 13.14, and 9.84 px respectively. P29 had no usable replacement. Strict comparison: **0/4**, exit 1. Internal native-raster spot checks on the three candidates gave median/p90 2.00%/17.60%, 0.90%/6.90%, and 1.40%/7.28%, with photo-only estimated silhouette IoU 0.468, 0.735, and 0.534. The visual review rejected framing on all three. No default model changes or verified pairs. Run evidence: `build/camera-contract/four`, `build/camera-contract/after/internal-raster.json`.
 
 The full corrected RoMa gallery also ran against the same frozen GLB: 38/38 source images processed in 661 s summed per-image time, four candidate fits reached 200 dense inliers (P11/P16/P26/P42), and none qualified for strict raster scoring. The unchanged strict gate returned **0/38**, exit 1. See `build/camera-contract/gallery/strict/manifest.json`. This is a rejection at the camera-evidence step, not 38 raster measurements.
+
+### Fixed-lens, multiple-surface rerun
+
+Re-rendered the previous best proposal's input view and reconstructed its inlier set by applying the frozen pose and original 5 px threshold to fresh RoMa matches (not the original sample arrays). Plane support is measured in scene feet; Z/X/Y denote the plane normal. The projection Jacobian is scaled with image width, radians, median-depth translations, log focal length and image-height principal-point units. Correlations are local linearized estimates, not calibrated confidence intervals.
+
+| Photo | Reconstructed inliers | Plane support (inliers per plane) | Free / fixed lens condition number | Focal / wall-normal distance correlation (absolute) |
+|---|---:|---|---:|---:|
+| P11 | 831 (798 originally) | Z: 656/85/40; X: 19; unassigned: 31 | 2,517 / 179 | 0.998 |
+| P16 | 1,072 (1,188 originally) | Z: 715/265/33/23/16; unassigned: 20 | 3,517 / 203 | 0.995 |
+| P42 | 1,327 | Z: 639/115/36/31/20/19/16; X: 179/82/36/25; Y: 33; unassigned: 96 | 218 / 18 | 0.961 |
+
+P11 and P16 substantially support the hypothesis: 94% and 98% of reconstructed inliers respectively lie on parallel surfaces. P42 does have significant off-axis support, so planar concentration alone does not explain its framing error. With the lens locked, neither 3D scatter nor parallel facade offsets satisfy the surface check. A contributing surface needs at least 12 matches (16 for the 200-inlier fit), 6% of the remaining inliers, spread through three distinct 12×8 photo tiles and at least 0.40 ft robust spread on both in-plane axes. The stricter surface check is scoped to architecture aligned to the scene axes.
+
+Full MacBook rerun: **0/38 verified**, strict gate exit 1. Of 38 native photos, 32 did not yield a stable supported calibration under this lens model. P18/P19/P24/P28/P33/P41 reached pose fitting; none reached a usable pose. At the proposal level, 26/36 failed the two-surface check before or after residual filtering, nine lacked enough raw matches or fixed-lens consensus, and one lacked image coverage. No candidate reached strict raster measurements; do not interpret this as 38 measured raster failures. No new review pair or verified export was produced. Artifacts: `build/fixed-photo-lens-gallery/{results.json,journal.jsonl,strict/manifest.json}` and `build/audit-camera-degeneracy.log`. Regression exercises a planar wall plus clutter, parallel surfaces, second-surface loss during fitting, and a fixed photo-only lens despite biased match data.
 
 ## Numbered native-photo corners
 

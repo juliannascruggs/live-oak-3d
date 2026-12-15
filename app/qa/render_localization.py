@@ -17,8 +17,10 @@ from PIL import Image
 from scipy.optimize import least_squares
 
 from camera_training import camera, criticize, look
-from camera_training_sources import Segmenter, mask_for
-from train_listing_cameras import holdouts, sha
+from camera_training_sources import Matcher, Segmenter, mask_for, source_lines, world_edges
+from camera_planes import supported
+from photo_lens import fit_lens
+from train_listing_cameras import exclude_photo_controls, fit_without_controls, holdouts, journal, sha
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'pipeline'))
 from camera_solve import Camera
@@ -57,57 +59,76 @@ def spatial(x):
     return s[-1] > .014*s[0] > 0
 
 
-def robust_pose(world, uv, size, initial, minimum=MIN_INLIERS, *, exterior_grade=None):
+def robust_pose(world, uv, size, intrinsics, minimum=MIN_INLIERS, *, exterior_grade=None,
+                evidence=None, edge_matcher=None, edges=None):
     world, uv = np.ascontiguousarray(world,float), np.ascontiguousarray(uv,float)
+    k = np.asarray(intrinsics, float).copy()
     w,h = size
-    if len(world)<minimum or not spatial(world):
-        raise ValueError('Fewer than 200 unique fitting matches or degenerate geometry')
-    def matrix(p):
-        f = w*np.exp(p[6]); return np.array([[f,0,w*.5],[0,f,h*p[7]],[0,0,1.]])
-    best = None
-    rejected_physical = False
-    for f in sorted(set([initial[0,0],.45*w,.61*w,.86*w,1.18*w])):
-        p = np.r_[np.zeros(6),np.log(f/w),initial[1,2]/h]
-        fit = cv2.solvePnPRansac(world,uv,matrix(p),None,iterationsCount=450,
-            reprojectionError=max(7,w*.014),flags=cv2.SOLVEPNP_EPNP)
-        ok,r,t,ids = fit
-        if not ok or ids is None or len(ids)<max(24,minimum//3):
-            continue
-        p[:6] = np.r_[r.ravel(),t.ravel()]
-        def residual(q, i):
-            return (cv2.projectPoints(world[i],q[:3],q[3:6],matrix(q),None)[0][:,0]-uv[i]).ravel()
-        ids = ids[:,0]
-        for limit in (max(7,w*.010),5,5):
-            if len(ids)<max(24,minimum//3):
-                break
-            p = least_squares(residual,p,args=(ids,),loss='soft_l1',f_scale=3,
-                bounds=([-np.inf]*6+[np.log(.28),.20],[np.inf]*6+[np.log(2.4),.8]),max_nfev=40).x
-            err = np.linalg.norm(residual(p,slice(None)).reshape(-1,2),axis=1)
-            ids = np.flatnonzero(err<=limit)
-        if len(ids)<minimum or not spatial(world[ids]):
-            continue
-        coverage = np.ptp(uv[ids],axis=0)/[w,h]
-        tiles = np.unique(np.int32(uv[ids]/[w,h]*[8,6]),axis=0)
-        if min(coverage)<.26 or len(tiles)<8:
-            continue
-        rms = float(np.sqrt(np.mean(err[ids]**2)))
-        c = Camera(matrix(p),p[:3],p[3:6],tuple(map(int,ids)),rms)
-        if min(c.project(world[ids])[1])<=0:
-            continue
-        if exterior_grade is not None:
-            # World +Y must be above the camera's horizontal axis on an upright
-            # architectural photo (OpenCV camera +Y points down). A fit below
-            # the documented minimum grade cannot describe a street photograph.
-            if c.eye[1] <= exterior_grade + 1. or cv2.Rodrigues(c.rotation)[0][1,1] >= 0:
-                rejected_physical = True
-                continue
-        if best is None or (-len(ids),rms)<(-len(best.inliers),best.rms_px):
-            best = c
-    if best is None:
-        if rejected_physical:
-            raise ValueError('Rejected buried or inverted exterior camera despite low fit residuals')
-        raise ValueError(f'No spatially distributed consensus of {minimum} matches at 5 native pixels')
-    return best
+    if len(world) < minimum:
+        raise ValueError(f'Fewer than {minimum} unique fitting matches')
+    if not supported(world, uv, size, minimum):
+        raise ValueError('Fitting matches lack well-spread support on two non-parallel surfaces')
+
+    ok,r,t,ids = cv2.solvePnPRansac(world,uv,k,None,iterationsCount=450,
+        reprojectionError=max(7,w*.014),flags=cv2.SOLVEPNP_EPNP)
+    if not ok or ids is None or len(ids)<max(24,minimum//3):
+        raise ValueError('No fixed-lens PnP consensus')
+    p = np.r_[r.ravel(),t.ravel()]
+
+    def dense(q, i):
+        return (cv2.projectPoints(world[i],q[:3],q[3:6],k,None)[0][:,0]-uv[i]).ravel()
+
+    def residual(q, i, edge_data):
+        pix = dense(q,i)
+        if edge_data is None:
+            return pix
+        ends, lines = edge_data
+        rot = cv2.Rodrigues(q[:3])[0]
+        xyz = ends @ rot.T + q[3:6]
+        image = xyz @ k.T
+        delta = image[:,:,:2]/np.maximum(image[:,:,2:],.1)-lines.mean(axis=1)[:,None]
+        u = lines[:,1]-lines[:,0]; length = np.linalg.norm(u,axis=1)
+        u /= length[:,None]
+        normal = u[:,::-1]*[-1,1]
+        across = (delta*normal[:,None]).sum(axis=2)
+        along = (delta*u[:,None]).sum(axis=2)
+        # Partial photo fragments need support, not coincident model endpoints.
+        drift = (across[:,1]-across[:,0]) * length / np.maximum(1.,np.abs(along[:,1]-along[:,0]))
+        start = across.mean(axis=1) - (along.mean(axis=1))*drift/length
+        gap = np.c_[np.maximum(0,along.min(axis=1)+length/2), np.maximum(0,length/2-along.max(axis=1))]
+        return np.r_[pix, 1.5*start, 1.5*drift, .5*gap.ravel(), np.minimum(xyz[:,:,2]-.1,0).ravel()*w]
+
+    ids = ids[:,0]
+    edge_data = None
+    for limit in (max(7,w*.010),5,5):
+        if len(ids)<max(24,minimum//3):
+            break
+        if edge_matcher is not None:
+            eye = -cv2.Rodrigues(p[:3])[0].T @ p[3:6]
+            q = np.r_[p[:3],eye,np.log(k[0,0]/w),k[1,2]/h-.5,0.]
+            pairs, _ = edge_matcher.match(q,edges,limit=.012)
+            edge_data = (edges[[i for i,_ in pairs]],edge_matcher.src[[j for _,j in pairs]]) if len(pairs)>=4 else None
+        p = least_squares(residual,p,args=(ids,edge_data),loss='soft_l1',f_scale=3,max_nfev=40).x
+        err = np.linalg.norm(dense(p,slice(None)).reshape(-1,2),axis=1)
+        ids = np.flatnonzero(err<=limit)
+    if len(ids)<minimum:
+        raise ValueError(f'No spatially distributed fixed-lens consensus of {minimum} matches at 5 native pixels')
+    groups = supported(world[ids], uv[ids], size, minimum)
+    if not groups:
+        raise ValueError('Pose inliers lack well-spread support on two non-parallel surfaces')
+    if evidence is not None:
+        evidence.update(planes=[g.report() for g in groups], joint_edge_pairs=0 if edge_data is None else len(edge_data[0]))
+    coverage = np.ptp(uv[ids],axis=0)/[w,h]
+    tiles = np.unique(np.int32(uv[ids]/[w,h]*[8,6]),axis=0)
+    if min(coverage)<.26 or len(tiles)<8:
+        raise ValueError('Pose inliers do not cover enough of the photo')
+    rms = float(np.sqrt(np.mean(err[ids]**2)))
+    c = Camera(k,p[:3],p[3:6],tuple(map(int,ids)),rms)
+    if min(c.project(world[ids])[1])<=0:
+        raise ValueError('Pose inliers behind camera')
+    if exterior_grade is not None and (c.eye[1] <= exterior_grade + 1. or cv2.Rodrigues(c.rotation)[0][1,1] >= 0):
+        raise ValueError('Rejected buried or inverted exterior camera despite low fit residuals')
+    return c
 
 
 def camera_row(c, size):
@@ -313,6 +334,7 @@ def run(args):
     probes = json.loads(args.controls.read_text())
     models,seg = Models(args.matcher),Segmenter(args.weights)
     model_hash = sha(args.glb)
+    structural_edges, _ = world_edges(args.glb)
     reports,cameras,masks = {},{},{}
     cache = {}
     cv2.setNumThreads(2)
@@ -331,9 +353,28 @@ def run(args):
             fine_render = (800,max(8,round(h/w*800/8)*8))
             labels = seg.labels(photo)
             mask = args.out/f'{pid}-mask.png'
-            Image.fromarray(mask_for(labels,kind).astype(np.uint8)*255).save(mask)
+            photo_mask = mask_for(labels,kind)
+            Image.fromarray(photo_mask.astype(np.uint8)*255).save(mask)
             masks[pid] = dict(file=mask.name,photo_sha256=item['sha256'],mask_sha256=sha(mask),method='independent photo-only ADE20K SegFormer estimate')
-            named,gap = holdouts(cv2.cvtColor(photo,cv2.COLOR_RGB2GRAY),probes.get(pid),item['sha256'])
+            gray = cv2.cvtColor(photo,cv2.COLOR_RGB2GRAY)
+            named,gap = holdouts(gray,probes.get(pid),item['sha256'])
+            # Neither a named junction nor its supporting lines calibrates the lens.
+            lines = exclude_photo_controls(source_lines(gray,photo_mask), named)
+            r = reports[pid] = dict(photo=pid,photo_sha256=item['sha256'],model_sha256=model_hash,view=item['view'],
+                candidate_renders=0,new_renders=0,shortlist=[],independent_landmarks=len(named),landmark_gap=gap)
+            try:
+                native_k, r['lens'] = fit_lens(lines,size)
+            except ValueError as exc:
+                reason = str(exc)
+                r.update(lens_rejected=reason,elapsed_s=round(time.monotonic()-start,2))
+                cameras[pid] = dict(model_sha256=model_hash,candidates=[],reason=reason)
+                dump(args.out/'results.json',reports); dump(args.out/'cameras.json',cameras); dump(args.out/'masks.json',masks)
+                if args.log:
+                    journal(args.log,{**r,'status':'lens_rejected','method':'fixed-photo-lens-multiplane'})
+                print(f'{pid}: {reason}',flush=True)
+                continue
+            fit_edges = fit_without_controls(structural_edges,named)
+            line_fit = Matcher(lines,size)
             # Journal every photo even if no pose can be fit.
             q0 = models.embed([photo])[0]
             room = list(poses(args,rooms,item,agreement))
@@ -359,8 +400,7 @@ def run(args):
                     rank.append((rid,q,float(similarity[i])))
                     if len(rank)>=args.top:
                         break
-            r = reports[pid] = dict(photo=pid,photo_sha256=item['sha256'],model_sha256=model_hash,view=item['view'],
-                candidate_renders=len(room),new_renders=len(changed),shortlist=[],independent_landmarks=len(named),landmark_gap=gap)
+            r.update(candidate_renders=len(room),new_renders=len(changed))
             print(f'{pid}: {len(room)} candidate views, {len(changed)} new renders, {len(rank)} short-listed ({time.monotonic()-start:.1f}s)',flush=True)
             chosen = None
             for rid,q,score in rank:
@@ -372,12 +412,12 @@ def run(args):
                     batch = correspondence(models,render([cal],True)[0],photo,kind,cal,named,high=True)
                     a,b,conf,parts = distinct(*batch)
                     fit = training_pixels(b,size)
-                    native_k = np.diag([w/cal['size'][0],h/cal['size'][1],1]) @ cal['intrinsics']
                     entry = dict(matches=len(a),fitting_matches=int(fit.sum()),held_matches=int((~fit).sum()))
                     row['iterations'].append(entry)
                     try:
                         pose = robust_pose(a[fit],b[fit],size,native_k, minimum=40 if iteration<2 else MIN_INLIERS,
-                                           exterior_grade=exterior_grade if rid=='EXT' else None)
+                                           exterior_grade=exterior_grade if rid=='EXT' else None, evidence=entry,
+                                           edge_matcher=line_fit,edges=fit_edges)
                     except (ValueError,cv2.error) as exc:
                         entry['rejected'] = str(exc)
                         break
@@ -429,6 +469,8 @@ def run(args):
                     reason = 'No room-consistent pose fit'
                 candidates = []
             cameras[pid] = dict(model_sha256=model_hash,candidates=candidates,reason=reason)
+            if args.log:
+                journal(args.log,{**r,'status':reason,'method':'fixed-photo-lens-multiplane'})
             dump(args.out/'results.json',reports); dump(args.out/'cameras.json',cameras); dump(args.out/'masks.json',masks)
             print(f'{pid}: {reason}; {r["elapsed_s"]:.1f}s; '+str({k:r.get('best',{}).get(k) for k in ('inliers','held_median_px','held_p90_px')}),flush=True)
 
@@ -445,6 +487,7 @@ def main():
     for name in ('plan','index','prior','glb','out','weights','controls'):
         p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--only',nargs='+')
+    p.add_argument('--log',type=Path,help='Append per-photo records to a JSONL journal')
     p.add_argument('--exterior-min-grade-ft', type=float,
                    help='Documented conservative minimum exterior grade in the model frame (required for exterior photos)')
     p.add_argument('--step',type=float,default=1.5)
