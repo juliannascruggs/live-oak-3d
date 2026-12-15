@@ -32,6 +32,33 @@ def read_frames(gray, offset, zoom, native, scratch):
             yield text,[(v+(dx if k%2==0 else dy))/zoom for k,v in enumerate(coords)],int(i!=0)
 
 
+def without_notes(labels, reading):
+    """Exclude labels in an independently observed numbered prose column."""
+    rows = [(a,b,c,d) for text,(a,b,c,d) in reading
+            if re.match(r'^[\dI|O]{1,3}\.?\s+\D', text) and len(text.split()) >= 4]
+    regions = []
+    for x, *_ in rows:
+        group = [row for row in rows if abs(row[0]-x) <= 3]
+        if len(group) >= 5:
+            # OCR often drops the numeral on a wrapped row. Extend the
+            # confirmed column through nearby prose at its hanging indent.
+            left = min(r[0] for r in group)
+            lines = sorted((b,d,c) for text,(a,b,c,d) in reading
+                           if left-1<=a<=left+15 and c-a>=45 and len(text.split())>=4)
+            top,bottom = min(r[1] for r in group), max(r[3] for r in group)
+            for b,d,_ in reversed(lines):
+                if b<top and d>=top-28: top=b
+            for b,d,_ in lines:
+                if d>bottom and b<=bottom+28: bottom=d
+            regions.append((left-1, top-6, max([r[2] for r in group]+[c for b,d,c in lines
+                                                               if b<=bottom and d>=top])+2, bottom+6))
+    kept, rejected = [], []
+    for label in labels:
+        x,y = label['at']
+        (rejected if any(a<=x<=c and b<=y<=d for a,b,c,d in regions) else kept).append(label)
+    return kept, rejected
+
+
 def native_swing_seals(page, ppf, zoom, gray=None):
     """Reuse the vector jamb detector, then project the gap into the wall image."""
     from parse_plan_pdf import segments, swing_jambs
@@ -128,6 +155,14 @@ def extract(page,sheet,out,native,scratch):
     scale['all_matched_dimensions']=controls
     scale['legend_ocr']=[t for t,_ in legend_text if 'SCALE' in t.upper() or '22' in t]
     labels=room_labels([(t,b) for t,b,axis in reading if axis==0])
+    excluded_notes = []
+    if any(l['bbox_px'][2] >= clip.x1-3 or l['bbox_px'][0] <= clip.x0+3 for l in labels):
+        # A clipped crop can turn prose into plausible room names. Read the
+        # uncropped horizontal frame to establish column provenance first.
+        full_zoom = min(5, 6400/w)
+        full, _ = render(page, full_zoom)
+        full_read = [(t,[v/full_zoom for v in b]) for t,b in local_read([full],native,scratch)[0]]
+        labels, excluded_notes = without_notes(labels, full_read)
     ppf=(scale.get('nominal_pt_per_ft') or (median(stated) if len(stated)==1 else 9))*zoom
     measured_ppf=scale.get('pt_per_ft',ppf/zoom)*zoom
     for l in labels:
@@ -203,7 +238,7 @@ def extract(page,sheet,out,native,scratch):
         artwork.update(repr(drawing['items']).encode())
         artwork.update(b'\n')
     data=dict(page=pno,level=sheet['level'],status='READ' if labels else 'UNKNOWN', artwork_sha256=artwork.hexdigest(),
-              source_geometry='outlined-vector',missed_shell_labels=missed,
+              source_geometry='outlined-vector',missed_shell_labels=missed, excluded_notes=excluded_notes,
               rejected_shell_bounds_pt=[v/zoom for v in shell.bounds] if missed and shell is not None else None,
               labels=[l | dict(candidate_cell=next((i for i,c in enumerate(result['cells'])
                         if c.covers(Point(l['at']))),None) if result else None) for l in labels],

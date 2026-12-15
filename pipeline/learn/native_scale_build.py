@@ -42,8 +42,7 @@ def build(pdf, outdir, pages, datums):
         return original_shift(floor, x, y)
 
     parser.sheet_info, parser.measured_plan_scale = read_sheet, measured
-    if reviewed:
-        parser.shift_floor = record_shift
+    parser.shift_floor = record_shift
     try:
         parser.main(pdf, outdir, pages, datums)
         model = Path(outdir)/'house.json'
@@ -54,6 +53,12 @@ def build(pdf, outdir, pages, datums):
                 notes = audit_stair_notes(doc, sorted(pages))
             if notes is not None:
                 dump(Path(outdir)/'native-stair-notes.json', notes)
+                if notes['status'] == 'RISE_VERIFIED' and not reviewed:
+                    from noted_straight import compile_straight
+                    with pymupdf.open(pdf) as doc:
+                        preview = compile_straight(doc, read(model), offsets, notes)
+                    if preview is not None:
+                        dump(Path(outdir)/'whole-house-preview.json', preview | {'source_sha256': sha(Path(pdf))})
         if reviewed and model.is_file():
             import pymupdf
             with pymupdf.open(pdf) as doc:

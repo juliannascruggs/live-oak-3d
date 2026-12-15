@@ -1,0 +1,111 @@
+"""Reconcile a written stair specification with a split straight plan flight."""
+from copy import deepcopy
+from statistics import median
+
+from shapely.geometry import Point, Polygon, box
+from shapely.ops import unary_union
+
+
+def straight_layout(ground, upper, sides, up, down, pitch, treads):
+    """Input axes are (run, cross); plan stations remain independently witnessed."""
+    eps = .25
+    found = set()
+    for start, lo, hi, w in ground:
+        if not w or not 3.1*pitch <= hi-lo <= 5.5*pitch:
+            continue
+        for sign in (1,-1):
+            end = start+sign*pitch*treads
+            if not any(lo<v<hi and .5*pitch <= (u-start)*sign <= 3*pitch for u,v in up):
+                continue
+            if not any(lo<v<hi and .5*pitch <= (end-u)*sign <= 3*pitch for u,v in down):
+                continue
+            stations=[]
+            count = [0,0]
+            for k in range(treads+1):
+                u=start+sign*k*pitch
+                hits=[[p for p,a,b,w in rows if w and abs(p-u)<=eps and abs(a-lo)<=eps and abs(b-hi)<=eps]
+                      for rows in (ground,upper)]
+                if not any(hits) or (k==treads and not hits[1]):
+                    break
+                stations.append(median(hits[1] or hits[0]))
+                for i in range(2): count[i]+=bool(hits[i])
+            if len(stations)!=treads+1 or min(count)<4:
+                continue
+            cuts = {round(u,2) for u,a,b,w in upper if w and abs(a-lo)<=eps and abs(b-hi)<=eps
+                    and 1.5*pitch < (u-start)*sign < 2.5*pitch and min(abs(u-v) for v in stations)>eps}
+            for cut in cuts:
+                left,right=sorted((cut,stations[-1]))
+                for side in (lo,hi):
+                    cursor=left
+                    for a,b in sorted((a,b) for v,a,b,w in sides if w and abs(v-side)<=eps):
+                        if a<=cursor+eps: cursor=max(cursor,b)
+                    if cursor<right-eps: break
+                else:
+                    found.add(tuple(round(v,2) for v in (stations[0],stations[-1],lo,hi,cut)))
+    return next(iter(found)) if len(found)==1 else None
+
+
+def compile_straight(doc, model, offsets, notes):
+    from parse_plan_pdf import classify_floor_inventory, room_faces, segments
+    from permit_stairs import cut_room_void, preview_cap_faces, terminal_markers
+    from floor_support import complete_support
+    from native_stair_shell import recover_shell
+    from native_stair_review import tread_pairs
+
+    pages=notes['floor_pages']
+    if len(model['floors'])!=2 or len(offsets)!=2 or [s['scale_ppf'] for s in model['scale_log'] if s['ok']] != [9.,9.]:
+        return None
+    pitch = notes['tread_inches']*9/12
+    n=notes['treads']
+    low, high=[doc[p-1] for p in pages]
+    a,b,*_=segments(low,9); c,d,*_=segments(high,9)
+    choices=[]
+    for axis,ground,upper,sides in ((0,b,d,c),(1,a,c,d)):
+        uv=lambda q: q if axis==0 else q[::-1]
+        up=[uv(q) for q in terminal_markers(low,r'UP')]
+        dn=[uv(q) for q in terminal_markers(high,r'DN|DOWN')]
+        layout=straight_layout(ground,upper,sides,up,dn,pitch,n)
+        if layout is not None: choices.append((axis,layout))
+    if len(choices)!=1: return None
+    axis,(start,end,lo,hi,cut)=choices[0]
+    lower,upper=deepcopy(model['floors'])
+    # Stations and both side walls corroborate the common native sheet frame.
+    x,y=offsets[0]
+    def move(poly): return [[u+x-offsets[1][0],v+y-offsets[1][1]] for u,v in poly]
+    upper['outline']=move(upper['outline'])
+    for w in upper['walls']: w['a'],w['b']=move([w['a'],w['b']])
+    for l in upper['labels']: l['at']=move([l['at']])[0]
+    def rect(a,b):
+        def p(u,v): return (u/9+x,-v/9+y) if axis==0 else (v/9+x,-u/9+y)
+        return box(*[v for pt in (p(min(a,b),lo),p(max(a,b),hi)) for v in pt])
+    flight,hole=rect(start,end),rect(cut,end)
+    def ring(shape): return list(shape.exterior.coords)[:-1]
+    s=1 if end>start else -1
+    rise=notes['rise_inches']; risers=notes['risers']
+    plate=lower['ceiling']*12
+    covered_treads=int(abs(cut-start)/(abs(end-start)/n))+1
+    if plate-covered_treads*rise/risers <80: return None
+    parts=[dict(poly=ring(flight),run_dir=[s,0] if axis==0 else [0,-s],steps=risers,base_step=0)]
+    source=f'pdf:p{pages[0]},p{pages[1]}:shared-stations+UP+DN+enclosure;p{notes["section_page"]}:corroborated-rise'
+    for f,p,need in ((lower,pages[0],flight),(upper,pages[1],hole)):
+        outline = Polygon(f['outline'])
+        if not outline.buffer(2/12).covers(need):
+            outline = recover_shell(outline,f['walls'],[Point(l['at']) for l in f['labels']],need)
+        if not outline.buffer(2/12).covers(need): return None
+        protected={o['wall'] for o in f['openings'] if o['kind']!='window'}
+        rejected=tread_pairs(f['walls'],parts,protected)
+        f['walls']=[w for w in f['walls'] if w['id'] not in rejected]
+        f['openings']=[o for o in f['openings'] if o['wall'] not in rejected]
+        f['outline']=ring(outline)
+        f['rooms']=room_faces(outline,f['walls'],f['labels'],[],p-1,f['level'])
+        f.pop('uncounted_floor_faces',None)
+        if f is upper: cut_room_void(f,hole)
+        classify_floor_inventory(f)
+        f.pop('stair_unresolved',None)
+    upper.update(z=rise/12, datum_src=source, registration_src=source, stair_openings=[dict(poly=ring(hole),src=source)])
+    lower.update(preview_cap_faces=preview_cap_faces(lower['outline'],upper['stair_openings']),
+                 stairs=[dict(id='noted-straight',up_to=upper['level'],risers=risers,rise_inches=rise,
+                              riser_inches=rise/risers,flights=parts,landings=[],poly=ring(hole),src=source)])
+    lower.update(complete_support(lower | dict(raster_page=pages[0])))
+    upper.update(complete_support(upper | dict(raster_page=pages[1],floor_voids=upper['stair_openings'])))
+    return model | dict(floors=[lower,upper],roofless_preview=True,release_ready=False)
