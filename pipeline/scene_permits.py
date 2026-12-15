@@ -264,7 +264,7 @@ def place_floors(topo,site,out):
         fl['outline']=[transform(p) for p in fl['outline']]
         for wall in fl['walls']:
             wall['a'],wall['b']=transform(wall['a']),transform(wall['b'])
-        for key in ('rooms','fixtures','stairs','stair_openings'):
+        for key in ('rooms','fixtures','stairs','stair_openings','preview_cap_faces'):
             for obj in fl.get(key,[]):
                 for part in (obj,*obj.get('flights',[]),*obj.get('landings',[])):
                     if 'poly' in part:

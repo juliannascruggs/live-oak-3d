@@ -207,7 +207,7 @@ export function buildHouse(THREE, data, opts = {}) {
       }
     }
   }
-  // roof: one slab per floor outline at its ceiling, covers union; no holes
+  // A fallback lower cap is not a real roof over the registered stair bay.
   const rg = grp('roof'); rg.userData.roof = true;
   if(house.roof_facets?.length){
     for(const {vertices,src} of house.roof_facets){
@@ -219,7 +219,13 @@ export function buildHouse(THREE, data, opts = {}) {
       geometry.setIndex(triangles.flat());geometry.computeVertexNormals();
       add(rg,new THREE.Mesh(geometry,mat(PALETTE.roof,{side:THREE.DoubleSide})),src,'roof');
     }
-  }else if (!house.roofless_preview) for (const fl of floors) add(rg, slab(fl.outline, fl.z + fl.ceiling, fl.z + fl.ceiling + 0.5, mat(PALETTE.roof)), fl.outline_src || fl.walls[0]?.src, 'roof');
+  }else if (!house.roofless_preview) for (const fl of floors) {
+    const faces=fl.preview_cap_faces ?? [{poly:fl.outline}];
+    for(const {poly,holes} of faces) {
+      const z=fl.z+fl.ceiling;
+      add(rg,slab(poly,z,z+.5,mat(PALETTE.roof),holes),fl.outline_src||fl.walls[0]?.src,'roof');
+    }
+  }
   for(const {vertices,src,name} of house.roof_walls || []){
     if(!src || vertices.length!==4 || vertices.some(p=>p.length!==3||!p.every(Number.isFinite))) throw Error('Invalid sourced roof wall');
     const geometry=new THREE.BufferGeometry();

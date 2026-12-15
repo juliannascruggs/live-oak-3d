@@ -581,6 +581,17 @@ def reconcile_stair_ink(floor, stair, upper):
     return bad
 
 
+def preview_cap_faces(outline, openings):
+    """Clip the provisional ceiling cap against witnessed stair openings."""
+    rings = [Polygon(o['poly']) for o in openings if o.get('src')]
+    if not rings:
+        return None
+    clipped = Polygon(outline).difference(unary_union(rings))
+    encode = lambda ring: [list(p) for p in list(ring.coords)[:-1]]
+    return [dict(poly=encode(p.exterior), holes=[encode(r) for r in p.interiors])
+            for p in getattr(clipped, 'geoms', [clipped]) if isinstance(p, Polygon) and not p.is_empty]
+
+
 def cut_room_void(floor, hole):
     """Subtract the void before room serialization; preserve actual islands and holes."""
     out=[]

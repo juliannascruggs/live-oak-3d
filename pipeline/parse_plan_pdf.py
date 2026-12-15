@@ -1688,7 +1688,8 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
     def bb(f): return Polygon(f['outline']).bounds
     b0 = bb(floors[0]) if floors else (0, 0, 0, 0)
     org0 = (b0[0], b0[1]); c0 = ((b0[0] + b0[2]) / 2, (b0[1] + b0[3]) / 2)
-    from permit_stairs import upper_return, straight_stair, quarter_turn, cut_room_void, reconcile_stair_ink
+    from permit_stairs import (upper_return, straight_stair, quarter_turn, cut_room_void,
+                               reconcile_stair_ink, preview_cap_faces)
     for f in floors:
         f['z'] = round(9.5 * f['level'], 2)
     apply_story_datums(doc, floors, datum_pages)
@@ -1744,12 +1745,15 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
             if foot := assembly.pop('foot_support', None):
                 add_stair_foot_support(floors[i-1], shift(foot), assembly['src']+';p8:UP-floor-seam')
             cut_room_void(f,Polygon(assembly['poly']))
+            lower = floors[i-1]
+            lower['preview_cap_faces'] = preview_cap_faces(lower['outline'], f['stair_openings'])
     # Reconcile both sides of every stair before adding reviewed floor traces:
     # the stair pass can rebuild the room faces of the preceding story.
     if floors:
-        from permit_floor_recovery import compile_herndon_bath
+        from permit_floor_recovery import compile_herndon_bath, compile_herndon_decks
         for f in floors:
             compile_herndon_bath(f, doc[f['_page']], digest)
+            compile_herndon_decks(f, doc[f['_page']], digest)
             recover_traced_floors(f, digest, origin=f['_org'])
     for f in floors:
         for lst in (f['walls'], f['openings'], f['rooms']):

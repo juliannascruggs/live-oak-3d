@@ -145,24 +145,24 @@ FLOOR_TRACES = {
 def clear_deck_board_pairs(floor, page, trace, board_seq):
     """Reject only pairs for which both supposed faces are actual deck boards."""
     from math import isclose
-    board = next((d for d in page.get_drawings() if d['seqno']==board_seq), None)
-    if not board or board['fill'] is not None:
-        return
+    seqs = {board_seq} if isinstance(board_seq, int) else set(board_seq)
+    boards = [d for d in page.get_drawings() if d['seqno'] in seqs and d['fill'] is None]
     ppf = floor['_ppf']
-    rows = [(a.y, *sorted((a.x,b.x))) for kind,*pts in board['items'] if kind=='l'
+    rows = [(a.y, *sorted((a.x,b.x))) for board in boards for kind,*pts in board['items'] if kind=='l'
             for a,b in [pts] if abs(a.y-b.y)<.02 and abs(a.x-b.x)>2*ppf]
     if len(rows)<10:
         return
     protected = {o['wall'] for o in floor['openings']}
+    ox, oy = floor.get('_org', (0,0))
     def is_board_pair(w):
         if w['id'] in protected or not w['src'].endswith(':pairs'):
             return False
         (x,y),(u,v) = w['a'],w['b']
         if abs(y-v)>.002 or not trace.buffer(.2).covers(LineString([w['a'],w['b']])):
             return False
-        lo,hi = sorted([x*ppf,u*ppf])
+        lo,hi = sorted([(x+ox)*ppf,(u+ox)*ppf])
         return all(any(isclose(c,face,abs_tol=.15) and a<=lo+.25 and b>=hi-.25
-                       for c,a,b in rows) for face in [(-y-w['t']/2)*ppf,(-y+w['t']/2)*ppf])
+                       for c,a,b in rows) for face in [(-y-oy-w['t']/2)*ppf,(-y-oy+w['t']/2)*ppf])
     rejected = {w['id'] for w in floor['walls'] if is_board_pair(w)}
     floor['walls'] = [w for w in floor['walls'] if w['id'] not in rejected]
     floor['dimension_walls_rejected'].extend(sorted(rejected))
@@ -182,6 +182,19 @@ def compile_banister_balcony(floor, page, digest):
                     x_faces=(1023.56,1034.0), stations=(993.8,1065.8,1137.8,1209.8),
                     size_word=any(w[4]=="12'x8'" and 1040<w[0]<1075 and 1025<w[1]<1050
                                   for w in page.get_text('words')), target='MASTER BALCONY', head=8)
+    return len(floor['walls']) != before
+
+
+def compile_herndon_decks(floor, page, digest):
+    if digest != HERNDON or page.number != 3 or floor['_ppf'] != 18:
+        return False
+    before = len(floor['walls'])
+    ox, oy = floor['_org']
+    for (_, coords, _), seqs in zip(FLOOR_TRACES[(HERNDON,4)],
+            (range(6180,6192), (*range(6314,6319), *range(6461,6472), *range(6476,6480)))):
+        native = box(*coords) if isinstance(coords, tuple) else Polygon(coords)
+        trace = Polygon([(x/18-ox,-y/18-oy) for x,y in native.exterior.coords])
+        clear_deck_board_pairs(floor, page, trace, seqs)
     return len(floor['walls']) != before
 
 
