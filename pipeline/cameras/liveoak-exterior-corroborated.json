@@ -1,0 +1,199 @@
+{
+  "P11": {
+    "sha256": "28c03e5fc224ff55a606e92fb2f36db90edfd14016224f161fb2afa64fb63daa",
+    "holdouts": [
+      {
+        "id": "Bouldin middle upper sash left sill",
+        "world": [
+          36.08333,
+          12.1175,
+          1.16667
+        ],
+        "seed": [
+          233.125,
+          255.0477975632615
+        ],
+        "angles": [
+          90,
+          0
+        ],
+        "radius": 8
+      },
+      {
+        "id": "Entry right sill",
+        "world": [
+          34.66667,
+          -0.0,
+          0.0
+        ],
+        "seed": [
+          218.75,
+          418.8284910965324
+        ],
+        "angles": [
+          90,
+          0
+        ],
+        "radius": 8
+      },
+      {
+        "id": "Ground corner at carport",
+        "world": [
+          59.75,
+          0,
+          0
+        ],
+        "seed": [
+          545.625,
+          417.57825679475167
+        ],
+        "angles": [
+          90,
+          0
+        ],
+        "radius": 8
+      }
+    ]
+  },
+  "P16": {
+    "sha256": "f5e9a4ee6e9b0931c6c6bade1c2a83bb0bcca776afeb822ed287986a5fa3386e",
+    "holdouts": [
+      {
+        "id": "F2-W02-9-011: window frame F2-W02-9 on Bouldin, upper left opening corner (jamb meets head/sill)",
+        "world": [
+          18.83333,
+          19.855,
+          1.16667
+        ],
+        "seed": [
+          781,
+          143
+        ],
+        "angles": [
+          0,
+          90
+        ],
+        "radius": 5,
+        "source": "FPG LINE 7AA"
+      }
+    ]
+  },
+  "P29": {
+    "sha256": "1b033927cfac4a88e00bcbd0a8b081678025790b1056ed175bcaaf3c7446b67f",
+    "holdouts": [
+      {
+        "id": "front parapet Live Oak outer corner",
+        "world": [
+          -2.75,
+          23,
+          3.75
+        ],
+        "seed": [
+          425,
+          136
+        ],
+        "angles": [
+          7,
+          -21
+        ],
+        "radius": 5,
+        "source": "design GLB mesh outer vertex"
+      },
+      {
+        "id": "Fireplace street-right head",
+        "world": [
+          11.583333,
+          10,
+          1.916667
+        ],
+        "seed": [
+          552,
+          297
+        ],
+        "angles": [
+          2,
+          89
+        ],
+        "radius": 5,
+        "source": "design GLB mesh outer vertex"
+      },
+      {
+        "id": "F2-W09-47-111: window frame F2-W09-47 on Live Oak end, upper right opening corner (jamb meets head/sill)",
+        "world": [
+          -2.63167,
+          21.08,
+          -5.58333
+        ],
+        "seed": [
+          378,
+          191
+        ],
+        "angles": [
+          -19,
+          90
+        ],
+        "radius": 9,
+        "source": "FPG LINE 788"
+      }
+    ]
+  },
+  "P42": {
+    "sha256": "99dbcfbeeb45ca3ebd060d018c18c842e7a04d4b4b4546f111a9ce429fc80715",
+    "holdouts": [
+      {
+        "id": "Lower exterior carport corner",
+        "world": [
+          59.75,
+          0,
+          0
+        ],
+        "seed": [
+          654,
+          432
+        ],
+        "angles": [
+          1,
+          90
+        ],
+        "radius": 5,
+        "source": "design GLB mesh outer vertex"
+      },
+      {
+        "id": "Upper exterior carport corner",
+        "world": [
+          59.75,
+          10,
+          0
+        ],
+        "seed": [
+          653,
+          274
+        ],
+        "angles": [
+          -6,
+          90
+        ],
+        "radius": 9,
+        "source": "design GLB mesh outer vertex"
+      },
+      {
+        "id": "F1-W04-464-001: window frame F1-W04-464 on Bouldin, lower left opening corner (jamb meets head/sill)",
+        "world": [
+          50.25,
+          1.5,
+          -0.20167
+        ],
+        "seed": [
+          538,
+          402
+        ],
+        "angles": [
+          -1,
+          90
+        ],
+        "radius": 5,
+        "source": "FPG LINE 26F"
+      }
+    ]
+  }
+}
