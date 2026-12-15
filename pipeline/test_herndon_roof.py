@@ -1,0 +1,46 @@
+from pathlib import Path
+import json
+import pytest
+
+from parse_plan_pdf import main
+from roof_compile import compile_permit_roof
+
+ROOT = Path(__file__).resolve().parents[1]
+PDF = ROOT / 'training/houses/803-herndon-ln/plans/803 HERNDON LN RECORD SET.pdf'
+
+
+def test_herndon_installs_distinct_permit_roof_tiers(tmp_path):
+    if not PDF.exists():
+        pytest.skip('private record set unavailable')
+    main(PDF, tmp_path)
+    house = json.loads((tmp_path/'house.json').read_text())
+    roof = compile_permit_roof(PDF, house)
+    assert not roof['errors'], roof['errors']
+    assert not roof['audit']['uncovered_room_sqft'][1]
+    assert len(roof['audit']['assemblies']) == 4
+    assert sum(f.get('material') == 'glass' for f in roof['facets']) == 4
+    assert max(p[2] for f in roof['facets'] for p in f['vertices']) == pytest.approx(25.71, abs=.25)
+    assert {f['wall_level'] for f in roof['facets']} == {0, 1}
+    assert any(w['name'] == 'Roof tier wall' for w in roof['walls'])
+    assert any(w['name'] == 'Upper wall to roof' for w in roof['walls'])
+
+    from roof_compile import place_roof
+    band, = roof['story_bands']
+    assert band['top'] == house['floors'][1]['z']
+    assert band['bottom'] == house['floors'][0]['z'] + house['floors'][0]['ceiling']
+    assert band['sections'][0]['holes'], 'registered stair cut must remain open'
+    moved, = place_roof(roof,lambda p:(p[0]+3,p[1]-4),2)['story_bands']
+    assert moved['top'] == band['top']+2
+    x,y = band['sections'][0]['holes'][0][0]
+    assert moved['sections'][0]['holes'][0][0] == (x+3,y-4)
+    assert roof['audit']['tent_sheet_ridge']['discrepancy_in'] > 3
+
+    # A changed crest pick must abort the assembly, not silently shift its eave.
+    import pymupdf
+    from stepped_permit_roof import (compile_stepped, HERNDON_TIERS,
+                                     HERNDON_UNMARKED, HERNDON_PLANE_STATIONS)
+    level, paths, page, datum, eave, crest = HERNDON_TIERS[0]
+    wrong = ((level, paths, page, datum, eave, crest+9), *HERNDON_TIERS[1:])
+    with pymupdf.open(PDF) as doc, pytest.raises(ValueError, match='misses elevation peak'):
+        compile_stepped(doc, house, tiers=wrong, unmarked=HERNDON_UNMARKED,
+                        roof_page=6, floor_page=5, plane_stations=HERNDON_PLANE_STATIONS)

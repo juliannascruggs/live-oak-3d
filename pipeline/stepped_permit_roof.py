@@ -1,0 +1,169 @@
+"""Compile registered, separately elevation-anchored vector roof assemblies.
+
+The reviewed schedule names source faces and worked elevation picks, not meshes.
+Plan gradients are expressed in PDF coordinates (y down). All heights are feet.
+"""
+from math import dist
+
+from shapely import constrained_delaunay_triangles
+from shapely.affinity import affine_transform
+from shapely.geometry import Polygon
+from shapely.ops import unary_union
+
+from auto_permit_roof import (floor_frame, loops, plan_skylights, ppf,
+                              register_roof, roof_cells, segments, text_rows)
+from permit_roof import check_shell, height
+
+HERNDON = '87f2a3731e79f2dbb1be1365c3aedae0b95c563121b6a0aa94947c4d8afc29c7'
+# (level, source paths, elevation page, floor datum path, eave y, peak y).
+# p7 north / p8 west at 1/4 inch per foot. Eaves are the roof skin,
+# not fascia bottoms or dashed zoning lines. The west view projects the
+# plan's PDF-y axis (e.g. main hip 641.2..1238.28 -> 1111..1710).
+HERNDON_TIERS = (
+    (1, (39,40,41,42), 7, 48822, 1042.0, 942.5),
+    (0, (43,44,45,46), 8, 109, 1207.0, 1132.0),
+    (0, (47,48,49), 8, 109, 1234.5, 1195.65),
+    (0, (60,61,62), 8, 109, 1218.5, 1138.5),
+)
+# The left hip has a curved clipped eave. Its west profile is cropped by a
+# second lower volume; plane 44's outer station is taken from the east
+# view's same 4:12 profile, and its west crest is the independent control.
+# Face 43 continues face 46; path 49 is the small trim strip along the hip.
+HERNDON_UNMARKED = {43:(0,1/3),49:(-3.5/12,0)}
+HERNDON_PLANE_STATIONS = {43:580.56, 45:1098.16, 49:1789.80}
+
+
+def compile_stepped(doc, house, *, tiers, unmarked, roof_page, floor_page, plane_stations=None):
+    from roof_compile import roof_closures
+
+    page = doc[roof_page-1]
+    rows, paths = list(text_rows(page)), page.get_drawings()
+    scale = ppf(rows)
+    cells = roof_cells(page, rows, scale, paths)
+    cells = {p:(poly,g,p,a) for poly,g,p,a in cells}
+    for path, gradient in unmarked.items():
+        parts = loops(next(p for p in paths if p['seqno'] == path))
+        if len(parts)!=1 or path in cells:
+            raise ValueError(f'Unexpected reviewed roof path {path}')
+        cells[path] = (parts[0],gradient,path,[])
+    # Remove only drafting slivers between independently quantized vector
+    # boundaries; never accept a substantive overlapping face.
+    prior = Polygon()
+    for path, (poly, grad, _, arrows) in cells.items():
+        overlap = poly.intersection(prior)
+        if not overlap.is_empty and not poly.boundary.buffer(.06).covers(overlap):
+            raise ValueError(f'Overlapping roof plan face {path}')
+        poly = poly.difference(prior)
+        if poly.geom_type != 'Polygon':
+            raise ValueError(f'Disconnected roof plan face {path}')
+        cells[path] = poly, grad, path, arrows
+        prior = prior.union(poly)
+    floors = house['floors']
+    selected, = [s['level'] for s in house['scale_log'] if s['page']==floor_page and s.get('ok')]
+    floor = next(f for f in floors if f['level']==selected)
+    if any(not f.get('registration_src') or not f.get('datum_src') for f in floors[1:]):
+        raise ValueError('Stepped roof needs independently registered floor datums')
+    n, fscale, origin = floor_frame(doc,house,floor)
+    if n != floor_page:
+        raise ValueError('Unexpected floor sheet for roof registration')
+    xy, reg = register_roof(list(cells.values()),origin,fscale,scale,paths,doc[n-1].get_drawings())
+    glazing = plan_skylights(list(cells.values()),rows)
+    glass_by_path = {k:glazing.get(i,[]) for i,k in enumerate(cells)}
+    tx,ty = xy((0,0))
+    xform = (1/scale,0,0,-1/scale,tx,ty)
+    facets, owners, audit, coverage = [], [], [], []
+    seen = set()
+    for tier,(level,ids,pn,datum_path,eave_y,peak_y) in enumerate(tiers):
+        source_page = doc[pn-1]
+        drawing = next(d for d in source_page.get_drawings() if d['seqno']==datum_path)
+        (a,b), = segments(drawing)
+        if abs(a[1]-b[1])>.01:
+            raise ValueError('Expected horizontal FFE datum in elevation')
+        escale = ppf([(t,r) for t,r in text_rows(source_page) if '1/4' in t])
+        ffe = floors[0]['z']
+        eave = ffe+(a[1]-eave_y)/escale
+        peak = ffe+(a[1]-peak_y)/escale
+        group = unary_union([cells[i][0] for i in ids])
+        if group.is_empty:
+            raise ValueError('Empty roof assembly')
+        # Axis-aligned hips and sheds at a common eave. Derive each plane
+        # from the drawn outer station; use a separate elevation crest check.
+        planes = {}
+        for path in ids:
+            if path in seen:
+                raise ValueError(f'Roof path {path} assigned twice')
+            seen.add(path)
+            poly,(gx,gy),_,arrows = cells[path]
+            x0,y0,x1,y1 = poly.bounds
+            station = gx*(x0 if gx>=0 else x1)+gy*(y0 if gy>=0 else y1)
+            if path in (plane_stations or {}):
+                station = (gx or gy)*plane_stations[path]
+            source = f'pdf:p{roof_page}:roof face {path}; pdf:p{pn}:elevation, FFE path {datum_path}, eave ordinate {eave_y}'
+            if arrows:
+                source += f'; roof slope arrows {arrows}'
+            else:
+                source += '; continuation of neighboring roof plane at drawn edge'
+            eq = (gx/scale,gy/scale,eave-station/scale)
+            planes[path] = eq
+            for material, shapes in [('roof',constrained_delaunay_triangles(poly).geoms if poly.interiors else [poly]),
+                                     ('glass',glass_by_path[path])]:
+                for shape in shapes:
+                    coverage.append(affine_transform(shape,xform))
+                    vertices = [(*xy(p),round(height(eq,p),7)) for p in list(shape.exterior.coords)[:-1]]
+                    facets.append(dict(name='Permit skylight' if material=='glass' else 'Permit roof face',
+                                       src=source, pitch=dist((gx,gy),(0,0)), material=material,
+                                       vertices=vertices, wall_level=level))
+                    owners.append(tier)
+        modeled_peak = max(height(planes[i],p) for i in ids for p in cells[i][0].exterior.coords)
+        if abs(modeled_peak-peak)>.25:
+            raise ValueError(f'Roof assembly {ids} misses elevation peak by {abs(modeled_peak-peak)*12:.2f} in')
+        audit.append(dict(faces=ids, eave_ft=eave-ffe, peak_ft=modeled_peak-ffe,
+                          elevation_peak_ft=peak-ffe, deviation_in=round(abs(modeled_peak-peak)*12,2)))
+    if seen != cells.keys():
+        raise ValueError('Unattributed roof faces')
+    # Close stepped transitions only between independently identified
+    # assemblies. A height disagreement within a group is still a defect.
+    transitions, steps = roof_closures(facets,owners,[])
+    walls = list(transitions)
+    for floor in floors:
+        skins = [f for f in facets if f['wall_level']==floor['level']]
+        returns,_ = roof_closures(skins,[0]*len(skins),[floor],split_wall_runs=True)
+        walls.extend(returns)
+    outline = unary_union(coverage)
+    errors = check_shell(outline,facets,walls,step_seams=steps)
+    rooms_missing = []
+    for floor in floors:
+        rooms = unary_union([Polygon(r['poly'],r.get('holes',[])).buffer(0) for r in floor['rooms']
+                             if r.get('labels') and not all(s.startswith(('PORCH','DECK','BALCONY')) for s in r['labels'])])
+        rooms_missing.append(round(rooms.difference(outline.buffer(1/12)).area,3))
+    if any(a>.25 for a in rooms_missing):
+        errors.append(f'Uncovered named enclosed faces: {rooms_missing} sq ft')
+    return dict(facets=facets if not errors else [], walls=walls if not errors else [], members=[],areas=[],
+                method='reviewed stepped permit', errors=errors,
+                limitations=['Local permit shell; verify remaining wall openings with exterior sightlines'],
+                audit=dict(registration=reg, assemblies=audit, uncovered_room_sqft=rooms_missing))
+
+
+def compile_herndon(doc,house):
+    out = compile_stepped(doc,house,tiers=HERNDON_TIERS,unmarked=HERNDON_UNMARKED,
+                          roof_page=6,floor_page=5,plane_stations=HERNDON_PLANE_STATIONS)
+    if not out['errors']:
+        from roof_compile import registered_area, story_band
+        diagram, = loops(next(d for d in doc[1].get_drawings() if d['seqno']==1632))
+        lower, upper = house['floors']
+        src = 'pdf:p2:second-floor area diagram path 1632; pdf:p7,p8:plate and floor datums'
+        perimeter, audit = registered_area(dict(outline=[(x/2,y/2) for x,y in diagram.exterior.coords]), upper)
+        # Start at the modeled lower wall top to close the entire visual
+        # gap to the independently sourced upper finished floor.
+        out['story_bands'] = [story_band(lower, upper, perimeter, src)]
+        out['audit']['upper_perimeter'] = {**audit, 'area_sqft': round(perimeter.area,2)}
+        # A3.3 labels 627'-11" against a 603'-0" FFE. A3.1/A3.2
+        # profiles depict the taller ridge used in this local preview.
+        # Do not let a match to one profile silently certify the set.
+        p9_ridge = 24 + 11/12
+        delta = abs(out['audit']['assemblies'][0]['peak_ft']-p9_ridge)*12
+        out['audit']['tent_sheet_ridge'] = dict(src='pdf:p9:T.O. ROOF RIDGE',
+            relative_ft=p9_ridge, discrepancy_in=round(delta,2))
+        if delta > 3:
+            out['limitations'].append('p9 labeled ridge differs from p7/p8 roof profiles; preview only')
+    return out

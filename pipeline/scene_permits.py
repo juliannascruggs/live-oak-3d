@@ -320,6 +320,8 @@ def place_floors(topo,site,out):
     if roof and not roof_errors:
         placed=place_roof(roof,transform,floor-origin-parsed[0]['z'])
         shell.update(roof_facets=placed['facets'],roof_walls=placed['walls'])
+        if placed.get('story_bands'):
+            shell['story_bands']=placed['story_bands']
         if placed.get('members'):
             shell['roof_members']=placed['members']
         if house['permit_source']['sha256']==HANK:

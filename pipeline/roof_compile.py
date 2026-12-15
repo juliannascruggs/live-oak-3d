@@ -458,6 +458,10 @@ def wall_poke_checks(facets, tiers, floors, tolerance=1/12):
 
 def compile_permit_roof(file, house):
     key=sha(file)
+    from stepped_permit_roof import HERNDON, compile_herndon
+    if key == HERNDON:
+        with pymupdf.open(file) as doc:
+            return compile_herndon(doc,house)
     cfg=LAYOUTS.get(key)
     if not cfg:
         from auto_permit_roof import compile_auto_roof
@@ -684,4 +688,9 @@ def place_roof(evidence, transform, dz):
     evidence=deepcopy(evidence)
     for row in evidence['facets']+evidence['walls']+evidence.get('members',[]):
         row['vertices']=[[*transform((x,y)),round(z+dz,6)] for x,y,z in row['vertices']]
+    for band in evidence.get('story_bands',[]):
+        band['bottom']+=dz; band['top']+=dz
+        for section in band['sections']:
+            section['poly']=[transform(p) for p in section['poly']]
+            section['holes']=[[transform(p) for p in ring] for ring in section['holes']]
     return evidence

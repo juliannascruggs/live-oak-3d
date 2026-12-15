@@ -56,7 +56,7 @@ The foundation envelope is a development preview, not structural geometry or a s
 
 | Private test scene | Automatic roof outcome |
 |---|---|
-| Herndon | p6 yielded 12 candidate faces, and four held-out lines agreed with p5. Matching four labeled skylights to their actual roof openings accounted for the original upper-floor discrepancy. Remaining enclosed-room coverage gap: 21.393 ft² downstairs, 0 upstairs. The stepped roof also needs separate elevation anchors; no roof installed. |
+| Herndon | The automatic single-assembly path rejected this set. The reviewed stepped path reuses p6 faces and p5 registration (four held-out lines), restores two unarrowed continuation faces and four skylights, and anchors four roof sections separately to p7/p8. Named enclosed rooms are covered on both floors. The p9 written ridge is 9.57 in below the p7 profile, so this is a local preview. The 48-view check improved from 49,565 to 39,386 interior-first rays after the roof, returns and separate stair-cut interstory band; the exterior shell is still not closed. |
 | Raleigh | p11 has vector slope annotations over raster roof boundaries, with both steep and low-slope assemblies; no roof installed. |
 | Merle A/B | p7 has a composite roof and roof deck. There are closed vector outlines, but no readable pitch callouts in the supported format and unresolved story registration; no roof installed on either unit. |
 | Hank and Banister | Existing reviewed assemblies retained as controls. The 48-view scan stayed at 29 / 31,640 interior-first samples respectively; neither is a strict closure pass. |
