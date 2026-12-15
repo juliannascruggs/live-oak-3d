@@ -10,6 +10,7 @@ from PIL import Image
 
 
 CHECKPOINT = 'd15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0'
+PREPROCESS_VERSION = 'vggt-pad-patch14-v1'
 
 
 def inventory(index, root):
@@ -28,7 +29,8 @@ def inventory(index, root):
 
 def preprocess(im, side, fill):
     w,h = im.size
-    nw,nh = max(1,round(w*side/max(w,h))),max(1,round(h*side/max(w,h)))
+    scale = side/max(w,h)
+    nw,nh = (min(side,max(14,14*round(n*scale/14))) for n in (w,h))
     x,y = (side-nw)//2,(side-nh)//2
     arr = np.full((side,side,3),fill,np.uint8)
     arr[y:y+nh,x:x+nw] = np.asarray(im.convert('RGB').resize((nw,nh),Image.Resampling.BICUBIC))
@@ -102,13 +104,18 @@ def main(args):
         raise ValueError('Non-finite or invalid photo-only camera prediction')
     if not np.allclose(ext[:,:,:3] @ np.transpose(ext[:,:,:3],(0,2,1)),np.eye(3),atol=.002):
         raise ValueError('Invalid predicted camera rotation')
+    raw_k = k
+    native = np.stack([native_intrinsics(m,a,square_pixels=True) for m,a in zip(raw_k,affine)])
+    k = affine @ native
     with path.with_suffix('.tmp').open('wb') as f:
         np.savez_compressed(f,ids=[p['id'] for p in rows],hashes=[p['sha256'] for p in rows],sizes=sizes,
-                            affine=affine,k=k,ext=ext,depth=depth,confidence=conf)
+                            preprocess=PREPROCESS_VERSION,affine=affine,k=k,raw_k=raw_k,ext=ext,depth=depth,confidence=conf)
     path.with_suffix('.tmp').replace(path)
     (args.out/'reconstruction.json').write_text(json.dumps(dict(method='facebook/VGGT-1B research',checkpoint_sha256=CHECKPOINT,
-        elapsed_s=round(time.monotonic()-start,2),device=device,side=args.side,cameras={p['id']:dict(sha256=p['sha256'],size_px=size,
-            intrinsics=native_intrinsics(k[i],affine[i]).tolist(),relative_extrinsics=ext[i].tolist()) for i,(p,size) in enumerate(zip(rows,sizes))}),indent=2)+'\n')
+        preprocess=PREPROCESS_VERSION, pad_fill=args.fill, elapsed_s=round(time.monotonic()-start,2),device=device,side=args.side,
+        cameras={p['id']:dict(sha256=p['sha256'],size_px=size,intrinsics=native[i].tolist(),
+            raw_intrinsics=native_intrinsics(raw_k[i],affine[i]).tolist(),relative_extrinsics=ext[i].tolist())
+            for i,(p,size) in enumerate(zip(rows,sizes))}),indent=2)+'\n')
     print(f'Saved {len(rows)} jointly inferred cameras and depth maps to {path}',flush=True)
 
 
@@ -119,5 +126,5 @@ if __name__=='__main__':
     p.add_argument('--index',type=Path,default=Path('pipeline/photo_index.json'))
     p.add_argument('--root',type=Path,default=Path('.'))
     p.add_argument('--side',type=int,default=392)
-    p.add_argument('--fill',type=int,choices=(0,255),default=0)
+    p.add_argument('--fill',type=int,choices=(0,255),default=255,help='White matches upstream VGGT pad mode; black is an ablation')
     main(p.parse_args())
