@@ -227,6 +227,11 @@ def assemble(doc, pdf, model, offsets):
                     and min(y,Y)<=25.05 and max(y,Y)>=28.12):
                 if clip_under_stair(lower,upper,lower['stairs'][0],w,flight,source+';p15:under-stringer'):
                     audit.setdefault('retained_under_stair',[]).append(w['id'])
+    if digest == '0a259586d567ec093acf37fd8a233f4803498dd9dbb2d8b925652030d86296cd':
+        from pantry_portal import repair_pantry
+        portal = repair_pantry(doc[pages[0]-1], lower, offsets[0])
+        if portal is not None:
+            audit['reviewed_pantry_portal'] = portal
     lower.update(complete_support(lower | dict(raster_page=pages[0])))
     upper.update(complete_support(upper | dict(raster_page=pages[1], floor_voids=upper['stair_openings'])))
     for f in (lower,upper):
