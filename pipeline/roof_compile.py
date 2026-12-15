@@ -168,7 +168,9 @@ def hank_additions(xy, facets, upper_ffe):
             j,l=(height(eq,v) for v in (p,q))
             if min(h-j,k-l)>.01:
                 key = tuple(sorted((p,q)))
-                if key not in returns or j+l < sum(v[2] for v in returns[key]['vertices'][:2]):
+                # Start above the existing tier wall where two lower slopes
+                # share this station, rather than repeating its upper skin.
+                if key not in returns or j+l > sum(v[2] for v in returns[key]['vertices'][:2]):
                     returns[key] = dict(name='Side eave return',src=side['src'],vertices=[(*p,j),(*q,l),(*q,k),(*p,h)])
     cheeks.extend(returns.values())
     for name, bounds, (gx,gy), station, z in HANK_CANOPIES:
