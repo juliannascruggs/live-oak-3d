@@ -267,8 +267,22 @@ def hank_additions(doc, xy, facets, upper_ffe):
         ('Front upper awning',(1782.50,900.92,1827.50,1115.42),-2/3,1827.50,(627.19-267.76)/18),
     ):
         x=xy(anchor,0)[0]
-        faceted.append({**skin(name,quad(*bounds),lambda p:z+gx*(p[0]-x),abs(gx),
-          'pdf:p5:A3 upper awning profiles 2467/3860; pdf:p8:A6 path 54'),'thickness':8.56/18})
+        canopy = {**skin(name,quad(*bounds),lambda p:z+gx*(p[0]-x),abs(gx),
+          'pdf:p5:A3 upper awning profiles 2467/3860; pdf:p8:A6 path 54'),'thickness':8.56/18}
+        faceted.append(canopy)
+        if gx>0:
+            # Rear elevation projects the pair in reverse plan order. A4
+            # provides the side profile of the matching lower-awning brace.
+            paths={d['seqno']:d['rect'] for d in doc[4].get_drawings()}
+            edge=paths[2467].x1
+            for pick in (475,478):
+                brace=paths[pick]
+                y=bounds[1]+edge-(brace.x0+brace.x1)/2
+                a,b=xy(433.25,y),xy(433.25-1.36*18,y)
+                top=height(plane(canopy['vertices']),b)-canopy['thickness']
+                members.append(dict(name=name+' knee brace',material='wood_black',
+                    src=f'pdf:p5:A3 paths {pick}/2467; pdf:p6:A4 matching brace profile 481',
+                    width=brace.width/18,vertices=[(*a,top-2.7),(*b,top-.41),(*b,top),(*a,top-2.17)]))
     return faceted, cheeks, members
 
 

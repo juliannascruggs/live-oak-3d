@@ -94,6 +94,19 @@ def test_a4_lower_awning_underside_and_brace(compiled):
         assert all(max(z for x,y,z in m['vertices'])-min(z for x,y,z in m['vertices'])>2 for m in members)
 
 
+def test_rear_upper_awning_has_two_attached_elevation_braces(compiled):
+    roof, xy = compiled
+    awning = next(f for f in roof['facets'] if f['name']=='Rear upper awning')
+    eq = plane(awning['vertices'])
+    braces = [m for m in roof['members'] if m['name']=='Rear upper awning knee brace']
+    assert len(braces)==2
+    for m in braces:
+        a,b,c,d=m['vertices']
+        assert a[0]==pytest.approx(xy(433.25,0)[0],abs=.01)
+        assert c[2]==pytest.approx(height(eq,c[:2])-awning['thickness'],abs=.001)
+        assert d[2]>a[2]
+
+
 def test_side_bay_has_header_to_eave_above_a4_window_heads(compiled):
     roof,xy=compiled
     from shapely.geometry import LineString
