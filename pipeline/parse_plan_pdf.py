@@ -22,7 +22,7 @@ ROOMS = [  # (regex, schema name)
  (r'BED|BDRM|\bBR\b|MASTER|SUITE|GUEST', 'bedroom'),
  (r'KITCHEN|KIT\b', 'kitchen'),
  (r'LIVING|FAMILY|GREAT|DINING|NOOK|\bDEN\b|MEDIA|GAME|LOUNGE|BREAKFAST', 'living'),
- (r'LAUNDRY|UTILITY|^LDY|MUD', 'laundry'),
+ (r'LAUNDRY|UTILITY|^L(?:D|DR)Y\b|MUD', 'laundry'),
  (r'GARAGE|CARPORT', 'carport'),
  (r'HALL|FOYER|ENTRY(?! PORCH)|VESTIBULE', 'hall'),
  (r'STAIR', 'stair'),
@@ -490,6 +490,52 @@ def pocket_portals(page, ppf, schedule):
             yield (axis,lo,hi,s,t),dict(entries[0],style=style,src=f"{entries[0]['src']};{style}-knockout")
 
 
+def painted_swing_portals(page, ppf, schedule):
+    """Bind a nominal leaf and swing to the two caps of a painted rough gap."""
+    nominal = {e['tag']: e for e in schedule if e['src'].endswith(':door-callout') and not e.get('style')}
+    if not nominal:
+        return
+    caps, knocks, arcs = [], [], []
+    for d in page.get_drawings():
+        fill = d.get('fill')
+        if fill and len(d['items']) == 1 and d['items'][0][0] == 're' and max(fill)-min(fill)<.01:
+            if .15 < fill[0] < .8:
+                caps.append(d['rect'])
+            if fill[0] > .99:
+                knocks.append(d['rect'])
+        arcs.extend((i[1],i[-1]) for i in d['items'] if i[0]=='c' and not fill)
+    eps = .055*ppf
+    for x0,y0,x1,y1,tag,*_ in page.get_text('words'):
+        e = nominal.get(tag)
+        if not e:
+            continue
+        hits = set()
+        for axis in (0,1):
+            def edges(r):
+                return (r.x0,r.x1,r.y0,r.y1) if axis==0 else (r.y0,r.y1,r.x0,r.x1)
+            u,v = ((x0+x1)/2,(y0+y1)/2) if axis==0 else ((y0+y1)/2,(x0+x1)/2)
+            near = [(x,y,s,t) for x,y,s,t in map(edges,caps) if .25*ppf<=t-s<=.95*ppf
+                    and abs(v-(s+t)/2)<ppf and x<u+5*ppf and y>u-5*ppf]
+            for lo,hi,s,t in map(edges,knocks):
+                if not lo<u<hi or not -.03 <= (hi-lo)/ppf-e['width'] <= .25 or abs(v-(s+t)/2)>ppf:
+                    continue
+                for _,end,c,d in near:
+                    if abs(end-lo)>eps or abs(c-s)>eps or abs(d-t)>eps:
+                        continue
+                    if not any(abs(start-hi)<eps and abs(k-c)<eps and abs(l-d)<eps for start,_,k,l in near):
+                        continue
+                    if not any(min(abs(p[axis]-lo),abs(p[axis]-hi))<.13*ppf
+                               and min(abs(p[1-axis]-c),abs(p[1-axis]-d))<.10*ppf
+                               and .85*e['width']*ppf<abs(q[1-axis]-p[1-axis])<1.10*e['width']*ppf
+                               and min(abs(q[axis]-lo),abs(q[axis]-hi))<.22*ppf
+                               and abs(q[axis]-p[axis])>.8*(hi-lo)
+                               for a,b in arcs for p,q in ((a,b),(b,a))):
+                        continue
+                    hits.add((axis,*(round(x,3) for x in (lo,hi,c,d))))
+        if len(hits)==1:
+            yield hits.pop(),dict(e,style='swing',src=e['src']+';painted-swing')
+
+
 def tagged_portals(page, H, V, ppf, schedule):
     """A numbered schedule row must match both structural jambs and returns."""
     eps = .035 * ppf
@@ -517,7 +563,8 @@ def tagged_portals(page, H, V, ppf, schedule):
                         short[orientation].append((p[1-axis],lo,hi))
     for entry in schedule:
         style = entry.get('style')
-        column_swing = entry.get('schedule_layout') == 'height-width' and not style
+        column_swing = entry.get('schedule_layout') == 'height-width' and style in (None, 'glass-swing')
+        max_jamb = 1.25 if style == 'glass-swing' else .95
         if style == 'pocket' or style == 'bypass' and 'anchor' not in entry:
             continue  # sliding leaf evidence belongs to the pocket/bypass detector
         anchors = [entry['anchor']] if 'anchor' in entry else [((x0+x1)/2,(y0+y1)/2)
@@ -527,7 +574,7 @@ def tagged_portals(page, H, V, ppf, schedule):
             for axis,jambs,faces in ((0,V,H),(1,H,V)):
                 u,v = (x,y) if axis==0 else (y,x)
                 pairs = {(round(c,3),round(a,3),round(b,3)) for c,a,b,ink in jambs
-                         if (ink>=.7 or style in ('bypass','slider')) and .25*ppf <= b-a <= .95*ppf
+                         if (ink>=.7 or style in ('bypass','slider')) and .25*ppf <= b-a <= max_jamb*ppf
                          and abs((a+b)/2-v)<(2 if column_swing else 1.75 if style=='frsc' else .8)*ppf
                          and abs(c-u)<(entry['width']+.3)*ppf}
                 for l,a,b in pairs:
@@ -572,7 +619,7 @@ def tagged_portals(page, H, V, ppf, schedule):
                                            for have,side in zip(returns,(a,b))]
                             # At a T junction the inner face can turn into the
                             # perpendicular partition rather than continue.
-                            return any(returns) if style=='partial-swing' else all(returns)
+                            return any(returns) if style in ('partial-swing', 'glass-swing') else all(returns)
                         if continues(l,-1) and continues(r,1):
                             # A text mark farther from the wall is only a lead.
                             # For an offset mark require matching painted wall ink
@@ -791,6 +838,8 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
     tagged = list(tagged_portals(page, H, V, ppf, schedule))
     if schedule:
         tagged.extend(pocket_portals(page, ppf, schedule))
+        if level == 0:
+            tagged.extend(painted_swing_portals(page, ppf, schedule))
     if not ops and (not tagged or all(entry.get('schedule_layout') == 'height-width' for _, entry in tagged)) and re.search(r'\bDIMENSIONS? PLAN\b', page.get_text(), re.I):
         # Dimension-only plans sometimes omit swing symbols. Use actual
         # breaks in the structural pen, never a nearest-wall inference.
@@ -807,6 +856,15 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
         low,high = sorted((a[axis],b[axis]))
         station = a[1-axis]
         thickness = (side2-side1)/ppf
+        if 'painted-swing' in entry['src'] and any(
+                o['wall']==w['id'] and o['kind'] in ('door','opening')
+                and abs(w['a'][1-axis]-w['b'][1-axis])<.001
+                and abs(w['a'][1-axis]-station)<.16
+                and min(high, span[1])-max(low, span[0]) > .75*(high-low)
+                for w in W for o in ops
+                for start in [w['a'][axis] + math.copysign(o['at'], w['b'][axis]-w['a'][axis])]
+                for span in [sorted((start, start + math.copysign(o['width'], w['b'][axis]-w['a'][axis])))]):
+            continue  # a finish-band variant must not split an already open route
         if any(o['wall']==w['id'] and o['kind']=='door'
                and abs(w['a'][1-axis]-w['b'][1-axis])<.001
                and abs(w['a'][1-axis]-station)<.16
@@ -1054,16 +1112,33 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
     from permit_annotations import dimension_spans, annotation_pairs
     dimensions = dimension_spans(page, page.get_drawings(), ppf)
     annotations = annotation_pairs(H,V,dimensions,ppf,pair_walls)
+    # Dedicated unit sheets can put a witnessed dimension parallel to a
+    # light projection or casework edge. Keep the provisional envelope but
+    # do not turn that mixed pair into a physical wall or floor separator.
+    mixed = []
+    if unit is not None:
+        for axis, lines in (('h', H), ('v', V)):
+            weak = [r for r in lines if 0 < r[3] <= .55]
+            dim = [r for r in weak if (axis, *r) in dimensions]
+            clean = pair_walls([r for r in lines if (axis, *r) not in dimensions], ppf, axis)
+            for c,a,b,t in pair_walls(weak,ppf,axis):
+                if not any(min(b,r[2])-max(a,r[1])>.9*ppf and
+                           abs(abs(r[0]-c)-t/2)<.03*ppf for r in dim):
+                    continue
+                if not any(abs(z-c)<.08*ppf and abs(th-t)<.1*ppf and
+                           min(b,y)-max(a,x)>.15*ppf for z,x,y,th in clean):
+                    mixed.append((axis,c,a,b,t))
     hosts = {o['wall'] for o in ops}
     rejected = []
     for w in W:
-        if w['exterior'] or w['id'] in hosts or not w['src'].endswith(':pairs'):
+        if w['id'] in hosts or not w['src'].endswith(':pairs'):
             continue
         (x,y),(u,v) = w['a'],w['b']
         spec = ('h',-y*ppf,x*ppf,u*ppf) if y==v else ('v',x*ppf,-y*ppf,-v*ppf)
         o,c,a,b = spec
+        candidates = (annotations if not w['exterior'] else []) + mixed
         if any(o==axis and abs(c-center)<.1 and abs(w['t']*ppf-t)<.02*ppf
-               and lo-.1<=a and b<=hi+.1 for axis,center,lo,hi,t in annotations):
+               and lo-.1<=a and b<=hi+.1 for axis,center,lo,hi,t in candidates):
             rejected.append(w['id'])
     W = [w for w in W if w['id'] not in rejected]
     rooms = rooms_with_bypass(outline, W, bypass_room_barriers, lab, dims, pno, level)
@@ -1296,7 +1371,7 @@ def garage_schedule(doc):
     size = re.compile(r'''(\d+)'(\d{0,2})"?X(\d+)'(\d{0,2})"?''',re.I)
     feet_inches = r'''(\d+)['′]\s*-\s*(\d+)["″]'''
     descriptions = {'BYPASS CLOSET': 'bypass', 'POCKET DOOR': 'pocket',
-                    'OVERHEAD GARAGE': 'garage'}
+                    'OVERHEAD GARAGE': 'garage', 'GLASS SWING': 'glass-swing'}
     door_row = re.compile(rf'\b([A-Z]{{1,3}}\.?\d+)\s+((?:DOUBLE |GLASS )?SWING|'
                           rf'BYPASS CLOSET|POCKET DOOR|OVERHEAD GARAGE|\d+ PANEL SLIDER)'
                           rf'\s+\d+\s+{feet_inches}\s+{feet_inches}', re.I)
