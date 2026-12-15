@@ -115,13 +115,13 @@ export function setUV(mesh,w,l,anchor=false,world=false){
 // Give coincident, same-facing patches one owner in the generated geometry.
 // Keep materials, UVs, mesh identity and non-overlapping areas. Opposed faces
 // (butt joints) and nearby planes (separate layers) are not coalesced.
-export function assignSurfaceOwnership(root){
+export function assignSurfaceOwnership(root,canTrim=()=>true){
  root.updateMatrixWorld(true);
  const tol=1/(1024*12), eps=1e-9, rows=[];
  const cross=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
  const signedArea=p=>p.slice(2).reduce((sum,v,i)=>sum+cross(p[0],p[i+1],v),0);
  root.traverseVisible(m=>{
-  if(m.isMesh&&m.geometry.attributes.position)rows.push({m,order:rows.length,b:new T.Box3().setFromObject(m,true)});
+  if(m.isMesh&&m.geometry.attributes.position)rows.push({m,trim:canTrim(m),order:rows.length,b:new T.Box3().setFromObject(m,true)});
  });
  function faces(row){
   if(row.faces)return row.faces;
@@ -165,10 +165,11 @@ export function assignSurfaceOwnership(root){
  const sweep=[...rows].sort((a,b)=>a.b.min.x-b.b.min.x);
  for(let i=0;i<sweep.length;i++)for(let j=i+1;j<sweep.length&&sweep[j].b.min.x<=sweep[i].b.max.x+tol;j++){
   const [first,second]=[sweep[i],sweep[j]].sort((a,b)=>a.order-b.order);
-  if(!first.b.clone().expandByScalar(tol).intersectsBox(second.b))continue;
+  if((!first.trim&&!second.trim)||!first.b.clone().expandByScalar(tol).intersectsBox(second.b))continue;
   for(const a of faces(first))for(const b of faces(second)){
-   // An opaque frame or solid must not acquire a hole from coincident glass.
-   const [owner,f]=a.translucent&&!b.translucent?[b,a]:[a,b];
+   // Existing geometry is read-only in a scoped pass; otherwise opaque wins.
+   const firstOwns=!first.trim||(second.trim&&(!a.translucent||b.translucent));
+   const [owner,f]=firstOwns?[a,b]:[b,a];
    if(f.fragments?.length===0||f.n.dot(owner.n)<1-1e-7||!f.box.clone().expandByScalar(tol).intersectsBox(owner.box))continue;
    const vertices=[owner.a,owner.b,owner.c];
    if(vertices.some(v=>Math.abs(v.clone().sub(f.a).dot(f.n))>tol))continue;

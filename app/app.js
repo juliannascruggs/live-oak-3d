@@ -10,7 +10,7 @@ import {plan,FF2 as FF2m,GRADE,ROOF as ROOFm,palette,finishDefaults,swatch,produ
 import {webURL} from './design-request.js';
 import legacyRooms from './legacy-rooms.js';
 import {catalog,cabinetGeometry,roomFloorPatch,clearPatches,roomKey} from './design-surfaces.js';
-import {finishMaterial,setUV} from './model.js';
+import {finishMaterial,setUV,assignSurfaceOwnership} from './model.js';
 import {roofDeckSpec,stairBase} from './deck.js';
 import {referenceTree,distanceToTree,yardStart} from './yard.js';
 import {siteLayout,xBearingDeg} from './site-data.js';
@@ -104,6 +104,9 @@ const center=houseBounds.getCenter(new T.Vector3());
 const span=Math.max(8,...houseBounds.getSize(new T.Vector3()).toArray());
 const home=G?[[center.x-span*.8,span*.8,center.z+span], [center.x,span*.1,center.z]]:[[-27,53,72],[29,7,-8]];
 const built=catalog(root,levels,rooms), moduleRuns=modularize(built.cabinets);
+// Modularize replaces the already-trimmed source runs with new box geometry.
+// Resolve the new faces before selection, finish, and export capture them.
+if(moduleRuns.size) assignSurfaceOwnership(root,m=>!!m.userData.cabinet?.module);
 const sourceModules=[...moduleRuns.values()].flatMap(r=>r.modules.map(m=>({...m,run:r.id,target:moduleTarget(m.id),legacy:r.id.replace(/^(\d+):/,'$1:cabinet:')})));
 const placed=group(root,'Design objects');const guides=group(scene,'Measurement guides');
 const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.19;
