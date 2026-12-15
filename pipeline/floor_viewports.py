@@ -28,14 +28,14 @@ def split_viewports(page):
     title centroids are not viewport centers. Reject unsupported layouts.
     """
     rows=list(text_lines(page))
-    titles=[(0 if m[1] in ('1ST','FIRST') else 1,x,y) for t,(x,y) in rows
-            if (m:=re.fullmatch(r'(1ST|FIRST|2ND|SECOND) (?:LEVEL )?FLOOR PLAN',t))
+    titles=[(0 if m[1] in ('1ST','FIRST','LOWER') else 1,x,y) for t,(x,y) in rows
+            if (m:=re.fullmatch(r'(1ST|FIRST|LOWER|2ND|SECOND|UPPER) (?:LEVEL )?FLOOR PLAN',t))
             and .70*page.rect.height<y<page.rect.height]
     if len(titles)!=2 or len({r[0] for r in titles})!=2:
         return ()
     titles.sort(key=lambda r:r[1]); (_,x,y),(_,u,v)=titles
     spacing=u-x
-    if spacing<page.rect.width*.22 or abs(y-v)>page.rect.height*.03:
+    if spacing<page.rect.width*.22 or abs(y-v)>page.rect.height*.05:
         return ()
     bottom=min(y,v)-page.rect.height*.012
     target=x+.69*spacing
@@ -48,10 +48,10 @@ def split_viewports(page):
     cut=min(range(round(start),round(end)),key=cost)
     if cost(cut)[0]>2:
         return ()
-    limit=u+.66*spacing
+    limit=min(page.rect.width,u+.66*spacing)
     views=[]
     for level,a,b in titles:
-        scales={s for t,(xx,yy) in rows if abs(xx-a)<.17*spacing and 0<yy-b<page.rect.height*.025
+        scales={s for t,(xx,yy) in rows if abs(xx-a)<.17*spacing and 0<yy-b<page.rect.height*.025 and 'ON 11 X 17' not in t
                 for s in printed_scales([(t,())])}
         if len(scales)!=1:
             return ()
