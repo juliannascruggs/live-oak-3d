@@ -89,6 +89,80 @@ def test_duplex_a_registers_native_stair_and_preserves_upper_floor(tmp_path):
     assert len(ground['labels']) >= 9 and 'provisional' in ground['outline_src']
 
 
+@pytest.mark.parametrize('ppf', [9, 18, 36])
+def test_extraction_preserves_wall_thickness_jambs_at_any_pdf_scale(ppf):
+    from parse_plan_pdf import segments, swing_jambs
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        xy = lambda x, y: ((x+5)*ppf, (y+5)*ppf)
+        for x in (0, 3):
+            page.draw_line(xy(x, 0), xy(x, .32), width=.02*ppf)
+        for y in (0, .32):
+            for a, b in ((-3, 0), (3, 6)):
+                page.draw_line(xy(a, y), xy(b, y), width=.02*ppf)
+        page.draw_line(xy(1, 0), xy(1, .12), width=.02*ppf)
+        h, v, *_ = segments(page, ppf)
+        assert len(v) == 2  # drafting ticks never qualify as cross-wall jambs
+        rect = pymupdf.Rect(*xy(0, -3), *xy(3, 0))
+        match = swing_jambs(rect, h, v, ppf)
+        assert match is not None and (match[2]-match[1])/ppf == pytest.approx(3)
+
+
+@pytest.mark.parametrize('ppf', [9, 18])
+def test_structural_gap_needs_four_returns_and_open_band(ppf):
+    from parse_plan_pdf import structural_gaps
+    face = [(c*ppf,a*ppf,b*ppf,.72) for c in (0,.4) for a,b in ((-6,0),(3,10))]
+    jambs = [(c*ppf,0,.4*ppf,.72) for c in (0,3)]
+    assert list(structural_gaps(face,jambs,ppf)) == [(0,3*ppf,0,.4*ppf)]
+    assert not list(structural_gaps(face[:-1],jambs,ppf))
+    assert not list(structural_gaps(face,jambs[:1],ppf))
+    assert not list(structural_gaps(face+[(.2*ppf,0,3*ppf,.72)],jambs,ppf))
+
+
+def test_reduced_plan_recovers_ground_portals_from_structural_gaps(tmp_path):
+    import json
+    from parse_plan_pdf import main
+    path=Path(__file__).parent/'inputs'/'1802-raleigh-ave'/'city'/'permit_plans.pdf'
+    if not path.exists():
+        pytest.skip('private fixture unavailable')
+    main(path, tmp_path)
+    floor=json.loads((tmp_path/'house.json').read_text())['floors'][0]
+    assert any(o['kind']=='opening' and 'structural-gap' in o['src'] for o in floor['openings'])
+
+
+@pytest.mark.parametrize('missing', [None, 'leaf', 'cap', 'tag'])
+def test_pocket_knockout_needs_caps_leaf_and_callout(missing):
+    from parse_plan_pdf import pocket_portals
+    with pymupdf.open() as doc:
+        page=doc.new_page()
+        page.draw_rect((40,80,55,85.25),color=None,fill=(.5,)*3)
+        if missing!='cap':
+            page.draw_rect((100,80,116,85.25),color=None,fill=(.5,)*3)
+        page.draw_rect((55,84,100,85.25),color=None,fill=(1,)*3)
+        if missing!='leaf':
+            page.draw_polyline([(100,81.2),(142,81.2),(142,83.8),(100,83.8)])
+        if missing!='tag':
+            page.insert_text((64,96),'2480',fontsize=6)
+        schedule=[dict(tag='2480',width=2+4/12,head=8,src='pdf:p1:door-callout')]
+        matches=list(pocket_portals(page,18,schedule))
+        if missing is None:
+            assert [row[0] for row in matches] == [(0,55,100,80,85.25)]
+        else:
+            assert not matches
+
+
+def test_hank_bath_four_pocket_opening_uses_painted_wall_caps(tmp_path):
+    import json
+    from parse_plan_pdf import main
+    path=Path(__file__).resolve().parents[1]/'training/houses/4513-hank-ave/plans/Record Set.pdf'
+    if not path.exists():
+        pytest.skip('private fixture unavailable')
+    main(path,tmp_path,datum_pages=[5,6,7])
+    floor=json.loads((tmp_path/'house.json').read_text())['floors'][1]
+    openings=[o for o in floor['openings'] if 'pocket-knockout' in o['src']]
+    assert any(o['width']==pytest.approx(2.5,abs=.01) for o in openings)
+
+
 def test_raleigh_native_dimensions_disagree_with_printed_scale():
     path=Path(__file__).parent/'inputs'/'1802-raleigh-ave'/'city'/'permit_plans.pdf'
     if not path.exists():

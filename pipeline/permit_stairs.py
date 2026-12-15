@@ -11,7 +11,7 @@ import statistics
 from shapely.geometry import LineString, Point, Polygon
 
 
-def detect_tread_banks(horizontal, vertical, ppf):
+def detect_tread_banks(horizontal, vertical, ppf, *, minimum=6):
     """Find repeated stations on both axes without treating interleaved ink as treads."""
     result = []
     for axis, lines in (('h', horizontal), ('v', vertical)):
@@ -39,7 +39,7 @@ def detect_tread_banks(horizontal, vertical, ppf):
                     if not matches:
                         break
                     run.append(min(matches, key=lambda r: (abs(r[0]-station), abs(r[1]-a)+abs(r[2]-b))))
-                if len(run) >= 6:
+                if len(run) >= minimum:
                     candidates.add(tuple(run))
         selected = []
         for run in sorted(candidates, key=lambda r: (-len(r), r)):
@@ -178,6 +178,105 @@ def upper_return(lower, upper):
                                      id=f"return{lower['level']}", poly=hole,
                                      src=f"pdf:p{lower['_page']+1},p{upper['_page']+1}:registered-treads+UP+DN+landing;{upper['datum_src']}"),
                                 [v/ppf for v in asvec(-shift_u,-shift_v)]))
+    return matches[0] if len(matches)==1 else None
+
+
+def quarter_turn(lower, upper):
+    """Register an L stair with a drawn landing and shared foot-side treads."""
+    ppf = lower['_ppf']
+    ground, top = (f.get('_stair_ink', {}) for f in (lower, upper))
+    if (ppf != upper['_ppf'] or not upper.get('datum_src') or not ground.get('up')
+            or not top.get('down') or not top.get('axes')):
+        return None
+    axes = top['axes']
+    short = detect_tread_banks(axes['h'][0], axes['v'][0], ppf, minimum=5)
+    eps = .20*ppf
+    matches = []
+    for axis, first in short:
+        uv = lambda p: tuple(p) if axis=='v' else tuple(reversed(p))
+        raw, sides = axes[axis]
+        pitch = (first[-1][0]-first[0][0])/(len(first)-1)
+        a,b,c,d = bounds(first)
+        for other, second in short:
+            if axis == other:
+                continue
+            e,f,g,h = bounds(second)
+            q = (second[-1][0]-second[0][0])/(len(second)-1)
+            if abs(q-pitch)>.055*ppf:
+                continue
+            for sign, start, turn, contact, outside in ((1,a,b,g,h),(-1,b,a,h,g)):
+                if abs(turn-contact)>eps:
+                    continue
+                for exit_sign, join, exit_at, inner, outer in ((1,e,f,d,c),(-1,f,e,c,d)):
+                    # A partial bank may stop at the landing-defining riser;
+                    # recover an adjacent station only if the full stroke exists.
+                    def stroke(rows, station, lo, hi, tol):
+                        return any(w>0 and abs(n-station)<tol and x<=lo+eps and y>=hi-eps
+                                   for n,x,y,w in rows)
+                    if abs(join-inner)>eps:
+                        if abs(join-exit_sign*q-inner)>eps or not stroke(sides,inner,g,h,eps):
+                            continue
+                        extra = 1
+                    else:
+                        extra = 0
+                    down = [(u,v) for u,v in map(uv,top['down']) if g-eps<u<h+eps]
+                    if not any(abs(v-exit_at)<ppf for _,v in down):
+                        terminal = exit_at+exit_sign*q
+                        edges = {n for n,x,y,w in sides if w>0 and abs(n-terminal)<.10*ppf
+                                 and abs(x-g)<eps and abs(y-h)<eps and any(abs(v-n)<ppf for _,v in down)}
+                        if len(edges)!=1:
+                            continue
+                        exit_at = edges.pop()
+                        extra += 1
+                    if not (stroke(raw,outside,min(c,d),max(c,d),eps)
+                            and stroke(sides,outer,min(turn,outside),max(turn,outside),eps)
+                            and stroke(sides,inner,g,h,eps)):
+                        continue
+                    starts = [(start,len(first))]
+                    before = start-sign*pitch
+                    witness = [n for n,x,y,w in raw if w>0 and abs(n-before)<.10*ppf
+                               and abs(x-c)<eps and abs(y-d)<eps]
+                    if witness:
+                        starts = [(min(witness,key=lambda n:abs(n-before)),len(first)+1)]
+                    for start_at, n0 in starts:
+                        n1 = len(second)+extra
+                        risers = n0+n1
+                        if not 6<=12*(upper['z']-lower['z'])/risers<=8:
+                            continue
+                        marks = [start_at]+[x[0] for x in first if abs(x[0]-start_at)>.1]
+                        low_raw = ground.get('axes',{}).get(axis,([],[]))[0]
+                        for u,x,y,w in low_raw:
+                            if not w or abs((y-x)-(d-c))>eps:
+                                continue
+                            du,dv = u-start_at,y-d
+                            if not any(abs(s-u)<ppf and x-eps<t<y+eps for s,t in map(uv,ground['up'])):
+                                continue
+                            if sum(any(k>0 and abs(j-(n+du))<.10*ppf and
+                                       ((abs(l-(c+dv))<eps and r-l>.3*(d-c)) or
+                                        (abs(r-(d+dv))<eps and r-l>.3*(d-c)))
+                                       for j,l,r,k in low_raw) for n in marks[:4])<3:
+                                continue
+                            # Snap the corner to the first flight's terminal, within
+                            # the measured tolerance, so the meshes share a seam.
+                            def rect(i,j,k,l):
+                                return [[round(x/ppf,4),round(-y/ppf,4)]
+                                        for x,y in map(uv,((i,k),(j,k),(j,l),(i,l)))]
+                            def direction(u,v):
+                                x,y=uv((u,v)); return [x,-y]
+                            flights=[dict(poly=rect(start_at,turn,c,d),run_dir=direction(sign,0),steps=n0,base_step=0),
+                                     dict(poly=rect(turn,outside,inner,exit_at),run_dir=direction(0,exit_sign),steps=n1,base_step=n0)]
+                            landing=rect(turn,outside,c,d)
+                            hole=Polygon(flights[0]['poly']).union(Polygon(landing)).union(Polygon(flights[1]['poly']))
+                            if not isinstance(hole,Polygon):
+                                continue
+                            dx,dy=uv((du,dv))
+                            assembly=dict(id=f"turn{lower['level']}",risers=risers,up_to=upper['level'],flights=flights,
+                                          landings=[dict(poly=landing,step=n0)],poly=[list(p) for p in hole.exterior.coords[:-1]],
+                                          src=f"pdf:p{lower['_page']+1},p{upper['_page']+1}:registered-treads+UP+DN+quarter-landing;{upper['datum_src']}")
+                            shift=(dx/ppf,-dy/ppf)
+                            if not any(s['poly']==assembly['poly'] and max(abs(a-b) for a,b in zip(shift,t))<.035
+                                       for s,t in matches):
+                                matches.append((assembly,shift))
     return matches[0] if len(matches)==1 else None
 
 

@@ -157,3 +157,24 @@ Fresh bundles and Chromium walk reports: `build/detector-suite/connected-final/`
 The frozen vector baseline includes inferred pairs with no corresponding pair of raw strokes. In the 200-DPI page frame, p3 has a ~10-ft vertical reference at x=4904.9 px, y=2554.8–3067.0 px; p4 has an ~8-ft vertical reference at x=1811.9 px, y=2559.8–2958.8 px. Neither has continuous collinear vector strokes at either predicted face (checked against raw PDF paths, not the extracted wall list). Likewise the repeated short p4 pairs near x=2033/2072 and x=5100/5139 have one raw stroke each, at the shared position, not two faces per pair. These are bugs in the inferred vector wall inventory as a raster answer key, not evidence that the raster reader should add a wall. Keep them in the frozen score until separately traced and adjudicated; a missing stroke at the inferred station does not prove there is no wall elsewhere nearby.
 
 By contrast, p3's vertical band around x=3354.5 px and p4's horizontal run near y=3390.1 px have both dark outlines and a gray core in the raster. Contrast-edge extraction recovers 69% and 83% of those frozen runs within 2 in, from 0% before; it does not bridge unprinted gaps.
+
+## Scale-aware jambs, pocket doors and quarter-turn stairs
+
+Fresh Chromium/production-collision routes from normal spawn (`build/detector-suite/walk-pocket/`). Counts are parsed spaces, not a complete source inventory.
+
+| Model | Total before → after | Upstairs before → after |
+|---|---:|---:|
+| Live Oak | 27/27 → 27/27 | 17/17 → 17/17 |
+| Hank | 14/28 → 15/28 | 7/17 → 8/17 |
+| Banister | 16/20 → 16/20 | 10/12 → 10/12 |
+| Herndon | 5/24 → 5/24 | 0/14 → 0/14 |
+| Merle A | 7/11 → 7/11 | 4/5 → 4/5 |
+| Merle B | 4/16 → 4/16 | 0/5 → 0/5 |
+| Raleigh | 1/34 → 1/34 | 0/14 → 0/14 |
+
+- **Hank:** Bath 4 was the largest blocked upstairs face (43.3 sq ft). P4's gray caps and adjacent pocket leaf bracket a 30-in rough opening for a nominal 28-in leaf at x 1734.20–1739.45 pt, y 1032.37–1077.37 pt. The vector parser had turned the door band into wall `w1_239`. The recovered opening reaches `r1_6` from spawn; p4's abbreviated `BA. 4` still is not assigned as a source label. Other blocked faces include a second plan-marked bath, a bypass-door closet, fixture/ledge fragments and exterior dimension-band fragments; do not count all ten as omitted doors.
+- **Raleigh:** The fixed 4-point intake filter discarded thin jambs at 9 pt/ft. Real-foot thresholds and a two-jamb/four-return rule recover three downstairs structural apertures. They are not swing-door identifications. The openings are outside the spawn-connected room polygon; reach is unchanged. `DINING` remains outside the selected shell and `OUTDOOR LIVING` is still not represented, so the earlier source-label coverage gap remains open.
+- **Herndon:** Added measured quarter-turn assembly support; the existing two-bank return path still passes. On pp. 4–5 the lower bank is clipped at the cut; the top shows an orthogonal run and landing. The recovered candidate has only 16 witnessed rises, yielding 8.125 in over the documented 10 ft 10 in. It did not pass the existing 6–8 in evidence band; no assembled flight or new route was credited.
+- **Merle B:** The shared bank orientation and ~57-pt width agree; no rotation or mirror is needed to superimpose the stair axes. P10 has five visible stations at 15-pt pitch; p11 has the longer opposing view with a cut at x 1132.29–1160.79 pt. The visible lower span does not establish a unique along-flight correspondence or total risers. P12 has unit-specific sections, but no validated section-to-plan stair tie was used. No speculative whole-story offset or void cut.
+
+Extracted label counts/assignments and all existing traced area checks held relative to `connected-final`. Raleigh and both Merle units remain unscored for area. Fresh Live Oak DXF validation: 24 pass / 3 fail / 7 skip, unchanged. No release.

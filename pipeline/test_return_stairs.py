@@ -41,6 +41,29 @@ def test_missing_landing_or_down_mark_does_not_make_a_full_stair():
     assert upper_return(low, dict(top, _stair_ink=dict(complete, down=[]))) is None
 
 
+def test_quarter_turn_requires_both_landing_edges_and_witnessed_terminals():
+    from permit_stairs import quarter_turn
+    ppf = 18
+    # Travel right, then up. The lower plan shows only three of the common
+    # tread stations and has a different drafting origin.
+    first = [(24+15*i, 130, 190) for i in range(10)]
+    second = [(55+15*i, 159, 219) for i in range(6)]
+    ground = dict(level=0,z=0,_page=0,_ppf=ppf,_stair_ink=dict(
+        axes={'v': ([(x+7,a+12,b+12,.24) for x,a,b in first[:3]],[])},up=[(25,171)]))
+    h=[(*x,.24) for x in second]+[(190,159,219,.24),(130,24,159,.24),(190,24,219,.24)]
+    v=[(*x,.24) for x in first]+[(219,55,190,.24),(159,55,130,.24)]
+    top = dict(level=1,z=10,datum_src='pdf:p3',_page=1,_ppf=ppf)
+    ink = dict(axes={'v': (v,h),'h':(h,v)},down=[(188,48)])
+    stair, shift = quarter_turn(ground,dict(top,_stair_ink=ink))
+    assert shift == pytest.approx((7/18,-12/18))
+    assert stair['risers']==16
+    assert [f['run_dir'] for f in stair['flights']]==[[1,0],[0,1]]
+    assert Polygon(stair['landings'][0]['poly']).area==pytest.approx((60/18)**2,abs=.01)
+    assert quarter_turn(ground,dict(top,_stair_ink=dict(ink,down=[]))) is None
+    broken = v[:-2]+v[-1:]
+    assert quarter_turn(ground,dict(top,_stair_ink=dict(ink,axes={'v':(broken,h),'h':(h,broken)}))) is None
+
+
 @pytest.mark.parametrize('key,pages,datums,risers', [
     ('hank', [3, 4], [5, 6, 7], 19),
     ('banister', [5, 6], [10, 11], 18),

@@ -113,12 +113,15 @@ def segments(page, ppf, *, keep_annotations=False):
     from permit_annotations import dimension_spans
     drawings = page.get_drawings()
     annotations = set() if keep_annotations else dimension_spans(page, drawings, ppf)
-    tol = 0.6
+    # PDF points per foot differs across sheets. Retain strokes as short as
+    # the thinnest supported cross-wall jamb (3 in), not a fixed 4 pt.
+    tol = ppf / 30
+    min_stroke = .24 * ppf
     def add(p, q, w):
-        if abs(p.y - q.y) < tol and abs(p.x - q.x) > 4:
+        if abs(p.y - q.y) < tol and abs(p.x - q.x) >= min_stroke:
             row = (p.y, min(p.x, q.x), max(p.x, q.x), w)
             if ('h', *row) not in annotations: H.append(row)
-        elif abs(p.x - q.x) < tol and abs(p.y - q.y) > 4:
+        elif abs(p.x - q.x) < tol and abs(p.y - q.y) >= min_stroke:
             row = (p.x, min(p.y, q.y), max(p.y, q.y), w)
             if ('v', *row) not in annotations: V.append(row)
     for d in drawings:
@@ -364,6 +367,33 @@ def swing_returns(lo, hi, side1, side2, faces, ppf):
             yield jamb, jamb + direction * length
 
 
+def structural_gaps(lines, jambs, ppf):
+    """Two squared jambs with both outward wall faces and no ink across the band."""
+    eps = .035 * ppf
+    # Use the structural pen only: dimension witnesses and finish edges can
+    # form apparent jamb pairs. Require all four matching face returns.
+    strong = max((w for _, a, b, w in lines if b-a >= 5*ppf), default=0)
+    if not strong:
+        return
+    faces = [(c,a,b) for c,a,b,w in lines if abs(w-strong)<.01]
+    ends = sorted({(c,a,b) for c,a,b,w in jambs if abs(w-strong)<.01
+                   and .25*ppf-eps <= b-a <= .95*ppf+eps})
+    def returns(n, c, sign):
+        return any(abs(v-n)<=eps and (abs((b if sign<0 else a)-c)<=eps)
+                   and b-a >= .5*ppf for v,a,b in faces)
+    for i,(lo,s,t) in enumerate(ends):
+        for hi,u,v in ends[i+1:]:
+            if hi-lo > 4.5*ppf:
+                break
+            if hi-lo < 2*ppf or max(abs(s-u),abs(t-v))>eps:
+                continue
+            if not all(returns(n,c,sign) for n in (s,t) for c,sign in ((lo,-1),(hi,1))):
+                continue
+            if any(s-eps <= c <= t+eps and min(hi,b)-max(lo,a)>.3*ppf for c,a,b in faces):
+                continue
+            yield lo,hi,s,t
+
+
 def callout_doors(page):
     """Door callouts like 2680 when the sheet says callouts are feet/inches (W ft,W in,H ft,H in)."""
     if not re.search(r'CALLOUTS\s+ARE\s+IN\s+FEET\s*/\s*INCHES', page.get_text(), re.I):
@@ -389,6 +419,62 @@ def callout_doors(page):
             marked.append(dict(rows[m[1]], anchor=((x0+x1)/2,(y0+y1)/2),
                                style='frsc' if modifier=='FRSC' else 'slider' if modifier.startswith('SL') else 'bypass'))
     return list(rows.values()) + marked
+
+
+def pocket_portals(page, ppf, schedule):
+    """Recognize a slender pocket-door knockout between two gray wall caps.
+
+    Paint may hide cap outlines from the stroke reader. Require a slide leaf
+    drawn on the same centerline and a matching nominal callout as well.
+    """
+    gray, white, leaves = [], [], []
+    for d in page.get_drawings():
+        r, fill = d['rect'], d.get('fill')
+        if (fill and len(d['items'])==1 and d['items'][0][0]=='re'
+                and max(fill)-min(fill)<.01):
+            if .05<fill[0]<.85:
+                gray.append(r)
+            elif fill[0]>.99:
+                white.append(r)
+        if not fill and len(d['items']) in (3,4) and all(i[0]=='l' for i in d['items']):
+            leaves.append(r)
+    if not gray or not white:
+        return
+    eps=.025*ppf
+    words=page.get_text('words')
+    for r in white:
+        axis=0 if r.width>r.height else 1
+        lo,hi,a,b=(r.x0,r.x1,r.y0,r.y1) if axis==0 else (r.y0,r.y1,r.x0,r.x1)
+        if not (2*ppf<=hi-lo<=4*ppf and .045*ppf<=b-a<=.105*ppf):
+            continue
+        def coords(rect):
+            return (rect.x0,rect.x1,rect.y0,rect.y1) if axis==0 else (rect.y0,rect.y1,rect.x0,rect.x1)
+        near=[coords(z) for z in gray]
+        caps=[(s,t) for x,y,s,t in near if abs(y-lo)<eps and .25*ppf<=t-s<=.95*ppf
+              and s-eps<=a<b<=t+eps and any(abs(x1-hi)<eps and abs(s-s1)<eps and abs(t-t1)<eps
+                                            for x1,y1,s1,t1 in near)]
+        # Some exports draw the far jamb as two cheeks around the pocket.
+        if not caps:
+            caps=[(s,t) for x,y,s,t in near if abs(y-lo)<eps and .25*ppf<=t-s<=.95*ppf
+                  and s-eps<=a<b<=t+eps and
+                  all(any(abs(x1-hi)<eps and min(abs(edge-s1),abs(edge-t1))<eps
+                          for x1,y1,s1,t1 in near) for edge in (s,t))]
+        if len(set(caps))!=1:
+            continue
+        s,t=caps[0]
+        if not any(.07*ppf<=v-u<=.19*ppf and s+eps<u<v<t-eps and .78*(hi-lo)<=y-x<=hi-lo+eps
+                   and (abs(y-lo)<eps or abs(x-hi)<eps) for x,y,u,v in map(coords,leaves)):
+            continue
+        entries=[]
+        for entry in schedule:
+            if 'anchor' in entry or not -.03 <= (hi-lo)/ppf-entry['width'] <= .20:
+                continue
+            for x0,y0,x1,y1,tag,*_ in words:
+                u,v=((x0+x1)/2,(y0+y1)/2) if axis==0 else ((y0+y1)/2,(x0+x1)/2)
+                if tag==entry['tag'] and lo<=u<=hi and abs(v-(s+t)/2)<.95*ppf:
+                    entries.append(entry)
+        if len(entries)==1:
+            yield (axis,lo,hi,s,t),dict(entries[0],style='pocket',src=f"{entries[0]['src']};pocket-knockout")
 
 
 def tagged_portals(page, H, V, ppf, schedule):
@@ -597,8 +683,16 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
         if any(x['wall']==w['id'] and abs(x['at']-at)<.1 for x in ops): continue
         ops.append(dict(wall=w['id'], kind='door', at=round(at, 4), width=round(high-low, 4), hinge=None,
                         swing='left' if side>0 else 'right', sill=None, head=6.67, src=f"pdf:p{pno + 1}:arc"))
-    for (axis, lo, hi, side1, side2), entry in tagged_portals(
-            page, H, V, ppf, [d for d in (garage_bays or ()) if d.get('kind')=='door']+callout_doors(page)):
+    schedule = [d for d in (garage_bays or ()) if d.get('kind')=='door']+callout_doors(page)
+    tagged = list(tagged_portals(page, H, V, ppf, schedule))
+    if schedule:
+        tagged.extend(pocket_portals(page, ppf, schedule))
+    if not ops and not tagged and re.search(r'\bDIMENSIONS? PLAN\b', page.get_text(), re.I):
+        # Dimension-only plans sometimes omit swing symbols. Use actual
+        # breaks in the structural pen, never a nearest-wall inference.
+        tagged = [((axis, *gap), dict(tag='structural-gap', head=None, src=f'pdf:p{pno+1}:wall-returns'))
+                  for axis,faces,jambs in ((0,H,V),(1,V,H)) for gap in structural_gaps(faces,jambs,ppf)]
+    for (axis, lo, hi, side1, side2), entry in tagged:
         c = (side1+side2)/2
         a,b = (P(lo,c), P(hi,c)) if axis==0 else (P(c,lo),P(c,hi))
         low,high = sorted((a[axis],b[axis]))
@@ -1199,13 +1293,14 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
     def bb(f): return Polygon(f['outline']).bounds
     b0 = bb(floors[0]) if floors else (0, 0, 0, 0)
     org0 = (b0[0], b0[1]); c0 = ((b0[0] + b0[2]) / 2, (b0[1] + b0[3]) / 2)
-    from permit_stairs import upper_return, straight_stair, cut_room_void, reconcile_stair_ink
+    from permit_stairs import upper_return, straight_stair, quarter_turn, cut_room_void, reconcile_stair_ink
     for f in floors:
         f['z'] = round(9.5 * f['level'], 2)
     apply_story_datums(doc, floors, datum_pages)
     assemblies = {i: candidate for i in range(1,len(floors))
                   if (candidate := (upper_return(floors[i-1], floors[i]) or
-                                    straight_stair(floors[i-1], floors[i]))) is not None}
+                                    straight_stair(floors[i-1], floors[i]) or
+                                    quarter_turn(floors[i-1], floors[i]))) is not None}
     reject_incomplete_stairs(floors)
     for i, f in enumerate(floors):
         b = bb(f); c = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
