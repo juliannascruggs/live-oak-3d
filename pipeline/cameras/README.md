@@ -1,5 +1,24 @@
 # Live Oak camera evidence
 
+## Independent named pointers
+
+Use the unmerged design GLB and its corresponding frozen bake. The design GLB supplies model-space junctions and a numbered plan sketch. Neither pointer sees the other's output or projected photo coordinates. Use `--models A B` for different local Ollama models, or the default for two blind prompts to the same model (not independent model families). Reject missing, reused or disagreeing picks (>2% of width) and require a supporting native-image edge intersection. Fit from the remaining controls, reserve about 30% for the 5 px reprojection check, and run the unchanged native-raster gate on the bake. The report stores raw replies, per-landmark status, model/photo hashes and elapsed time. Use a fresh output directory per run.
+
+```sh
+BASE=build/baked/photo-vs-model/kitchen-r2
+OUT=$(mktemp -d build/named-pointers.XXXXXX)
+PYTHONDONTWRITEBYTECODE=1 uv run --python 3.12 --with onnxruntime --with scipy --with opencv-python --with pillow \
+  python3 app/qa/named_listing_cameras.py --house liveoak --root . \
+  --index pipeline/photo_index.json --prefix photos/mls/ --design "$BASE/design.glb" \
+  --glb "$BASE/baked.glb" --weights build/camera-weights/segformer.onnx \
+  --out "$OUT" --log pipeline/training/cameras.jsonl
+PYTHONDONTWRITEBYTECODE=1 uv run --python 3.12 --with scipy --with opencv-python --with pillow --with playwright \
+  python3 app/qa/listing_bake_audit.py "$BASE/baked.glb" "$OUT/strict" \
+  --debate "$OUT/cameras.json" --masks "$OUT/masks.json" --gate
+```
+
+For generated properties supply `--root` with the local listing folder, omit `--index` and `--prefix`, and use the matching design/bake artifacts. The strict browser command above remains Live Oak-specific. Start a new pointer on a small exterior/interior pilot: a general-purpose vision reader can give syntactically valid JSON while recycling the same point for unrelated corners. Do not spend a full gallery run on that model before it demonstrates distinct, image-supported observations. The catalog currently supplies opening/frame and island corners, not ceiling or stair points.
+
 ## Proposer / critic camera run (S6–S7)
 
 `app/qa/train_listing_cameras.py` accepts a frozen baked GLB, native photo inventory/directory, registered floor polygons, and a local ONNX SegFormer B0 ADE20K model (Xenova export, `onnx/model.onnx`, SHA-256 `3e5c18a4be395f16646438d54c42377ddc202edfa33d5eced0c9506de75c44c2`). It runs locally. The semantic masks are photo-only estimates, not reviewed annotations; exterior neighbors, interior furnishings, glass, and occlusion can lower IoU or contaminate edge evidence. Keep the raw overlays internal.
