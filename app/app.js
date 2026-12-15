@@ -267,7 +267,8 @@ function walk(){
  const start=walkWorld.spawn();if(!start){status('No clear spot to start walking on the ground floor.');return;}
  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;mode='walk';walkLevel=0;orbit.enabled=false;showFront(false);setFloor('cut');keys.clear();joy.set(0,0);resetWalkInput();
  walkClock=performance.now();feet.set(...start.slice(0,3));yaw=start[3];pitch=-.05;camera.position.copy(feet);camera.position.y+=eyeHeight;look();
- $('joystick').hidden=false;$('walk-look').hidden=!navigator.maxTouchPoints;$('orbit').setAttribute('aria-pressed','false');$('walk').setAttribute('aria-pressed','true');$('view-hint').textContent=navigator.maxTouchPoints?'Left pad: move · Right pad: look · Tap to select':'Two fingers to look · Click floor to walk · WASD or arrows';measuring=false;clearPoints();floorStudio.render();canvas.focus({preventScroll:true});
+ const touch=navigator.maxTouchPoints>0||matchMedia('(any-pointer: coarse)').matches;
+ $('joystick').hidden=false;$('walk-look').hidden=!touch;$('orbit').setAttribute('aria-pressed','false');$('walk').setAttribute('aria-pressed','true');$('view-hint').textContent=touch?'Left pad: move · Right pad: look · Tap to select':'Two fingers to look · Click floor to walk · WASD or arrows';measuring=false;clearPoints();floorStudio.render();canvas.focus({preventScroll:true});
 }
 function look(){camera.rotation.set(pitch,yaw,0,'YXZ');}
 function doWalk(dt){
