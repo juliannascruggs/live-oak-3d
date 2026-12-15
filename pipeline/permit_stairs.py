@@ -181,12 +181,112 @@ def upper_return(lower, upper):
     return matches[0] if len(matches)==1 else None
 
 
+def stair_breaks(page, runs, ppf):
+    """Find the two parts of a zigzag cut interrupting a tread bank."""
+    ink = {tuple(sorted((tuple(a),tuple(b)))) for path in page.get_drawings()
+           if not path.get('fill') and path.get('width') and path.get('color') == (0,0,0)
+           for k,*points in path['items'] if k=='l' for a,b in [points]}
+    result = []
+    for axis, run in runs:
+        a,b,lo,hi = bounds(run)
+        for end, sign in [(a,-1),(b,1)]:
+            tips = [[],[]]
+            for line in ink:
+                (u,v),(x,y) = line if axis=='v' else [p[::-1] for p in line]
+                if not (.16*ppf < abs(x-u) < .85*ppf and .19*(hi-lo)<abs(y-v)<.65*(hi-lo)):
+                    continue
+                for along, across, other in ((u,v,y),(x,y,v)):
+                    if not -.1*ppf <= sign*(along-end) <= 2.1*ppf:
+                        continue
+                    for i, side in enumerate((lo,hi)):
+                        if abs(across-side)<.06*ppf and lo<other<hi:
+                            tips[i].append(along)
+            for u in tips[0]:
+                for v in tips[1]:
+                    if .4*ppf<abs(u-v)<1.9*ppf:
+                        result.append((axis,min(u,v),max(u,v),lo,hi))
+    return sorted(set(result))
+
+
+def straight_stair(lower, upper):
+    """Match a complete straight flight to a bay interrupted by a cut mark."""
+    ppf = lower['_ppf']
+    ground, top = lower.get('_stair_ink'), upper.get('_stair_ink')
+    if not upper.get('datum_src') or ppf!=upper['_ppf'] or not ground or not top:
+        return None
+    eps=.10*ppf
+    matches=[]
+    for o, run in ground['runs']:
+        a,b,c,d=bounds(run)
+        pitch=statistics.median(v[0]-u[0] for u,v in zip(run,run[1:]))
+        n=len(run)
+        if not 6 <= 12*(upper['z']-lower['z'])/n <= 8:
+            continue
+        uv=lambda p: tuple(p) if o=='v' else tuple(reversed(p))
+        marked=lambda marks, end, lo, hi: any(lo-eps<v<hi+eps and abs(u-end)<ppf for u,v in map(uv,marks))
+        for axis, bank in top['runs']:
+            if axis!=o or len(bank)>=n:
+                continue
+            e,f,g,h=bounds(bank)
+            if abs((h-g)-(d-c))>eps:
+                continue
+            q=statistics.median(v[0]-u[0] for u,v in zip(bank,bank[1:]))
+            if abs(pitch-q)>eps/3:
+                continue
+            for sign, departure, terminal, exit_u, other in [(1,a,b,f,e),(-1,b,a,e,f)]:
+                cut=[(x,y) for ax,x,y,l,r in top.get('breaks',()) if ax==o and abs(g-l)<eps and abs(h-r)<eps
+                     and -.10*ppf <= (other-(x+y)/2)*sign <= 2*ppf]
+                if len(cut)!=1:
+                    continue
+                if ground.get('up') and not marked(ground['up'], departure,c,d):
+                    continue
+                if top.get('down') and not marked(top['down'],exit_u,g,h):
+                    continue
+                du,dv=terminal-exit_u,c-g
+                # A cut line sets the extent in the upper story; its deeper
+                # corner is used so no part of the void is covered by a slab.
+                end=min(cut[0]) if sign==1 else max(cut[0])
+                if (end+du-departure)*sign < -eps:
+                    continue
+                if any(min(abs(u+du-v) for v,_,_ in run)>eps for u,_,_ in bank):
+                    continue
+                def rect(u,x,v,y):
+                    return [[round(j/ppf,4),round(-k/ppf,4)] for j,k in map(uv,((u,v),(x,v),(x,y),(u,y)))]
+                hole=rect(end,exit_u,g,h)
+                flight=rect(departure-du,exit_u,g,h)
+                dx,dy=uv((du,dv))
+                rx,ry=uv((sign,0))
+                matches.append((dict(id=f"straight{lower['level']}",poly=hole,up_to=upper['level'],risers=n,
+                                     flights=[dict(poly=flight,run_dir=[rx,-ry],steps=n,base_step=0)],landings=[],
+                                     src=f"pdf:p{lower['_page']+1},p{upper['_page']+1}:registered-treads+stair-cut;{upper['datum_src']}"),
+                                (dx/ppf,-dy/ppf)))
+    return matches[0] if len(matches)==1 else None
+
+
 def reconcile_stair_ink(floor, stair, upper):
     """Discard wall pairs explained by ink inside the registered clear stair.
 
     Retain perimeter walls and the lower under-stair enclosure. A wall pair
     spanning the clear flight/landing is not a wall even if its ink is thick.
     """
+    if len(stair['flights']) == 1:
+        flight = Polygon(stair['flights'][0]['poly'])
+        clear = Polygon(stair['poly']) if upper else flight
+        # Below the upper void, a cross-stroke can be a real under-stair
+        # partition. Do not erase side walls or hosts on either story.
+        protected = {o['wall'] for o in floor['openings'] if o['kind'] != 'window'}
+        rx,ry = stair['flights'][0]['run_dir']
+        rejected = set()
+        for w in floor['walls']:
+            if w['id'] in protected or w['exterior']:
+                continue
+            line = LineString([w['a'],w['b']])
+            dx,dy = w['b'][0]-w['a'][0],w['b'][1]-w['a'][1]
+            if abs(dx*rx+dy*ry)<.03 and clear.buffer(.04).covers(line) and line.length>=1.5:
+                rejected.add(w['id'])
+        floor['walls'] = [w for w in floor['walls'] if w['id'] not in rejected]
+        floor['openings'] = [o for o in floor['openings'] if o['wall'] not in rejected]
+        return rejected
     if upper:
         clear = Polygon(stair['poly'])
     else:

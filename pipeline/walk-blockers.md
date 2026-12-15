@@ -131,6 +131,27 @@ Fresh vector parses and Chromium walks from normal spawn, `build/detector-suite/
 - Regular station chains reject irregular stripes and recover the 19-station bank on Merle A p8 and a 15-station bank on Merle B p11 despite interleaved ink. Raw candidates are sheet coordinates, not registered stair geometry. Merle A still has no usable ground envelope at the bank; neither unit has a verified connection (direction, story rise and destination opening are not jointly established). No upstairs routes were credited. Hank/Banister kept the registered return assemblies. Missing or ambiguous stair evidence elsewhere remains unresolved; the detector does not generalize to raster, winders, or arbitrary angled banks in this change.
 - Permit parse times ranged from 2.3 to 10.2 seconds per model in the parallel run; first W press moved at least 3.89 ft in every model. The walk is collision evidence, not a full plan accuracy check. No publication.
 
+## Registered straight flight and seven-model walk rerun
+
+Fresh bundles and Chromium walk reports: `build/detector-suite/connected-final/`. Live Oak DXF was regenerated separately in `connected-flight/dxf/` (24 pass, 3 fail, 7 skip, unchanged). Each normal spawn passed the real first W input (at least 5.86 ft). The remaining route search uses the editor's collision solver; the denominators are parsed polygons, not an independent count of physical rooms.
+
+| Model | Reached before → after | Upstairs before → after | Assigned extracted labels | Independent room area error |
+|---|---:|---:|---:|---:|
+| Banister | 16/20 → 16/20 | 10/12 → 10/12 | 21/25 → 21/25 | 7.24% (4), unchanged |
+| Hank | 14/28 → 14/28 | 7/17 → 7/17 | 17/18 → 17/18 | 7.70% (4), unchanged |
+| Herndon | 5/24 → 5/24 | 0/14 → 0/14 | 26/28 → 26/28 | 9.01% (2), unchanged |
+| Merle A | 1/11 → 7/11 | 0/5 → 4/5 | 7/8 → 17/17 | Unscored |
+| Merle B | 1/13 → 4/16 | 0/6 → 0/5 | 5/11 → 13/15 | Unscored |
+| Raleigh | 1/20 → 1/34 | 0/8 → 0/14 | 20/22 → 20/21¹ | Unscored |
+| Live Oak | 27/27 → 27/27 | 17/17 → 17/17 | Default editor | DXF 24/3/7 |
+
+¹ Raleigh gains `COAT CLOSET` and `MUDROOM` assignments, loses `DINING` assignment, and drops `OUTDOOR LIVING` from extraction. The unchanged assigned count is not unchanged coverage; this metric correction does not pass the walk or label-transfer gate for Raleigh.
+
+- **Merle A:** pp. 8–9 have a full 19-station bank and a uniquely matching partial bank ending at a drawn cut. The p12 dimension between finished floors is 11 ft 8 in. The tool places 18 treads plus the upper floor as the 19th rise and cuts the upper slab at the documented bay. In Chromium the walker reached four upstairs polygons from normal spawn. Stair-local fit is not independent facade registration. The repaired ground envelope is provisional; the previously preferred component was mostly garage-side linework, not the labeled living space.
+- **Merle B:** bounded envelope recovery and measured swing-to-rough-jamb matches recover four ground routes; upstairs is still blocked. On p10 only five consecutive full-width tread marks (1276–1336 pt) were corroborated in the ground bank; p11 has 15 and a cut mark. No accepted lower-to-upper registration; no guessed risers or opening.
+- **Raleigh:** native marked dimensions on both axes of pp. 8–9 establish 9 pt/ft, not the title's 18 pt/ft. Elevations pp. 12–13 give 11 ft 6 in floor-to-floor. The scale correction finds 11 upper stair stations but no matching complete lower flight. From the corrected kitchen spawn the production solver visited 9,366 cells but only one room polygon; no non-window ground portals were recovered. The nearest ground boundary probes stop near the guest bedroom, bath, and mudroom; the closest wall station does not establish a doorway. Whole-sheet ink exclusions erased labeled rooms and were rejected. No ground walk improvement credited.
+- **Herndon:** elevations pp. 7–9 give 10 ft 10 in; the lower plan shows clipped/split tread strokes near the stair and the upper plan has an orthogonal partial flight. No validated matching assembly. Loosening swing matching across all export types also nudged a held-out Hank room area, so the finish-offset recovery remains limited to dedicated unit sheets.
+
 ## Hank raster control: phantom vector counterparts (not walk measurements)
 
 The frozen vector baseline includes inferred pairs with no corresponding pair of raw strokes. In the 200-DPI page frame, p3 has a ~10-ft vertical reference at x=4904.9 px, y=2554.8–3067.0 px; p4 has an ~8-ft vertical reference at x=1811.9 px, y=2559.8–2958.8 px. Neither has continuous collinear vector strokes at either predicted face (checked against raw PDF paths, not the extracted wall list). Likewise the repeated short p4 pairs near x=2033/2072 and x=5100/5139 have one raw stroke each, at the shared position, not two faces per pair. These are bugs in the inferred vector wall inventory as a raster answer key, not evidence that the raster reader should add a wall. Keep them in the frozen score until separately traced and adjudicated; a missing stroke at the inferred station does not prove there is no wall elsewhere nearby.

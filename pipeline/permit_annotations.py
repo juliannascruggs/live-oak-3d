@@ -23,7 +23,7 @@ def dimension_spans(page, drawings, ppf):
             for row in block.get('lines', []):
                 if abs(row['dir'][axis]) < .95:
                     continue
-                for span in row['spans']:
+                for span in [*row['spans'], {'text': ''.join(s['text'] for s in row['spans']), 'bbox': row['bbox']}]:
                     match = DIMENSION.fullmatch(span['text'].strip())
                     if not match:
                         continue
@@ -43,8 +43,11 @@ def dimension_spans(page, drawings, ppf):
                 runs.append((v,min(u,x),max(u,x),w))
             elif du < .6 and dv >= .18*ppf:
                 witnesses.append((u,min(v,y),max(v,y),w))
-            elif .10*ppf <= du <= .40*ppf and .10*ppf <= dv <= .40*ppf and .6 <= du/dv <= 1.65:
+            elif .08*ppf <= du <= .50*ppf and .08*ppf <= dv <= .50*ppf and .6 <= du/dv <= 1.65:
                 ticks.append(((u+x)/2,(v+y)/2,w))
+                # Some exporters split a single slash at the baseline.
+                if max(du,dv) <= .14*ppf:
+                    ticks.extend(((u,v,w),(x,y,w)))
         ticks.sort(); witnesses.sort()
         tol = max(.6,.035*ppf)
 

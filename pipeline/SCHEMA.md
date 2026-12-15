@@ -14,7 +14,7 @@
 }
 Upper floor coordinates use the ground-floor origin. Permit `registration_src` identifies stair-local alignment; it is not an independent facade registration check.
 
-A permit return stair has `risers`, `up_to`, and `flights` (`poly`, unit `run_dir`, `steps` counting the two end risers, and `base_step` measured from the departure floor). `landings` give a `poly` and riser station `step` (including split landings). The destination floor records the actual aperture in `stair_openings`. Room polygons can have interior `holes` that must not render as walkable floor. `boundary_status` identifies provisional room boundaries recovered from discontinuous wall ink; it does not establish a doorway.
+A registered permit stair (straight or return) has `risers`, `up_to`, and `flights` (`poly`, unit `run_dir`, `steps` counting the two end risers, and `base_step` measured from the departure floor). `landings` give a `poly` and riser station `step` (including split landings). The destination floor records the actual aperture in `stair_openings`. Room polygons can have interior `holes` that must not render as walkable floor. `boundary_status` identifies provisional room boundaries recovered from discontinuous wall ink; it does not establish a doorway.
 
 ## facades.json (from read_photos.py)
 { "sides": { "north|south|east|west": { "floors": { "0": {"zones":[{"material":"stucco_white|cmu_gray|wood_black|wood_light|glass|metal_black","from":0..1,"to":0..1,"src":"photo:img6#left"}],

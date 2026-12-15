@@ -51,6 +51,19 @@ def scale_ppf(txt):
     else: v = eval(s)
     return v * 72.0
 
+def measured_plan_scale(page, nominal):
+    """Only override the title when marked dimensions agree in both axes."""
+    from permit_annotations import dimension_spans
+    drawings = page.get_drawings()
+    for candidate in (nominal, nominal / 2, nominal * 2):
+        marks = dimension_spans(page, drawings, candidate)
+        axes = {axis: sorted({(round(a, 1), round(b, 1)) for ax, _, a, b, _ in marks
+                              if ax == axis and b-a >= 5*candidate}) for axis in 'hv'}
+        if all(len(rows) >= 2 for rows in axes.values()):
+            return candidate, axes
+    return nominal, {}
+
+
 def sheet_info(page):
     W, H = page.rect.width, page.rect.height
     words = page.get_text('words')
@@ -295,7 +308,7 @@ def garage_portals(page, H, V, ppf, schedule):
                f"tag-{bay['tag']}+jambs;{bay['src']}", bay['head'])
 
 
-def swing_jambs(rect, H, V, ppf):
+def swing_jambs(rect, H, V, ppf, *, finish_offset=False):
     """Find wall-thickness jambs on one side of a drawn swing.
 
     A valid pair bounds the same cross-wall interval and has a parallel
@@ -304,6 +317,7 @@ def swing_jambs(rect, H, V, ppf):
     """
     matches = []
     eps = .045 * ppf
+    leaf_eps = .15 * ppf if finish_offset else eps
     for axis, jambs, faces in ((0, V, H), (1, H, V)):
         lo, hi, near, far = ((rect.x0, rect.x1, rect.y0, rect.y1) if axis == 0 else
                              (rect.y0, rect.y1, rect.x0, rect.x1))
@@ -312,8 +326,8 @@ def swing_jambs(rect, H, V, ppf):
         for u in (near, far):
             def candidates(at):
                 return {(c, a, b) for c, a, b, ink in jambs if ink > 0 and
-                        abs(c-at) <= eps and .25*ppf <= b-a <= .95*ppf and
-                        min(abs(a-u), abs(b-u)) <= eps}
+                        abs(c-at) <= leaf_eps and .25*ppf <= b-a <= .95*ppf and
+                        min(abs(a-u), abs(b-u)) <= (leaf_eps if finish_offset else eps)}
             for l, a, b in candidates(lo):
                 for r, c, d in candidates(hi):
                     if max(abs(a-c), abs(b-d)) > eps:
@@ -429,9 +443,10 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
     # A dimension chain can artificially close an otherwise incomplete shell;
     # removing it upstream can cause extraction to discard an entire wing.
     H, V, FILLW, ARCS = segments(page, ppf, keep_annotations=True)
-    from permit_stairs import terminal_markers
+    from permit_stairs import stair_breaks, terminal_markers
     TREAD = tread_lines(H, V, ppf)  # candidate evidence, independent of the wall pass
     stair_ink = dict(runs=TREAD['_runs'], axes={'v': (V,H), 'h': (H,V)},
+                     breaks=stair_breaks(page,TREAD['_runs'],ppf) if TREAD['_runs'] else [],
                      up=terminal_markers(page, 'UP'), down=terminal_markers(page, 'DN|DOWN'),
                      riser_notes=[''.join(pair) for pair in
                                   re.findall(r'\b(\d)\s*(\d)\s+eq\s+r\b', page.get_text(), re.I)])
@@ -472,7 +487,9 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
         W.append(dict(id=f"w{level}_{i}", a=list(a), b=list(b), t=round(t / ppf, 3), exterior=False, src=f"pdf:p{pno + 1}:{k}"))
     # door leaf: a short wall-like pair lying wholly inside a door swing's box is the door panel, not a wall
     leafbox = []
-    measured_swings = [(r, swing_jambs(r, H, V, ppf)) for r in ARCS]
+    measured_swings = [(r, swing_jambs(r, H, V, ppf) or
+                        (swing_jambs(r, H, V, ppf, finish_offset=True) if unit is not None else None))
+                       for r in ARCS]
     measured_swings = [(r, match) for r, match in measured_swings
                        if match is not None or max(r.width, r.height) <= SWING_LEGACY_MAX_FT * ppf]
     for r, _ in measured_swings:
@@ -675,6 +692,7 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
         length = sum(math.dist(w['a'], w['b']) for w, p in zip(W, polys) if component.covers(p.centroid))
         return (support if support >= 2 else 0, length)
     best = max(getattr(clusters, 'geoms', [clusters]), key=cluster_score)
+    all_walls, all_ops = W, ops
     members = [(w, p) for w, p in zip(W, polys) if best.covers(p.centroid)]
     W = [w for w, _ in members]
     kept = {w['id'] for w in W}
@@ -698,6 +716,35 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
                     and any(candidate.exterior.distance(LineString([w['a'], w['b']]).centroid) < w['t']+.3
                             for w in garage_walls)):
                 outline = candidate
+                shell_provisional = True
+    if unit is not None:
+        # A dedicated unit viewport can have fragmented exterior wall runs.
+        # Recover a mask only (never a wall or doorway) if it encloses more
+        # actual room labels and preserves the supported part of the old mask.
+        def support(poly):
+            return {i for i,p in enumerate(label_points) if poly.covers(p)}
+        original = support(outline)
+        if len(original) < 5:
+            best_retry = None
+            for radius in (2.4, 3.5, 4.5, 5.5):
+                groups = unary_union([p.buffer(radius) for p in polys])
+                for group in getattr(groups,'geoms',[groups]):
+                    subset = [(w,p) for w,p in zip(all_walls,polys) if group.covers(p.centroid)]
+                    closed = unary_union([p for _,p in subset]).buffer(radius).buffer(-radius)
+                    if closed.is_empty:
+                        continue
+                    candidate = Polygon(max(getattr(closed,'geoms',[closed]),key=lambda g:g.area).exterior)
+                    labels = support(candidate)
+                    if len(labels) < max(4,len(original)+2) or not original <= labels:
+                        continue
+                    key = (len(labels),-radius)
+                    if best_retry is None or key > best_retry[0]:
+                        best_retry = (key,candidate,subset)
+            if best_retry:
+                _,outline,members = best_retry
+                W = [w for w,_ in members]
+                kept = {w['id'] for w in W}
+                ops = [o for o in all_ops if o['wall'] in kept]
                 shell_provisional = True
     outline = outline.simplify(0.05)
     for w in W:
@@ -920,8 +967,55 @@ def apply_story_datums(doc, floors, pages):
     explicit = collections.defaultdict(list)
     scaled = collections.defaultdict(list)
     pattern = re.compile(r'''(2ND\s+FL\s+F\.F\.E\.|TOP PLATE)\s*=\s*\d+(?:\.\d+)?'\s*\(\s*(\d+)'\s*-\s*(\d+)"\s*\)''', re.I)
-    for number in sorted(set(pages)):
+    # LEVEL rows are grouped by elevation viewport using their drawing/text
+    # anchors. Absolute survey elevations and relative level heights both occur.
+    level_row = re.compile(r'''LEVEL\s*([12])\s+(\d+)['′]\s*-?\s*(\d+)["″]''', re.I)
+    for number in (sorted(set(pages)) if pages else range(1,len(doc)+1)):
         p = doc[number-1]
+        rows = []
+        for block in p.get_text('blocks'):
+            for match in level_row.finditer(' '.join(block[4].split())):
+                level, ft, inches = map(int, match.groups())
+                if inches < 12:
+                    rows.append((level, ft+inches/12, block[0], block[1]))
+        for _, height, x, y in (r for r in rows if r[0]==2):
+            below = [(a,b) for level,a,u,b in rows if level==1 and abs(x-u)<1 and 20<b-y<400]
+            if below:
+                base,_ = min(below,key=lambda q:q[1])
+                rise = height if base>=50 and height<15 else height-base
+                if 8<=rise<=15:
+                    explicit['upper'].append((rise,number))
+        # A dimension visibly spanning two FFE rows is also a written rise.
+        words = p.get_text('words')
+        ffe = [(x0,y1,int(tag[0])) for x0,y0,x1,y1,tag,*_ in words
+               if tag in ('1ST','2ND') and any(t=='FFE' and 0<q-x0<65 and abs(y0-v)<2
+                                               for q,v,_,_,t,*_ in words)]
+        if ffe and (scale := scale_ppf(p.get_text())):
+            from permit_annotations import DIMENSION
+            draws = p.get_drawings()
+            for x, high, _ in (r for r in ffe if r[2]==2):
+                for u, low, _ in (r for r in ffe if r[2]==1 and abs(r[0]-x)<2 and high<r[1]):
+                    for block in p.get_text('dict')['blocks']:
+                        for line in block.get('lines', []):
+                            x0,y0,x1,y1 = line['bbox']
+                            if abs(line['dir'][1])<.95 or not x<x0<x+10*scale or not high<y0<y1<low:
+                                continue
+                            m = DIMENSION.fullmatch(''.join(s['text'] for s in line['spans']).strip())
+                            if not m:
+                                continue
+                            ft,inches,num,den = (int(v or 0) for v in m.groups())
+                            rise = ft+(inches+(num/den if den else 0))/12
+                            if not 8<=rise<=15:
+                                continue
+                            if any(abs(a.x-b.x)<.2 and 0<a.x-x1<scale and
+                                   abs(min(a.y,b.y)-high)<scale and abs(max(a.y,b.y)-low)<1.5*scale and
+                                   abs(abs(a.y-b.y)/scale-rise)<.06
+                                   for d in draws if d.get('width') for k,*pts in d['items'] if k=='l' for a,b in [pts]):
+                                explicit['upper'].append((rise,number))
+        if not pages:
+            continue
+        # Existing datum formats are evaluated only on selected section sheets.
+
         txt = p.get_text()
         values = [(tag.upper(), int(ft)+int(inches)/12) for tag, ft, inches in pattern.findall(txt)]
         for tag, height in values:
@@ -1087,8 +1181,13 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
         ppf = inf['scale'] or 18.0
         if ppf < 5 or ppf > 80: ppf = 18.0
         lvl = level_of(inf, order)
+        nominal = ppf
+        ppf, controls = measured_plan_scale(doc[i], nominal) if inf['scale_src'] else (nominal, {})
         fl = parse_sheet(doc[i], i, ppf, lvl, [d for d in garage_bays if lvl == 0 or d.get('kind')=='door'], unit=unit)
-        log.append(dict(page=i + 1, title=inf['title'], vp=inf['vp'], scale_ppf=ppf, scale_src=inf['scale_src'] or 'ASSUMED 1/4"=1\'', level=lvl, ok=fl is not None))
+        log.append(dict(page=i + 1, title=inf['title'], vp=inf['vp'], scale_ppf=ppf,
+                        scale_src=('paired marked dimensions on both axes' if ppf != nominal else
+                                   inf['scale_src'] or 'ASSUMED 1/4"=1\''),
+                        scale_controls_pt=controls, level=lvl, ok=fl is not None))
         if fl: floors.append(fl)
     # dedupe levels (keep sheet with most wall length), sort
     byl = {}
@@ -1100,18 +1199,19 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
     def bb(f): return Polygon(f['outline']).bounds
     b0 = bb(floors[0]) if floors else (0, 0, 0, 0)
     org0 = (b0[0], b0[1]); c0 = ((b0[0] + b0[2]) / 2, (b0[1] + b0[3]) / 2)
-    from permit_stairs import upper_return, cut_room_void, reconcile_stair_ink
+    from permit_stairs import upper_return, straight_stair, cut_room_void, reconcile_stair_ink
     for f in floors:
         f['z'] = round(9.5 * f['level'], 2)
     apply_story_datums(doc, floors, datum_pages)
-    returns = {i: candidate for i in range(1,len(floors))
-               if (candidate := upper_return(floors[i-1], floors[i])) is not None}
+    assemblies = {i: candidate for i in range(1,len(floors))
+                  if (candidate := (upper_return(floors[i-1], floors[i]) or
+                                    straight_stair(floors[i-1], floors[i]))) is not None}
     reject_incomplete_stairs(floors)
     for i, f in enumerate(floors):
         b = bb(f); c = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
         sx, sy = (-org0[0], -org0[1]) if not i else (c0[0] - c[0] - org0[0], c0[1] - c[1] - org0[1])
-        if i in returns:
-            stair, (dx,dy) = returns[i]
+        if i in assemblies:
+            stair, (dx,dy) = assemblies[i]
             px,py = floors[i-1]['_org']
             sx,sy = dx-px,dy-py
             def shift(poly): return [[round(x+sx,4),round(y+sy,4)] for x,y in poly]
@@ -1124,7 +1224,7 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
             f.pop('stair_unresolved',None)
         shift_floor(f, sx, sy)
         f['_org'] = (-sx, -sy)
-        if i in returns:
+        if i in assemblies:
             assembly = floors[i-1]['stairs'][-1]
             for side, upper in ((floors[i-1], False), (f, True)):
                 removed = reconcile_stair_ink(side, assembly, upper)
