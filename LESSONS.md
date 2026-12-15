@@ -222,6 +222,9 @@ For height/width door schedules, inventory pocket, bypass, overhead and slider r
 ## Local floor walks — Separate swing evidence from floor support
 Reuse native arc/jamb matching for vector plans even when their lettering needs OCR. Rotate the measured jamb span into the raster frame and corroborate the visible swing; topology-only seals cannot establish an opening. For scans, use the existing swing checks at retained wall ends. A real aperture can still be unwalkable if the virtual partition left the room slabs short: bridge the clear threshold between two distinct cells, without cutting other walls or changing the room polygons. Test with the swing removed and with a solid blocking the threshold. Unknown stair registration and unassigned labels stay separate from per-floor reach.
 
+## Local floor walks — Build circulation independently of room counts
+A closed room inventory is not a floor plan: build support for remaining clear interior at the local floor datum, without changing room polygons, adding doors, or decking over sourced voids. If a labeled entry lies outside the provisional wall shell, require a bounded adjoining ink cell before extending floor support; never buffer the label or fill the whole notch. Verify both walk reach and a floor ray at the entry, then remove the repair and confirm both fail. A local floor pass is not evidence of a cross-story connection.
+
 ## Scanned plans — Separate verified resize from room and wall evidence
 When the legend disagrees, require distinct ink-witnessed spans on both axes and corroborate the same small isotropic resize across floors before trusting a dimension-only scale. Reject stretch, outliers and duplicate OCR votes. Use a merged bedroom label only to trigger a local retry for paired wall faces and a separate door seal; never use text as geometry. Keep raw, retained, and rejected bands and compare missing walls and false positives in both scoring directions.
 

@@ -171,6 +171,9 @@ def extract(page,sheet,out,native,scratch):
                                labels=list(dict.fromkeys(l['text'] for l in labels if c.covers(Point(l['at'])))))
                           for c in result['cells']])
         if scale['status']=='PASS':
+            from floor_support import recover_circulation
+            model['circulation_traces']=[dict(poly=list(p.exterior.coords)[:-1], src=f'pdf:p{pno}:ink-enclosed-circulation')
+                for p in recover_circulation(gray,shell,labels,measured_ppf)]
             floor=metric_floor(model,dict(page=pno,level=sheet['level'],scale_control=dict(status='PASS',px_per_ft=measured_ppf)))
             for w in floor['walls']:
                 if w['src'].endswith(':wall-band'):

@@ -450,11 +450,15 @@ def metric_floor(model, meta):
         walls.append(dict(id=wall,a=xy(u),b=xy(v),t=t/ppf,exterior=False,src=src))
         openings.append(dict(wall=wall,kind='opening',at=0,width=(b-a)/ppf,src=src,**(threshold or {})))
         solids.append(band(r))
+    from floor_support import complete_support
     level=meta.get('level')
-    return dict(raster_page=page,level=level-1 if level is not None else None,z=None,ceiling=None,
-                outline=ring(model['outline']),rooms=rooms,walls=walls,openings=openings,stairs=[],fixtures=[],
-                labels=[dict(text=l['text'],name=l['name'],display_name=display[l['text']],at=xy(l['at'])) for l in model['labels']],
-                registration_src='unregistered raster page',boundary_status='provisional scan topology; seals are virtual')
+    floor=dict(raster_page=page,level=level-1 if level is not None else None,z=None,ceiling=None,
+               outline=ring(model['outline']),rooms=rooms,walls=walls,openings=openings,stairs=[],fixtures=[],
+               **{key:[v | dict(poly=ring(v['poly']),holes=[ring(h) for h in v.get('holes',[])])
+                       for v in model.get(key,[])] for key in ('floor_voids','circulation_traces')},
+               labels=[dict(text=l['text'],name=l['name'],display_name=display[l['text']],at=xy(l['at'])) for l in model['labels']],
+               registration_src='unregistered raster page',boundary_status='provisional scan topology; seals are virtual')
+    return floor | complete_support(floor)
 
 
 def automatic_build(pdf, out, pages):

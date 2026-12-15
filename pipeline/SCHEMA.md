@@ -18,6 +18,8 @@ A registered permit stair (straight or return) has `risers`, `up_to`, and `fligh
 
 Permit `labeled_spaces` counts individual extracted label anchors separately from `rooms`. A ledger entry records `room_id` or null and `status` (`assigned`, `shared face`, `unassigned`). `uncounted_floor_faces` still supply floor support but are not room targets. `local_steps` contains sourced tread/threshold polygons and their `rise` relative to the story datum, without opening the next story. A raised room and its associated doorway use `floor_offset` in feet. A measured porch swing can specify `open_angle_deg` and `threshold_extension_ft` between its two verified floor approaches.
 
+For private scan/outlined previews, `floor_coverage` compares floor meshes against the provisional clear interior in the page frame, not against an independent as-built trace. `circulation_traces` are separately sourced floor-only repairs, not a change to `outline` or `rooms`. `floor_voids` are explicitly supplied, sourced no-floor polygons; missing evidence is not proof that an upper slab has no stair or double-height void.
+
 ## facades.json (from read_photos.py)
 { "sides": { "north|south|east|west": { "floors": { "0": {"zones":[{"material":"stucco_white|cmu_gray|wood_black|wood_light|glass|metal_black","from":0..1,"to":0..1,"src":"photo:img6#left"}],
                                                "openings_seen": n, "sconces": n },
