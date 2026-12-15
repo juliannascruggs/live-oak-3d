@@ -79,3 +79,43 @@ def reconcile_windows(doc, digest, house):
     for floor,openings in revisions:
         floor['openings']=openings
     return checks
+
+
+# Independent outer opening edges (not inset glazing) and FFE marks.
+# Left side: A2.0/A2.1 x translates by +12.36/+71.40 pt. Rear:
+# the H/G center separation in plan and elevation is 235.62 pt.
+BANISTER_ELEVATION_PICKS = (
+    ('C', 10, 0, (2504,)), ('C2', 10, 0, (2532,)),
+    ('O', 10, 1, (2512,)), ('O2', 10, 1, (2535,)),
+    ('H', 11, 1705, (2268,2271)),
+)
+
+
+def audit_banister_elevations(doc, house):
+    """Cross-check the five tagged overrun repairs and one rejected plan artifact."""
+    pages = {n:{d['seqno']:d for d in doc[n-1].get_drawings()} for n in (10,11)}
+    windows = {o.get('tag'):o for fl in house['floors'] for o in fl['openings'] if o['kind']=='window'}
+    rows = []
+    for tag, page, datum, picks in BANISTER_ELEVATION_PICKS:
+        vectors = pages[page]
+        base = vectors[datum]['rect'].y0
+        boxes = [vectors[i]['rect'] for i in picks]
+        head = (base-min(r.y0 for r in boxes))/18
+        sill = (base-max(r.y1 for r in boxes))/18
+        width = (max(r.x1 for r in boxes)-min(r.x0 for r in boxes))/18
+        o = windows.get(tag)
+        errors = {f'{k}_error_in':round((o[k]-v)*12,4) for k,v in [('head',head),('sill',sill),('width',width)]} if o else {}
+        ok = o is not None and max(map(abs,errors.values()))<=3
+        rows.append(dict(tag=tag, status='pass' if ok else 'mismatch' if o else 'missing',
+                         page=page, datum_path=datum, opening_paths=list(picks),
+                         head_ft=round(head,4),sill_ft=round(sill,4),width_ft=round(width,4),**errors))
+    # A2.1 paths 98/99/103 show continuous structural faces (not jambs)
+    # along this short return. There is no schedule tag. It is not a sixth
+    # window with a sill/head to certify from the oblique/occluded elevation.
+    paths = [98,99,103]
+    face_stations = {d['seqno']:d['rect'] for d in doc[5].get_drawings() if d['seqno'] in paths}
+    continuous = len(face_stations)==3 and all(r.width<.02 and abs(r.height-66)<.05 for r in face_stations.values())
+    phantom = any(o['kind']=='window' and o['wall']=='w1_125' for o in house['floors'][1]['openings'])
+    status = 'phantom installed' if phantom else 'rejected: continuous wall' if continuous else 'unresolved wall evidence'
+    rows.append(dict(tag='o1_11',status=status,page=6,wall_paths=paths))
+    return rows

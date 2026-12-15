@@ -69,7 +69,7 @@ def project_facets(doc, key, xy):
     return out,tiers
 
 
-def hank_additions(xy, facets):
+def hank_additions(xy, facets, upper_ffe):
     """Shed dormers replace part of their host; canopies are independent lower skins."""
     parent = next(f for f in facets if f['name']=='east gable north')
     equation = plane(parent['vertices'])
@@ -112,11 +112,73 @@ def hank_additions(xy, facets):
         # across the window locations. Window detailing is separate.
         cheeks.append(dict(name=f'Dormer fascia {n}',src=source,
                            vertices=[(*a,eave-7.51/18),(*b,eave-7.51/18),(*b,eave),(*a,eave)]))
-    faceted = [f for f in facets if f is not parent] + skins
+    # A6 path 54: the 3:12 cricket replaces the low corner of the master
+    # slope. Share the traced diagonal valley at the exact parent elevations.
+    master = next(f for f in facets if f['name']=='master gable west')
+    master_eq = plane(master['vertices'])
+    a, b, c = (xy(*p) for p in ((858.50,404.58),(858.50,732.92),(942.50,732.92)))
+    from math import dist, sqrt
+    dz = height(master_eq,c)-height(master_eq,a)
+    run = dist(a,c)
+    tangent = ((c[0]-a[0])/run,(c[1]-a[1])/run)
+    normal = (-tangent[1],tangent[0])
+    gradient = dz/run
+    if abs(gradient)>=.25:
+        raise ValueError('A6 cricket cannot meet the parent valley at 3:12')
+    cross = sqrt(.25**2-gradient**2)
+    def cricket(p):
+        delta=(p[0]-a[0],p[1]-a[1])
+        return height(master_eq,a) + gradient*sum(x*y for x,y in zip(delta,tangent)) + cross*sum(x*y for x,y in zip(delta,normal))
+    # Split both valley edges where the diagonal meets the x=933.50
+    # notch in the parent, so the renderer and seam check use shared vertices.
+    d = xy(933.50,404.58+(732.92-404.58)*(933.50-858.50)/84)
+    ring = [xy(*p) for p in [(858.50,381.92),(1033.25,381.92),(1033.25,720.55),
+                            (1006.62,693.92),(933.50,693.92)]]
+    trimmed_master = skin(master['name'],[*ring,d,a],lambda p:height(master_eq,p),1,master['src'])
+    faceted = [trimmed_master if f is master else f for f in facets if f is not parent] + skins
+    faceted.append(skin('Balcony cricket',[a,b,c,d],cricket,.25,'pdf:p8:A6 path 54 and 3:12 cricket callout'))
+    # A6 path 54 jog over the three-window bay; A4 left elevation path
+    # 450 gives the outer eave and the 10.08 pt vertical fascia.
+    projection = [(1219.25,1091.42),(1399.25,1091.42),(1399.25,1097.42),
+                  (1408.25,1097.42),(1408.25,1169.42),(1205.00,1169.42),
+                  (1205.00,1151.42),(1210.25,1151.42),(1210.25,1163.42),
+                  (1219.25,1163.42)]
+    eave = upper_ffe+(1186.90-958.38)/18
+    side = skin('Side eave projection',[xy(*p) for p in projection],
+                lambda p:eave+p[1]-xy(0,1169.42)[1],1,
+                'pdf:p8:A6 path 54, 12:12 slope; pdf:p6:A4 left elevation eave and fascia')
+    side['thickness'] = 10.08/18
+    faceted.append(side)
+    # The A4 elevation draws a vertical return at the raised projection.
+    # Close its uphill edge against the two neighboring roof tiers, but do
+    # not close the outer eave or fill its wall's three window openings.
+    shore = Polygon([v[:2] for v in side['vertices']])
+    side_eq = plane(side['vertices'])
+    returns = {}
+    for neighbor in [f for f in facets if f['name'] in ('central gable south','east gable south')]:
+        adjacent = Polygon([v[:2] for v in neighbor['vertices']])
+        eq = plane(neighbor['vertices'])
+        shared = shore.boundary.intersection(adjacent.boundary)
+        for edge in getattr(shared,'geoms',[shared]):
+            if edge.geom_type!='LineString' or edge.length<.01:
+                continue
+            p,q=edge.coords[0],edge.coords[-1]
+            # Connect to the underside instead of duplicating the fascia.
+            h,k=(height(side_eq,v)-side['thickness'] for v in (p,q))
+            j,l=(height(eq,v) for v in (p,q))
+            if min(h-j,k-l)>.01:
+                key = tuple(sorted((p,q)))
+                if key not in returns or j+l < sum(v[2] for v in returns[key]['vertices'][:2]):
+                    returns[key] = dict(name='Side eave return',src=side['src'],vertices=[(*p,j),(*q,l),(*q,k),(*p,h)])
+    cheeks.extend(returns.values())
     for name, bounds, (gx,gy), station, z in HANK_CANOPIES:
         anchor = xy(station,0)[0]
-        faceted.append(skin(name,quad(*bounds),lambda p:z+gx*(p[0]-anchor),abs(gx),
-                             'pdf:p8:A6 roof layout and 8:12 pitch; pdf:p5:A3 eave and FFE'))
+        canopy = skin(name,quad(*bounds),lambda p:z+gx*(p[0]-anchor),abs(gx),
+                      'pdf:p8:A6 roof layout and 8:12 pitch; pdf:p5:A3 eave, fascia and FFE')
+        # A3 outer fascia: rear y=1206.35–1214.91, front y=469.13–477.69.
+        # Preserve the top skin and build down to the drawn underside; that
+        # underside at the high edge overlaps the existing ground-floor wall.
+        faceted.append({**canopy, 'thickness':8.56/18})
     return faceted, cheeks
 
 
@@ -208,7 +270,7 @@ def compile_permit_roof(file, house):
         limitations=[]
         wall_conflicts = wall_poke_checks(facets, tiers, house['floors'])
         if key==HANK:
-            facets, dormer_walls = hank_additions(xy, facets)
+            facets, dormer_walls = hank_additions(xy, facets, house['floors'][1]['z'])
             walls.extend(dormer_walls)
             canopy_names = {row[0] for row in HANK_CANOPIES}
             errors.extend(roof_fragments(facets, step_seams=steps,

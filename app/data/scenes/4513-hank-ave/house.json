@@ -8622,7 +8622,7 @@
     {
       "name": "master gable west",
       "src": "pdf:p8:roof plan; pdf:p5,6:elevations",
-      "pitch": 1.0,
+      "pitch": 1,
       "vertices": [
         [
           -0.4446,
@@ -8642,12 +8642,17 @@
         [
           0.6892,
           -0.1368,
-          30.775482
+          30.775481
         ],
         [
           4.2495,
           -2.0927,
-          26.713259
+          26.71326
+        ],
+        [
+          4.3517,
+          -1.9067,
+          26.71326
         ],
         [
           0.1616,
@@ -8981,8 +8986,93 @@
       ]
     },
     {
+      "name": "Balcony cricket",
+      "src": "pdf:p8:A6 path 54 and 3:12 cricket callout",
+      "pitch": 0.25,
+      "vertices": [
+        [
+          0.1616,
+          -18.1874,
+          22.546593
+        ],
+        [
+          8.9446,
+          -2.2,
+          26.778673
+        ],
+        [
+          4.8546,
+          0.047,
+          27.21326
+        ],
+        [
+          4.3517,
+          -1.9067,
+          26.71326
+        ]
+      ]
+    },
+    {
+      "name": "Side eave projection",
+      "src": "pdf:p8:A6 path 54, 12:12 slope; pdf:p6:A4 left elevation eave and fascia",
+      "pitch": 1,
+      "vertices": [
+        [
+          0.969,
+          24.9059,
+          29.871815
+        ],
+        [
+          -7.7954,
+          29.7209,
+          29.871815
+        ],
+        [
+          -7.6349,
+          30.0131,
+          29.538482
+        ],
+        [
+          -8.0731,
+          30.2538,
+          29.538482
+        ],
+        [
+          -6.1471,
+          33.7596,
+          25.538482
+        ],
+        [
+          3.7494,
+          28.3227,
+          25.538482
+        ],
+        [
+          3.2679,
+          27.4462,
+          26.538482
+        ],
+        [
+          3.0123,
+          27.5867,
+          26.538482
+        ],
+        [
+          3.3333,
+          28.171,
+          25.871815
+        ],
+        [
+          2.895,
+          28.4117,
+          25.871815
+        ]
+      ],
+      "thickness": 0.56
+    },
+    {
       "name": "Rear lower canopy 1",
-      "src": "pdf:p8:A6 roof layout and 8:12 pitch; pdf:p5:A3 eave and FFE",
+      "src": "pdf:p8:A6 roof layout and 8:12 pitch; pdf:p5:A3 eave, fascia and FFE",
       "pitch": 0.6666666666666666,
       "vertices": [
         [
@@ -9005,11 +9095,12 @@
           -6.544,
           9.936593
         ]
-      ]
+      ],
+      "thickness": 0.47555555555555556
     },
     {
       "name": "Rear lower canopy 2",
-      "src": "pdf:p8:A6 roof layout and 8:12 pitch; pdf:p5:A3 eave and FFE",
+      "src": "pdf:p8:A6 roof layout and 8:12 pitch; pdf:p5:A3 eave, fascia and FFE",
       "pitch": 0.6666666666666666,
       "vertices": [
         [
@@ -9032,11 +9123,12 @@
           2.0744,
           9.936593
         ]
-      ]
+      ],
+      "thickness": 0.47555555555555556
     },
     {
       "name": "Front lower canopy",
-      "src": "pdf:p8:A6 roof layout and 8:12 pitch; pdf:p5:A3 eave and FFE",
+      "src": "pdf:p8:A6 roof layout and 8:12 pitch; pdf:p5:A3 eave, fascia and FFE",
       "pitch": 0.6666666666666666,
       "vertices": [
         [
@@ -9059,7 +9151,8 @@
           41.1414,
           11.602704
         ]
-      ]
+      ],
+      "thickness": 0.47555555555555556
     }
   ],
   "roof_walls": [
@@ -10126,6 +10219,136 @@
           -29.1312,
           21.9507,
           21.089371
+        ]
+      ]
+    },
+    {
+      "name": "Side eave return",
+      "src": "pdf:p8:A6 path 54, 12:12 slope; pdf:p6:A4 left elevation eave and fascia",
+      "vertices": [
+        [
+          0.969,
+          24.9059,
+          25.893817
+        ],
+        [
+          -7.7954,
+          29.7209,
+          25.893817
+        ],
+        [
+          -7.7954,
+          29.7209,
+          29.311815
+        ],
+        [
+          0.969,
+          24.9059,
+          29.311815
+        ]
+      ]
+    },
+    {
+      "name": "Side eave return",
+      "src": "pdf:p8:A6 path 54, 12:12 slope; pdf:p6:A4 left elevation eave and fascia",
+      "vertices": [
+        [
+          -7.7954,
+          29.7209,
+          25.893817
+        ],
+        [
+          -7.6349,
+          30.0131,
+          25.560483
+        ],
+        [
+          -7.6349,
+          30.0131,
+          28.978482
+        ],
+        [
+          -7.7954,
+          29.7209,
+          29.311815
+        ]
+      ]
+    },
+    {
+      "name": "Side eave return",
+      "src": "pdf:p8:A6 path 54, 12:12 slope; pdf:p6:A4 left elevation eave and fascia",
+      "vertices": [
+        [
+          -7.6349,
+          30.0131,
+          25.560483
+        ],
+        [
+          -8.0731,
+          30.2538,
+          25.560483
+        ],
+        [
+          -8.0731,
+          30.2538,
+          28.978482
+        ],
+        [
+          -7.6349,
+          30.0131,
+          28.978482
+        ]
+      ]
+    },
+    {
+      "name": "Side eave return",
+      "src": "pdf:p8:A6 path 54, 12:12 slope; pdf:p6:A4 left elevation eave and fascia",
+      "vertices": [
+        [
+          3.3333,
+          28.171,
+          21.893818
+        ],
+        [
+          2.895,
+          28.4117,
+          21.893818
+        ],
+        [
+          2.895,
+          28.4117,
+          25.311827
+        ],
+        [
+          3.3333,
+          28.171,
+          25.311827
+        ]
+      ]
+    },
+    {
+      "name": "Side eave return",
+      "src": "pdf:p8:A6 path 54, 12:12 slope; pdf:p6:A4 left elevation eave and fascia",
+      "vertices": [
+        [
+          2.895,
+          28.4117,
+          21.893818
+        ],
+        [
+          0.969,
+          24.9059,
+          25.893817
+        ],
+        [
+          0.969,
+          24.9059,
+          29.311815
+        ],
+        [
+          2.895,
+          28.4117,
+          25.311827
         ]
       ]
     }

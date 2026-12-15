@@ -76,7 +76,7 @@ def test_banister_area_diagram_is_not_site_coverage():
 
 
 @pytest.mark.parametrize(('address', 'facets', 'partial'), [
-    ('4513-hank-ave', 21, True), ('4700-banister-ln', 21, False),
+    ('4513-hank-ave', 23, True), ('4700-banister-ln', 21, False),
 ])
 def test_record_set_roof_build(address, facets, partial):
     import json
@@ -91,6 +91,50 @@ def test_record_set_roof_build(address, facets, partial):
     assert not result['errors']
     assert len(result['facets']) == facets and result['walls']
     assert bool(result['limitations']) == partial
+
+
+def test_hank_side_projection_covers_the_a6_jog():
+    import json
+    from shapely.geometry import Polygon, Point
+    import pymupdf
+    from roof_compile import compile_permit_roof, sheet_origin
+    from roof_record_sets import HANK_LAYOUT
+    city = ROOT/'build/scenes/4513-hank-ave/city'
+    pdf, model = city/'permit_plans.pdf', city/'house.json'
+    if not (pdf.exists() and model.exists()):
+        pytest.skip('private cached scene input absent')
+    house = json.loads(model.read_text())
+    result = compile_permit_roof(pdf, house)
+    with pymupdf.open(pdf) as doc:
+        x,y = sheet_origin(doc, HANK_LAYOUT, house['floors'][0])
+    pick = Point((1309-x)/18,(y-1120)/18)
+    project = [f for f in result['facets'] if Polygon([v[:2] for v in f['vertices']]).covers(pick)]
+    assert [f['name'] for f in project]==['Side eave projection']
+    assert min(v[2] for v in project[0]['vertices'])==pytest.approx(house['floors'][1]['z']+(1186.90-958.38)/18,abs=.001)
+    returns = [w for w in result['walls'] if w['name']=='Side eave return']
+    assert returns
+    stations = [tuple(sorted(tuple(v[:2]) for v in w['vertices'][:2])) for w in returns]
+    assert len(stations) == len(set(stations)), 'no coplanar duplicate returns along a shared roof step'
+    eq = roof.plane(project[0]['vertices'])
+    assert all(abs(z + project[0]['thickness'] - roof.height(eq,(x,y))) < .001
+               for w in returns for x,y,z in w['vertices'][2:])
+
+
+def test_hank_cricket_has_continuous_valley_and_separate_balcony():
+    import json
+    from roof_compile import compile_permit_roof
+    city = ROOT/'build/scenes/4513-hank-ave/city'
+    pdf, model = city/'permit_plans.pdf', city/'house.json'
+    if not (pdf.exists() and model.exists()):
+        pytest.skip('private cached scene input absent')
+    result = compile_permit_roof(pdf, json.loads(model.read_text()))
+    cricket, = [f for f in result['facets'] if f['name']=='Balcony cricket']
+    parent, = [f for f in result['facets'] if f['name']=='master gable west']
+    assert cricket['pitch'] == pytest.approx(.25, abs=.01)
+    first, last = cricket['vertices'][0], cricket['vertices'][-1]
+    eq = roof.plane(parent['vertices'])
+    assert all(abs(z-roof.height(eq,(x,y)))<.001 for x,y,z in (first,last))
+    assert cricket['vertices'][1][0] == pytest.approx(first[0])
 
 
 def test_hank_three_documented_shed_dormers():
@@ -108,6 +152,22 @@ def test_hank_three_documented_shed_dormers():
         assert min(z for _,_,z in f['vertices']) == pytest.approx((691.76-332.94)/18, abs=.01)
     assert len([w for w in result['walls'] if w['name'].startswith('Dormer cheek')]) == 6
     assert sorted(round(f['pitch'],3) for f in result['facets'] if 'lower canopy' in f['name']) == [.667]*3
+
+
+def test_saved_hank_room_roof_coverage_excludes_only_the_open_balcony():
+    import json
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    house = json.loads((ROOT/'app/data/scenes/4513-hank-ave/house.json').read_text())
+    def uncovered(facets):
+        shell = unary_union([Polygon([v[:2] for v in f['vertices']]) for f in facets])
+        return {r['name']:Polygon(r['poly'],r.get('holes',[])).difference(shell).area
+                for fl in house['floors'] for r in fl['rooms']
+                if Polygon(r['poly'],r.get('holes',[])).difference(shell).area > .01}
+    facets = house['roof_facets']
+    assert set(uncovered(facets)) == {'Balcony'}
+    removed = [f for f in facets if f['name']!='Side eave projection']
+    assert set(uncovered(removed))-{'Balcony'}, 'must catch a missing roof over a room'
 
 
 def test_detached_roof_fragment_uses_spatial_contact_not_area_threshold():

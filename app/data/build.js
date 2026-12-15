@@ -209,14 +209,26 @@ export function buildHouse(THREE, data, opts = {}) {
   // roof: one slab per floor outline at its ceiling, covers union; no holes
   const rg = grp('roof'); rg.userData.roof = true;
     if(house.roof_facets?.length){
-    for(const {vertices,src} of house.roof_facets){
-      if(!src || vertices.length<3 || vertices.some(p=>p.length!==3||!p.every(Number.isFinite))) throw Error('Invalid sourced roof facet');
+    for(const {vertices,src,name,thickness=0} of house.roof_facets){
+      if(!src || vertices.length<3 || vertices.some(p=>p.length!==3||!p.every(Number.isFinite)) || !Number.isFinite(thickness) || thickness<0) throw Error('Invalid sourced roof facet');
       const xy=vertices.map(([x,y])=>new THREE.Vector2(x,y));
       const triangles=THREE.ShapeUtils.triangulateShape(xy,[]);
-      const geometry=new THREE.BufferGeometry();
-      geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices.flat(),3));
-      geometry.setIndex(triangles.flat());geometry.computeVertexNormals();
-      add(rg,new THREE.Mesh(geometry,mat(PALETTE.roof,{side:THREE.DoubleSide})),src,'roof');
+      const geometry=new THREE.BufferGeometry(), n=vertices.length;
+      const positions=vertices.flat(), indices=triangles.flat();
+      if(thickness){
+        positions.push(...vertices.flatMap(([x,y,z])=>[x,y,z-thickness]));
+        for(const [a,b,c] of triangles) indices.push(c+n,b+n,a+n);
+        const ccw=!THREE.ShapeUtils.isClockWise(xy);
+        for(let i=0;i<n;i++){
+          const j=(i+1)%n, a=ccw?i:j, b=ccw?j:i;
+          indices.push(a,a+n,b+n,a,b+n,b);
+        }
+      }
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+      geometry.setIndex(indices);geometry.computeVertexNormals();
+      const mesh=add(rg,new THREE.Mesh(geometry,mat(PALETTE.roof,thickness
+        ? {side:THREE.DoubleSide,flatShading:true} : {side:THREE.DoubleSide})),src,'roof');
+      mesh.name=name??'';
     }
   }else for (const fl of floors) add(rg, slab(fl.outline, fl.z + fl.ceiling, fl.z + fl.ceiling + 0.5, mat(PALETTE.roof)), fl.outline_src || fl.walls[0]?.src, 'roof');
   for(const {vertices,src,name} of house.roof_walls || []){

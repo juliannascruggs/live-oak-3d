@@ -191,7 +191,7 @@ def place_floors(topo,site,out):
                                                'missing_sqft':round(shape.difference(xy).area,2)}
         result['checks']['floor_to_site_wall_faces']=audit
     from roof_compile import compile_permit_roof, place_roof, reconcile_ground
-    from permit_windows import reconcile_windows
+    from permit_windows import audit_banister_elevations, reconcile_windows
     from roof_record_sets import HANK
     with pymupdf.open(found[0][1]) as doc:
         if house['permit_source']['sha256']==HANK:
@@ -205,6 +205,8 @@ def place_floors(topo,site,out):
             window_audit = reconcile_windows(doc, house['permit_source']['sha256'], house)
         except ValueError as exc:
             window_audit = {'error': str(exc)}
+        if isinstance(window_audit,list):
+            result['checks']['window_elevations'] = audit_banister_elevations(doc, house)
     if window_audit is not None:
         result['checks']['windows'] = window_audit
     roof = None
@@ -324,6 +326,8 @@ def place_floors(topo,site,out):
     notes = list(filter(None, (
         f'{len(unresolved)} opening spans need permit jamb reconciliation' if unresolved else None,
         'Permit window schedule unresolved' if isinstance(window_audit,dict) else None,
+        'Permit window elevation check unresolved' if any(r['status'] not in ('pass','rejected: continuous wall')
+            for r in result['checks'].get('window_elevations',[])) else None,
         'Interstory band unresolved' if 'error' in result['checks'].get('story_band',{}) else None,
         'Grade estimated from terrain' if grade['estimated'] else None,
         'Floor shell differs from the site footprint' if wall_fit and ground_source == structure['src'] else None,
