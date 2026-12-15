@@ -662,5 +662,578 @@
         "radius": 8
       }
     ]
+  },
+  "P16": {
+    "sha256": "f5e9a4ee6e9b0931c6c6bade1c2a83bb0bcca776afeb822ed287986a5fa3386e",
+    "holdouts": [
+      {
+        "id": "Fireplace street-left head",
+        "world": [
+          3.416667,
+          10,
+          1.916667
+        ],
+        "seed": [
+          566,
+          280
+        ],
+        "angles": [
+          0,
+          90
+        ],
+        "radius": 5,
+        "source": "design GLB mesh outer vertex"
+      },
+      {
+        "id": "Fireplace street-right head",
+        "world": [
+          11.583333,
+          10,
+          1.916667
+        ],
+        "seed": [
+          679,
+          279
+        ],
+        "angles": [
+          0,
+          90
+        ],
+        "radius": 5,
+        "source": "design GLB mesh outer vertex"
+      },
+      {
+        "id": "F1-W04-241-001: door frame F1-W04-241 on Bouldin, lower left opening corner (jamb meets head/sill)",
+        "world": [
+          31.66667,
+          -0.0,
+          0.0
+        ],
+        "seed": [
+          944,
+          418
+        ],
+        "angles": [
+          0,
+          90
+        ],
+        "radius": 5,
+        "source": "FPG LINE 28C"
+      },
+      {
+        "id": "F1-W04-241-011: door frame F1-W04-241 on Bouldin, upper left opening corner (jamb meets head/sill)",
+        "world": [
+          31.66667,
+          8.0,
+          0.0
+        ],
+        "seed": [
+          944,
+          305
+        ],
+        "angles": [
+          0,
+          90
+        ],
+        "radius": 5,
+        "source": "FPG LINE 28C"
+      },
+      {
+        "id": "F1-W04-241-101: door frame F1-W04-241 on Bouldin, lower right opening corner (jamb meets head/sill)",
+        "world": [
+          34.66667,
+          -0.0,
+          0.0
+        ],
+        "seed": [
+          988,
+          417
+        ],
+        "angles": [
+          0,
+          90
+        ],
+        "radius": 5,
+        "source": "FPG LINE 28C"
+      },
+      {
+        "id": "F1-W04-241-111: door frame F1-W04-241 on Bouldin, upper right opening corner (jamb meets head/sill)",
+        "world": [
+          34.66667,
+          8.0,
+          0.0
+        ],
+        "seed": [
+          988,
+          305
+        ],
+        "angles": [
+          0,
+          90
+        ],
+        "radius": 5,
+        "source": "FPG LINE 28C"
+      },
+      {
+        "id": "F2-W02-9-001: window frame F2-W02-9 on Bouldin, lower left opening corner (jamb meets head/sill)",
+        "world": [
+          18.83333,
+          12.1175,
+          1.16667
+        ],
+        "seed": [
+          781,
+          252
+        ],
+        "angles": [
+          0,
+          90
+        ],
+        "radius": 5,
+        "source": "FPG LINE 7AA"
+      },
+      {
+        "id": "F2-W02-9-101: window frame F2-W02-9 on Bouldin, lower right opening corner (jamb meets head/sill)",
+        "world": [
+          21.66667,
+          12.1175,
+          1.16667
+        ],
+        "seed": [
+          808,
+          245
+        ],
+        "angles": [
+          0,
+          90
+        ],
+        "radius": 7,
+        "source": "FPG LINE 7AA"
+      },
+      {
+        "id": "F2-W02-9-011: window frame F2-W02-9 on Bouldin, upper left opening corner (jamb meets head/sill)",
+        "world": [
+          18.83333,
+          19.855,
+          1.16667
+        ],
+        "seed": [
+          781,
+          143
+        ],
+        "angles": [
+          0,
+          90
+        ],
+        "radius": 5,
+        "source": "FPG LINE 7AA"
+      },
+      {
+        "id": "F2-W02-9-111: window frame F2-W02-9 on Bouldin, upper right opening corner (jamb meets head/sill)",
+        "world": [
+          21.66667,
+          19.855,
+          1.16667
+        ],
+        "seed": [
+          807,
+          143
+        ],
+        "angles": [
+          0,
+          90
+        ],
+        "radius": 5,
+        "source": "FPG LINE 7AA"
+      }
+    ]
+  },
+  "P29": {
+    "sha256": "1b033927cfac4a88e00bcbd0a8b081678025790b1056ed175bcaaf3c7446b67f",
+    "holdouts": [
+      {
+        "id": "front parapet Live Oak outer corner",
+        "world": [
+          -2.75,
+          23,
+          3.75
+        ],
+        "seed": [
+          425,
+          136
+        ],
+        "angles": [
+          7,
+          -21
+        ],
+        "radius": 5,
+        "source": "design GLB mesh outer vertex"
+      },
+      {
+        "id": "Fireplace street-right head",
+        "world": [
+          11.583333,
+          10,
+          1.916667
+        ],
+        "seed": [
+          552,
+          297
+        ],
+        "angles": [
+          2,
+          89
+        ],
+        "radius": 5,
+        "source": "design GLB mesh outer vertex"
+      },
+      {
+        "id": "F1-W04-241-111: door frame F1-W04-241 on Bouldin, upper right opening corner (jamb meets head/sill)",
+        "world": [
+          34.66667,
+          8.0,
+          0.0
+        ],
+        "seed": [
+          697,
+          322
+        ],
+        "angles": [
+          1,
+          90
+        ],
+        "radius": 5,
+        "source": "FPG LINE 28C"
+      },
+      {
+        "id": "F1-W04-464-011: window frame F1-W04-464 on Bouldin, upper left opening corner (jamb meets head/sill)",
+        "world": [
+          50.25,
+          8.0,
+          -0.20167
+        ],
+        "seed": [
+          781,
+          322
+        ],
+        "angles": [
+          1,
+          89
+        ],
+        "radius": 5,
+        "source": "FPG LINE 26F"
+      },
+      {
+        "id": "F1-W04-464-111: window frame F1-W04-464 on Bouldin, upper right opening corner (jamb meets head/sill)",
+        "world": [
+          53.08333,
+          8.0,
+          -0.20167
+        ],
+        "seed": [
+          796,
+          322
+        ],
+        "angles": [
+          1,
+          89
+        ],
+        "radius": 5,
+        "source": "FPG LINE 26F"
+      },
+      {
+        "id": "F2-W09-47-111: window frame F2-W09-47 on Live Oak end, upper right opening corner (jamb meets head/sill)",
+        "world": [
+          -2.63167,
+          21.08,
+          -5.58333
+        ],
+        "seed": [
+          378,
+          191
+        ],
+        "angles": [
+          -19,
+          90
+        ],
+        "radius": 9,
+        "source": "FPG LINE 788"
+      },
+      {
+        "id": "F2-W02-9-101: window frame F2-W02-9 on Bouldin, lower right opening corner (jamb meets head/sill)",
+        "world": [
+          21.66667,
+          12.1175,
+          1.16667
+        ],
+        "seed": [
+          611,
+          276
+        ],
+        "angles": [
+          2,
+          88
+        ],
+        "radius": 5,
+        "source": "FPG LINE 7AA"
+      },
+      {
+        "id": "F2-W02-330-001: window frame F2-W02-330 on Bouldin, lower left opening corner (jamb meets head/sill)",
+        "world": [
+          45.58333,
+          12.1175,
+          1.16667
+        ],
+        "seed": [
+          756,
+          285
+        ],
+        "angles": [
+          3,
+          89
+        ],
+        "radius": 5,
+        "source": "FPG LINE 9D9"
+      },
+      {
+        "id": "F2-W02-330-101: window frame F2-W02-330 on Bouldin, lower right opening corner (jamb meets head/sill)",
+        "world": [
+          48.41667,
+          12.1175,
+          1.16667
+        ],
+        "seed": [
+          770,
+          286
+        ],
+        "angles": [
+          3,
+          89
+        ],
+        "radius": 5,
+        "source": "FPG LINE 9D9"
+      },
+      {
+        "id": "F2-W02-330-011: window frame F2-W02-330 on Bouldin, upper left opening corner (jamb meets head/sill)",
+        "world": [
+          45.58333,
+          19.855,
+          1.16667
+        ],
+        "seed": [
+          757,
+          225
+        ],
+        "angles": [
+          7,
+          88
+        ],
+        "radius": 5,
+        "source": "FPG LINE 9D9"
+      },
+      {
+        "id": "F2-W02-330-111: window frame F2-W02-330 on Bouldin, upper right opening corner (jamb meets head/sill)",
+        "world": [
+          48.41667,
+          19.855,
+          1.16667
+        ],
+        "seed": [
+          771,
+          227
+        ],
+        "angles": [
+          7,
+          88
+        ],
+        "radius": 5,
+        "source": "FPG LINE 9D9"
+      }
+    ]
+  },
+  "P42": {
+    "sha256": "99dbcfbeeb45ca3ebd060d018c18c842e7a04d4b4b4546f111a9ce429fc80715",
+    "holdouts": [
+      {
+        "id": "Fireplace street-right base",
+        "world": [
+          11.583333,
+          0,
+          1.916667
+        ],
+        "seed": [
+          207,
+          422
+        ],
+        "angles": [
+          0,
+          90
+        ],
+        "radius": 5,
+        "source": "design GLB mesh outer vertex"
+      },
+      {
+        "id": "Fireplace street-right head",
+        "world": [
+          11.583333,
+          10,
+          1.916667
+        ],
+        "seed": [
+          209,
+          317
+        ],
+        "angles": [
+          -6,
+          90
+        ],
+        "radius": 5,
+        "source": "design GLB mesh outer vertex"
+      },
+      {
+        "id": "Lower exterior carport corner",
+        "world": [
+          59.75,
+          0,
+          0
+        ],
+        "seed": [
+          654,
+          432
+        ],
+        "angles": [
+          1,
+          90
+        ],
+        "radius": 5,
+        "source": "design GLB mesh outer vertex"
+      },
+      {
+        "id": "Upper exterior carport corner",
+        "world": [
+          59.75,
+          10,
+          0
+        ],
+        "seed": [
+          653,
+          274
+        ],
+        "angles": [
+          -6,
+          90
+        ],
+        "radius": 9,
+        "source": "design GLB mesh outer vertex"
+      },
+      {
+        "id": "F1-W04-241-001: door frame F1-W04-241 on Bouldin, lower left opening corner (jamb meets head/sill)",
+        "world": [
+          31.66667,
+          -0.0,
+          0.0
+        ],
+        "seed": [
+          363,
+          425
+        ],
+        "angles": [
+          0,
+          90
+        ],
+        "radius": 5,
+        "source": "FPG LINE 28C"
+      },
+      {
+        "id": "F1-W04-241-101: door frame F1-W04-241 on Bouldin, lower right opening corner (jamb meets head/sill)",
+        "world": [
+          34.66667,
+          -0.0,
+          0.0
+        ],
+        "seed": [
+          389,
+          425
+        ],
+        "angles": [
+          0,
+          90
+        ],
+        "radius": 5,
+        "source": "FPG LINE 28C"
+      },
+      {
+        "id": "F1-W04-464-001: window frame F1-W04-464 on Bouldin, lower left opening corner (jamb meets head/sill)",
+        "world": [
+          50.25,
+          1.5,
+          -0.20167
+        ],
+        "seed": [
+          538,
+          402
+        ],
+        "angles": [
+          -1,
+          90
+        ],
+        "radius": 5,
+        "source": "FPG LINE 26F"
+      },
+      {
+        "id": "F1-W04-464-111: window frame F1-W04-464 on Bouldin, upper right opening corner (jamb meets head/sill)",
+        "world": [
+          53.08333,
+          8.0,
+          -0.20167
+        ],
+        "seed": [
+          577,
+          317
+        ],
+        "angles": [
+          -4,
+          90
+        ],
+        "radius": 5,
+        "source": "FPG LINE 26F"
+      },
+      {
+        "id": "F2-W02-330-101: window frame F2-W02-330 on Bouldin, lower right opening corner (jamb meets head/sill)",
+        "world": [
+          48.41667,
+          12.1175,
+          1.16667
+        ],
+        "seed": [
+          514,
+          256
+        ],
+        "angles": [
+          -8,
+          90
+        ],
+        "radius": 5,
+        "source": "FPG LINE 9D9"
+      },
+      {
+        "id": "F2-W03-93-001: window frame F2-W03-93 on Carport end, lower left opening corner (jamb meets head/sill)",
+        "world": [
+          59.54833,
+          14.73667,
+          -6.58333
+        ],
+        "seed": [
+          712,
+          215
+        ],
+        "angles": [
+          16,
+          90
+        ],
+        "radius": 9,
+        "source": "FPG LINE A74"
+      }
+    ]
   }
 }
