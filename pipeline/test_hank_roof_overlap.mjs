@@ -73,11 +73,11 @@ test('Hank reviewed apertures transmit a ray through the facade thickness',()=>{
   assert.equal(verified.length,7);
 });
 
-test('Hank upper awnings and master shed attach along their high edges',()=>{
+test('Hank awnings, canopies and master shed attach along their high edges',()=>{
   const root=buildHouse(T,{house}); root.updateMatrixWorld(true);
   const roof=root.getObjectByName('roof');
   const walls=root.children.filter(g=>g.name.startsWith('floor')).flatMap(g=>g.children)
-    .filter(o=>o.userData.kind==='wall').concat(roof.children.filter(o=>o.userData.kind==='roof-wall'));
+    .filter(o=>['wall','story-band'].includes(o.userData.kind)).concat(roof.children.filter(o=>o.userData.kind==='roof-wall'));
   const joined=(f,lift)=>{
     const [a,b,c,d]=f.vertices.map(p=>roof.localToWorld(new T.Vector3(...p))).sort((p,q)=>q.y-p.y);
     const inward=a.clone().lerp(b,.5).sub(c.clone().lerp(d,.5)).setY(0).normalize();
@@ -86,7 +86,8 @@ test('Hank upper awnings and master shed attach along their high edges',()=>{
       return new T.Raycaster(p,inward,0,.22).intersectObjects(walls).length>0;
     });
   };
-  for(const name of ['Front upper awning','Rear upper awning','Master lower shed']){
+  for(const name of ['Front upper awning','Rear upper awning','Master lower shed',
+                     'Front lower canopy','Rear lower canopy 1','Rear lower canopy 2']){
     const f=house.roof_facets.find(f=>f.name===name);
     assert.ok(f&&joined(f,0),`${name}: open roof/wall joint`);
     assert.ok(!joined(f,25),`${name}: detached assembly not detected`);
