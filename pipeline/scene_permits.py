@@ -109,12 +109,17 @@ def register_site(topo, permit, out, *, paving=None):
     for row,file in candidates(report,folder):
         rank=row['rank']
         with pymupdf.open(file) as doc:
+            outlined=set()
+            index=folder/'sheets.json'
+            if index.exists():
+                outlined={p['page'] for p in json.loads(index.read_text()).get('pages',[])
+                          if p.get('kind')=='site_plan' and p.get('method')=='ocr'
+                          and p.get('sha256')==row['sha256'] and not p.get('image')}
             for page in doc:
                 text=page.get_text()
-                if not SITE.search(text) or text.count('°')<3:
-                    continue
-                # Linked parcel needs surveyed courses and true drawing geometry, not a title in a sheet index.
-                selections.append((rank,row,file,page.number+1))
+                native=bool(SITE.search(text) and text.count('°')>=3)
+                if native or page.number+1 in outlined:
+                    selections.append((rank,row,file,page.number+1,native))
     if not selections:
         raise ValueError('No vector survey/site sheet found in verified City attachments')
     rank=max(s[0] for s in selections)
@@ -125,16 +130,21 @@ def register_site(topo, permit, out, *, paving=None):
     results=[]
     failures=[]
     audits=[]
-    for _,row,file,pno in (s for s in selections if s[0]==rank):
+    for _,row,file,pno,native in (s for s in selections if s[0]==rank):
         with pymupdf.open(file) as doc:
             page=doc[pno-1]
             registration_audit={}
             try:
                 if paving is None and design_view(page) and topo.get('frontage'):
                     paving=driveway_evidence(topo)
-                error, transform, ppf, sheet_lot, edges = lot_on_sheet(
-                    page,topo['lot'],topo.get('frontage'),topo['address'],
-                    paving=paving,origin=topo['origin_xy'],audit=registration_audit)
+                if native:
+                    error, transform, ppf, sheet_lot, edges = lot_on_sheet(
+                        page,topo['lot'],topo.get('frontage'),topo['address'],
+                        paving=paving,origin=topo['origin_xy'],audit=registration_audit)
+                else:
+                    from outlined_survey import register_outlined_lot
+                    error, transform, ppf, sheet_lot, edges, registration_audit = register_outlined_lot(
+                        page,topo['lot'],topo.get('frontage'),topo['address'])
                 from scene_registration import numbered_house_footprints, proposed_site_unit, site_outline_diagnostics
                 unit = proposed_site_unit(doc,page,Polygon(sheet_lot),ppf)
                 numbered = numbered_house_footprints(doc,page,Polygon(sheet_lot),ppf) if not unit else []
