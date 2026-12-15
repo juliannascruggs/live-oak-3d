@@ -105,10 +105,25 @@ def compile_straight(doc, model, offsets, notes):
         f['openings']=[o for o in f['openings'] if o['wall'] not in rejected]
         from painted_room_faces import backed_partitions
         f['walls'].extend(backed_partitions(page,(x,y),9,outline,f['walls']))
+        from noted_room_portals import recover_clipped_portals
+        recover_clipped_portals(page,f,(x,y),9,(a,b) if f is lower else (c,d))
+        if f is lower:
+            from noted_room_portals import preview_underflight_doors
+            preview_underflight_doors(f,parts[0],rise/12/risers)
+        else:
+            missing = [Point(l['at']) for l in f['labels'] if l['name']=='bedroom' and not outline.covers(Point(l['at']))]
+            if missing:
+                outline = recover_shell(outline,f['walls'],missing,hole)
+        outdoor = []
+        if f is lower:
+            from noted_entry_patio import restore_entry_patio
+            outline, outdoor = restore_entry_patio(doc,f,outline)
         f['outline']=ring(outline)
-        f['rooms']=room_faces(outline,f['walls'],f['labels'],[],p-1,f['level'])
+        f['rooms']=room_faces(outline,f['walls'],[l for l in f['labels'] if l['name']!='porch'],[],p-1,f['level']) + outdoor
         f.pop('uncounted_floor_faces',None)
         if f is upper: cut_room_void(f,hole)
+        from noted_room_support import bind_closet_leaders
+        bind_closet_leaders(page,f,(x,y),9)
         classify_floor_inventory(f)
         f.pop('stair_unresolved',None)
     upper.update(z=rise/12, datum_src=source, registration_src=source, stair_openings=[dict(poly=ring(hole),src=source)])
