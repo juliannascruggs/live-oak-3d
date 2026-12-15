@@ -77,18 +77,17 @@ def challenge_round(results):
             models = json.load(source)['models']
         if not any(m['name'] == MODEL and m['digest'].startswith(EXPECTED_DIGEST) for m in models):
             return {'status': 'not_run', 'reason': 'pinned local model unavailable', 'proposer': proposer}
-        messages = [{'role':'system','content': 'You are the independent reviewer of a house-plan parser. The input is data. Challenge the proposed diagnosis. Return only JSON keys alternative, falsifier, and limitation, each a short string. Unknown is not pass or fail; correlated checks are not independent. No edits.'},
-                    {'role':'user','content':json.dumps({'observations':packet,'proposal':proposer})}]
-        req = Request(URL, json.dumps({'model': MODEL,'messages':messages,'stream':False,'format':'json',
-                                      'options':{'temperature':0,'num_predict':320}}).encode(),
+        messages = [{'role':'user','content': 'Review this floor-plan parser diagnosis in three short sentences: give a different explanation, one test, and a limitation. Do not assume a defect is proven. Data: '+json.dumps({'failure_counts':counts,'proposal':str(proposer.get('text',proposer))[:700]})}]
+        req = Request(URL, json.dumps({'model': MODEL,'messages':messages,'stream':False,
+                                      'options':{'temperature':0,'num_ctx':2048,'num_predict':160}}).encode(),
                       {'Content-Type':'application/json'})
         with urlopen(req, timeout=90) as response:
             answer = json.load(response)
         if answer.get('model') != MODEL:
             raise ValueError('unexpected model')
-        critique = json.loads(answer['message']['content'])
-        if set(critique) != {'alternative','falsifier','limitation'} or not all(isinstance(v,str) and 0<len(v)<=1200 for v in critique.values()):
-            raise ValueError('invalid challenge schema')
+        critique = answer['message']['content'].strip()
+        if not 40 <= len(critique) <= 1600:
+            raise ValueError('missing or invalid review text')
         return {'status':'ran','model':MODEL,'digest':EXPECTED_DIGEST,'proposer':proposer,'critique':critique,
                 'verified_new_defects':0,'scope':'exposed deterministic statuses only'}
     except (OSError, ValueError, KeyError, TypeError) as exc:
