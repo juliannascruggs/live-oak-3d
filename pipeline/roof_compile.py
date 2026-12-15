@@ -486,7 +486,18 @@ def compile_permit_roof(file, house):
                              ((1213.25,390.92),(1213.25,548.42),start),
                              ((1213.25,548.42),(1293.5,548.42),start)]:
                 walls.extend(wall_roof_returns(LineString([xy(*a),xy(*b)]),master_skins,base,master_src))
-            limitations.append('Hank: A3/A4 upper awning details, dormer face returns and balcony parapet not fully reconciled')
+            # A6 exposes the southern gable eave and the front/rear rakes.
+            # Use the A4 side-eave fascia depth already carried by the bay.
+            # Do not add faces along ridges, shared tier edges or dormer cuts.
+            eave = next(f for f in facets if f['name']=='east gable south')
+            fascia_src='pdf:p8:A6 outer gable edges; pdf:p6:A4 fascia profile 450'
+            for a,b in zip(eave['vertices'],eave['vertices'][1:]+eave['vertices'][:1]):
+                # Only the long outer eave (A6 y=1235.42) in this repair.
+                if not all(abs(v[1]-xy(0,1235.42)[1])<.00001 for v in (a,b)):
+                    continue
+                walls.append(dict(name='East gable eave fascia',src=fascia_src,material='roof',
+                    vertices=[(a[0],a[1],a[2]-10.08/18),(b[0],b[1],b[2]-10.08/18),b,a]))
+            limitations.append('Hank: dormer face returns and remaining roof edge and façade junctions not fully reconciled')
             # Keep the parent roof available for review, not as an accepted
             # shell. Some contacts depend on the missing subsidiary roofs.
             limitations.extend(wall_conflicts)

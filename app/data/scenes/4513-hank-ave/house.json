@@ -12090,6 +12090,33 @@
       ],
       "src": "pdf:p3:A1 exterior run 97; pdf:p6:A4 master gable and walls; pdf:p8:roof plan; pdf:p5,6:elevations",
       "name": "Upper wall to roof"
+    },
+    {
+      "name": "East gable eave fascia",
+      "src": "pdf:p8:A6 outer gable edges; pdf:p6:A4 fascia profile 450",
+      "material": "roof",
+      "vertices": [
+        [
+          -23.0427,
+          47.2252,
+          16.977704
+        ],
+        [
+          -3.9434,
+          36.7325,
+          16.977704
+        ],
+        [
+          -3.9434,
+          36.7325,
+          17.537704
+        ],
+        [
+          -23.0427,
+          47.2252,
+          17.537704
+        ]
+      ]
     }
   ],
   "roof_members": [

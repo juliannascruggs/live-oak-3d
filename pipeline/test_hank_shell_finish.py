@@ -144,6 +144,18 @@ def test_generated_attic_wall_tops_do_not_coincide_with_roof_skin(compiled):
     assert checked
 
 
+def test_east_gable_fascia_runs_continuously_under_its_exposed_eave(compiled):
+    roof, xy = compiled
+    fascia, = [w for w in roof['walls'] if w['name']=='East gable eave fascia']
+    a,b,c,d=fascia['vertices']
+    for actual, expected in zip(sorted([a[:2],b[:2]]),sorted([xy(1399.25,1235.42),xy(1791.50,1235.42)])):
+        assert actual==pytest.approx(expected,abs=.001)
+    edge=plane(next(f['vertices'] for f in roof['facets'] if f['name']=='east gable south'))
+    assert c[2]==pytest.approx(height(edge,c[:2]),abs=.001)
+    assert d[2]==pytest.approx(height(edge,d[:2]),abs=.001)
+    assert d[2]-a[2]==pytest.approx(10.08/18,abs=.001)
+
+
 def test_side_bay_has_header_to_eave_above_a4_window_heads(compiled):
     roof,xy=compiled
     from shapely.geometry import LineString
