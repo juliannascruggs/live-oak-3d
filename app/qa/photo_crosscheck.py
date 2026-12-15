@@ -76,6 +76,23 @@ def inputs(app):
     return photos,items,snapshot
 
 
+def witnessed_item(app, report_path, key):
+    """Require the current build and every applicable view, never a saved summary flag."""
+    if not report_path.is_file():
+        return False
+    _, items, snapshot = inputs(app)
+    try:
+        saved = json.loads(report_path.read_text())
+        if saved['snapshot'] != snapshot or set(saved['items']) != set(items):
+            return False
+        views = items[key]['views']
+        records = saved['items'][key]['results']
+        return bool(views) and not items[key].get('map_block') and all(
+            records[p]['status'] == 'PASS' and records[p]['reason'].strip() for p in views)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
 def verdicts(raw, needed, photo_type):
     match = re.fullmatch(r'\s*(?:```(?:json)?\s*)?(\{.*\})(?:\s*```)?\s*', raw, re.S)
     if not match: raise ValueError('Expected a JSON object')

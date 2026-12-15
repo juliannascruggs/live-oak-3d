@@ -142,3 +142,13 @@ def test_living_window_matches_measured_jambs(scene, change):
         window['pts'] += patio(rows)['pts']
     result = interior_results(source, rows)['livingFit']['checks']
     assert result['distinctLeftOfSliderWindow'] == (change == 'unchanged'), result
+
+
+@pytest.mark.parametrize('missing_support', [False, True])
+def test_primary_desk_construction(scene, missing_support):
+    source, original = scene
+    rows = deepcopy(original)
+    if missing_support:
+        rows[1].remove(next(r for r in rows[1] if r['name'] == 'Desk base'))
+    result = interior_results(source, rows)['primaryDeskConstruction']
+    assert result['pass'] == (not missing_support), result

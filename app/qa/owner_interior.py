@@ -131,6 +131,23 @@ def check(source, rows, overlay):
     record('primaryFurniture', builtin=matches_symbol(1,'Blocky built-in','B85','B86'),
            **{name: any(r['name']==name and primary.buffer(-.07).covers(footprint(r))
                         for r in rows[1] if r['kind']=='fixture') for name in ('Desk top','Desk base')})
+    desk_parts = [r for r in rows[1] if r['kind'] == 'fixture' and
+                 r['name'] in ('Desk top', 'Desk base') and 'P22:' in (r.get('source') or '')]
+    tops = [r for r in desk_parts if r['name'] == 'Desk top']
+    supports = sorted((r for r in desk_parts if r['name'] == 'Desk base'),
+                      key=lambda r: footprint(r).bounds[0])
+    slab = next(r for r in rows[1] if r['kind'] == 'slab')
+    ff = max(y for _, y, _ in slab['pts'])
+    desk_ok = False
+    if len(tops) == 1 and len(supports) == 2:
+        top = tops[0]
+        underside = min(y for _, y, _ in top['pts'])
+        desk_ok = all(primary.buffer(-.07).covers(footprint(r)) for r in desk_parts) and all(
+            footprint(top).covers(footprint(r)) and
+            abs(min(y for _, y, _ in r['pts'])-ff) < .002 and
+            abs(max(y for _, y, _ in r['pts'])-underside) < .002 for r in supports
+        ) and footprint(supports[1]).bounds[0]-footprint(supports[0]).bounds[2] > 3
+    record('primaryDeskConstruction', supportedWithOpenKneeSpace=desk_ok)
     record('upperBathPlacement',
            westTub=matches_symbol(1,'Freestanding tub','945','966','992','94D'),
            westShower=matches_symbol(1,'Shower pan','8B9','8BA','8CA'),

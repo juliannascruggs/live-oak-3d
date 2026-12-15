@@ -269,7 +269,10 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=
         if projection_blocker:
             blockers.append(projection_blocker)
         try:
+            from photo_crosscheck import witnessed_item
+            furniture_photo = witnessed_item(QA.parent, QA.parents[1]/'build/crosscheck/report.json', 'O22')
             check_owner_corrections({**envelope, **interior, **overlay, **owner_exterior, **owner_interior,
+                                     'primaryFurniturePhoto': {'pass': furniture_photo},
                                      'gradedRoute': regressions['approach']})
         except SystemExit as exc:
             blockers.append(str(exc))

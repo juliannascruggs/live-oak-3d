@@ -28,7 +28,7 @@ EDITOR_CHECKS = {
     19: ('upperRoomDoors',),
     20: ('primaryPartitionsClear',),
     21: ('laundryFit',),
-    22: ('primaryFurniture', 'primaryFurniturePhoto'),
+    22: ('primaryFurniture', 'primaryDeskConstruction', 'primaryFurniturePhoto'),
     23: ('upperBathFit', 'upperBathPlacement'),
 }
 
