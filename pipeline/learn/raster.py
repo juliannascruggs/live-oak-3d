@@ -70,8 +70,12 @@ def extract(page, sheet, out, tesseract=None):
             continue
         boxes = [(int(w['left']),int(w['top']),int(w['width']),int(w['height'])) for w in words]
         x0,y0,x1,y1 = min(b[0] for b in boxes),min(b[1] for b in boxes),max(b[0]+b[2] for b in boxes),max(b[1]+b[3] for b in boxes)
-        votes = {int(v) for v in np.unique(ids[y0:y1,x0:x1]) if int(v) in cell_index}
-        cell = next(iter(votes)) if len(votes)==1 else None
+        region = ids[y0:y1, x0:x1]
+        values, counts = np.unique(region, return_counts=True)
+        # Enclosed counters in large glyphs can survive the line filter.
+        # Require one candidate to dominate the OCR box, not merely touch it.
+        cell = next((int(v) for v,c in zip(values,counts)
+                     if int(v) in cell_index and c > .65 * region.size), None)
         labels.append(dict(text=label, kind=kind, bbox_px=[x0,y0,x1,y1], candidate_cell=cell,
                            confidence=min(float(w['conf']) for w in words)))
         cv2.rectangle(overlay,(x0,y0),(x1,y1),(0,140,0) if cell else (0,0,220),2)
