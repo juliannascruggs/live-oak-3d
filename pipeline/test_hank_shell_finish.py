@@ -125,6 +125,25 @@ def test_balcony_assembly_connects_a1_posts_to_a4_wrapped_beams(compiled):
         assert host[0]['vertices'][-1][2]==pytest.approx(11.688-.4)
 
 
+def test_generated_attic_wall_tops_do_not_coincide_with_roof_skin(compiled):
+    roof, _ = compiled
+    from shapely.geometry import LineString
+    skins=[(Polygon([v[:2] for v in f['vertices']]),plane(f['vertices'])) for f in roof['facets'] if f['name']=='east gable south']
+    checked=0
+    for wall in roof['walls']:
+        if wall['name']!='Upper wall to roof':
+            continue
+        a,b=wall['vertices'][3],wall['vertices'][2]
+        for shape,eq in skins:
+            if not shape.buffer(.0001).covers(LineString([a[:2],b[:2]])):
+                continue
+            if max(abs(v[2]-height(eq,v[:2])) for v in (a,b))>.05:
+                continue
+            assert max(v[2]-height(eq,v[:2]) for v in (a,b))<-.001
+            checked+=1
+    assert checked
+
+
 def test_side_bay_has_header_to_eave_above_a4_window_heads(compiled):
     roof,xy=compiled
     from shapely.geometry import LineString

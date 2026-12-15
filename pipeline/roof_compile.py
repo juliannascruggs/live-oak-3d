@@ -320,7 +320,11 @@ def hank_balcony_members(doc, xy, upper_ffe):
     return members
 
 
-def wall_roof_returns(segment, skins, bottom, src):
+# Keep generated attic edges off the roof depth plane (0.06 in).
+ATTIC_CLEARANCE = .005
+
+
+def wall_roof_returns(segment, skins, bottom, src, *, clearance=ATTIC_CLEARANCE):
     """Close a documented wall station against each crossing roof plane."""
     for shape,eq,roof_src in skins:
         hit=segment.intersection(shape)
@@ -328,7 +332,7 @@ def wall_roof_returns(segment, skins, bottom, src):
             if edge.geom_type!='LineString' or edge.length<.02:
                 continue
             a,b=edge.coords[0],edge.coords[-1]
-            za,zb=(height(eq,p) for p in (a,b))
+            za,zb=(height(eq,p)-clearance for p in (a,b))
             if max(za,zb)<=bottom+.005:
                 continue
             if min(za,zb)<bottom:
@@ -342,7 +346,7 @@ def wall_roof_returns(segment, skins, bottom, src):
                        src=f'{src}; {roof_src}',name='Upper wall to roof')
 
 
-def roof_closures(facets, tiers, floors, reviewed_runs=()):
+def roof_closures(facets, tiers, floors, reviewed_runs=(), *, clearance=0):
     """Close documented faces against the same planes used for the roof skin."""
     shapes=[Polygon([(x,y) for x,y,_ in f['vertices']]) for f in facets]
     eqs=[plane(f['vertices']) for f in facets]
@@ -378,7 +382,7 @@ def roof_closures(facets, tiers, floors, reviewed_runs=()):
                 edge=segment.intersection(shape)
                 if edge.geom_type!='LineString' or edge.length<.1: continue
                 a,b=edge.coords[0],edge.coords[-1]
-                za,zb=(height(eqs[j],p) for p in (a,b))
+                za,zb=(height(eqs[j],p)-clearance for p in (a,b))
                 if max(za,zb)<=z0+.005:continue
                 if za<z0 or zb<z0:
                     t=(z0-za)/(zb-za); cross=tuple(x+(y-x)*t for x,y in zip(a,b))
@@ -432,7 +436,8 @@ def compile_permit_roof(file, house):
             # walls. They are parsed as interior alongside the triple windows.
             for u,v,w,path in [(435.87,732.92,1079.42,148),(1779.87,792.92,1151.42,533)]:
                 reviewed_runs.append((LineString([xy(u,v),xy(u,w)]),f'pdf:p4:A2 outline 87 and end-wall faces {path}; pdf:p5:A3 gable profiles'))
-        walls,steps=roof_closures(facets,tiers,house['floors'],reviewed_runs)
+        walls,steps=roof_closures(facets,tiers,house['floors'],reviewed_runs,
+                             clearance=ATTIC_CLEARANCE if key==HANK else 0)
         outline=unary_union([Polygon([(x,y) for x,y,_ in f['vertices']]) for f in facets])
         if outline.geom_type!='Polygon':raise ValueError('Disconnected roof plan')
         errors=check_shell(list(outline.exterior.coords),facets,walls,step_seams=steps)
