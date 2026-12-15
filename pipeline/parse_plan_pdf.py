@@ -1680,7 +1680,7 @@ def unit_title(page):
     return next(iter(titles))
 
 
-def main(pdf, outdir, pages=None, datum_pages=(), unit=None):
+def main(pdf, outdir, pages=None, datum_pages=(), unit=None, *, story_stack=None):
     pdf = os.fspath(pdf)
     outdir = Path(outdir)
     with pymupdf.open(pdf) as doc:
@@ -1715,10 +1715,10 @@ def main(pdf, outdir, pages=None, datum_pages=(), unit=None):
                 paths[u] = f'{path}/house.json'
             (outdir/'duplex.json').write_text(json.dumps(dict(source=Path(pdf).name, units=paths), indent=2))
             return
-        return build_house(pdf, doc, outdir, sheets, datum_pages)
+        return build_house(pdf, doc, outdir, sheets, datum_pages, story_stack=story_stack)
 
 
-def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
+def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None, *, story_stack=None):
     t0 = time.time(); os.makedirs(outdir, exist_ok=True)
     floors, log = [], []
     garage_bays = garage_schedule(doc) if sheets else []
@@ -1762,10 +1762,13 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
     for f in floors:
         f['z'] = round(9.5 * f['level'], 2)
     apply_story_datums(doc, floors, datum_pages)
-    if split and len(floors)==2 and not floors[1].get('datum_src') and (stack := plate_stack(doc, datum_pages)):
+    if len(floors)==2 and (stack := story_stack or (plate_stack(doc, datum_pages)
+            if split and not floors[1].get('datum_src') else None)):
         lower, band, upper, src = stack
-        floors[0]['ceiling'] = lower
-        floors[1].update(z=lower+band,ceiling=upper,datum_src=src)
+        if story_stack and floors[1].get('datum_src') and abs(floors[1]['z']-lower-band) > 1/12:
+            raise ValueError('Elevation story height conflicts with dimension chain')
+        floors[0].update(ceiling=lower, ceiling_src=src)
+        floors[1].update(z=lower+band,ceiling=upper,datum_src=src,ceiling_src=src)
     if floors:
         with open(pdf, 'rb') as source:
             digest = hashlib.file_digest(source, 'sha256').hexdigest()

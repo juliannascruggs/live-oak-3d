@@ -14,7 +14,12 @@ def editor_bundle(topo, site, placement):
     grade = placement['checks'].get('terrain_grade',{})
     label = ('LOT PREVIEW · GRADE ESTIMATED FROM TERRAIN' if grade.get('estimated') else
              'PERMIT MODEL · LiDAR LOT' if grade.get('datum_verified') else 'LOT PREVIEW · GRADE UNVERIFIED')
+    bases = ({'foundations': placement['foundations']} if 'foundations' in placement
+             else {'foundation': placement.get('foundation')})
+    if len(placement.get('foundations', [])) > 1:
+        estimated = any(row['terrain_grade'].get('estimated') for row in placement['checks']['buildings'].values())
+        label = 'MULTI-BUILDING LOT PREVIEW' + (' · GRADE ESTIMATED' if estimated else '')
     return dict(house=house, facades={}, site=dict(lot=topo['lot'], terrain=topo['terrain'], lot_src=topo['lot_src'],
-                foundation=placement.get('foundation'),
+                **bases,
                 placement=dict(label=label,status=placement['status'],reason=placement['reason'],
                                foundation_status=placement['foundation_status'],permit=site['permit_number'])))

@@ -97,7 +97,9 @@ function updateTreeDistance(){
 if(!gen)roomData=legacyRooms.floors;
 const floorY=i=>G?.house.floors[i]?.z??(i===1?FF2:0);
 const rooms=roomData.flatMap((f,i)=>(f.rooms||[]).filter(x=>x.poly?.length>=3).map(x=>({...x,level:i,poly:G?x.poly.map(([a,b])=>[a,-b]):x.poly})));
+const isGround=i=>i==null||(G?.house.floors[i]?.story??i)===0;
 const houseBounds=new T.Box3().setFromObject(levels[0]);
+if(G?.house.buildings)levels.forEach((group,i)=>{if(isGround(i))houseBounds.union(new T.Box3().setFromObject(group));});
 const center=houseBounds.getCenter(new T.Vector3());
 const span=Math.max(8,...houseBounds.getSize(new T.Vector3()).toArray());
 const home=G?[[center.x-span*.8,span*.8,center.z+span], [center.x,span*.1,center.z]]:[[-27,53,72],[29,7,-8]];
@@ -202,8 +204,8 @@ function refreshDesignFinishes(){
 function position(o){const n=nodes.get(o.id);n.position.set(o.x,objectY(o),o.z);n.rotation.y=o.turn*Math.PI/2;
  if(o.type==='extstairs'){const {x,z,yaw}=roofDesign.stairs;n.position.set(x,stairBase(roofDesign,grade,deckY()),z);n.rotation.y=yaw;}}
 function fixedToRoof(o){return ['deck','extstairs'].includes(o?.type);}
-function visible(o){return o.type==='deck'||o.level==='roof'?floor==='both':Number.isInteger(o.level)&&o.level>0?floor!=='ground':true;}
-function visibility(){levels.slice(1).forEach(l=>l.visible=floor!=='ground');roof.visible=floor==='both';built.patches.children.forEach(m=>m.visible=(m.userData.designLevel===0||floor!=='ground')&&!surfaceModel.prunes(m));for(const o of design.objects)nodes.get(o.id).visible=visible(o)&&!surfaceModel.prunes(nodes.get(o.id));for(const id of ['ground','both','cut'])$(id).setAttribute('aria-pressed',String(id===floor));surfaceModel.visibility();direct.view();}
+function visible(o){return o.type==='deck'||o.level==='roof'?floor==='both':Number.isInteger(o.level)&&!isGround(o.level)?floor!=='ground':true;}
+function visibility(){levels.forEach((l,i)=>l.visible=isGround(i)||floor!=='ground');roof.visible=floor==='both';built.patches.children.forEach(m=>m.visible=((m.userData.designLevel==null?false:isGround(m.userData.designLevel))||floor!=='ground')&&!surfaceModel.prunes(m));for(const o of design.objects)nodes.get(o.id).visible=visible(o)&&!surfaceModel.prunes(nodes.get(o.id));for(const id of ['ground','both','cut'])$(id).setAttribute('aria-pressed',String(id===floor));surfaceModel.visibility();direct.view();}
 function setFloor(f){floor=f;visibility();baked.visibility();list();surfaceUI.view();floorStudio.render();}
 function list(){
  cabinetView();

@@ -141,6 +141,15 @@ Two other cold attempts fetched Austin permit files but produced no walkable bun
 - **Breeze:** the drawing index now assigns floor/elevation/roof pages to House 1 (6–7 / 9–10 / 11), House 2 (14 / 16–17 / 19), and House 3 (21 / 23–24 / 26). Both viewports now parse on each combined sheet; the 11×17 reduction scale does not apply to the full drawing. The lower floor shapes still need verified category-matched rigid fits, and the written site floor elevations are not on a verified LiDAR datum. No three-building release bundle.
 - **Goodwin:** recovered four filled-band centerlines using adjacent transcribed lengths of 100.14, 65.01, 100.14, and 65.00 ft. Without substituting GIS bearings, the reviewed result has 1.81 ft held-out corner error, 1.62 ft full-boundary error and 5.83 ft from the street label to the mapped centerline. The derived area is 6,508.94 ft² vs GIS 6,510.88 ft². This is a reviewed lot reading, not a legal survey or an unattended editor scene.
 
+### Unattended multi-building placement
+
+The numbered-building path parses each indexed plan independently and solves a complete one-to-one footprint assignment. An edge requires a rigid, non-mirrored fit, no more than 1% area difference, and at least 99% overlap; names only break geometry ties. Ambiguous rotations, overlapping site loops, or incomplete assignments block the whole lot. Each building has a separate elevation chain, terrain tie and foundation; a local permit elevation is not a LiDAR datum. At present the path consumes existing numbered site loops; it does not discover all outlined-letter or composite layouts.
+
+| Cold-address evidence, followed by placement replay where applicable | Result | Browser walk / shell |
+|---|---|---|
+| 3309 Goodwin Ave — 68.22 s stage sum | Fresh AB+C and LiDAR; registered parcel (1.8101 ft withheld corner), but no complete site building loops or verified per-unit floor parse | Not run; no editor bundle |
+| 3001 Breeze Ter — 79.94 s intake, 53.70 s placement replay | All three site loops registered (1.0085 ft parcel residual). Each building independently reads 11 ft 4 in finished-floor rise; the site FFE values (101.00, 98.75, 99.00 ft) lack a verified tie to LiDAR. House 1's preliminary fit still has 54.11 ft² excess and 2.22 ft² missing; the two rectangular footprints do not resolve a unique orientation. Upper horizontal registration also remains unsupported. | Not run; no editor bundle |
+
 ### Interstory and roof preview checks
 
 **Rule: do not infer a roof from a floor outline or from leak rays.** Unreviewed record sets now attempt a separate vector roof reconstruction instead of falling through the reviewed-file list silently. The reader matches closed face fills to drawn pitch arrows, registers using homologous drawing runs with held-out checks on both axes, and requires labeled side-drawing eave, ridge, plate and ground-floor controls. It installs only a supported single continuous assembly; scans, unresolved tiers, ambiguous pitch or missing coverage remain explicitly unverified. This geometry check does not approve the whole exterior.

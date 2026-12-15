@@ -92,10 +92,13 @@ class Jobs:
             placement=run_placement(job['address'],root=self.directory) if site.get('status')=='ready' else {}
             aligned=editor_bundle(topo,site,placement)
             stage(3,aligned['site']['placement']['label'] if aligned else 'Not placed — site alignment not verified')
-            if not parsed:
-                job.update(state='failed',message='No editable permit model was generated for this address. No scene was added.')
+            if aligned:
+                stage(2,'Permit floor plans built')
+            elif not parsed:
+                job.update(state='failed',message=placement.get('reason') or 'No editable permit model was generated for this address. No scene was added.')
                 return
-            house=json.loads((city/'house.json').read_text());house['name']=job['address']
+            else:
+                house=json.loads((city/'house.json').read_text());house['name']=job['address']
             for name,data in (aligned or dict(house=house,facades={},site={})).items():
                 write_json(directory/f'{name}.json',data)
             write_json(directory/'sources.json',dict(address=job['address'],permit=report.get('selected'),sheets=counts,

@@ -53,7 +53,8 @@ export function exteriorEnvelope(house,{baseline=false,foundation}={}){
   const closedDoors=new Map();
   for(const [i,f] of floors.entries()){
     if(!enabled(f))continue;
-    const src=sourceFor(f),slab=f.z,plate=slab+f.ceiling,next=floors[i+1],prior=floors[i-1];
+    const sibling=j=>floors[j]?.building===f.building?floors[j]:undefined;
+    const src=sourceFor(f),slab=f.z,plate=slab+f.ceiling,next=sibling(i+1),prior=sibling(i-1);
     // Preserve independently reconciled facade skins instead of overlaying new planes.
     const installed=(house.roof_walls??[]).some(w=>w.name==='Permit exterior face'&&Math.abs(w.vertices[0][2]-slab)<.01);
     if(installed)continue;

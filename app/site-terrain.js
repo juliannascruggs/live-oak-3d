@@ -22,8 +22,7 @@ export function addMeasuredSite(T,group,site,dem=measuredTerrain(site)){
  geometry.setIndex(dem.triangles.flat());geometry.computeVertexNormals();
  const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({color:'#83966e',roughness:1}));
  mesh.name='LiDAR terrain';mesh.userData={kind:'terrain',src:dem.src};mesh.receiveShadow=true;group.add(mesh);
- const base=site.foundation;
- if(base?.perimeter?.length>=3){
+ for(const base of (site.foundations ?? [site.foundation]).filter(p=>p?.perimeter?.length>=3)){
   const points=[],faces=[], perimeter=foundationStations(dem,base.perimeter,terrainHeight);
   perimeter.forEach(([e,n,y],i)=>{
    const j=(i+1)%perimeter.length;
@@ -33,7 +32,7 @@ export function addMeasuredSite(T,group,site,dem=measuredTerrain(site)){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points,3));
   g.setIndex(faces);g.computeVertexNormals();
   const stem=new T.Mesh(g,new T.MeshStandardMaterial({color:'#9b9487',roughness:.92,side:T.DoubleSide}));
-  stem.name='Terrain-contact foundation preview';stem.userData={kind:'foundation',src:base.src};
+  stem.name='Terrain-contact foundation preview';stem.userData={kind:'foundation',src:base.src,building:base.building};
   stem.castShadow=true;stem.receiveShadow=true;group.add(stem);
  }
  const path=[];

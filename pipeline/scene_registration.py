@@ -705,7 +705,65 @@ def fit_floor_walls(walls, target):
         withheld_wall_samples=len(d), withheld_wall_runs=len(control))
 
 
-def fit_footprint(outline, target):
+def assign_footprints(plans, sites):
+    """Complete one-to-one rigid assignment of category-equivalent outlines."""
+    from shapely.affinity import affine_transform
+
+    if not plans or len(plans) != len(sites):
+        raise ValueError('No complete one-to-one footprint assignment')
+    if len(plans) > 12:
+        raise ValueError('Too many buildings for footprint assignment')
+    for first, second in itertools.combinations(sites.values(), 2):
+        if first.is_valid and second.is_valid and first.intersection(second).area > .01:
+            raise ValueError('Site building footprints overlap')
+    names, labels = list(plans), list(sites)
+    edges = {}
+    for i, name in enumerate(names):
+        for j, label in enumerate(labels):
+            target = sites[label]
+            matches = []
+            for source in plans[name]:
+                if not source.is_valid or not target.is_valid or target.area <= 0 or abs(source.area/target.area-1) > .01:
+                    continue
+                try:
+                    transform, error = fit_footprint(list(source.exterior.coords)[:-1], target, precise=True)
+                except ValueError:
+                    continue
+                a, b, c = (transform(p) for p in ((0,0),(100,0),(0,100)))
+                placed = affine_transform(source, [(b[0]-a[0])/100,(c[0]-a[0])/100,
+                                                   (b[1]-a[1])/100,(c[1]-a[1])/100,*a])
+                overlap = placed.intersection(target).area/placed.union(target).area
+                if overlap >= .99:
+                    matches.append(dict(site=label, transform=transform, error_ft=error, iou=overlap,
+                                        floor_outline_sqft=source.area, site_outline_sqft=target.area))
+            if matches:
+                edges[i,j] = min(matches,key=lambda r:r['error_ft'])
+    # Solve the assignment with a subset dynamic program. Keep the two best
+    # solutions at each subset to detect a competing complete assignment.
+    states = {0:[(0.,0,())]}
+    for i, name in enumerate(names):
+        upcoming = {}
+        for mask, rows in states.items():
+            for j,label in enumerate(labels):
+                if mask & (1<<j) or (i,j) not in edges:
+                    continue
+                dest = upcoming.setdefault(mask | (1<<j), [])
+                # Quantization is for tie-breaking only. It cannot make an
+                # out-of-tolerance shape eligible or change a transform.
+                cost = round(edges[i,j]['error_ft']*48)
+                dest.extend((e+cost, n+int(name.casefold()!=label.casefold()), (*seq,j)) for e,n,seq in rows)
+                dest.sort()
+                del dest[2:]
+        states = upcoming
+    solutions = states.get((1<<len(names))-1, [])
+    if not solutions:
+        raise ValueError('No complete one-to-one footprint assignment')
+    if len(solutions)>1 and solutions[0][:2]==solutions[1][:2]:
+        raise ValueError('Footprint assignment is ambiguous')
+    return {name:edges[i,j] for i,(name,j) in enumerate(zip(names,solutions[0][2]))}
+
+
+def fit_footprint(outline, target, *, precise=False):
     """Rigid fit; reject different silhouettes, reflections and ambiguous rotations."""
     from shapely.affinity import rotate, translate
     from shapely.geometry.polygon import orient
@@ -734,7 +792,10 @@ def fit_footprint(outline, target):
     if any(e-err<.3 and abs(math.remainder(b-a,2*math.pi))>.02 for e,b,*_ in attempts):
         raise ValueError('Footprint rotation is ambiguous')
     c,s = math.cos(a),math.sin(a)
-    return lambda p:[round(c*p[0]-s*p[1]+x,3),round(s*p[0]+c*p[1]+y,3)],err
+    def transform(p):
+        q = [c*p[0]-s*p[1]+x,s*p[0]+c*p[1]+y]
+        return q if precise else [round(v,3) for v in q]
+    return transform,err
 
 
 def story_rise(doc, pages):

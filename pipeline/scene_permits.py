@@ -246,17 +246,13 @@ def register_site(topo, permit, out, *, paving=None):
 
 def place_floors(topo,site,out):
     if len(site['structures']) > 1:
-        from numbered_floor_sheets import indexed_buildings
+        from multi_building import place_buildings
         folder=Path(site['city_dir'])
         report=json.loads((folder/'report.json').read_text())
         found=candidates(report,folder)
         if len(found)!=1 or found[0][0]['sha256']!=site['permit_sha256']:
-            raise ValueError('Numbered building sheets need verified revision reconciliation')
-        with pymupdf.open(found[0][1]) as doc:
-            buildings=indexed_buildings(doc,[row['name'] for row in site['structures']])
-        return dict(status='blocked', address=topo['address'], permit_number=site['permit_number'],
-                    site_generated_at=site['generated_at'], checks={'indexed_building_sheets':buildings},
-                    reason='Building sheets attributed; rigid ground-floor fit and story/terrain datums not yet verified')
+            raise ValueError('Multiple building sheets need verified revision reconciliation')
+        return place_buildings(topo, site, out, found[0][1])
     folder=Path(site['city_dir'])
     report=json.loads((folder/'report.json').read_text())
     if (report.get('parser') or {}).get('status')!='provisional':
