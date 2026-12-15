@@ -1,5 +1,29 @@
 # Live Oak camera evidence
 
+## Render-and-compare localization
+
+`app/qa/render_localization.py` uses the frozen baked GLB with all house layers visible. It samples cameras inside plan-room polygons (consensus room if available, all rooms otherwise), retrieves with DINOv2, and matches the shortlist with LoFTR or RoMa. RGB is rendered for retrieval; shortlisted views additionally get depth and mesh-ID passes. Correspondences are lifted from depth in scene feet, spatially deduplicated, and solved with PnP-RANSAC plus focal and vertical-center refinement. Whole photo tiles are excluded from fitting. Iterations and shortlisted cameras are ranked only on fitting data; named controls aren't used to fit or select either. Hundreds of dense matches can still describe one badly localized wall, so they do not replace the independent named controls. The strict raster checker is unchanged.
+
+```sh
+BASE=build/baked/photo-vs-model/kitchen-r2
+OUT=build/loc-roma-new # new directory per run
+export QA_CHROMIUM='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+export PYTORCH_ENABLE_MPS_FALLBACK=1
+# In the local ML venv with torch, torchvision, kornia, transformers, romatch,
+# opencv-python, scipy, pillow, playwright and onnxruntime installed:
+python3 app/qa/render_localization.py --plan app/legacy-rooms.js \
+  --index pipeline/photo_index.json --prior build/marked-liveoak.f2BIUR/results.json \
+  --glb "$BASE/baked.glb" --weights build/camera-weights/segformer.onnx \
+  --controls pipeline/cameras/liveoak-lines.json --out "$OUT" \
+  --step 2.75 --yaw 20 --top 6 --matcher roma
+python3 app/qa/listing_bake_audit.py "$BASE/baked.glb" "$OUT/strict" \
+  --debate "$OUT/cameras.json" --masks "$OUT/masks.json" --gate
+```
+
+Pre-cache public DINOv2-small weights (the runner uses `local_files_only=True`); match weights are public and run locally. LoFTR baseline used `--step 1.5 --yaw 15 --top 16 --matcher loftr`. Results bind the photo and GLB hashes. A report's `best` row can be a preliminary fit used only for diagnostics; check `camera_verified` and the strict manifest before exporting. Mesh IDs on this merged bake resolve mainly to story layers, not named objects. Coherent signed residuals are leads, not geometry corrections; check an unaffected landmark group and plan/elevation source before moving anything.
+
+Measured on the MacBook: RoMa gallery **0/38** strict (exit 1), 18,117 unique retrieval renders, 674 s summed per-photo time, 14.0 s median. Five photos reached 200 fitting inliers: P11 853, P16 1,398, P26 231, P29 201, P42 1,481. Held-tile median/p90 were 2.2/6.2, 2.4/3.9, 18.7/39.9, 3.0/10.8 and 2.3/3.9 native px respectively; these are matcher residuals, not independent verification. The LoFTR gallery also rejected all 38 (74,709 unique retrieval renders, 420 s summed, 3.1 s median). For a two-view rerun use `--controls pipeline/cameras/liveoak-render-holdouts.json --only P11 P26 --top 8` and the same `--only` on the strict audit. The extra P11 controls use previously recorded P03 native photo seeds scaled to the P11 derivative and the current GLB catalog opening corners; no pixel was derived from the fitted camera. P26 replaces four stale kitchen-window 3D controls with the catalog's F1-W08-18 corners. That run rejected both: P11 798 inliers, 2.8/5.5 px tile median/p90, with the first upper Bouldin sash head projecting ~6 px too high at both corners (8.0–8.4 px total, all nine other named points <5 px); P26 231 inliers, 18.7/39.9 px tile median/p90, so its larger local residuals cannot isolate geometry from camera error. No model edits were made. Manifests: `build/loc-roma-gallery/strict/manifest.json`, `build/loc-gallery01/strict/manifest.json`, `build/loc-roma-holdouts02/strict/manifest.json`.
+
 ## Numbered native-photo corners
 
 `app/qa/marked_listing_cameras.py` uses the frozen unmerged design GLB and matching bake from the previous camera runner. Two verified model families independently identify the room and visible walls from labeled plan views. Only their shared walls and exact, unique landmark-to-mark matches are used. Marks come from intersecting supported OpenCV line segments on the native photo, not from a camera projection or a model's pixel guesses. A camera still needs at least six fitting points and three withheld points, with every withheld reprojection within 5 px, before the unchanged strict audit can compare the rendered result. Raw replies, native segments, image/model hashes, and rejection reasons stay in the run directory. Use hosted inference only for photos and plan derivatives approved for that route.

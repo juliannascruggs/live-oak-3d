@@ -1,0 +1,666 @@
+{
+  "P12": {
+    "sha256": "80308597c2031d925872187d112d3103125e60c6ff727759a75f8ad57bcf91dc",
+    "eye_hint": [
+      -60,
+      4.2,
+      38
+    ],
+    "lines": [
+      {
+        "id": "long parapet",
+        "axis": 0,
+        "seed": [
+          [
+            635,
+            131
+          ],
+          [
+            835,
+            195
+          ]
+        ]
+      },
+      {
+        "id": "long facade lower siding band",
+        "axis": 0,
+        "seed": [
+          [
+            653,
+            181
+          ],
+          [
+            770,
+            211
+          ]
+        ]
+      },
+      {
+        "id": "end parapet beside corner",
+        "axis": 2,
+        "seed": [
+          [
+            365,
+            113
+          ],
+          [
+            294,
+            123
+          ]
+        ]
+      },
+      {
+        "id": "end wall sash head direction only",
+        "axis": 2,
+        "seed": [
+          [
+            332,
+            162
+          ],
+          [
+            391,
+            154
+          ]
+        ]
+      },
+      {
+        "id": "end wall underside direction only",
+        "axis": 2,
+        "seed": [
+          [
+            293,
+            303
+          ],
+          [
+            467,
+            297
+          ]
+        ]
+      },
+      {
+        "id": "end wall courtyard corner",
+        "axis": 1,
+        "seed": [
+          [
+            292,
+            166
+          ],
+          [
+            292,
+            302
+          ]
+        ]
+      },
+      {
+        "id": "long facade vertical siding break",
+        "axis": 1,
+        "seed": [
+          [
+            651,
+            281
+          ],
+          [
+            651,
+            171
+          ]
+        ]
+      }
+    ],
+    "anchors": [
+      {
+        "id": "upper end parapet at courtyard",
+        "world": [
+          -2.75,
+          23,
+          -15.33333333
+        ],
+        "seed": [
+          292,
+          124
+        ],
+        "angles": [
+          90,
+          -8
+        ]
+      },
+      {
+        "id": "upper end parapet at Bouldin",
+        "world": [
+          -2.75,
+          23,
+          3.75
+        ],
+        "seed": [
+          501,
+          93
+        ],
+        "angles": [
+          -8,
+          17
+        ]
+      }
+    ],
+    "holdouts": [
+      {
+        "id": "upper end sash left head",
+        "world": [
+          -2.75,
+          20.875,
+          -11.41666667
+        ],
+        "seed": [
+          332,
+          162
+        ],
+        "angles": [
+          90,
+          -8
+        ]
+      },
+      {
+        "id": "upper end sash right sill",
+        "world": [
+          -2.75,
+          15.41666667,
+          -5.58333333
+        ],
+        "seed": [
+          393,
+          222
+        ],
+        "angles": [
+          90,
+          -4
+        ]
+      },
+      {
+        "id": "upper end soffit at courtyard",
+        "world": [
+          -2.75,
+          11.83333333,
+          -15.33333333
+        ],
+        "seed": [
+          292,
+          303
+        ],
+        "angles": [
+          90,
+          -3
+        ]
+      }
+    ]
+  },
+  "P26": {
+    "sha256": "f0604132a0384604b1bfc0046940a2847e842359d02fbb7cef07331d8db7c607",
+    "eye_hint": [
+      14,
+      5,
+      -7
+    ],
+    "lines": [
+      {
+        "id": "island worktop front",
+        "axis": 0,
+        "seed": [
+          [
+            432,
+            492
+          ],
+          [
+            804,
+            448
+          ]
+        ]
+      },
+      {
+        "id": "left ceiling return",
+        "axis": 0,
+        "seed": [
+          [
+            217,
+            28
+          ],
+          [
+            639,
+            108
+          ]
+        ]
+      },
+      {
+        "id": "left worktop",
+        "axis": 0,
+        "seed": [
+          [
+            171,
+            431
+          ],
+          [
+            307,
+            422
+          ]
+        ]
+      },
+      {
+        "id": "back upper cabinet edge",
+        "axis": 0,
+        "seed": [
+          [
+            597,
+            216
+          ],
+          [
+            447,
+            202
+          ]
+        ]
+      },
+      {
+        "id": "right ceiling return",
+        "axis": 2,
+        "seed": [
+          [
+            665,
+            108
+          ],
+          [
+            998,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "right shelf edge",
+        "axis": 2,
+        "seed": [
+          [
+            907,
+            250
+          ],
+          [
+            669,
+            262
+          ]
+        ]
+      },
+      {
+        "id": "right upper wall seam",
+        "axis": 2,
+        "seed": [
+          [
+            906,
+            100
+          ],
+          [
+            697,
+            127
+          ]
+        ]
+      },
+      {
+        "id": "island waterfall",
+        "axis": 1,
+        "seed": [
+          [
+            431,
+            666
+          ],
+          [
+            431,
+            493
+          ]
+        ]
+      },
+      {
+        "id": "upper cabinet jamb",
+        "axis": 1,
+        "seed": [
+          [
+            271,
+            179
+          ],
+          [
+            272,
+            77
+          ]
+        ]
+      },
+      {
+        "id": "right jamb",
+        "axis": 1,
+        "seed": [
+          [
+            909,
+            231
+          ],
+          [
+            909,
+            138
+          ]
+        ]
+      },
+      {
+        "id": "left jamb",
+        "axis": 1,
+        "seed": [
+          [
+            119,
+            104
+          ],
+          [
+            118,
+            9
+          ]
+        ]
+      }
+    ],
+    "anchors": [
+      {
+        "id": "island near worktop corner (FPG footprint)",
+        "world": [
+          14.3,
+          3.045,
+          -12.1
+        ],
+        "seed": [
+          431,
+          492
+        ],
+        "angles": [
+          -7,
+          90
+        ]
+      },
+      {
+        "id": "island far worktop corner (FPG footprint)",
+        "world": [
+          24.1,
+          3.045,
+          -12.1
+        ],
+        "seed": [
+          920,
+          434
+        ],
+        "angles": [
+          -8,
+          90
+        ]
+      }
+    ],
+    "holdouts": [
+      {
+        "id": "F1-W08-18 near head (provisional datum)",
+        "world": [
+          28.83333,
+          4.41667,
+          -22.24333
+        ],
+        "seed": [
+          596,
+          310
+        ],
+        "angles": [
+          0,
+          90
+        ]
+      },
+      {
+        "id": "F1-W08-18 far head (provisional datum)",
+        "world": [
+          22.33333,
+          4.41667,
+          -22.24333
+        ],
+        "seed": [
+          363,
+          310
+        ],
+        "angles": [
+          0,
+          90
+        ]
+      },
+      {
+        "id": "F1-W08-18 near sill (provisional datum)",
+        "world": [
+          28.83333,
+          3.16667,
+          -22.24333
+        ],
+        "seed": [
+          597,
+          353
+        ],
+        "angles": [
+          0,
+          90
+        ]
+      },
+      {
+        "id": "F1-W08-18 far sill (provisional datum)",
+        "world": [
+          22.33333,
+          3.16667,
+          -22.24333
+        ],
+        "seed": [
+          364,
+          353
+        ],
+        "angles": [
+          0,
+          90
+        ]
+      },
+      {
+        "id": "upper cabinet outside jamb (inferred cabinetry)",
+        "world": [
+          18.055,
+          5.85,
+          -20.65
+        ],
+        "seed": [
+          271,
+          181
+        ],
+        "angles": [
+          0,
+          90
+        ]
+      }
+    ]
+  },
+  "P11": {
+    "sha256": "28c03e5fc224ff55a606e92fb2f36db90edfd14016224f161fb2afa64fb63daa",
+    "holdouts": [
+      {
+        "id": "Bouldin first upper sash left sill",
+        "world": [
+          18.83333,
+          12.1175,
+          1.16667
+        ],
+        "seed": [
+          7.5,
+          251.29709465791942
+        ],
+        "angles": [
+          90,
+          0
+        ],
+        "radius": 8
+      },
+      {
+        "id": "Bouldin first upper sash right sill",
+        "world": [
+          21.66667,
+          12.1175,
+          1.16667
+        ],
+        "seed": [
+          45.625,
+          253.7975632614808
+        ],
+        "angles": [
+          90,
+          0
+        ],
+        "radius": 8
+      },
+      {
+        "id": "Bouldin first upper sash left head",
+        "world": [
+          18.83333,
+          19.855,
+          1.16667
+        ],
+        "seed": [
+          9.375,
+          156.90440487347706
+        ],
+        "angles": [
+          90,
+          0
+        ],
+        "radius": 8
+      },
+      {
+        "id": "Bouldin first upper sash right head",
+        "world": [
+          21.66667,
+          19.855,
+          1.16667
+        ],
+        "seed": [
+          46.875,
+          156.90440487347706
+        ],
+        "angles": [
+          90,
+          0
+        ],
+        "radius": 8
+      },
+      {
+        "id": "Bouldin middle upper sash left sill",
+        "world": [
+          36.08333,
+          12.1175,
+          1.16667
+        ],
+        "seed": [
+          233.125,
+          255.0477975632615
+        ],
+        "angles": [
+          90,
+          0
+        ],
+        "radius": 8
+      },
+      {
+        "id": "Bouldin middle upper sash right sill",
+        "world": [
+          38.91667,
+          12.1175,
+          1.16667
+        ],
+        "seed": [
+          270.625,
+          254.42268041237116
+        ],
+        "angles": [
+          90,
+          0
+        ],
+        "radius": 8
+      },
+      {
+        "id": "Entry left sill",
+        "world": [
+          31.66667,
+          -0.0,
+          0.0
+        ],
+        "seed": [
+          176.875,
+          418.8284910965324
+        ],
+        "angles": [
+          90,
+          0
+        ],
+        "radius": 8
+      },
+      {
+        "id": "Entry right sill",
+        "world": [
+          34.66667,
+          -0.0,
+          0.0
+        ],
+        "seed": [
+          218.75,
+          418.8284910965324
+        ],
+        "angles": [
+          90,
+          0
+        ],
+        "radius": 8
+      },
+      {
+        "id": "Entry left head",
+        "world": [
+          31.66667,
+          8.0,
+          0.0
+        ],
+        "seed": [
+          178.125,
+          311.3083411433927
+        ],
+        "angles": [
+          90,
+          0
+        ],
+        "radius": 8
+      },
+      {
+        "id": "Entry right head",
+        "world": [
+          34.66667,
+          8.0,
+          0.0
+        ],
+        "seed": [
+          219.375,
+          311.3083411433927
+        ],
+        "angles": [
+          90,
+          0
+        ],
+        "radius": 8
+      },
+      {
+        "id": "Ground corner at carport",
+        "world": [
+          59.75,
+          0,
+          0
+        ],
+        "seed": [
+          545.625,
+          417.57825679475167
+        ],
+        "angles": [
+          90,
+          0
+        ],
+        "radius": 8
+      }
+    ]
+  }
+}
