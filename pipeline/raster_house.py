@@ -221,37 +221,72 @@ def assemble(gray, runs, ppf, anchors, reviewed_seals=(), *, allow_swing=False, 
     return dict(shell=shell,cells=cells,bridges=bridges) if cells else None
 
 
-def split_scan_rooms(result, gray, runs, ppf, labels):
+def staggered_scan_swings(gray, runs, ppf):
+    """A jamb can be offset from its wall and terminate along a cross wall."""
+    for ax,a,b,m,t in runs:
+        if not .24*ppf <= t <= .62*ppf:
+            continue
+        for end,sign in ((a,-1),(b,1)):
+            for o,c,d,n,s in runs:
+                if o==ax or not 1.8*ppf<(n-end)*sign<4.1*ppf:
+                    continue
+                # A jog may have a short return at either jamb. Limit the
+                # search to crossing-wall support plus a nearby parallel face.
+                if not any(q==ax and min(abs(f-end),abs(h-end),abs(f-n),abs(h-n))<.6*ppf and
+                           .20*ppf<abs(j-m)<1.8*ppf for q,f,h,j,_ in runs):
+                    continue
+                lo,hi=sorted((end,n))
+                for shift in (.25,-.25,.45,-.45,.65,-.65,.85,-.85):
+                    mid=m+shift*ppf
+                    if not c-.3*ppf<=mid<=d+.3*ppf:
+                        continue
+                    for da,db in ((0,0),(.24,0),(0,-.35),(.24,-.35),(.35,-.52),(.24,-.85)):
+                        if scanned_swing(gray,ax,lo+da*ppf,hi+db*ppf,mid,ppf):
+                            yield ax,lo,hi,mid,t
+                            break
+
+
+def split_scan_rooms(result, gray, runs, ppf, labels, *, circulation=False):
     """Test crossing-wall door seals against existing room topology."""
     if result is None:
         return None
-    from shapely.geometry import LineString
-
     def assignments(cells):
         groups = [{l['text'] for l in labels if cell.covers(Point(l['at']))} for cell in cells]
         return set().union(*groups), {frozenset(p) for group in groups for p in combinations(group,2)}
 
     # Different functions can share one open-plan cell; a kitchen and dining
     # label by themselves are not evidence for a missing partition.
-    labels = [l for l in labels if l.get('name') in {'bedroom','bath','garage','closet','office','laundry'}]
-    if len(labels)<2:
+    kinds = {'bedroom'} if circulation else {'bedroom','bath','garage','closet','office','laundry'}
+    private = [l for l in labels if l.get('name') in kinds]
+    if len(private) < (1 if circulation else 2):
         return result
     cells, seals = result['cells'], list(result['bridges'])
-    for door in dict.fromkeys(perpendicular_swings(gray,runs,ppf)):
-        ax,a,b,m,_=door
-        line=LineString([(m,a),(m,b)] if ax else [(a,m),(b,m)])
-        if not any(cell.intersects(line) and len({l['text'] for l in labels if cell.covers(Point(l['at']))})>1
-                   for cell in cells):
+    circulation_cells = []
+    candidates = perpendicular_swings(gray,runs,ppf)
+    if circulation:
+        candidates = staggered_scan_swings(gray,runs,ppf)
+    for door in dict.fromkeys(candidates):
+        line=run_line(door)
+        hosts=[c for c in cells if c.intersects(line) and any(c.covers(Point(l['at'])) for l in private)]
+        if len(hosts)!=1:
             continue
+        host=hosts[0]
         proposal=assemble(gray,runs,ppf,[],[*seals,door],allow_swing=True,scan_repairs=True)
         if proposal is None or not proposal['shell'].equals(result['shell']):
             continue
         labels_before, merged_before = assignments(cells)
         labels_after, merged_after = assignments(proposal['cells'])
-        if labels_before <= labels_after and merged_after < merged_before:
+        children=[c for c in proposal['cells'] if host.intersection(c).area>.9*c.area]
+        unlabeled=[c for c in children if not any(c.covers(Point(l['at'])) for l in labels)]
+        labeled=[c for c in children if any(c.covers(Point(l['at'])) for l in private)]
+        hall = (len(children)==2 and len(unlabeled)==len(labeled)==1 and
+                unlabeled[0].area>=15*ppf**2 and len(proposal['cells'])==len(cells)+1)
+        if labels_before <= labels_after and (merged_after < merged_before or (circulation and hall and merged_after==merged_before)):
             cells=proposal['cells']
             seals.append(door)
-    return result | dict(cells=cells,bridges=seals)
+            if circulation and hall:
+                circulation_cells.append(unlabeled[0])
+    return result | dict(cells=cells,bridges=seals,circulation=circulation_cells)
 
 
 def run_line(run):
@@ -283,8 +318,25 @@ def recover_clear_scan_bands(gray, runs, raw, ppf):
     return recovered
 
 
-def prune_scan_artifacts(runs, ppf):
-    """An unusually broad isolated pair is not enough to export a solid wall."""
+def prune_scan_artifacts(runs, ppf, *, topology=None):
+    """Withhold isolated broad pairs and uncorroborated interior symbol ink."""
+    if topology:
+        from raster_plan import _tread_bands
+        treads=set(_tread_bands(runs,ppf))
+        edges=unary_union([topology['shell'].boundary, *(c.exterior for c in topology['cells'])])
+        def supported(r):
+            ax,a,b,m,t=r
+            line=run_line(r)
+            if r in treads:
+                return False
+            if edges.buffer(t/2+.11*ppf).intersection(line).length >= .49*line.length:
+                return True
+            # An interior wall stub can border a small closet omitted by the
+            # cell area cutoff; keep its measurable orthogonal junction.
+            return t<=.55*ppf and any(o!=ax and s<=.64*ppf and
+                min(abs(n-a),abs(n-b)) <= (s+t)/2+.12*ppf and c-.12*ppf<=m<=d+.12*ppf
+                for o,c,d,n,s in runs)
+        runs=[r for r in runs if supported(r)]
     return [r for r in runs if r[4]<=.72*ppf or any(
         o!=r[0] and min(abs(n-r[1]),abs(n-r[2]))<.48*ppf and c-.2*ppf<r[3]<d+.2*ppf
         for o,c,d,n,_ in runs)]

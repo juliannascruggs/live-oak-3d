@@ -283,9 +283,10 @@ def scan_model(page, sheet, out, native, scratch):
             runs = raw_runs
     result = split_scan_rooms(result,gray,runs,detector_ppf,labels)
     result, runs = recover_scan_partition(result,gray,runs,detector_ppf,labels)
+    result = split_scan_rooms(result,gray,runs,detector_ppf,labels,circulation=True)
     unpruned = runs
     recovered = recover_clear_scan_bands(gray,runs,raw_runs,detector_ppf) if result else []
-    runs = [*prune_scan_artifacts(runs,detector_ppf),*recovered] if result else runs
+    runs = [*prune_scan_artifacts(runs,detector_ppf,topology=result),*recovered] if result else runs
     if result:
         # A detached porch post or dimension network outside the closed shell
         # is not part of the floor's wall inventory. Keep the unfiltered input
@@ -303,6 +304,7 @@ def scan_model(page, sheet, out, native, scratch):
     if result:
         for poly in result['cells']:
             cells.append(dict(poly=ring(poly),holes=[list(r.coords) for r in poly.interiors],
+                              circulation_candidate=any(poly.equals(c) for c in result.get('circulation', [])),
                               labels=[l['text'] for l in labels if poly.covers(Point(l['at']))]))
     model=dict(runs=runs,raw_runs=raw_runs,pruned_runs=[r for r in unpruned if r not in runs],outline=ring(result['shell']) if result else [],cells=cells,labels=labels,
                virtual_seals=result['bridges'] if result else [], topology_px_per_ft_prior=detector_ppf)
@@ -348,7 +350,10 @@ def metric_floor(model, meta):
     display={l['text']:l.get('display_name',l['text'].title()) for l in model['labels']}
     rooms=[dict(id=f'sr{page}_{i}',poly=ring(c['poly']),holes=[ring(h) for h in c['holes']],
                 labels=c['labels'],display_name=' / '.join(display[l] for l in c['labels']) or None,
-                name=next(iter(kinds)) if len(kinds:={names[l] for l in c['labels']})==1 else 'other',
+                circulation_candidate=c.get('circulation_candidate',False),
+                uses=sorted(kinds:={names[l] for l in c['labels']}),
+                name=next(iter(kinds)) if len(kinds)==1 else
+                     'living' if 'living' in kinds and kinds<={'living','kitchen','hall'} else 'other',
                 area_sf=round(Polygon(c['poly'],c['holes']).area/ppf**2,2),src=f'raster:p{page}:cell')
            for i,c in enumerate(model['cells'])]
     level=meta.get('level')

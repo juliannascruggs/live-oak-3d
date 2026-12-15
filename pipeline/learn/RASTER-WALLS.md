@@ -95,3 +95,27 @@ Lucinda, same source PDF and unchanged room/wall scorer:
 | Upper | Unknown → 43.769 px/ft (11 spans) | 2 → 3 / 5 | 1 → 2 / 4 | 87.69% → 87.69% | 15.36 → 14.65 in |
 
 Both bedrooms have distinct cells. Bedroom 2 matches the reference (88.8% IoU); Bedroom 3 still absorbs circulation, and Owner's Retreat is too small. The lower pass recovered a white-core partition discarded by the dark-fill filter. The upstairs retry found a paired faint band and a swing seal; the seal remains topology-only. Broad isolated pairs (including drafting/fixture linework) and detached out-of-shell linework are withheld from the wall export; neither rule proves the remaining inventory. The first PDF-only metric blockout took 17.05 s. The two manual upstairs span comparisons were within 0.83 in, but the same printed dimensions could have contributed to the fit; these are not blind holdouts. The strict geometry gate does not pass. No release, levels still unregistered, no verified portals or walk.
+
+### Bedroom circulation and open-plan replay
+
+The PDF-only Lucinda replay separates Bedroom 3 from an unlabelled circulation candidate using a staggered-jamb swing. Both leaf and arc ink are required and the cut is topology-only. Kitchen, dining, family and entry remain one connected space; the room record preserves its multiple uses without multiplying its polygon or counting the labels as walls. The two missing downstairs reference cells are small compartments (24.16 and 12.41 sq ft), not separate kitchen/dining rooms or missed main-room labels. The Owner's Retreat is still 200 sq ft against the trace's 504 sq ft; the extra bath and unlabelled polygons are not independently matched bedrooms or closets.
+
+| Lucinda sheet | Matched cells before → after | Correct labels | Bands exported | Wall recall within 2 in | Reverse RMS |
+|---|---:|---:|---:|---:|---:|
+| 4 | 2/4 → 2/4 | 3/3 → 3/3 | 53 → 37 | 89.47% → 87.77% | 22.34 → 19.68 in |
+| 5 | 3/5 → 4/5 | 2/4 → 3/4 | 64 → 58 | 87.69% → 87.69% | 14.65 → 14.75 in |
+
+The wall cleanup withholds repetitive stair bands and unsupported symbol-like ink from the wall export. Room-cell edges are corroborating evidence, not ground truth; the filter can remove real wall runs too. These are candidate counts, not independently classified false-band totals. The four frozen Hank/Banister wall results reproduce; their existing acceptance failures remain. The scan reader is not release ready.
+
+### Other four cases: source routing versus scale
+
+A fresh PDF-only scan replay selected zero sheets in each set. On pages 8 and 9, all four permits have tens of thousands of vector paths and no embedded scan image; the extractable text is mostly overlaid notes/address/review marks, not architectural room text. The existing **indexed render-to-OCR** route already finds both floor sheets on all four. Fresh paired replay through that route gives:
+
+| Address | Page 8 (ground) | Page 9 (upper) |
+|---|---|---|
+| 12916 Staywell Way | Scale verified; 83 candidates, no metric floor | Wrong legend branch (75 px/ft); observed x 37.50 and y 38.29, still 2.1% apart after correcting the branch alone |
+| 13008 Staywell Way | Scale verified; 83 candidates, no metric floor | Same scale failure and repeated artwork as 12916 Staywell |
+| 13028 Osimiri Dr | Scale verified; 75 candidates, no metric floor | One horizontal span agrees with the stated ratio; no accepted perpendicular witness |
+| 13301 Riversdale Rd | Scale verified; 118 candidates, no metric floor | One horizontal span agrees with the stated ratio; no accepted perpendicular witness |
+
+Ground-floor scale is not a closed exterior or verified rooms. Do not relax the authentic-scan detector or transfer page 8's scale to page 9 to promote these four. Use outlined-vector routing and ink-witnessed dimensions on the failing axis; distinguish missing witnesses from contradictory readings.
