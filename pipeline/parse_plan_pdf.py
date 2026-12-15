@@ -1510,6 +1510,11 @@ def garage_schedule(doc):
                     row['style'] = style
                 result.setdefault(tag.upper(), []).append(row)
         words = page.get_text('words')
+        # A slash-size schedule may sit beside the plan viewports. Read the
+        # native table before cropping, and scope rows to its own columns.
+        from permit_door_table import slash_rows
+        for row in slash_rows(page, words):
+            result.setdefault(row['tag'], []).append(row)
         for x0,y0,_,y1,code,*_ in words:
             code = code.upper()
             if code not in ('INT','EX'): continue
