@@ -73,8 +73,13 @@ def map_floor(floor, fn, phase, spin, z):
                     a,b=fn((0,0)),fn(part['run_dir']); part['run_dir']=[v-u for u,v in zip(a,b)]
                 if 'rot' in part:
                     part['rot']+=spin
-    for k in ('labels','labeled_spaces'):
+    for k in ('labels','labeled_spaces','nonwalkable_labels'):
         out[k]=[{**l,'at':dest(l['at'])} for l in out.get(k, [])]
+    def map_void(r):
+        return {**r,'poly':[dest(p) for p in r['poly']], 'edge':[dest(p) for p in r['edge']]}
+    out['open_to_below']=[map_void(r) for r in out.get('open_to_below', [])]
+    out['floor_voids']=[*out.get('stair_openings', []), *out['open_to_below']]
+    out['preview_slab_faces']=[{**r,'poly':[dest(p) for p in r['poly']], 'holes':[[dest(p) for p in h] for h in r['holes']]} for r in out['preview_slab_faces']]
     out['z']=z
     return out
 
@@ -187,17 +192,37 @@ def replay(doc, topo, site, floor_pages, note_pages, elevation_pages):
     for f,assembly,upper in ((lo,stair,False),(hi,{**stair,'poly':hole,'flights':[{**stair['flights'][0],'poly':[unshift(p) for p in stair['flights'][0]['poly']]}]},True)):
         if rejected:=reconcile_stair_ink(f,assembly,upper):
             f['rooms']=rooms_with_bypass(Polygon(f['outline']),f['walls'],f['_bypass_room_barriers'],f['labels'],f['dims_key'],f['_page'],f['level'])
-    cut_room_void(hi,Polygon(hole));lo['preview_cap_faces']=preview_cap_faces(lo['outline'],[stair])
+    from permit_void_edge import labelled_void
+    hi['open_to_below'] = labelled_void(window(doc[hi['_page']], hi['_ppf']), hi, hi['_ppf'])
+    from shapely.ops import unary_union
+    void = unary_union([Polygon(hole), *(Polygon(row['poly']) for row in hi['open_to_below'])])
+    cut_room_void(hi,void)
+    cuts = [stair, *[{**row,'poly':[[x+shift[0],y+shift[1]] for x,y in row['poly']]} for row in hi['open_to_below']]]
+    lo['preview_cap_faces']=preview_cap_faces(lo['outline'],cuts)
     from learn.floor_support import complete_support
     for floor in floors:
         from learn.noted_room_support import bind_closet_leaders, bind_offplan_leaders
         page = doc[floor['_page']]
         bind_closet_leaders(page, floor, (0, 0), floor['_ppf'])
         bind_offplan_leaders(floor, floor['_room_leaders'])
+        void_labels = []
+        for row in floor.get('open_to_below', []):
+            from shapely.geometry import Point
+            shape = Polygon(row['poly'])
+            for label in floor['labels']:
+                if not shape.covers(Point(label['at'])):
+                    continue
+                x,y = label['at']; ppf = floor['_ppf']
+                nearby = page.get_text(clip=pymupdf.Rect(x*ppf-65,-y*ppf-23,x*ppf+65,-y*ppf+23))
+                if re.search(r'\b2[- ]STORY\s+' + re.escape(label['text']) + r'\b', nearby, re.I):
+                    void_labels.append(label)
+        floor['labels'] = [label for label in floor['labels'] if label not in void_labels]
+        floor['nonwalkable_labels'] = [{**label,'status':'open to below'} for label in void_labels]
         classify_floor_inventory(floor)
         floor['raster_page']=floor['_page']+1
-        floor['floor_voids']=floor.get('stair_openings', [])
+        floor['floor_voids']=[*floor.get('stair_openings', []), *floor.get('open_to_below', [])]
         floor.update(complete_support(floor))
+        floor['preview_slab_faces'] = preview_cap_faces(floor['outline'], floor['floor_voids']) or [dict(poly=floor['outline'], holes=[])]
     samples=terrain_perimeter(topo['terrain'],ring(slab));origin=topo['terrain']['origin_elevation_ft']
     base=max(z for _,_,z in samples)
     spin=math.degrees(math.atan2(s,c))

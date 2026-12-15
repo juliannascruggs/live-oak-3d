@@ -155,6 +155,66 @@ def slash_plan_portals(page, h, v, ppf):
             yield hits.pop(), dict(tag=text, head=head, src=f'pdf:p{page.number+1}:inline-door-size')
 
 
+def recessed_pocket_portals(page, ppf):
+    """Inline size + full stop + split mouth + a leaf sliding into the pocket."""
+    from collections import defaultdict
+    ink = [defaultdict(set), defaultdict(set)]
+    for d in page.get_drawings():
+        pen = round(d.get('width') or 0, 2)
+        if pen < .15 or d.get('dashes') not in (None, '', '[] 0'):
+            continue
+        for op, *p in d['items']:
+            if op != 'l':
+                continue
+            for axis in (0, 1):
+                if abs(p[0][1-axis]-p[1][1-axis]) < .02 and abs(p[0][axis]-p[1][axis]) > .1:
+                    lo,hi = sorted(round(q[axis],2) for q in p)
+                    ink[axis][round(p[0][1-axis],2)].add((lo,hi,pen))
+    for text, (x,y,X,Y) in sheet_rows(page):
+        m = re.fullmatch(r'([12])([0-9])/([678])([0-9])(?: POC(?:KET)?)?', text)
+        if not m:
+            continue
+        w,i,h,j = map(int,m.groups()); span = (w+i/12)*ppf
+        for axis in (0,1):
+            u,v = ((x+X)/2,(y+Y)/2)[::1 if axis==0 else -1]
+            hits=set()
+            for stop, caps in ink[1-axis].items():
+                if abs(stop-u) > 1.15*span:
+                    continue
+                for a,b,pen in caps:
+                    if not (.28*ppf <= b-a <= .65*ppf and abs((a+b)/2-v) < 1.5*ppf and pen >= .30):
+                        continue
+                    for mouth, cheeks in ink[1-axis].items():
+                        if abs(abs(mouth-stop)-span) > .08*ppf or not min(mouth,stop) <= u <= max(mouth,stop):
+                            continue
+                        lo,hi=sorted((mouth,stop)); side=1 if mouth>stop else -1
+                        def backs(n,at,direction):
+                            return any(abs((l if direction>0 else r)-at)<.03 and r-l>.23*ppf
+                                       and p>=pen-.02 for l,r,p in ink[axis].get(n,()))
+                        if not all(backs(n,at,direction) for n in (a,b) for at,direction in ((mouth,side),(stop,-side))):
+                            continue
+                        for l,c,p in cheeks:
+                            for e,r,q in cheeks:
+                                if not (l==a and r==b and .16*ppf<e-c<.36*ppf and p==q==pen):
+                                    continue
+                                if not all(backs(n,mouth,side) for n in (c,e)):
+                                    continue
+                                if any(min(z,hi)-max(s,lo)>.40*span and p>=pen-.02
+                                       for n,lines in ink[axis].items() if a<=n<=b for s,z,p in lines):
+                                    continue
+                                for tip,leafs in ink[1-axis].items():
+                                    if not .12*span < side*(mouth-tip) < .9*span:
+                                        continue
+                                    for A,B,lp in leafs:
+                                        if not (c<A<B<e and .07*ppf <= B-A <= .20*ppf and lp < pen):
+                                            continue
+                                        ends={z for z,cs in ink[1-axis].items() if abs(side*(z-tip)-span)<.08*ppf and (A,B,lp) in cs}
+                                        if any(all((min(tip,end),max(tip,end),lp) in ink[axis].get(n,()) for n in (A,B)) for end in ends):
+                                            hits.add((axis,lo,hi,a,b))
+            if len(hits)==1:
+                yield hits.pop(), dict(tag=text.split()[0], head=h+j/12, style='pocket', src=f'pdf:p{page.number+1}:inline-recessed-pocket')
+
+
 def window(page, ppf):
     from floor_viewports import Viewport
     from learn.native_scale import check

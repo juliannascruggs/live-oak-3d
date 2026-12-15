@@ -967,8 +967,9 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
                              src=f'pdf:p{pno+1}:opposed-faceted-swings'))
                   for gap in getattr(page, 'measured_double_swings', ()))
     if getattr(page, 'slash_door_legend', False):
-        from witnessed_stack import slash_plan_portals
+        from witnessed_stack import recessed_pocket_portals, slash_plan_portals
         tagged.extend(slash_plan_portals(page, H, V, ppf))
+        tagged.extend(recessed_pocket_portals(page, ppf))
     if schedule:
         tagged.extend(pocket_portals(page, ppf, schedule))
         tagged.extend(split_pocket_portals(page, ppf, schedule))

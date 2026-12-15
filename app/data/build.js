@@ -70,6 +70,12 @@ export function buildHouse(THREE, data, opts = {}) {
       const mesh=add(g,slab(s.poly,s.top-s.depth,s.top,mat(PALETTE.driveway),s.holes),s.src,'floor');
       if(mesh){mesh.name=s.name;mesh.userData.exterior=true;}
     }
+    // A sourced slab body owns the perimeter seam; walk finishes remain
+    // separate and must not manufacture support over the explicit voids.
+    for (const {poly,holes} of fl.preview_slab_faces ?? []) {
+      const body=add(g,slab(poly,fl.z-.401,fl.z-.005,mat(fl.level?PALETTE.interior:PALETTE.driveway),holes),fl.outline_src,'slab-edge');
+      if(body)body.userData.exterior=true;
+    }
     // Room inventory is not the structural floor surface. Keep unresolved
     // faces as anonymous support without promoting them to room targets.
     const faces = [...(fl.rooms || []), ...(fl.uncounted_floor_faces || [])];
@@ -78,9 +84,29 @@ export function buildHouse(THREE, data, opts = {}) {
       const floorZ = fl.z + (r.floor_offset ?? 0);
       const exposed=/^(carport|garage|balcony|porch|patio|deck)$/i.test(r.name||'');
       const finish=mat(exposed&&house.permit_source?PALETTE.driveway:PALETTE.floor);
-      const m = add(g, slab(r.poly, floorZ - 0.4, floorZ,
+      const m = add(g, slab(r.poly, floorZ - (fl.preview_slab_faces?.length ? .005 : .4), floorZ,
         house.story_bands?.length?[finish,mat(fl.level?PALETTE.interior:PALETTE.driveway)]:finish, r.holes), r.src, 'floor');
       if (m) {m.userData.room = r.name || r.id; m.userData.roomId=r.id; m.userData.stair=/^stairs?$/i.test(r.name||'');}
+    }
+    for (const {edge,src,guard_height_ft,guard_height_src} of fl.open_to_below ?? []) {
+      if (!src || edge?.length!==2) continue;
+      const [[x,y],[X,Y]]=edge, length=Math.hypot(X-x,Y-y);
+      if (!(length>.1)) continue;
+      // The upper plan locates the guard; the 42-inch horizontal guard
+      // height comes from the general note, not a measured baluster detail.
+      const ang=Math.atan2(Y-y,X-x), material=mat(PALETTE.metal_black);
+      const height=guard_height_src && guard_height_ft>0 ? guard_height_ft : 0;
+      const rail=add(g,box((x+X)/2,(y+Y)/2,fl.z+(height ? height-.05 : .06),length,.14,.1,ang,material),
+        height ? `${src}; ${guard_height_src}` : src,'guard');
+      rail.name=height?'Open to below — schematic guard':'Open to below — edge marker';
+      rail.userData.wallSolid=!!height;
+      if(height){
+        const bays=Math.ceil(length/4);
+        for(let i=0;i<=bays;i++){
+          const t=i/bays;
+          add(g,box(x+t*(X-x),y+t*(Y-y),fl.z+(height-.06)/2,.12,.12,height-.06,ang,material),rail.userData.src,'guard');
+        }
+      }
     }
     // walls
     for (const w of fl.walls) {

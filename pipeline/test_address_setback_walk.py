@@ -31,6 +31,18 @@ def test_checked_setback_reaches_private_numbered_stack_without_sheet_overrides(
     assert any('tag-40/80+jambs' in o['src'] for o in lower['openings'])
     assert any('tag-30/80+jambs' in o['src'] for o in upper['openings'])
     assert any('opposed-faceted-swings' in o['src'] for o in lower['openings'])
+    assert all(any(o.get('door_style') == 'pocket' and 'inline-recessed-pocket' in o['src']
+                   for o in f['openings']) for f in (lower, upper))
+    from math import dist
+    from shapely.geometry import Polygon
+    void, = upper['open_to_below']
+    assert 15 < dist(*void['edge']) < 16
+    assert [label['text'] for label in upper['nonwalkable_labels']] == ['FAMILY ROOM']
+    shape = Polygon(void['poly'])
+    for f, key in ((upper, 'rooms'), (upper, 'uncounted_floor_faces'),
+                   (upper, 'preview_slab_faces'), (lower, 'preview_cap_faces')):
+        assert all(Polygon(face['poly'], face.get('holes', [])).intersection(shape).area < .03
+                   for face in f[key])
 
 
 def test_inline_size_cannot_open_an_unwitnessed_wall():
