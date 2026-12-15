@@ -29,6 +29,16 @@ class RegistrationTest(unittest.TestCase):
         lot[2]=(45,0)
         with self.assertRaises(ValueError):
             lot_on_sheet(page,lot)
+    def test_survey_course_length_can_precede_bearing(self):
+        from scene_registration import survey_edges
+        doc = pymupdf.open(); page = doc.new_page()
+        for y, label in [(100, "54.81'  N 29° 29' 04\" E"),
+                         (250, "143.09'  S 60° 10' 13\" E"),
+                         (400, "54.82'  S 29° 52' 38\" W")]:
+            page.draw_line((50,y),(350,y))
+            page.insert_text((150,y-5),label)
+        self.assertEqual([f for f,_,_ in survey_edges(page)], [54.81,143.09,54.82])
+
     def test_floor_offset_uses_permit_freeboard_on_terrain(self):
         from scene_registration import terrain_floor
         dem = dict(grid_size=[3,3],cell_ft=[10,10],origin_elevation_ft=700,vertical_datum="NAVD88",

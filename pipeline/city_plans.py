@@ -35,7 +35,7 @@ HOME = re.compile(r'\bR\s*-\s*(?:10[1-4]|4\d\d)\b', re.I)
 WORK = {'new': 4, 'addition and remodel': 3, 'addition': 3, 'remodel': 2}
 REJECT = {'withdrawn', 'void', 'cancelled', 'canceled', 'denied', 'rejected'}
 SCALE = re.compile(r'''\b\d+(?:[- ]\d+)?(?:/\d+)?\s*["″]\s*=\s*\d+\s*['′](?:\s*-?\s*\d+\s*["″])?''')
-LEVEL = r'(?:LEVEL\s*[1-4]|GROUND|LOWER|MAIN|ENTRY|UPPER|BASEMENT|FIRST|SECOND|THIRD|FOURTH|[1-4](?:ST|ND|RD|TH))'
+LEVEL = r'(?:LEVEL\s*[1-4]|(?:LOWER|UPPER)(?: LEVEL)?|GROUND|MAIN|ENTRY|BASEMENT|FIRST|SECOND|THIRD|FOURTH|[1-4](?:ST|ND|RD|TH))'
 FLOOR = re.compile(rf'^(?:(?:UNIT|BLDG|BUILDING) [A-Z0-9]+[ -]+)?(?:(?:{LEVEL})[ -]+)?FLOOR PLANS?(?:[ -]+(?:{LEVEL}))?$|^(?:{LEVEL})[ -]+PLAN$', re.I)
 ROOM = re.compile(r'\b(?:KITCHEN|BED(?:ROOM|RM)?|BATH(?:ROOM|RM)?|DINING|LIVING|CARPORT|PANTRY|GARAGE)\b')
 

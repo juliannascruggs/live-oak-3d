@@ -22,9 +22,17 @@ def register_parcel(sheet, lot, points_per_ft):
     return lambda p:fit((p[0]/points_per_ft,-p[1]/points_per_ft)), err
 
 
-BEARING = re.compile(r'''^([NS])\s*(\d+)\s*[°º]\s*(\d+)[′']\s*(\d+)[″"]\s*([EW])\s*(\d+(?:\.\d+)?)\s*[′']$''')
+BEARING = re.compile(r'''^([NS])\s*(\d+)\s*[°º]\s*(\d+)\s*[′']\s*(\d+)\s*[″"]\s*([EW])\s*(\d+(?:\.\d+)?)\s*[′']$''')
+LENGTH_FIRST = re.compile(r"^(\d+(?:\.\d+)?\s*[′'])\s+([NS].*)$")
 SITE = re.compile(r'\b(?:SITE\s*(?:&\s*TREE\s+PROTECTION\s+)?PLAN|PLOT PLAN)\b', re.I)
 FFE = re.compile(r'''\b(?:PRIMARY\s+)?(?:F\.?\s*F\.?\s*E\.?|FINISHED FLOOR ELEVATION)\s*[:=]?\s*(\d{2,4}(?:\.\d+)?)\b''', re.I)
+
+
+def bearing_label(text):
+    text = ' '.join(text.split())
+    if first := LENGTH_FIRST.fullmatch(text):
+        text = f'{first[2]} {first[1]}'
+    return BEARING.fullmatch(text)
 
 
 def vector_lines(page, *, styled=False):
@@ -98,7 +106,7 @@ def survey_edges(page, *, dashed=False):
     lines = [l for segments in styles.values() for l in segments if l.length >= 110]
     result = []
     for x0,y0,x1,y1,text,*_ in page.get_text('blocks'):
-        m = BEARING.fullmatch(text.strip())
+        m = bearing_label(text)
         if not m:
             continue
         ns,d,mn,s,ew,ft = m.groups()
@@ -272,6 +280,11 @@ def _lot_on_sheet(page, lot, frontage, address, *, dashed, street=None):
         if street and street in address:
             labels = [Point((a+c)/2,(b+d)/2) for a,b,c,d,text,*_ in page.get_text('blocks')
                       if street in normalize(text) and re.search(r'R\s*\.\s*O\s*\.\s*W',text,re.I)]
+            if not labels:
+                # A standalone exact street name can disambiguate an existing
+                # survey fit, but must never authorize a new bearing rotation.
+                labels = [Point((a+c)/2,(b+d)/2) for a,b,c,d,text,*_ in page.get_text('blocks')
+                          if normalize(text) == street]
             if len(labels)==1:
                 road = unary_union([LineString(line) for line in frontage['paths'] if len(line)>=2])
                 attempts = [a for a in attempts if road.distance(Point(a[1](labels[0].coords[0])))<18]

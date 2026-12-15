@@ -1,6 +1,6 @@
+import json
 import unittest
 from pathlib import Path
-import json
 
 from city_plans import address, match_cases, classify, attachment_rank
 
@@ -19,6 +19,13 @@ class CityPlansTest(unittest.TestCase):
     def test_reject_non_austin_mailing_city(self):
         with self.assertRaises(ValueError):
             address('819 Johnny Limon Way, Dallas, TX')
+
+    def test_lower_and_upper_level_floor_sheet_titles(self):
+        for story, level in [('LOWER', 1), ('UPPER', 2)]:
+            text = f'{story} LEVEL FLOOR PLAN\nKITCHEN\nGARAGE\nSCALE: 1/4"=1\'-0"'
+            sheet = classify(text, True)
+            self.assertEqual((sheet['kind'], sheet['level'], sheet['drawing_labels']), ('floor_plan', level, 2))
+            self.assertNotEqual(classify(text + '\nELECTRICAL PLAN', True)['kind'], 'floor_plan')
 
     def test_floor_title_and_scale(self):
         sheet = classify('KITCHEN\nLEVEL 2 - FLOOR PLAN\n1/4" = 1\'-0"', True)
