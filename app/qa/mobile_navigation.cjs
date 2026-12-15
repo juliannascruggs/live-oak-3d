@@ -131,8 +131,13 @@ async function journey(driver, name) {
   const floor = await until(()=>{
     const c=document.querySelector('#viewport canvas'), r=c.getBoundingClientRect();
     for(let fy=.55;fy<.9;fy+=.03)for(let fx=.3;fx<.72;fx+=.035){
-      const x=r.x+r.width*fx,y=r.y+r.height*fy;
-      if(document.elementFromPoint(x,y)===c&&qaHit(x,y)?.normal[1]>.95&&/floor/i.test(qaHit(x,y).name))return [x,y];
+      const x=Math.round(r.x+r.width*fx),y=Math.round(r.y+r.height*fy);
+      const floorAt=(a,b)=>{
+        if(document.elementFromPoint(a,b)!==c)return false;
+        const hit=qaHit(a,b);
+        return hit?.normal[1]>.95&&/floor/i.test(hit.name);
+      };
+      if([[0,0],[-3,-3],[3,-3],[-3,3],[3,3]].every(([dx,dy])=>floorAt(x+dx,y+dy)))return [x,y];
     }
   },'No tappable floor from Walk spawn');
   start=await e(()=>qaWalkPose());
