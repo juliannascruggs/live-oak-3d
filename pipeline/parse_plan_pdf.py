@@ -1755,11 +1755,13 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
     # the stair pass can rebuild the room faces of the preceding story.
     if floors:
         from permit_floor_recovery import compile_herndon_bath, compile_herndon_decks, open_herndon_south_deck
+        from reviewed_walk_portals import apply_reviewed_walk_portals
         for f in floors:
             compile_herndon_bath(f, doc[f['_page']], digest)
             compile_herndon_decks(f, doc[f['_page']], digest)
             open_herndon_south_deck(f, digest)
             recover_traced_floors(f, digest, origin=f['_org'])
+            apply_reviewed_walk_portals(f, doc[f['_page']], digest, garage_bays)
     for f in floors:
         for lst in (f['walls'], f['openings'], f['rooms']):
             for o in lst:
