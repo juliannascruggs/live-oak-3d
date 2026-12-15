@@ -102,6 +102,22 @@ class PortalTest(unittest.TestCase):
                 if partial_swing:
                     self.assertCountEqual([r['labels'] for r in floor['rooms']], [['OFFICE'], ['BATH RM']])
 
+    def test_fire_rated_callout_with_partial_swing_uses_structural_frame(self):
+        for curve in (True, False):
+            with self.subTest(curve=curve), pymupdf.open() as pdf:
+                page = pdf.new_page(width=480, height=400)
+                for rect in [(60,60,300,69),(60,240,300,249),(60,69,69,240),(291,69,300,240),
+                             (69,150,140,158),(197,150,291,158)]:
+                    page.draw_rect(rect, width=1.42)
+                page.draw_line((141.5,150),(141.5,158),width=.26)
+                if curve:
+                    page.draw_bezier((141.5,158),(142,173),(147,186),(156,194),width=.26)
+                page.insert_text((150,146), '3080 FRSC', fontsize=8)
+                page.insert_text((70,295), 'CALLOUTS ARE IN FEET/INCHES', fontsize=8)
+                floor = parse_sheet(page, 0, 18, 0, ())
+                frame = [o['width'] for o in floor['openings'] if o.get('door_style')=='frsc']
+                self.assertEqual(frame, [3.1667] if curve else [])
+
     def test_entry_door_annotation_is_not_a_room(self):
         self.assertIsNone(classify_room('4\'6" ENTRY DOOR'))
         self.assertEqual(classify_room('ENTRY'), 'hall')

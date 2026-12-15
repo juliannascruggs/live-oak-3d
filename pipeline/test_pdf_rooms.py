@@ -7,6 +7,16 @@ from parse_plan_pdf import apply_room_controls, parse_sheet, reject_incomplete_s
 
 
 class PermitRoomsTest(unittest.TestCase):
+    def test_abbreviated_storage_label_is_bound_without_guessing_from_shape(self):
+        with pymupdf.open() as pdf:
+            page = pdf.new_page(width=600, height=400)
+            for rect in [(60,60,360,69),(60,300,360,309),(60,69,69,300),(351,69,360,300)]:
+                page.draw_rect(rect, width=.8)
+            page.insert_text((95,120), 'STG.', fontsize=8)
+            page.insert_text((95,140), 'STG. ABOVE', fontsize=8)
+            floor = parse_sheet(page, 0, 18, 0, ())
+        self.assertEqual([r['labels'] for r in floor['rooms']], [['STG.']])
+
     def test_open_plan_is_one_physical_room_with_multiple_labels(self):
         with pymupdf.open() as pdf:
             page = pdf.new_page(width=600, height=400)

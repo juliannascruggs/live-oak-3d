@@ -26,7 +26,7 @@ ROOMS = [  # (regex, schema name)
  (r'GARAGE|CARPORT', 'carport'),
  (r'HALL|FOYER|ENTRY(?! PORCH)|VESTIBULE', 'hall'),
  (r'STAIR', 'stair'),
- (r'OFFICE|STUDY|PANTRY|PORCH|PATIO|DECK|BALCONY|TERRACE|MECH|STORAGE|FLEX|LIBRARY|GYM|BONUS|LOFT', 'other'),
+ (r'OFFICE|STUDY|PANTRY|PORCH|PATIO|DECK|BALCONY|TERRACE|MECH|STORAGE|^STG\.?$|FLEX|LIBRARY|GYM|BONUS|LOFT', 'other'),
 ]
 ROOMS = [(re.compile(a, re.I), b) for a, b in ROOMS]
 NOTE_BAD = re.compile(r'\bTO\b|\bALL\b|\bAT\b|PROVIDE|SEE |VERIFY|NOTE|DIMENSION|PLAN|ELEV|DETAIL|CLG|HT\b|\bTYP|SQ|ABOVE|BELOW|\bOF\b|\bAND\b|EQUIP|SLOPE', re.I)
@@ -345,26 +345,27 @@ def callout_doors(page):
         width, head = int(m[1])+int(m[2])/12, int(m[3])+int(m[4])/12
         if 2 <= width <= 9 and head >= 6.5:
             rows[text] = dict(tag=text, width=width, head=head, kind='door', src=f'pdf:p{page.number+1}:door-callout')
-    # Bind the modifier on the same text line, including vertically rotated
-    # callouts. A bypass leaf size is not the rough opening dimension.
-    sliders = []
+    # Bind modifiers on their own text line, including rotated callouts.
+    # Nominal sizes describe leaves, not measured rough openings.
+    marked = []
     for b in page.get_text('dict')['blocks']:
         for line in b.get('lines', []):
             text = ' '.join(s['text'] for s in line['spans']).strip()
-            m = re.fullmatch(r'(\d{4})\s+(B[IY]PASS|SL\s+GL\s+DR)', text, re.I)
+            m = re.fullmatch(r'(\d{4})\s+(B[IY]PASS|SL\s+GL\s+DR|FRSC)', text, re.I)
             if not m or m[1] not in rows:
                 continue
             x0,y0,x1,y1 = line['bbox']
-            sliders.append(dict(rows[m[1]], anchor=((x0+x1)/2,(y0+y1)/2),
-                                style='slider' if m[2].upper().startswith('SL') else 'bypass'))
-    return list(rows.values()) + sliders
+            modifier = m[2].upper()
+            marked.append(dict(rows[m[1]], anchor=((x0+x1)/2,(y0+y1)/2),
+                               style='frsc' if modifier=='FRSC' else 'slider' if modifier.startswith('SL') else 'bypass'))
+    return list(rows.values()) + marked
 
 
 def tagged_portals(page, H, V, ppf, schedule):
     """A numbered schedule row must match both structural jambs and returns."""
     eps = .035 * ppf
     words = page.get_text('words')
-    curves = [it[1:] for d in page.get_drawings() for it in d['items'] if it[0]=='c'] if any(e.get('style')=='partial-swing' for e in schedule) else []
+    curves = [it[1:] for d in page.get_drawings() for it in d['items'] if it[0]=='c'] if any(e.get('style') in ('partial-swing','frsc') for e in schedule) else []
     for entry in schedule:
         style = entry.get('style')
         anchors = [entry['anchor']] if 'anchor' in entry else [((x0+x1)/2,(y0+y1)/2)
@@ -375,16 +376,19 @@ def tagged_portals(page, H, V, ppf, schedule):
                 u,v = (x,y) if axis==0 else (y,x)
                 pairs = {(round(c,3),round(a,3),round(b,3)) for c,a,b,ink in jambs
                          if (ink>=.7 or style in ('bypass','slider')) and .25*ppf <= b-a <= .95*ppf
-                         and abs((a+b)/2-v)<.8*ppf and abs(c-u)<(entry['width']+.3)*ppf}
+                         and abs((a+b)/2-v)<(1.75 if style=='frsc' else .8)*ppf
+                         and abs(c-u)<(entry['width']+.3)*ppf}
                 for l,a,b in pairs:
                     for r,c,d in pairs:
                         width_delta = (r-l)/ppf-entry['width']
-                        low, high = (-.23, .08) if style=='partial-swing' else (-.08,.24) if style in ('bypass','slider') else (-.08,.08)
+                        low, high = {'partial-swing': (-.23,.08), 'frsc': (0,.20),
+                                     'bypass': (-.08,.24), 'slider': (-.08,.24)}.get(style, (-.08,.08))
                         if not l-eps <= u <= r+eps or not low <= width_delta <= high or max(abs(a-c),abs(b-d))>eps:
                             continue
-                        if style=='partial-swing' and not any(
-                                abs(pt[axis]-j)<.04*ppf and min(abs(pt[1-axis]-side) for side in (a,b))<.05*ppf
-                                and .15*ppf < abs(other[1-axis]-pt[1-axis]) < .65*(r-l)
+                        if style in ('partial-swing','frsc') and not any(
+                                abs(pt[axis]-j)<(.10 if style=='frsc' else .04)*ppf
+                                and min(abs(pt[1-axis]-side) for side in (a,b))<(.09 if style=='frsc' else .05)*ppf
+                                and .15*ppf < abs(other[1-axis]-pt[1-axis]) < (.8 if style=='frsc' else .65)*(r-l)
                                 and l-eps<=other[axis]<=r+eps
                                 for first,_,__,last in curves for pt,other in ((first,last),(last,first)) for j in (l,r)):
                             continue

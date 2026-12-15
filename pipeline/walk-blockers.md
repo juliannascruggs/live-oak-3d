@@ -95,3 +95,20 @@ Hank's two upper `2680` openings use measured jambs and wall returns, not the ad
 - **Merle:** Automatic dedicated sheet selection goes from zero floors to two separate two-floor outputs (A pp8–9; B pp10–11). `duplex.json` indexes `unit-a/house.json` and `unit-b/house.json`; `--unit A` emits a single-unit `house.json` for downstream tools. The printed scale is read, not assumed. No browser reach or area certification; Unit A's ground footprint still has zero assigned labels and both units contain incomplete room segmentation. Do not treat the separate outputs as a combined registered building.
 
 Local run evidence: `build/room-next/`. Door and duplex tests include missing-jamb, missing-arc, mixed-unit and larger disconnected linework controls. No release.
+
+## Garage fire door and separate duplex browser checks
+
+| Editable model | Reached | Upstairs | Assigned permit labels | Independent room areas |
+|---|---:|---:|---:|---|
+| Hank | 14/28 (was 13/28) | 7/17 | 17/18 | 4/4; 7.70% median, unchanged |
+| Banister | 12/21 | 10/12 | 21/25 | 4/4; 7.24% median, unchanged |
+| Merle A | 1/11 | 0/5 | 7/8 extracted; 0 ground | Unscored |
+| Merle B | 1/13 | 0/6 | 5/11 extracted | Unscored |
+| Live Oak | 27/27 | 17/17 | Legacy editor | DXF 24 pass / 3 fail / 7 skip |
+
+- **Hank p. 3:** The `3080 FRSC` garage-to-house door is offset from its rotated callout and only a partial arc is printed. The thick structural jambs at x 1408.25–1416.50 pt and y 913.16–970.16 pt establish a 3 ft 2 in rough aperture, rather than the nominal 3 ft leaf. The room is now reachable in Chromium from the normal spawn. This does not verify the overhead door. The synthetic test removes the arc as a negative control.
+- **Hank p. 4:** The blocked face near the `5080 BIPASS` is a plausible closet, but the light frame strokes have competing extents and the two structural returns do not flank the opening conventionally. Leave it uncut. First-contact probes for the ten blocked upper polygons found four against the exterior wall band (`r1_7`, `r1_9`, `r1_11`, `r1_12`), three meeting other walls (`r1_6`, `r1_14`, `r1_15`), two support-only transitions (`r1_13`, `r1_16`) and one distant face (`r1_10`, with support ending well before it). These are contact classes, not confirmed room identities or repair instructions. `36\" H. LINEN` does not establish a walkable room.
+- **Banister p. 5:** The nearest blocker `w0_6` is not a continuous structural partition: its two horizontal source strokes are dimension runs at y 1055.60 and 1071.44 pt with witness lines and slash ticks. Doors 7 and 8 themselves remain clear on a cross-aperture probe. A generic dimension-ink exclusion enabled a route inside the suite, but erased main-floor coverage and dropped entry-to-upstairs access (3/19 from the resulting spawn). Rejected; separate annotation filtering for wall collisions from evidence for floor-envelope construction before keeping a fix.
+- **Merle pp. 8–11:** Ran Chromium and a real W press for each unit, followed by collision-aware route search, separately. Neither build has a generated connecting stair, and both stop on the ground level. Unit A p. 8 selected a long linework component with no room labels inside its enclosed footprint; a competing open component intersects genuine room labels but is not sealed. `STG.` is now extracted as a source label, but it still cannot be assigned to a valid face. Do not copy labels to nearest fragments or treat the extracted counts as the full source inventory.
+
+New run artifacts: `build/room-suite/`, including `new-hank/walk_route.json`, `banister/walk_route.json`, `unit-a/walk_route.json` and `unit-b/walk_route.json`. Herndon retains 26/28 assigned and both traced room results unchanged (only one meets the scoreboard size cutoff); no new Herndon walk. No release.
