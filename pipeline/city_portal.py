@@ -20,7 +20,7 @@ async def _fetch(case, stage, rank):
     permit = case['permit_number']
     blocked = asyncio.Event()
     async with async_playwright() as p:
-        browser = await p.chromium.launch(timeout=15_000)
+        browser = await p.chromium.launch(timeout=35_000)
         context = await browser.new_context(accept_downloads=True)
         page = await context.new_page()
 
@@ -131,7 +131,12 @@ async def _fetch(case, stage, rank):
 
 
 def fetch_record_set(case, stage, rank):
-    try:
-        return asyncio.run(_fetch(case, stage, rank))
-    except BrowserTimeout:
-        return {'status': 'browser_launch_timeout'}
+    import time
+    # One retry for a local browser launch failure only, not for portal challenges.
+    for attempt in range(2):
+        try:
+            return asyncio.run(_fetch(case, stage, rank))
+        except BrowserTimeout:
+            if attempt == 0:
+                time.sleep(10)
+    return {'status': 'browser_launch_timeout'}
