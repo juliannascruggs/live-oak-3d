@@ -175,6 +175,19 @@ def extract(page,sheet,out,native,scratch):
             model['circulation_traces']=[dict(poly=list(p.exterior.coords)[:-1], src=f'pdf:p{pno}:ink-enclosed-circulation')
                 for p in recover_circulation(gray,shell,labels,measured_ppf)]
             floor=metric_floor(model,dict(page=pno,level=sheet['level'],scale_control=dict(status='PASS',px_per_ft=measured_ppf)))
+            from named_recess import recover_named_recesses
+            from floor_support import complete_support
+            for label, face in recover_named_recesses(gray, shell, result['cells'], labels, measured_ppf):
+                floor['rooms'].append(dict(id=f'sr{pno}_recess_{len(floor["rooms"])}',
+                    poly=[(x/measured_ppf,-y/measured_ppf) for x,y in list(face.exterior.coords)[:-1]],
+                    holes=[[(x/measured_ppf,-y/measured_ppf) for x,y in ring.coords] for ring in face.interiors],
+                    labels=[label['text']],name=label['name'],display_name=label['text'].title(),
+                    area_sf=round(face.area/measured_ppf**2,2),src=f'pdf:p{pno}:ink-enclosed-named-recess'))
+            from named_recess import bind_bath_leaders
+            for metric_label, source_label in zip(floor['labels'], labels, strict=True):
+                metric_label['ocr_box_pt'] = source_label['bbox_px']
+            bind_bath_leaders(floor, gray, ink.axes, zoom, measured_ppf, model['native_swing_seals'])
+            floor.update(complete_support(floor))
             for w in floor['walls']:
                 if w['src'].endswith(':wall-band'):
                     w['src']=f'pdf:p{pno}:native-paired-faces'

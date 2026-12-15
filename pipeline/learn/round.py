@@ -121,7 +121,16 @@ def build(row, out, paired=False, partial_raster=False, deadline=float("inf")):
     t = time.monotonic()
     raster = []
     discovery = []
-    if raster_pages or row.get("intake_status")=="unverified_sheets":
+    if not plans and not raster_pages and row.get('intake_status') == 'unverified_sheets':
+        import pymupdf
+        sys.path.insert(0, str(PIPE))
+        from native_discovery import discover_native
+        with pymupdf.open(pdf) as doc:
+            native, native_audit = discover_native(doc)
+        dump(out/'native-discovery.json', native_audit)
+        if native:
+            plans = [s['page'] for s in native]
+    if raster_pages or (not plans and row.get('intake_status') == 'unverified_sheets'):
         import pymupdf
         sys.path.insert(0, str(PIPE))
         from raster import extract
