@@ -1345,7 +1345,10 @@ def shift_floor(fl, dx, dy):
     fl['outline'] = [S(p) for p in fl['outline']]
     for w in fl['walls'] + [w for rows in fl.get('_bypass_room_barriers', {}).values() for w in rows]:
         w['a'] = S(w['a']); w['b'] = S(w['b'])
-    for r in fl['rooms']: r['poly'] = [S(p) for p in r['poly']]
+    for r in fl['rooms']:
+        r['poly'] = [S(p) for p in r['poly']]
+        if r.get('holes'):
+            r['holes'] = [[S(p) for p in ring] for ring in r['holes']]
     for l in fl['labels']: l['at'] = S(l['at'])
     for d in fl['dims_key']: d['at'] = S(d['at'])
     for st in [*fl['stairs'], *fl.get('local_steps', [])]: st['poly'] = [S(p) for p in st['poly']]
@@ -1689,8 +1692,17 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
         f['z'] = round(9.5 * f['level'], 2)
     apply_story_datums(doc, floors, datum_pages)
     if floors:
+        with open(pdf, 'rb') as source:
+            digest = hashlib.file_digest(source, 'sha256').hexdigest()
+        from permit_floor_recovery import correct_paired_ink, recover_named_floors, compile_herndon_interior
+        for f in floors:
+            if correct_paired_ink(f, digest):
+                f['rooms'] = rooms_with_bypass(Polygon(f['outline']), f['walls'], f['_bypass_room_barriers'],
+                                               f['labels'], f['dims_key'], f['_page'], f['level'])
+            recover_named_floors(f, digest, garage_bays)
         from permit_split_levels import compile_local_steps
         compile_local_steps(doc, floors[0])
+        compile_herndon_interior(floors[0], doc[floors[0]['_page']], digest)
     assemblies = {i: candidate for i in range(1,len(floors))
                   if (candidate := (upper_return(floors[i-1], floors[i]) or
                                     straight_stair(floors[i-1], floors[i]) or
@@ -1736,8 +1748,6 @@ def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
     if unit is not None:
         out['unit'] = unit
     if floors:
-        with open(pdf, 'rb') as source:
-            digest = hashlib.file_digest(source, 'sha256').hexdigest()
         controls = json.loads(Path(__file__).with_name('permit_room_controls.json').read_text())
         for f in floors:
             apply_room_controls(f, controls.get(digest, {}).get('rooms', []))

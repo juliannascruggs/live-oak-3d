@@ -334,3 +334,20 @@ Fresh Chromium reports: `build/detector-suite/honest-base/` and `honest-mask/ral
 - Herndon p4 witnesses two treads at the bedroom's `DN` side; pp7–9 put the bedroom 18 inches above Level 1. The mesh has two 6-inch rises plus the 6-inch rise to the raised threshold. A route from the normal interior spawn did not reach the bedroom, and the outer foot of this short run does not establish a continuous walk surface back to the house. Do not treat the exterior short run as evidence for the separate interior level change or the Level 1–2 flight.
 - The p4 porch swing is the 54.08-pt span at x 1551.15–1605.23. Both jambs and both floor approaches are present. The leaf opens 90° and the browser reaches the porch from inside; no additional gap was cut through `w0_2.j4.0` based on the nearest contact alone.
 - Keep each extracted room-label occurrence even when unassigned or sharing an open-plan face; do not move its anchor into a different room to make the denominator pass. No publication.
+
+## Interior split and missing floor support
+
+| House | Ground reached | Whole model reached | Labels assigned |
+|---|---:|---:|---:|
+| Live Oak | 10/10 → 10/10 | 27/27 → 27/27 | legacy DXF inventory |
+| Hank | 8/8 → 8/8 | 18/18 → 18/18 | 18/19 unchanged |
+| Banister | 6/6 → 6/6 | 16/16 → 16/16 | 21/25 unchanged |
+| Herndon | 6/8 → 7/8 | 6/20 → 7/20 | 26/28 unchanged |
+| Merle A | 3/3 → 3/3 | 7/7 → 7/7 | 17/17 unchanged |
+| Merle B | 4/4 → 4/4 | 4/8 → 4/8 | 13/15 unchanged |
+| Raleigh | 10/11 → 13/13 | 10/18 → 13/20 | 20/22 → 22/22 |
+
+- Herndon p4: the separate interior UP points south across full-width bands at y 941.12–959.15 and 959.15–977.18 pt. The high hall and bedroom share the 604′6″ datum; pp7–9 corroborate an 18-in difference from Level 1. The route uses both 6-in treads and the raised hall aperture, not the existing exterior stair. Bath 1 and its threshold share the raised approach; it is still reached. Neither story flight nor deck geometry was inferred.
+- Raleigh p8: the existing east SW3 door was correctly cut; a second annotation-derived horizontal solid, `w0_22`, interrupted the primary-bath-side floor between the reached bath and closet threshold. Remove the traced false pair, not the separate west SW3 into the WC. Restore slab support from painted patio edges and dining glazing faces; preserve the existing open connection to Dining. The patio passage follows the drawn SL.1 jambs (x 523.44–663.24 pt) and the p6 15′6″ two-panel schedule; walkthrough stages the western half open with the other half glazed.
+- Banister p5: the covered porch and second Bath Room are genuine labels; the porch edge at x1858.4 is outside the retained floor envelope, and Bath Room's text anchor is in the modeled solid strip, 0.45 ft from the nearest unlabelled face. P6: the Master Balcony has independent decking strokes outside the retained envelope; the Master Closet anchor sits against the omitted/misread enclosure, only 0.19 ft from the master bedroom face. Trial bath/closet trace subtraction did not yield new uniquely supported anchors. No nearest-room reassignment or unsupported access was credited. Hank p4's unassigned `36″ H. LINEN` continues on the next line as `CABINET`; its leader points to a fixture, not a walk-in closet. Retained in the source ledger for comparison.
+- Chromium: `build/detector-suite/followthrough-verified/` for Raleigh and Herndon; unchanged controls in `followthrough-try/`. All ten pre-existing traced area errors held; neither Raleigh nor Merle gains an independent area score from these modeled floor traces. Fresh Live Oak DXF validator held 24 pass / 3 fail / 7 skip. No publish.

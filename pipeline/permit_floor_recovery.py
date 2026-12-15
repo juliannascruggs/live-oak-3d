@@ -1,0 +1,181 @@
+"""Supplement the wall-derived floor with independently witnessed plan faces."""
+from shapely import set_precision
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import unary_union
+
+
+RALEIGH = '18f8db56d148d15932573b6b3b5a44a3537393ffcf3807406372ec6b1bd995ec'
+HERNDON = '87f2a3731e79f2dbb1be1365c3aedae0b95c563121b6a0aa94947c4d8afc29c7'
+
+
+def compile_herndon_interior(floor, page, digest):
+    if digest != HERNDON or page.number != 3 or floor['_ppf'] != 18:
+        return
+    bedroom = [r for r in floor['rooms'] if 'BED 1' in r['labels'] and r.get('floor_offset')==1.5]
+    if len(bedroom)!=1:
+        return
+    # Native arrow points south. Its full-width two tread bands are distinct
+    # from the story stair and terminate at the separate 604'6" hall datum.
+    draws = page.get_drawings()
+    by_seq = {d['seqno']:d for d in draws}
+    panels = [by_seq.get(i) for i in (333,332)]
+    arrow, painted = (by_seq.get(i) for i in (23685,235))
+    if any(d is None or d.get('fill') is None for d in [*panels,arrow,painted]):
+        return
+    if not 941 < panels[0]['rect'].y0 < 942 or abs(panels[0]['rect'].y1-panels[1]['rect'].y0)>.01:
+        return
+    def ft(x,y): return [x/18,-y/18]
+    def polygon(coords): return [ft(x,y) for x,y in coords]
+    rings = []
+    for k,*pts in painted['items']:
+        if k!='l': continue
+        a,b = pts
+        if not rings or rings[-1][-1]!=a: rings.append([a])
+        rings[-1].append(b)
+    # Two disconnected paint faces meet across the measured Bath/Hall
+    # partition aperture. The bedroom and its hall are both on the high datum.
+    hall = [r for r in rings if len(r)>3 and r[0]==r[-1] and
+            (Polygon(r).covers(Point(1315,1000)) or Polygon(r).covers(Point(820,1000)))]
+    if len(hall)!=2: return
+    src='pdf:p4:interior-UP+two-treads+raised-hall-datum;pdf:p7,p8,p9:bedroom-datum'
+    def add(poly, rise, **extra):
+        floor['local_steps'].append(dict(poly=poly,rise=rise,src=src,**extra))
+    for i,d in enumerate(panels,1):
+        r=d['rect']; add(polygon([(r.x0,r.y0),(r.x1,r.y0),(r.x1,r.y1),(r.x0,r.y1)]),i*.5)
+    bed = Polygon(bedroom[0]['poly'])
+    for ring in hall:
+        remain = Polygon(polygon(ring)).difference(bed)
+        for part in getattr(remain,'geoms',[remain]):
+            if isinstance(part,Polygon) and part.area>.05:
+                add(list(part.exterior.coords)[:-1],1.5)
+    # The bath's drawn swing leads off the raised hall without a level-change
+    # symbol, and the bath floor paint joins the same threshold on p4.
+    bath = [r for r in floor['rooms'] if 'BATH 1' in r['labels']]
+    if len(bath)==1:
+        bath[0].update(floor_offset=1.5,floor_offset_src=src)
+    for o in floor['openings']:
+        w=next(w for w in floor['walls'] if w['id']==o['wall'])
+        hall_opening = abs(w['a'][0]*18-1130.66)<.8 and abs(w['a'][0]-w['b'][0])<.001
+        bath_opening = len(bath)==1 and abs(w['a'][1]*18+1056)<1 and abs(w['a'][0]*18-1083.5)<1
+        if o['kind']=='door' and (hall_opening or bath_opening):
+            o['floor_offset']=1.5
+            # Full jamb depth and the small wall-face clearance either side.
+            d=LineString([w['a'],w['b']]); a=d.interpolate(o['at']); b=d.interpolate(o['at']+o['width']);
+            path=LineString([a,b]).buffer(w['t']/2+.13,cap_style='flat')
+            add(list(path.exterior.coords)[:-1],1.5,threshold=True)
+    # Shortest confirmed arrival from the lower living room. Extend the low
+    # support to the first nosing, not across any rising tread.
+    r=panels[0]['rect']
+    add(polygon([(r.x0,r.y0-9),(r.x1,r.y0-9),(r.x1,r.y0),(r.x0,r.y0)]),0)
+
+
+def raleigh_ground(floor, digest):
+    return digest == RALEIGH and floor['_page'] == 7 and floor['_ppf'] == 9
+
+
+def raleigh_rect(x0,y0,x1,y1):
+    return box(x0/9,-y1/9,x1/9,-y0/9)
+
+
+def correct_paired_ink(floor, digest):
+    """Use native clear-face stations, not a dilation around missing labels.
+
+    The traced controls are pinned to the PDF because these coordinates are not
+    portable between revisions. The support/label compiler is shared.
+    """
+    if not raleigh_ground(floor, digest):
+        return False
+    rect = raleigh_rect
+    walls = floor['walls']
+    labels = floor['labels']
+    openings = floor['openings']
+    # The real wall stops at the east side of the WC. Two dimensions over
+    # the SW3 approach are picked up as wall faces. Independent WC/lining
+    # fill already owns the real wall. The thin line below is its witnessed
+    # dimension baseline (p8 x181.20–209.16, y309.12).
+    false_closet = rect(140.8,303.6,218.8,308.6)
+    # Only invalidate straight paired ink at the specified contact, never a
+    # structural fill or a scheduled opening. Trim the dining dimension
+    # chain that lies beyond the actual east glazing, not the glazing itself.
+    false_dining = rect(660.0,373.5,773.0,379.0)
+    cut = set()
+    hosts = {o['wall'] for o in openings if o['kind']!='window'}
+    for w in walls:
+        ln = LineString([w['a'],w['b']])
+        if w['id'] not in hosts and w['src'].endswith(':pairs') and (
+            false_closet.buffer(.01).covers(ln) or false_dining.buffer(.01).covers(ln)
+        ):
+            cut.add(w['id'])
+    if cut:
+        floor['dimension_walls_rejected'].extend(sorted(cut))
+        walls[:] = [w for w in walls if w['id'] not in cut]
+        openings[:] = [o for o in openings if o['wall'] not in cut]
+    return bool(cut)
+
+
+def recover_named_floors(floor, digest, schedule):
+    if not raleigh_ground(floor, digest):
+        return
+    restore_slider(floor, schedule)
+    for label, bounds, kind in [
+        ('OUTDOOR LIVING', (522,155.76,666.36,366.24), 'patio-slab-edges'),
+        ('DINING', (664.92,276.72,776.04,423.96), 'dining-glazing-faces'),
+    ]:
+        add_traced_face(floor, label, raleigh_rect(*bounds), f'pdf:p8:{kind}')
+
+
+def restore_slider(floor, schedule):
+    rows = [s for s in schedule if s.get('style')=='slider' and s['tag']=='SL.1']
+    if len(rows)!=1 or abs(rows[0]['width'] - (663.24-523.44)/9) > .08:
+        return
+    # Clear jamb-to-jamb span is drawn on p8. Preserve the wall portions
+    # outside the aperture and keep unrelated windows on retained portions.
+    a,b = 523.44/9,663.24/9
+    walls, ops = floor['walls'],floor['openings']
+    for w in list(walls):
+        x,y = w['a']; u,v = w['b']
+        if abs(y-v)>.001 or not (x<a<b<=u+.01) or not -374/9<y<-362/9:
+            continue
+        if not w['src'].endswith(':pairs') and not w['src'].endswith(':fill'):
+            continue
+        mine = [o for o in ops if o['wall']==w['id']]
+        if any(o['kind']!='window' and x+o['at']<b and x+o['at']+o['width']>a for o in mine):
+            continue
+        walls.remove(w)
+        ops[:] = [o for o in ops if o['wall']!=w['id']]
+        for suffix,start,end in [('a',x,a),('b',b,u)]:
+            if end-start<.025: continue
+            new_id=w['id']+'.SL1'+suffix
+            walls.append(dict(w,id=new_id,a=[start,y],b=[end,y]))
+            ops.extend(dict(o,wall=new_id,at=x+o['at']-start) for o in mine
+                       if start-.001<=x+o['at'] and x+o['at']+o['width']<=end+.001)
+    src='pdf:p8:SL.1-track+jambs;'+rows[0]['src']
+    y=-368.58/9
+    wid='trace_slider_'+str(floor['level'])
+    walls.append(dict(id=wid,a=[a,y],b=[b,y],t=.52,exterior=True,src=src))
+    # Leave the operable half open for the walkthrough. This is the clear
+    # passage, not an estimate of a new rough opening.
+    half=(b-a)/2
+    ops.extend([dict(id=wid,wall=wid,kind='opening',at=0,width=half,sill=0,
+                     head=rows[0]['head'],threshold_extension_ft=1.65,door_style='slider-open',src=src),
+                dict(id=wid+'_panel',wall=wid,kind='window',at=half,width=half,sill=0,
+                     head=rows[0]['head'],src=src)])
+
+
+def add_traced_face(floor, text, trace, source):
+    """Retain only the newly supported, connected portion at a unique label."""
+    labels = [l for l in floor['labels'] if l['text']==text and trace.covers(Point(l['at']))]
+    if len(labels)!=1:
+        return
+    solids = [LineString([w['a'],w['b']]).buffer(w['t']/2,cap_style='flat') for w in floor['walls']]
+    occupied = [Polygon(r['poly'],r.get('holes',[])) for r in floor['rooms']]
+    rest = set_precision(trace.difference(unary_union(solids+occupied)), .001)
+    at = Point(labels[0]['at'])
+    faces = [p for p in getattr(rest,'geoms',[rest]) if isinstance(p,Polygon) and p.covers(at) and p.area>4]
+    if len(faces)!=1:
+        return
+    face = faces[0]
+    floor['rooms'].append(dict(id=f"r{floor['level']}_trace_{len(floor['rooms'])}",name=labels[0]['name'],
+                               labels=[text],poly=list(face.exterior.coords)[:-1],
+                               holes=[list(r.coords)[:-1] for r in face.interiors],
+                               dims=[],area_sf=round(face.area,1),key_area_sf=None,src=source))

@@ -15,8 +15,12 @@ def test_lower_plan_builds_only_the_documented_bedroom_step_and_opens_porch(tmp_
     bedroom, = [r for r in floor['rooms'] if 'BED 1' in r['labels']]
     assert bedroom.get('floor_offset') == 1.5
     treads = floor['local_steps']
-    assert [s['rise'] for s in treads] == [.5,1.,1.5]
-    assert len({s['src'] for s in treads}) == 1
+    assert [s['rise'] for s in treads if 'two-dn-treads' in s['src']] == [.5,1.,1.5]
+    interior = [s for s in treads if ':interior-UP' in s['src']]
+    assert [s['rise'] for s in interior[:2]] == [.5,1.]
+    assert any(s['rise']==1.5 and s.get('threshold') for s in interior)
+    bath, = [r for r in floor['rooms'] if 'BATH 1' in r['labels']]
+    assert bath['floor_offset'] == 1.5
     assert not upper.get('stair_openings')  # not a Level 1–2 stair
     door, = [o for o in floor['openings'] if o.get('open_to') == 'PORCH']
     assert door['width'] == pytest.approx(3.0043, abs=.001)
