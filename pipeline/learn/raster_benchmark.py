@@ -10,7 +10,7 @@ import numpy as np
 import pymupdf
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from raster_plan import wall_ink, wall_runs
+from raster_plan import read_wall_runs
 
 
 def samples(source, target, ppf):
@@ -73,13 +73,29 @@ def replay(row, sheet, out, dpi):
         a,b = [(pymupdf.Point(x*ppf,-y*ppf) * pymupdf.Matrix(72/dpi,72/dpi) * rotation) * pymupdf.Matrix(dpi/72,dpi/72) for x,y in (w['a'],w['b'])]
         axis = int(abs(a.x-b.x)<abs(a.y-b.y))
         ref.append((axis,*sorted([a[axis],b[axis]]),(a[1-axis]+b[1-axis])/2,w['t']*ppf))
-    found = wall_runs(wall_ink(gray),ppf,paired=True)
-    result = score(ref,found,ppf)
-    result.update(passes=passes(result), reference=len(ref), predicted=len(found),
-                  excluded_non_wall_sources=excluded, px_per_ft=ppf, dpi=dpi, page=sheet['page'],
-                  source_sha256=row['sha256'], raster_sha256=hashlib.sha256(image).hexdigest(),
-                  scale_source='vector sheet scale (controlled rasterization)',
-                  scale_assumed=not bool(info['scale']))
+    metadata = dict(excluded_non_wall_sources=excluded, px_per_ft=ppf, dpi=dpi, page=sheet['page'],
+                    source_sha256=row['sha256'], raster_sha256=hashlib.sha256(image).hexdigest(),
+                    scale_source='vector sheet scale (controlled rasterization)', scale_assumed=not bool(info['scale']))
+    return evaluate(gray, image, ref, metadata, out)
+
+
+def frozen_replay(row, sheet, prior, out):
+    record = json.loads((prior/'runs.json').read_text())
+    meta = record['result']
+    image = (prior/'image.png').read_bytes()
+    if (meta['source_sha256'] != row['sha256'] or meta['page'] != sheet['page'] or
+            hashlib.sha256(Path(row['path']).read_bytes()).hexdigest() != row['sha256'] or
+            hashlib.sha256(image).hexdigest() != meta['raster_sha256']):
+        raise ValueError('Frozen benchmark inputs do not match the corpus')
+    gray = cv2.imdecode(np.frombuffer(image,np.uint8),cv2.IMREAD_GRAYSCALE)
+    return evaluate(gray, image, record['reference'], meta, out)
+
+
+def evaluate(gray, image, ref, metadata, out):
+    ppf = metadata['px_per_ft']
+    found = read_wall_runs(gray,ppf)
+    scores = score(ref,found,ppf)
+    result = dict(metadata, **scores, passes=passes(scores), reference=len(ref), predicted=len(found))
     out.mkdir(parents=True,exist_ok=True)
     (out/'image.png').write_bytes(image)
     (out/'runs.json').write_text(json.dumps(dict(result=result,reference=ref,predicted=found),indent=2))
@@ -102,6 +118,8 @@ def main():
     parser.add_argument('out',type=Path)
     parser.add_argument('--dpi',type=int,default=200)
     parser.add_argument('--require-pass',action='store_true',help='Exit nonzero unless all four controls pass')
+    parser.add_argument('--frozen-reference',type=Path,
+                        help='Rescore against a prior benchmark’s exact raster and vector reference')
     args=parser.parse_args()
     results = []
     for row in json.loads(args.corpus.read_text())['accepted']:
@@ -109,7 +127,11 @@ def main():
             continue
         for sheet in row['pages']:
             if sheet['kind']=='floor_plan' and sheet['vector']:
-                result = replay(row,sheet,args.out/row['house']/str(sheet['page']),args.dpi)
+                subdir = Path(row['house'])/str(sheet['page'])
+                if args.frozen_reference:
+                    result = frozen_replay(row,sheet,args.frozen_reference/subdir,args.out/subdir)
+                else:
+                    result = replay(row,sheet,args.out/subdir,args.dpi)
                 results.append((row['house'], sheet['page'], result))
                 print(row['house'], sheet['page'], result['recall'], result['precision'],
                       'PASS' if result['passes'] else 'FAIL', flush=True)

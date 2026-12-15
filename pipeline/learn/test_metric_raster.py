@@ -88,6 +88,16 @@ class MetricRaster(unittest.TestCase):
             self.assertIsNone(page['metric_floor'])
             self.assertEqual(read(out/page['wall_candidates'])['status'],'CANDIDATES')
             self.assertFalse((out/'house.json').exists())
+            preview = root/'preview'
+            built = build(row, preview, paired=True, partial_raster=True)
+            checks, _ = challenge(row, built, preview)
+            self.assertEqual(built['status'], 'PARTIAL')
+            self.assertEqual(checks['geometry'], 'UNKNOWN')
+            self.assertEqual(checks['closed_rooms'], 'UNKNOWN')
+            f = read(preview/'house.json')['floors'][0]
+            self.assertTrue(f['walls'])
+            self.assertFalse(f['rooms'] or f['openings'] or f['outline'])
+            self.assertIsNone(f['ceiling'])
 
     def test_stretched_scan_does_not_get_metric_credit(self):
         with tempfile.TemporaryDirectory() as tmp:

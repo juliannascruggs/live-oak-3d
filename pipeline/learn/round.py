@@ -110,7 +110,7 @@ def intake(city, sources, output):
     return entries,rejected
 
 
-def build(row, out, paired=False):
+def build(row, out, paired=False, partial_raster=False):
     out.mkdir()
     pdf = Path(row['path'])
     if sha(pdf) != row['sha256']:
@@ -131,10 +131,12 @@ def build(row, out, paired=False):
                 else:
                     raster.append(extract(doc[sheet['page']-1], sheet, out, paired=paired))
     measured = [read(out/s['metric_floor']) for s in raster if s.get('metric_floor')]
-    if not plans and measured:
+    partials = [read(out/s['partial_floor']) for s in raster if s.get('partial_floor')] if partial_raster else []
+    if not plans and (measured or partials):
         # Local floor frames only. Never estimate story elevations or registration here.
         geometry = out/'house.json'
-        dump(geometry, dict(source=pdf.name, units_per_ft=12, floors=measured,
+        dump(geometry, dict(source=pdf.name, source_sha256=row['sha256'], units_per_ft=12,
+                            floors=sorted(measured+partials, key=lambda f:f['raster_page']),
                             carport=None, answer_key=[], scale_log=[], raster_local_only=True))
         return dict(status='PASS' if len(measured)==len(raster_pages) else 'PARTIAL',
                     seconds=round(time.monotonic()-t,2), sha256=sha(geometry), raster=raster)
@@ -184,10 +186,12 @@ def challenge(row, built, out):
     floors=model['floors']
     if model.get('raster_local_only'):
         expected_pages = [s['page'] for s in row['pages'] if s['kind']=='floor_plan']
-        complete = sorted(expected_pages)==sorted(f['raster_page'] for f in floors)
+        closed_pages = [f['raster_page'] for f in floors if f['outline'] and f['rooms']]
+        complete = sorted(expected_pages)==sorted(closed_pages)
+        dimensions = sorted(expected_pages)==sorted(s['page'] for s in raster if s.get('scale_verified'))
         measured = [Polygon(r['poly'],r.get('holes',[])) for f in floors for r in f['rooms']]
         result['geometry'] = 'PASS' if complete else 'UNKNOWN'
-        result['dimensions'] = 'PASS' if complete else 'UNKNOWN'
+        result['dimensions'] = 'PASS' if complete and dimensions else 'UNKNOWN'
         result['closed_rooms'] = ('PASS' if all(g.is_valid and g.area>0 for g in measured) else 'FAIL') if measured else 'UNKNOWN'
         levels = {f['level'] for f in floors}
         if complete and str(row.get('expected_levels')).isdecimal() and all(s.get('level') for s in raster):

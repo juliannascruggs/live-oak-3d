@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 
 from raster_benchmark import passes, score
-from raster_plan import wall_runs
+from raster_plan import read_wall_runs, wall_runs
 
 
 class RasterWallInk(unittest.TestCase):
@@ -27,6 +27,50 @@ class RasterWallInk(unittest.TestCase):
         ink[20:94, 160:173] = 255
         found = [r for r in wall_runs(ink, 40, paired=True) if r[0] == 0]
         self.assertEqual(found, [(0, 40, 320, 57.5, 15)])
+
+    def test_detached_schedule_is_not_a_wall(self):
+        gray = np.full((650, 950), 255, np.uint8)
+        for a, b in [((100, 100), (530, 100)), ((100, 500), (530, 500)),
+                     ((100, 100), (100, 500)), ((530, 100), (530, 500))]:
+            cv2.line(gray, a, b, 0, 15)
+        # Detached title-box rules have the same fill and thickness as walls.
+        cv2.line(gray, (680, 250), (900, 250), 0, 15)
+        found = read_wall_runs(gray, 40)
+        self.assertGreaterEqual(len(found), 4)
+        self.assertFalse(any(r[0] == 0 and r[1] > 650 for r in found))
+
+    def test_room_anchor_disambiguates_two_plan_sized_regions(self):
+        gray = np.full((650, 1350), 255, np.uint8)
+        for x in (90, 760):
+            cv2.rectangle(gray, (x, 100), (x+470, 520), 0, 15)
+        found = read_wall_runs(gray, 40, [(300, 300)])
+        self.assertGreaterEqual(len(found), 4)
+        self.assertTrue(all((mid if ax else end) < 600 for ax, _, end, mid, _ in found))
+
+    def test_repeated_tread_bank_is_not_a_partition(self):
+        gray = np.full((650, 950), 255, np.uint8)
+        for a, b in [((100, 100), (650, 100)), ((100, 500), (650, 500)),
+                     ((100, 100), (100, 500)), ((650, 100), (650, 500))]:
+            cv2.line(gray, a, b, 0, 15)
+        for y in range(220, 390, 32):
+            cv2.line(gray, (300, y), (460, y), 0, 2)
+        found = read_wall_runs(gray, 40)
+        self.assertFalse(any(r[0] == 0 and 200 < r[3] < 400 for r in found))
+
+    def test_filled_wall_with_faint_adjacent_ink_keeps_its_faces(self):
+        gray = np.full((650, 950), 255, np.uint8)
+        gray[95:112, 90:650] = 0
+        gray[480:497, 90:650] = 0
+        gray[95:497, 90:107] = 0
+        gray[95:497, 633:650] = 0
+        # Dark face outlines, gray poche, and a touching scan-tone veil.
+        gray[285:342, 115:625] = 175
+        gray[306:322, 115:625] = 126
+        gray[306:309, 115:625] = 0
+        gray[319:322, 115:625] = 0
+        found = read_wall_runs(gray, 40)
+        self.assertTrue(any(r[0] == 0 and abs(r[3]-314) <= 1 and r[2]-r[1] >= 500
+                            for r in found))
 
     def test_wall_judge_rejects_missing_shifted_and_spurious_ink(self):
         reference = [(0, 10, 210, 30, 15), (1, 40, 240, 50, 15)]

@@ -90,6 +90,7 @@ def extract(page, sheet, out, tesseract=None, paired=False):
                  max(int(w['top'])+int(w['height']) for w in words)]) for words in lines.values()]
     scales = []
     wall_evidence = []
+    partial_floor = {}
     try:
         if sheet.get('scale_text'):
             reading.append((sheet['scale_text'], [0,0,0,0]))
@@ -122,7 +123,7 @@ def extract(page, sheet, out, tesseract=None, paired=False):
                 s.casefold()==t.casefold() and abs(b[0]-c[0])<12 and abs(b[1]-c[1])<12 for t,c in reading))
         calibration, floor = measure_floor(gray,reading,scales,zoom,tesseract,pno,
                                            (sheet.get('level') or 1)-1,paired,
-                                           wall_evidence=wall_evidence)
+                                           wall_evidence=wall_evidence, partial_floor=partial_floor)
     except (OSError, subprocess.SubprocessError) as exc:
         calibration, floor = dict(status='UNKNOWN',reason=type(exc).__name__), None
     wall_file = None
@@ -137,12 +138,16 @@ def extract(page, sheet, out, tesseract=None, paired=False):
         cv2.imwrite(str(out/f'{prefix}-walls.png'),wall_overlay)
     if floor:
         (out/f'{prefix}-metric.json').write_text(json.dumps(floor,indent=2)+'\n')
+    partial_file = None
+    if paired and partial_floor and not floor:
+        partial_file = f'{prefix}-partial.json'
+        (out/partial_file).write_text(json.dumps(partial_floor,indent=2)+'\n')
     data = dict(page=pno, level=sheet.get('level'), status='READ' if labels or floor else 'UNKNOWN', zoom=zoom, rotation=rotation,
                 size_px=[pix.width,pix.height], image=f'{prefix}.png', overlay=f'{prefix}-overlay.png',
                 labels=labels, enclosed_candidate_cells={c:cell_index[c] for c in sorted({l['candidate_cell'] for l in labels}-{None})},
                 linear_ink_pixels=int(np.count_nonzero(ink)), printed_scale_candidates_ppf=sorted(scales),
                 scale_verified=calibration['status']=='PASS', scale_control=calibration,
                 wall_candidates=wall_file, wall_candidate_count=len(wall_evidence),
-                metric_floor=f'{prefix}-metric.json' if floor else None, note='OCR/ink overlap is provisional, not proof of room geometry or label recall.')
+                metric_floor=f'{prefix}-metric.json' if floor else None, partial_floor=partial_file, note='OCR/ink overlap is provisional, not proof of room geometry or label recall.')
     (out/f'{prefix}.json').write_text(json.dumps(data,indent=2)+'\n')
     return data

@@ -28,3 +28,18 @@ With Tesseract available on PATH, use `uv run --no-project --with opencv-python-
 - `pipeline/learn/replay_scale_passes.py <private-evidence> <new-replay-dir>`
 
 The private run directory `20261214-200914-ba20e1` contains `raster-wall-baseline/`, `raster-wall-benchmark/`, and `raster-wall-replay/`. These contain source-linked JSON and overlays; do not publish permit imagery.
+
+## Filtered reader replay
+
+Use `--frozen-reference <prior-benchmark-dir>` to preserve the exact reference and raster from the previous run, even when the vector parser changes. The new detector requires plan-sized networks to suppress detached drafting regions, rejects regularly spaced tread banks, and recovers supported gray-filled bands from opposing contrast edges. OCR room anchors can disambiguate detached regions on scanned sheets; the known-scale controls use ink alone. Network links are never drawn as walls.
+
+| Sheet | Recall within 2 in, old → new | Precision within 2 in, old → new | Full-set reverse RMS, old → new |
+|---|---:|---:|---:|
+| Hank p3 | 55.7% → 56.9% | 72.3% → 87.2% | 159.9 → 9.81 in |
+| Hank p4 | 53.1% → 55.9% | 68.0% → 83.2% | 134.0 → 6.74 in |
+| Banister p5 | 97.7% → 94.9% | 71.9% → 76.9% | 59.5 → 26.25 in |
+| Banister p6 | 96.8% → 96.8% | 86.0% → 92.9% | 54.2 → 5.04 in |
+
+Only Banister p6 meets 90% recall and 6-inch reverse RMS. No sheet passes the existing stricter bidirectional gate. The p5 recall reduction includes four evenly spaced tread-sized bands in the frozen vector reference. They were not removed from scoring. Hank has both genuine fills missed by the original reader and unsupported reference runs; see `pipeline/walk-blockers.md`. Neither a raw CAD line nor an inferred vector pair constitutes an independent structural trace.
+
+The real-scan replay additionally attempts page 9 for each selected house. All four page 8 sheets again pass scale and have shadow-only wall layouts in `raster-scored-models-v2/<house>/house.json`. Staywell produces 83 bands each, Osimiri 75, Riversdale 119. None of the page 9 scales passes. All house-level axes remain UNKNOWN: no complete closed footprint, independent wall trace, or registered stories. Wall bands are not wall counts. `raster-wall-filtered-v2/` and `raster-scored-models-v2/results.json` contain the paired control metrics and real-scan scores, respectively.
