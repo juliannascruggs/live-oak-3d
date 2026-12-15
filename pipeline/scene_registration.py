@@ -27,18 +27,75 @@ SITE = re.compile(r'\b(?:SITE\s*(?:&\s*TREE\s+PROTECTION\s+)?PLAN|PLOT PLAN)\b',
 FFE = re.compile(r'''\b(?:PRIMARY\s+)?(?:F\.?\s*F\.?\s*E\.?|FINISHED FLOOR ELEVATION)\s*[:=]?\s*(\d{2,4}(?:\.\d+)?)\b''', re.I)
 
 
-def vector_lines(page):
+def vector_lines(page, *, styled=False):
     for draw in page.get_drawings():
         if 's' not in draw['type']:
             continue
         for name, *pts in draw['items']:
             if name == 'l':
-                yield LineString([tuple(p) for p in pts])
+                line = LineString([tuple(p) for p in pts])
+                yield ((draw.get("color"), draw.get("width")), line) if styled else line
 
 
-def survey_edges(page):
+def dashed_courses(segments, label, feet):
+    """Recover exploded dashes, anchored to a nearby measured course label."""
+    nearby = [v for v in segments if 7 <= v.length and v.distance(label) < 150]
+    seeds = sorted(nearby, key=lambda v: v.distance(label))[:40]
+    found = {}
+    for seed in seeds:
+        (x,y),(u,v) = seed.coords
+        dx,dy = (u-x)/seed.length,(v-y)/seed.length
+        def project(p):
+            return (p[0]-x)*dx+(p[1]-y)*dy, (p[1]-y)*dx-(p[0]-x)*dy
+        spans=[]
+        for line in segments:
+            p,q = map(project,line.coords)
+            if max(abs(p[1]),abs(q[1])) <= 2:
+                a,b=sorted((p[0],q[0]))
+                if b-a >= 7:
+                    spans.append((a,b))
+        runs=[]
+        for a,b in sorted(set(spans)):
+            if runs and a < runs[-1][1]-.2:
+                runs[-1]=(runs[-1][0],max(b,runs[-1][1]))
+            else:
+                runs.append((a,b))
+        if len(runs) < 3:
+            continue
+        # The median dash anchors the acceptable gap across breaks for text/symbols.
+        from statistics import median
+        dash=median(b-a for a,b in runs)
+        clusters=[]
+        for a,b in runs:
+            if clusters and a-clusters[-1][-1][1] <= 4.5*dash:
+                clusters[-1].append((a,b))
+            else:
+                clusters.append([(a,b)])
+        station,_=project(label.coords[0])
+        for cluster in clusters:
+            # An adjacent leader can continue along the same axis beyond a corner.
+            # Retain sub-runs; endpoint closure and common scale select the course.
+            for i,(a,_) in enumerate(cluster):
+                if a>=station:
+                    break
+                ink=0
+                for j,(u,b) in enumerate(cluster[i:],i):
+                    ink+=b-u
+                    if j-i<2 or not 2 <= (b-a)/feet <= 36 or b<=station or ink<.33*(b-a):
+                        continue
+                    ends=tuple(sorted(((x+a*dx,y+a*dy),(x+b*dx,y+b*dy))))
+                    key=tuple(round(z,1) for p in ends for z in p)
+                    found[key]=LineString(ends)
+    return list(found.values())
+
+
+def survey_edges(page, *, dashed=False):
     """Bind measured bearing/length text to nearby full-length linework."""
-    lines = [l for l in vector_lines(page) if l.length >= 110]
+    styles = {}
+    for style,line in vector_lines(page,styled=True):
+        if line.length >= 7:
+            styles.setdefault(style,[]).append(line)
+    lines = [l for segments in styles.values() for l in segments if l.length >= 110]
     result = []
     for x0,y0,x1,y1,text,*_ in page.get_text('blocks'):
         m = BEARING.fullmatch(text.strip())
@@ -52,7 +109,8 @@ def survey_edges(page):
         direction = (math.sin(angle)*(1 if ew=='E' else -1),math.cos(angle)*(1 if ns=='N' else -1))
         label = Point((x0+x1)/2,(y0+y1)/2)
         # Text lies adjacent to, rather than at the center of, a property line.
-        choices = [(l,(l.length/feet),l.distance(label)) for l in lines if l.distance(label)<150
+        courses = [l for segments in styles.values() for l in dashed_courses(segments,label,feet)] if dashed else []
+        choices = [(l,(l.length/feet),l.distance(label)) for l in lines+courses if l.distance(label)<150
                    and .12 < l.project(label,normalized=True) < .88]
         if choices:
             result.append((feet,direction,choices))
@@ -63,7 +121,14 @@ def survey_edges(page):
 
 def lot_on_sheet(page, lot, frontage=None, address=None):
     """Use dimensions to calibrate scale; determine rotation from printed bearings."""
-    groups = survey_edges(page)
+    try:
+        return _lot_on_sheet(page, lot, frontage, address, dashed=False)
+    except ValueError:
+        return _lot_on_sheet(page, lot, frontage, address, dashed=True)
+
+
+def _lot_on_sheet(page, lot, frontage, address, *, dashed):
+    groups = survey_edges(page, dashed=dashed)
     actual_lot = Polygon(lot)
     lot = list(actual_lot.simplify(.65,preserve_topology=True).exterior.coords)[:-1]
     edges = list(zip(lot,lot[1:]+lot[:1]))
@@ -409,8 +474,8 @@ def story_rise(doc, pages):
     return None
 
 
-def grade_contact(terrain, footprint, ffe_ft):
-    """Sample real terrain along the slab edge; do not force it up to the floor."""
+def terrain_perimeter(terrain, footprint):
+    """Sample every corner and each edge at intervals of at most one foot."""
     w,h = terrain['grid_size']
     dx,dy = terrain['cell_ft']
     x0,y0,_ = terrain['vertices'][0]
@@ -423,9 +488,35 @@ def grade_contact(terrain, footprint, ffe_ft):
         a,b,c,d = [terrain['vertices'][idx][2] for idx in (i*w+j,i*w+j+1,(i+1)*w+j,(i+1)*w+j+1)]
         s,t = u-j,v-i
         return benchmark+(a+s*(b-a)+t*(c-a) if s+t<=1 else d+(1-s)*(c-d)+(1-t)*(b-d))
-    boundary = Polygon(footprint).exterior
-    steps = math.ceil(boundary.length)
-    clearances = [ffe_ft-ground(*boundary.interpolate(i/steps,normalized=True).coords[0]) for i in range(steps)]
-    return {'samples':steps,'min_clearance_ft':round(min(clearances),3),
+    stations=[]
+    for a,b in zip(footprint,footprint[1:]+footprint[:1]):
+        steps=math.ceil(math.dist(a,b))
+        for i in range(steps):
+            x,y=(u+(v-u)*i/steps for u,v in zip(a,b))
+            stations.append([x,y,ground(x,y)])
+    return stations
+
+
+def grade_contact(terrain, footprint, ffe_ft):
+    clearances = [ffe_ft-z for _,_,z in terrain_perimeter(terrain,footprint)]
+    return {'samples':len(clearances),'min_clearance_ft':round(min(clearances),3),
             'max_clearance_ft':round(max(clearances),3), 'below_grade':min(clearances)<-1/12,
             'foundation_contact':'unverified; finished floor is not foundation bottom'}
+
+
+def terrain_floor(terrain, footprint, ffe_ft, benchmark, average_clearance, minimum_clearance):
+    from statistics import mean
+    samples=terrain_perimeter(terrain,footprint)
+    grades=[s[2] for s in samples]
+    absolute=bool(benchmark and terrain.get('vertical_datum')=='NAVD88' and ffe_ft is not None)
+    proposals=[]
+    if average_clearance is not None:
+        proposals.append(mean(grades)+average_clearance)
+    if minimum_clearance is not None:
+        proposals.append(max(grades)+minimum_clearance)
+    floor=ffe_ft if absolute else max(proposals,default=None)
+    if floor is None:
+        return None, {'datum_verified':False,'estimated':False}
+    audit=grade_contact(terrain,footprint,floor)
+    return floor, {**audit,'datum_verified':absolute,'estimated':not absolute,'floor_elevation_ft':floor,
+                   'permit_average_clearance_ft':average_clearance,'permit_min_clearance_ft':minimum_clearance}

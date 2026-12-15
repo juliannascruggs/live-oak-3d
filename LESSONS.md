@@ -189,3 +189,6 @@ Freeze the source inventory, build a fresh control, then inject a single defect 
 
 ## R78 — Compare equivalent footprints; keep horizontal placement separate from grade
 Reconcile the site hatch with the conditioned floor, garage and porch rows before comparing it to an inferred floor envelope. Use a rigid wall-face fit with withheld runs if the parser absorbed porch or other linework; report residuals and keep shell discrepancies provisional. Same-fill fragments need a connected assembly, an in-footprint label and an area check. Confirm unstated scale against dimension lines in both axes. Never deform the LiDAR or mark foundation contact verified without a vertical datum tie and independent foundation evidence.
+
+## R79 — Check the rendered foundation against unchanged terrain
+Without a verified datum tie, an explicit permit clearance supports only an estimated floor height. Model the visible perimeter envelope, not structural footings, and raycast the lower edge against the actual terrain mesh. Prove the check with a lifted foundation. Recover exploded PDF dashes before testing parcel registration, but do not change the rigid-fit tolerance to absorb discordant GIS corners.

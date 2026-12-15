@@ -17,6 +17,20 @@ export function addMeasuredSite(T,group,site){
  geometry.setIndex(dem.triangles.flat());geometry.computeVertexNormals();
  const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({color:'#83966e',roughness:1}));
  mesh.name='LiDAR terrain';mesh.userData={kind:'terrain',src:dem.src};mesh.receiveShadow=true;group.add(mesh);
+ const base=site.foundation;
+ if(base?.perimeter?.length>=3){
+  const points=[],faces=[];
+  base.perimeter.forEach(([e,n,y],i)=>{
+   const j=(i+1)%base.perimeter.length;
+   points.push(e,n,y,e,n,base.top_ft);
+   faces.push(2*i,2*j,2*i+1,2*j,2*j+1,2*i+1);
+  });
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  g.setIndex(faces);g.computeVertexNormals();
+  const stem=new T.Mesh(g,new T.MeshStandardMaterial({color:'#9b9487',roughness:.92,side:T.DoubleSide}));
+  stem.name='Terrain-contact foundation preview';stem.userData={kind:'foundation',src:base.src};
+  stem.castShadow=true;stem.receiveShadow=true;group.add(stem);
+ }
  const path=[];
  for(let i=0;i<site.lot.length;i++){
   const [x,y]=site.lot[i],[u,v]=site.lot[(i+1)%site.lot.length];

@@ -6,6 +6,7 @@
 """Retrieve and index Austin permit plans. See CITY-PLANS.md."""
 import argparse
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -198,7 +199,27 @@ def classify(text, vector):
 def index_pdf(path, *, ocr=False):
     import pymupdf
     pages = []
-    with pymupdf.open(path) as doc:
+    pending = []
+    def read_ocr(images, fallback):
+        result, method, rotation = fallback
+        for angle, image in images:
+            try:
+                read = subprocess.run(['tesseract', 'stdin', 'stdout', '--psm', '11'], input=image,
+                                      capture_output=True, timeout=12, check=True).stdout.decode('utf-8', 'replace')
+            except (OSError, subprocess.SubprocessError):
+                return result,'ocr_failed',rotation
+            found = classify(read, False)
+            if rotation == 0 or found['kind'] != 'unclassified':
+                result, method, rotation = found, 'ocr', angle
+            if found['kind'] != 'unclassified':
+                break
+        return result,method,rotation
+    def finish(task):
+        position,future=task
+        result,method,rotation=future.result()
+        pages[position].update(result,method=method,ocr_rotation=rotation)
+    # Render on the document thread; only independent Tesseract processes overlap.
+    with ThreadPoolExecutor(max_workers=3) as workers, pymupdf.open(path) as doc:
         if not doc.is_pdf or not len(doc) or doc.needs_pass or doc.is_repaired:
             raise ValueError('Not an intact, readable PDF')
         for page in doc:
@@ -214,20 +235,14 @@ def index_pdf(path, *, ocr=False):
                 # Architectural lettering may be traced into vector paths, not PDF text.
                 zoom = min(3, 2500 / max(page.rect.width, page.rect.height))
                 angles = (270, 0, 90) if image and page.rect.height > 1.2 * page.rect.width else (0,)
-                for angle in angles:
-                    pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom).prerotate(angle), colorspace=pymupdf.csGRAY)
-                    try:
-                        read = subprocess.run(['tesseract', 'stdin', 'stdout', '--psm', '11'], input=pix.tobytes('png'),
-                                              capture_output=True, timeout=12, check=True).stdout.decode('utf-8', 'replace')
-                    except (OSError, subprocess.SubprocessError):
-                        method = 'ocr_failed'
-                        break
-                    found = classify(read, False)
-                    if rotation == 0 or found['kind'] != 'unclassified':
-                        result, method, rotation = found, 'ocr', angle
-                    if found['kind'] != 'unclassified':
-                        break
+                if len(pending) == 3:
+                    finish(pending.pop(0))
+                images = [(angle, page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom).prerotate(angle),
+                           colorspace=pymupdf.csGRAY).tobytes('png')) for angle in angles]
+                pending.append((len(pages),workers.submit(read_ocr,images,(result,method,rotation))))
             pages.append(dict(page=page.number + 1, method=method, ocr_rotation=rotation, image=image, **result))
+        for task in pending:
+            finish(task)
     return pages
 
 

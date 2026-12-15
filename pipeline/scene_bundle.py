@@ -11,8 +11,10 @@ def editor_bundle(topo, site, placement):
         return None
     house = deepcopy(placement['house'])
     house['name'] = topo['address'].title()+', Austin, TX'
-    datum_verified = placement['checks']['grade_if_same_datum']['datum_verified']
-    label = 'LOT PREVIEW · GRADE UNVERIFIED' if not datum_verified else 'PERMIT MODEL · LiDAR LOT'
+    grade = placement['checks'].get('terrain_grade',{})
+    label = ('LOT PREVIEW · GRADE ESTIMATED FROM TERRAIN' if grade.get('estimated') else
+             'PERMIT MODEL · LiDAR LOT' if grade.get('datum_verified') else 'LOT PREVIEW · GRADE UNVERIFIED')
     return dict(house=house, facades={}, site=dict(lot=topo['lot'], terrain=topo['terrain'], lot_src=topo['lot_src'],
+                foundation=placement.get('foundation'),
                 placement=dict(label=label,status=placement['status'],reason=placement['reason'],
                                foundation_status=placement['foundation_status'],permit=site['permit_number'])))

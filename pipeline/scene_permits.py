@@ -9,7 +9,7 @@ from pathlib import Path
 import pymupdf
 from shapely.geometry import Polygon
 from city_plans import run, address, sha, split_address
-from scene_registration import SITE, FFE, lot_on_sheet, site_footprints, fit_footprint, fit_floor_walls, dimension_scale_control, story_rise, grade_contact
+from scene_registration import SITE, FFE, lot_on_sheet, site_footprints, fit_footprint, fit_floor_walls, dimension_scale_control, story_rise, grade_contact, terrain_floor, terrain_perimeter
 
 
 def load_permit(value, out, *, cached=False):
@@ -27,7 +27,12 @@ def load_permit(value, out, *, cached=False):
     if report.get('source_type')=='supplied_local_pdf':
         raise ValueError('Only a local permit copy is available; AB+C freshness is unverified')
     if report.get('status')!='plan_set' or report.get('source_type')!='austin_build_connect':
-        raise ValueError('Verified AB+C plans unavailable: '+str(report.get('status')))
+        status=report.get('status')
+        detail={'error':'City lookup or document processing failed',
+                'portal_timeout':'City permit portal timed out',
+                'portal_blocked':'City permit portal stopped public access',
+                'no_plan_review':'No matching City plan review case'}.get(status,str(status))
+        raise ValueError('Verified AB+C plans unavailable: '+detail)
     if not (report.get('selected') or {}).get('status_current','').lower().startswith(('approved','closed','final')):
         raise ValueError('No approved Plan Review case confirmed for this address')
     if not report.get('portal',{}).get('inventory_complete'):
@@ -94,6 +99,16 @@ def register_site(topo, permit, out):
                               if re.search(r'\b(?:SITE )?BENCHMARK\b', b[4], re.I)
                               and re.search(r'\bNAVD\s*88\b', b[4], re.I)
                               and re.search(r'\b(?:US SURVEY (?:FEET|FOOT)|FTUS)\b', b[4], re.I)),None)
+            normalized=' '.join(page.get_text().split())
+            for structure in structures:
+                ffe=structure['ground_ffe_ft']
+                average=re.findall(r'\b(?:AAG\s*=|AVERAGE ADJACENT GRADE)\s*([\d.]+)', structure['name']+' '+normalized,re.I)
+                freeboards={round(ffe-float(v),3) for v in average if ffe is not None}
+                if len(freeboards)==1 and 0<next(iter(freeboards))<=6:
+                    structure['average_clearance_ft']=freeboards.pop()
+                minima=re.findall(r'(?:MINIMUM OF|IF NECESSARY TO GET)\s*(\d+(?:\.\d+)?)"\s+ABOVE (?:FINISHED )?GRADE',normalized,re.I)
+                if len(set(minima))==1 and 0<float(minima[0])<=36:
+                    structure['minimum_clearance_ft']=float(minima[0])/12
             lot_sheet_sqft=Polygon(sheet_lot).area/ppf**2
             if abs(lot_sheet_sqft/topo['lot_area_sqft']-1)>.07:
                 failures.append('Permit and GIS parcel areas disagree by more than 7%')
@@ -183,10 +198,19 @@ def place_floors(topo,site,out):
         return {**result,'reason':'Not all upper floors have a source-backed vertical datum'}
     if ffe is None:
         return {**result,'reason':'No written finished floor elevation tied to the site footprint'}
-    if result['checks']['grade_if_same_datum']['below_grade']:
-        return {**result,'reason':'Design finished floor falls below surveyed terrain at the perimeter'}
     datum=site.get('benchmark_navd88')
-    result['checks']['grade_if_same_datum']['datum_verified']=bool(datum)
+    perimeter=result['ground_preview']['outline']
+    floor, grade=terrain_floor(topo['terrain'],perimeter,ffe,datum,
+                               structure.get('average_clearance_ft'),structure.get('minimum_clearance_ft'))
+    if floor is None:
+        return {**result,'reason':'No verified datum or documented relative clearance to place the floor'}
+    if grade['below_grade']:
+        return {**result,'reason':'Design finished floor falls below LiDAR ground at the perimeter'}
+    grade['source']=datum if grade['datum_verified'] else structure['src']
+    result['checks']['terrain_grade']=grade
+    origin=topo['terrain']['origin_elevation_ft']
+    foundation={'perimeter':[[x,y,z-origin] for x,y,z in terrain_perimeter(topo['terrain'],perimeter)],
+                'top_ft': floor-origin, 'src':structure['src']+' + '+topo['terrain']['src']}
     floors=deepcopy(parsed)
     for fl in floors:
         fl['outline']=[transform(p) for p in fl['outline']]
@@ -207,7 +231,7 @@ def place_floors(topo,site,out):
                         part['rot']+=math.degrees(math.atan2(b[1]-a[1],b[0]-a[0]))
         for label in fl.get('labels',[]):
             label['at']=transform(label['at'])
-        fl['z']+=ffe-topo['terrain']['origin_elevation_ft']
+        fl['z']+=floor-origin-parsed[0]['z']
     if wall_fit:
         from shapely.geometry import LineString
         ground=floors[0]
@@ -227,7 +251,10 @@ def place_floors(topo,site,out):
                                   'poly':list(p.exterior.coords)[:-1], 'holes':[list(r.coords)[:-1] for r in p.interiors]})
         ground['rooms']=rooms
         ground['fixtures']=[f for f in ground['fixtures'] if shape.covers(Polygon(f['poly']).representative_point())]
-    floors[0]['datum_src']=datum or f'{structure["src"]}: printed FFE; terrain datum tie unverified'
-    reason=None if datum and not wall_fit else ('Permit-to-LiDAR vertical datum unverified' if not datum else 'Floor shell differs from the site footprint')
+    floors[0]['datum_src']=datum or f'{structure["src"]}: permit clearance applied to LiDAR terrain'
+    reason=None if grade['datum_verified'] and not wall_fit else '; '.join(filter(None,(
+        'Grade estimated from terrain' if grade['estimated'] else None,
+        'Floor shell differs from the site footprint' if wall_fit else None)))
     return {**result,'status':'ready' if reason is None else 'preview','reason':reason,'house':{**house,'floors':floors},
-            'foundation_status':'Not verified or modeled','shell_source':'permit site footprint' if wall_fit else 'registered floor outline'}
+            'foundation':foundation,'foundation_status':'Terrain-contact envelope, not structural or as-built verification',
+            'shell_source':'permit site footprint' if wall_fit else 'registered floor outline'}

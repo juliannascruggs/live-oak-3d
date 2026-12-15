@@ -8,6 +8,39 @@ from scene_registration import site_footprints, fit_floor_walls, dimension_scale
 
 
 class RegistrationTest(unittest.TestCase):
+    def test_dimensioned_exploded_dash_boundary(self):
+        from scene_registration import lot_on_sheet
+        doc = pymupdf.open(); page = doc.new_page(width=650, height=850)
+        corners = [(100,100),(370,100),(370,775),(100,775)]
+        for (a,b),label,pos in zip(zip(corners,corners[1:]+corners[:1]),
+                ["N 90°00'00\"E 40.00'", "S 0°00'00\"E 100.00'", "N 90°00'00\"W 40.00'", "N 0°00'00\"E 100.00'"],
+                [(200,95),(376,400),(200,789),(105,400)]):
+            distance=math.dist(a,b); n=math.ceil(distance/30)
+            for j in range(n):
+                start=j/n; end=(j+(.55 if j<n-1 else 1))/n
+                page.draw_line(tuple(x+(y-x)*start for x,y in zip(a,b)), tuple(x+(y-x)*end for x,y in zip(a,b)))
+            # Degree glyph must be real PDF text, not OCR.
+            page.insert_text(pos,label,fontsize=8,rotate=90 if a[0]==b[0] else 0)
+        page.insert_text((168,130), 'TEST ST (50\' R.O.W.)')
+        lot=[(0,100),(40,100),(40,0),(0,0)]
+        err, _, scale, _, _ = lot_on_sheet(page,lot,{'name':'TEST ST','paths':[[(-10,95),(55,95)]]},'100 TEST ST')
+        self.assertLess(err,.01)
+        self.assertAlmostEqual(scale,6.75,places=2)
+        lot[2]=(45,0)
+        with self.assertRaises(ValueError):
+            lot_on_sheet(page,lot)
+    def test_floor_offset_uses_permit_freeboard_on_terrain(self):
+        from scene_registration import terrain_floor
+        dem = dict(grid_size=[3,3],cell_ft=[10,10],origin_elevation_ft=700,vertical_datum="NAVD88",
+                   vertices=[[10*j,-10*i,j+i] for i in range(3) for j in range(3)])
+        ring=[(1,-1),(9,-1),(9,-9),(1,-9)]
+        floor, audit = terrain_floor(dem,ring,709.5,None,1.0,.5)
+        self.assertAlmostEqual(floor,701.8+.5)
+        self.assertTrue(audit['estimated'])
+        self.assertAlmostEqual(audit['min_clearance_ft'],.5)
+        self.assertEqual(terrain_floor(dem,ring,705,'NAVD88 US survey feet',None,None)[0],705)
+        self.assertIsNone(terrain_floor(dem,ring,705,None,None,None)[0])
+
     def test_adjacent_fill_tiles_not_pool_or_porch(self):
         doc = pymupdf.open()
         p = doc.new_page(width=500, height=500)
