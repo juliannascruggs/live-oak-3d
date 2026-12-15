@@ -389,6 +389,8 @@ def compile_auto_roof(doc, house):
             arrows=arrow_controls(drawings,rows,plan_scale)
             audit['pitch_arrows']=len(arrows)
             audit['line_only_face_candidates']=len(stroke_roof_candidates(drawings,arrows,plan_scale))
+            from projected_roof_tiers import projection_preview
+            audit['projected_tiers']=projection_preview(doc,n+1,drawings,arrows,plan_scale)
             raise
         audit['candidate_faces']=len(cells)
         registrations=[]

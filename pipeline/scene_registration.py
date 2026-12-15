@@ -353,7 +353,7 @@ def path_polygons(draw):
     return list(polygonize(segments))+rects
 
 
-def site_outline_diagnostics(page, sheet_lot, ppf):
+def site_outline_diagnostics(page, sheet_lot, ppf, *, geometry=False):
     """Identify closed mixed-area candidates, never promote them to wall geometry."""
     from shapely import set_precision
     from design_frontage import text_lines
@@ -402,8 +402,90 @@ def site_outline_diagnostics(page, sheet_lot, ppf):
               if not p.interiors and abs(p.area/ppf**2-(conditioned+exemption)) < .01*(conditioned+exemption)]
         if len(hits)==1:
             return {**audit,'mixed_outline_sqft':round(hits[0].area/ppf**2,2),
+                    **({'polygon':hits[0]} if geometry else {}),
                     'status':'mixed-area candidate; not a wall footprint'}
     return {**audit,'status':'no unique outline matching conditioned plus carport'}
+
+
+def ink_loops(page, scale, bounds):
+    """Closed, solid black paths; node each pen width independently."""
+    from collections import defaultdict
+    from shapely import set_precision
+    from auto_permit_roof import segments
+
+    groups = defaultdict(list)
+    for draw in page.get_drawings():
+        if (draw['type'] != 's' or draw.get('color') != (0,0,0)
+                or draw.get('dashes') not in (None, '', '[] 0')):
+            continue
+        for a,b in segments(draw):
+            if math.dist(a,b) >= .15*scale and all(bounds.covers(Point(p)) for p in (a,b)):
+                groups[round(draw.get('width') or 0,2)].append(set_precision(LineString((a,b)), scale/225))
+    for width, lines in groups.items():
+        for poly in polygonize(unary_union(lines)):
+            if poly.is_valid and not poly.interiors and poly.area > 30*scale**2:
+                yield width,poly
+
+
+def proposed_site_unit(doc, page, lot, scale):
+    """Tie an explicit proposed unit to independent ground-plan ink, not total GFA."""
+    from auto_permit_roof import center, printed_scales, text_rows
+    from shapely.affinity import scale as resize
+
+    marks = []
+    for x,y,u,v,text,*_ in page.get_text('blocks'):
+        label = ' '.join(text.upper().split())
+        # The CAD font can encode its D glyph as apostrophe. Limit the repair
+        # to these exact phrases, not other text or status labels.
+        match = re.fullmatch(r"(?:PROPOSE[D']|NEW) ([\d,]+)\s*(?:SF|SQ\.?\s*FT\.?) (?:A[D']U|ACCESSORY DWELLING UNIT)", label)
+        if match and lot.covers(Point((x+u)/2,(y+v)/2)):
+            marks.append((label,int(match[1].replace(',','')),Point((x+u)/2,(y+v)/2)))
+    if len(marks)!=1:
+        return None
+    label,total,point = marks[0]
+    loops = [(w,p) for w,p in ink_loops(page, scale, lot) if p.covers(point) and p.area <= total*scale**2]
+    if not loops:
+        return None
+    candidates = []
+    for floor in doc:
+        rows = list(text_rows(floor))
+        for title, rect in rows:
+            if not re.fullmatch(r'(?:PROPOSED |NEW )?(?:GROUND|FIRST|1ST)(?: LEVEL)? FLOOR PLAN',title):
+                continue
+            x,y = center(rect)
+            vertical = rect[3]-rect[1] > rect[2]-rect[0]
+            scales = printed_scales([(t,r) for t,r in rows if math.dist((x,y),center(r)) <
+                                     .14*max(floor.rect.width,floor.rect.height)
+                                     and abs((center(r)[0]-x) if not vertical else (center(r)[1]-y)) <
+                                     .16*min(floor.rect.width,floor.rect.height)])
+            if len(scales)!=1:
+                continue
+            ppf, = scales
+            # Use the ground viewport (exclude the neighbouring upper plan).
+            others = [center(r)[int(vertical)] for t,r in rows if 'SECOND FLOOR PLAN' in t or '2ND FLOOR PLAN' in t]
+            axis = int(vertical)
+            station = (x,y)[axis]
+            lo,hi = -1e5,1e5
+            for v in others:
+                if v>station: hi=min(hi,(station+v)/2)
+                if v<station: lo=max(lo,(station+v)/2)
+            bounds = box(-1e5,lo,1e5,hi) if vertical else box(lo,-1e5,hi,1e5)
+            for _, outline in ink_loops(floor,ppf,bounds):
+                source = resize(outline,1/ppf,-1/ppf,origin=(0,0))
+                for pen,target in loops:
+                    target_ft = resize(target,1/scale,-1/scale,origin=(0,0))
+                    if abs(source.area/target_ft.area-1)>.01:
+                        continue
+                    try:
+                        _,error = fit_footprint(list(source.exterior.coords)[:-1],target_ft)
+                    except ValueError:
+                        continue
+                    if not any(target.equals(p['polygon']) for p in candidates):
+                        candidates.append(dict(polygon=target, label=label, role='proposed_adu', floor_page=floor.number+1,
+                                               reported_total_sqft=total, footprint_sqft=round(target_ft.area,2),
+                                               floor_outline_sqft=round(source.area,2), shape_max_ft=round(error,4),
+                                               site_line_weight=pen))
+    return candidates[0] if len(candidates)==1 else None
 
 
 def site_footprints(page, sheet_lot, ppf):

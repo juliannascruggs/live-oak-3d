@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 import pymupdf
-from shapely.geometry import Polygon
+from shapely.geometry import Point, Polygon
 from city_plans import run, address, sha, split_address
 from scene_registration import SITE, FFE, lot_on_sheet, site_footprints, fit_footprint, fit_floor_walls, dimension_scale_control, story_rise, grade_contact, terrain_floor, terrain_perimeter
 
@@ -113,9 +113,21 @@ def register_site(topo, permit, out, *, paving=None):
                 error, transform, ppf, sheet_lot, edges = lot_on_sheet(
                     page,topo['lot'],topo.get('frontage'),topo['address'],
                     paving=paving,origin=topo['origin_xy'],audit=registration_audit)
-                footprints=site_footprints(page,sheet_lot,ppf)
-                from scene_registration import site_outline_diagnostics
-                outline_audit = None if footprints else site_outline_diagnostics(page,sheet_lot,ppf)
+                from scene_registration import proposed_site_unit, site_outline_diagnostics
+                unit = proposed_site_unit(doc,page,Polygon(sheet_lot),ppf)
+                footprints = [(unit['label'],unit['polygon'])] if unit else site_footprints(page,sheet_lot,ppf)
+                outline_audit = None if footprints else site_outline_diagnostics(page,sheet_lot,ppf,geometry=True)
+                mixed = None
+                if outline_audit and (ring := outline_audit.pop('polygon',None)) is not None:
+                    from mixed_site_shape import recover_mixed_outline
+                    parsed_file = folder/'house.json'
+                    if parsed_file.exists():
+                        parsed = json.loads(parsed_file.read_text())
+                        if parsed.get('permit_source',{}).get('sha256') == row['sha256']:
+                            try:
+                                mixed = recover_mixed_outline(doc,parsed,ring,ppf,outline_audit,pno)
+                            except ValueError as exc:
+                                outline_audit['reconstruction_error'] = str(exc)
             except ValueError as exc:
                 if registration_audit:
                     audits.append(dict(page=pno, **registration_audit))
@@ -126,12 +138,36 @@ def register_site(topo, permit, out, *, paving=None):
                 ffe=FFE.findall(label)
                 structures.append(dict(name=label, footprint=[transform(p) for p in list(poly.exterior.coords)[:-1]],
                                        ground_ffe_ft=float(ffe[0]) if len(set(ffe))==1 else None,
-                                       src=f'{row["name"]}#page={pno}'))
+                                       src=f'{row["name"]}#page={pno}',
+                                       **({'attribution':{k:v for k,v in unit.items() if k not in ('polygon','label')}} if unit else {})))
             benchmark = next((' '.join(b[4].split()) for b in page.get_text('blocks')
                               if re.search(r'\b(?:SITE )?BENCHMARK\b', b[4], re.I)
                               and re.search(r'\bNAVD\s*88\b', b[4], re.I)
                               and re.search(r'\b(?:US SURVEY (?:FEET|FOOT)|FTUS)\b', b[4], re.I)),None)
             normalized=' '.join(page.get_text().split())
+            if mixed:
+                p = mixed['conditioned']
+                def to_native(q):
+                    x,y = mixed['fit'](q)
+                    return x*ppf,-y*ppf
+                def mapped(poly):
+                    return [transform(to_native(q)) for q in list(poly.exterior.coords)[:-1]]
+                from auto_permit_roof import center, text_rows
+                marks = {float(m[1]) for t,r in text_rows(page)
+                         if (m := re.fullmatch(r'(?:F\.?\s*F\.?|FINISHED FLOOR)\s*=\s*(\d+(?:\.\d+)?)\s*\'?',t))
+                         and ring.covers(Point(center(r)))}
+                avg = {float(v) for other in doc for v in re.findall(r'\bAVG(?:\.|ERAGE)?\s+GRADE\s*=\s*(\d{3,4}\.\d+)\b',
+                         ' '.join(other.get_text().split()), re.I)}
+                ffe = next(iter(marks)) if len(marks)==1 else None
+                audit = mixed['audit']
+                structure = dict(name='House excluding the open carport', footprint=mapped(p), ground_ffe_ft=ffe,
+                                 src=f'{row["name"]}#page={audit["slab_page"]}: slab joint; site p{pno}',
+                                 carport_footprint=mapped(mixed['carport']),
+                                 floor_frame_to_local=[transform(to_native(q)) for q in ((0,0),(1,0),(0,1))])
+                if ffe is not None and len(avg)==1 and 0<ffe-next(iter(avg))<=6:
+                    structure['average_clearance_ft']=round(ffe-next(iter(avg)),3)
+                structures.append(structure)
+                outline_audit.update(shape_check=audit, status='verified combined outline; conditioned and carport joint are preview geometry')
             for structure in structures:
                 ffe=structure['ground_ffe_ft']
                 average=re.findall(r'\b(?:AAG\s*=|AVERAGE ADJACENT GRADE)\s*([\d.]+)', structure['name']+' '+normalized,re.I)
@@ -232,8 +268,15 @@ def place_floors(topo,site,out):
     result.update(floor_outline_sqft=round(floor_area,2),site_footprint_sqft=round(shape.area,2))
     wall_fit=False
     try:
-        transform,error=fit_footprint(parsed[0]['outline'],shape)
-        result['checks']['floor_to_site_max_in']=round(error*12,2)
+        if frame := structure.get('floor_frame_to_local'):
+            origin_xy, x_axis, y_axis = frame
+            def transform(p):
+                return [origin_xy[i]+p[0]*(x_axis[i]-origin_xy[i])+p[1]*(y_axis[i]-origin_xy[i]) for i in (0,1)]
+            wall_fit = True
+            result['checks']['footprint_categories'] = site['outline_diagnostics']
+        else:
+            transform,error=fit_footprint(parsed[0]['outline'],shape)
+            result['checks']['floor_to_site_max_in']=round(error*12,2)
     except ValueError as exc:
         if 'ambiguous' in str(exc):
             return {**result,'reason':str(exc)}
@@ -320,7 +363,7 @@ def place_floors(topo,site,out):
         fl['outline']=[transform(p) for p in fl['outline']]
         for wall in fl['walls']:
             wall['a'],wall['b']=transform(wall['a']),transform(wall['b'])
-        for key in ('rooms','fixtures','stairs','stair_openings','preview_cap_faces'):
+        for key in ('rooms','fixtures','stairs','stair_openings','preview_cap_faces','uncounted_floor_faces'):
             for obj in fl.get(key,[]):
                 for part in (obj,*obj.get('flights',[]),*obj.get('landings',[])):
                     if 'poly' in part:
@@ -333,8 +376,9 @@ def place_floors(topo,site,out):
                     if 'rot' in part:
                         a,b=transform((0,0)),transform((10,0))
                         part['rot']+=math.degrees(math.atan2(b[1]-a[1],b[0]-a[0]))
-        for label in fl.get('labels',[]):
-            label['at']=transform(label['at'])
+        for key in ('labels','labeled_spaces'):
+            for label in fl.get(key,[]):
+                label['at']=transform(label['at'])
         fl['z']+=floor-origin-parsed[0]['z']
     if wall_fit:
         from shapely.geometry import LineString
@@ -355,6 +399,10 @@ def place_floors(topo,site,out):
         ground['fixtures']=[f for f in ground['fixtures'] if shape.covers(Polygon(f['poly']).representative_point())]
     floors[0]['datum_src']=datum or f'{structure["src"]}: permit clearance applied to LiDAR terrain'
     shell = {**house, 'floors':floors}
+    if frame and len(floors)==2:
+        from roof_compile import story_band
+        shell['story_bands'] = [story_band(floors[0], floors[1], Polygon(floors[1]['outline']),
+                                            floors[1]['registration_src'])]
     upper_rows = [r for r in (roof or {}).get('areas', []) if r['kind']=='upper_conditioned' and r['outline']]
     if len(floors)==2 and len(upper_rows)==1:
         from roof_compile import registered_area, story_band

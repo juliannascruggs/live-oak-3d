@@ -220,7 +220,16 @@ def run_placement(address_value, *, root=None):
         if site['topo_generated_at'] != topo['generated_at']:
             raise ValueError('Terrain changed since site registration; rerun site plan')
         return place_floors(topo,site,out)
-    return save_stage(address_value,'placement',build,root)
+    placement = save_stage(address_value,'placement',build,root)
+    if placement.get('house'):
+        from scene_bundle import editor_bundle
+        out = scene_dir(address_value,root)
+        bundle = editor_bundle(prerequisite(out,'topo',address_value),prerequisite(out,'site-plan',address_value),placement)
+        if bundle:
+            (out/'editor').mkdir(exist_ok=True)
+            for key,data in bundle.items():
+                write_json(out/'editor'/f'{key}.json',data)
+    return placement
 
 
 def main():
@@ -228,12 +237,16 @@ def main():
     cli.add_argument('address')
     cli.add_argument('--stage', choices=['all','topo','site-plan','placement'], default='all')
     cli.add_argument('--cached-city', action='store_true', help='Use existing City evidence; does not check freshness')
+    cli.add_argument('--output-root', type=Path, help='Isolate the address run and its editor bundle')
     args = cli.parse_args()
     try:
         address(args.address)
     except ValueError as exc:
         cli.error(str(exc))
-    stages = {'topo':run_topo, 'site-plan':lambda a:run_site_plan(a,cached=args.cached_city), 'placement':run_placement}
+    root = args.output_root
+    stages = {'topo':lambda a:run_topo(a,root=root),
+              'site-plan':lambda a:run_site_plan(a,cached=args.cached_city,root=root),
+              'placement':lambda a:run_placement(a,root=root)}
     results = {}
     for name in (stages if args.stage=='all' else [args.stage]):
         result = stages[name](args.address)

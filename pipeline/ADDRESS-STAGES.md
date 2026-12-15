@@ -97,7 +97,21 @@ The shared address stage now reads a separately captioned and scaled design view
 
 ### Dashed-return and line-only roof replay
 
-The address run recovered Pasadena's paired solid/projected nosings on A2.0 and compiled an 18-riser return (two flights and landing), using the 11 ft 6 in assembly on pp6–7. Removing the upper projected ink leaves the stair unbuilt. The p2 dashed site ring measures 2,380.31 ft², corroborating the 2,036 ft² first-level row plus the 344 ft² carport exemption. This is a mixed envelope, not a verified conditioned-wall perimeter. The roof reader matches 31 pitch arrows on p4 and finds 24 bounded line-only candidates; tier/height/coverage verification and roof installation are still unresolved. Bellvue's p4 parcel fits but the proposed 541 ft² ADU footprint is not isolated; the older imagery does not verify it. Neither address produced an unattended editor bundle or passed a browser walk or shell test.
+The address run recovered Pasadena's paired solid/projected nosings on A2.0 and compiled an 18-riser return (two flights and landing), using the 11 ft 6 in assembly on pp6–7. Removing the upper projected ink leaves the stair unbuilt. The p2 dashed site ring measures 2,380.31 ft², corroborating the 2,036 ft² first-level row plus the 344 ft² carport exemption. This is a mixed envelope, not a verified conditioned-wall perimeter. The roof reader matches 31 pitch arrows on p4 and finds 24 bounded line-only candidates; tier/height/coverage verification and roof installation are still unresolved. Bellvue's p4 parcel fits but the proposed 541 ft² ADU footprint is not isolated; the older imagery does not verify it. Neither address produced an unattended editor bundle or passed a browser walk or shell test in that run.
+
+### Cold mixed-outline and proposed-unit run
+
+`uv run pipeline/scene_pipeline.py '<address>' --output-root build/address-tier-final` retrieves current permit evidence and writes stage JSON; a placed preview or verified placement also writes an `editor/` bundle. The preview does not change the strict exit code.
+
+| Address | Cold stage sum | Stage reached | Browser walk (ground/upper) | Exterior shell |
+|---|---:|---|---|---|
+| Pasadena | 49.52 s | Placed editable LiDAR preview; subsequent placement replay and Chromium GLB export passed | 3/9, 0/10 | 3,667 leaks / 466,783 rays |
+| Bellvue | 68.63 s | Proposed ADU site footprint isolated; interior placement blocked | Not run | Not run |
+
+- **Pasadena:** p9 slab perimeter minus two drawn porch cuts gives 2,380.14 ft². It registers to p3 with 8 fit stations and 3 held-out stations across both axes. Against p2 the combined boundary has 99.9833% IoU, 0.0044 ft maximum and 0.0029 ft p95 residual (drawing-to-drawing, not surveyed position). The parcel fit remains 2.3357 ft. The drawn carport joint gives 332.23 ft², not the scheduled 344 ft² exemption; do not claim that their separate perimeters passed. Grade is estimated from permit clearance on the unchanged LiDAR. The rendered preview is recognizable but has rough lower edges and a flat placeholder roof.
+- **Bellvue:** the explicitly proposed p4 line loop matches p11's ground drawing at 253.63 vs. 253.70 ft² and 0.0054 ft maximum boundary difference. The 541 ft² label is total area, not the ground footprint. The retained residence and garage marked for removal are not substitutes, and historic imagery is not proof of completion.
+- **Roof:** a noded edge graph yields 27 arrow-bearing candidate cells; 7 upper-tier faces have a matching scaled elevation projection. The other cells, tier breaks, roof-to-floor registration and enclosing coverage do not pass. The seven planes are saved in roof sheet coordinates in the placement audit only, not installed. The roof remains a flagged preview cap; no publication.
+- Hank and Banister same-evidence parcel fits remain 1.9937 ft and 0.713 ft; Park View still rejects. This run did not rerun the seven-house walk matrix.
 
 ### Interstory and roof preview checks
 
