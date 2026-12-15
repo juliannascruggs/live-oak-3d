@@ -256,12 +256,41 @@ def run_placement(address_value, *, root=None):
     return placement
 
 
+def run_photo_finishes(address_value, paths, *, root=None, timeout=240):
+    """Read an address-scoped local photo set. Failure never blocks a permit model."""
+    from tempfile import TemporaryDirectory
+
+    out=scene_dir(address_value,root)
+    house=out/'house.json'
+    if not house.is_file(): house=out/'editor/house.json'
+    target=house.with_name('finishes.json')
+    if not house.is_file():
+        return dict(status='blocked',reason='No editor house available')
+    if not paths:
+        return dict(status='no-photos',applied=0)
+    model_py=Path.home()/'.hermes/hermes-agent/venv/bin/python3'
+    try:
+        with TemporaryDirectory(dir=out,prefix='.finish-') as temp:
+            attempt=Path(temp)/'read'
+            subprocess.run([str(model_py),str(ROOT/'pipeline/photo_finishes.py'),'--house',str(house),
+                            '--out',str(attempt),*map(str,paths)],capture_output=True,timeout=timeout)
+            report=json.loads((attempt/'receipt.json').read_text())
+            finish=json.loads((attempt/'finishes.json').read_text())
+            # An incomplete review never replaces a successful result.
+            if report['status']=='ready':
+                write_json(target,finish)
+            return report
+    except (ValueError,OSError,subprocess.SubprocessError) as exc:
+        return dict(status='blocked',reason=type(exc).__name__)
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('address')
     cli.add_argument('--stage', choices=['all','topo','site-plan','placement'], default='all')
     cli.add_argument('--cached-city', action='store_true', help='Use existing City evidence; does not check freshness')
     cli.add_argument('--output-root', type=Path, help='Isolate the address run and its editor bundle')
+    cli.add_argument('--photos',type=Path,nargs='+',help='Authorized local photos of this exact address; enables finish extraction')
     args = cli.parse_args()
     try:
         address(args.address)
@@ -275,6 +304,11 @@ def main():
     for name in (stages if args.stage=='all' else [args.stage]):
         result = stages[name](args.address)
         results[name] = {k:v for k,v in result.items() if k not in ('terrain','lot')}
+    if args.photos:
+        if 'placement' not in results or not results['placement'].get('house'):
+            results['photo-finishes']=dict(status='blocked',reason='Run with a successful placement stage')
+        else:
+            results['photo-finishes']=run_photo_finishes(args.address,args.photos,root=root)
     print(json.dumps(results,indent=2))
     return 0 if all(r['status']=='ready' for r in results.values()) else 2
 

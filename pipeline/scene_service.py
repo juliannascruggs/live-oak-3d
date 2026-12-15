@@ -16,17 +16,18 @@ from threading import Lock, Thread
 from urllib.parse import urlsplit
 
 from city_plans import address, write_json
-from scene_pipeline import ROOT, run_topo, run_site_plan, run_placement
+from scene_pipeline import ROOT, run_topo, run_site_plan, run_placement, run_photo_finishes
 from scene_bundle import editor_bundle
 
 STAGES = ('LiDAR topography', 'Permit site plan', 'Floor plans and elevations',
-          'Placement on lot', 'Listing photos', 'Photo camera matching')
+          'Placement on lot', 'Photo finishes', 'Photo camera matching')
 ID = r'[a-z0-9]+(?:-[a-z0-9]+)*'
 
 
 class Jobs:
-    def __init__(self, directory):
+    def __init__(self, directory, photo_root=None):
         self.directory = directory
+        self.photo_root = photo_root
         self.lock = Lock()
         self.active = None
 
@@ -103,6 +104,12 @@ class Jobs:
                 house=json.loads((city/'house.json').read_text());house['name']=job['address']
             for name,data in (aligned or dict(house=house,facades={},site={})).items():
                 write_json(directory/f'{name}.json',data)
+            photo_dir=self.photo_root/job['id'] if self.photo_root else None
+            photos=sorted(p for p in photo_dir.iterdir() if p.is_file() and p.suffix.lower() in {'.jpg','.jpeg','.png','.webp'}) if photo_dir and photo_dir.is_dir() else []
+            stage(4,'Reading supplied photos' if photos else 'No supplied photos')
+            finish=run_photo_finishes(job['address'],photos,root=self.directory)
+            if photos:
+                stage(4,f"{finish['applied']} finish matches" if finish['status']=='ready' else 'Photo review incomplete')
             write_json(directory/'sources.json',dict(address=job['address'],permit=report.get('selected'),sheets=counts,
                        terrain='Attached to placed model' if aligned else 'Retrieved, not registered' if terrain else 'Unverified'))
             message=('Model and lot saved. Check the placement status for limitations.' if aligned else
@@ -156,12 +163,14 @@ def handler_for(jobs, app_root):
             path=urlsplit(self.path).path
             if not path.startswith('/api/'):
                 return super().do_GET()
-            match=re.fullmatch(rf'/api/scene/({ID})(?:/(house|site|facades)\.json)?',path)
+            match=re.fullmatch(rf'/api/scene/({ID})(?:/(house|site|facades|finishes)\.json)?',path)
             if match and (job:=jobs.status(match[1])):
                 if not match[2]:
                     return self.respond(200,job)
                 if job['state']=='ready':
-                    return self.respond(200,json.loads((jobs.directory/match[1]/f'{match[2]}.json').read_text()))
+                    file=jobs.directory/match[1]/f'{match[2]}.json'
+                    if file.is_file():
+                        return self.respond(200,json.loads(file.read_text()))
             return self.respond(404,{'error':'This scene is unavailable.'})
     return Handler
 
@@ -170,8 +179,9 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--port',type=int,default=8765)
     p.add_argument('--jobs',type=Path,default=ROOT/'build/scene-library')
+    p.add_argument('--photo-root',type=Path,help='Authorized local galleries in subdirectories named by exact scene ID')
     args=p.parse_args()
-    with ThreadingHTTPServer(('127.0.0.1',args.port),handler_for(Jobs(args.jobs),ROOT/'app')) as server:
+    with ThreadingHTTPServer(('127.0.0.1',args.port),handler_for(Jobs(args.jobs,args.photo_root),ROOT/'app')) as server:
         print(f'Studio running on http://127.0.0.1:{server.server_port}/',flush=True)
         server.serve_forever()
 

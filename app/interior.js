@@ -7,28 +7,13 @@ import * as T from 'three';
 import plan from './plan-data.js';
 import rooms from './legacy-rooms.js';
 import {fitFixture} from './fixture-placement.js';
-import {backsplash, stoneVein, paint, finishMap, mottle} from './liveoak-finishes.js';
 
 const m=(c,p={})=>new T.MeshStandardMaterial({color:c,roughness:.7,...p});
 const MAT={
- whiteStone:stoneVein('White island stone'),
- whitePaint:finishMap('White painted cabinetry',128,128,c=>{
-  c.fillStyle='#edeae3';c.fillRect(0,0,128,128);
-  c.strokeStyle='#d1ccc2';c.lineWidth=1.5;c.strokeRect(8,8,112,112);
-  c.strokeStyle='#f8f5ed';c.strokeRect(10,10,108,108);
- }),
- vanity:finishMap('Dark painted vanity',256,256,c=>{
-  c.fillStyle='#292d40';c.fillRect(0,0,256,256);
-  c.fillStyle='#1e2130';c.fillRect(16,22,224,212);
-  c.fillStyle='#33374d';c.fillRect(21,29,214,198);
- }),
- vanityTop:stoneVein('Pale vanity stone',true),
- fireSteel:paint('Brushed firebox steel','#a9a7a2',{roughness:.42,metalness:.42}),
- fireWall:finishMap('Charcoal fireplace plaster',256,256,c=>mottle(c,256,256,[51,49,47])),
- clearShower:paint('Clear shower glass','#cdd1ce',{transparent:true,opacity:.10,depthWrite:false,roughness:.12}),
+ whiteStone:m('#f7f7f6',{name:'White island stone',roughness:.37}),
  hood:m('#b8bec0',{roughness:.36,metalness:.66}),
  shelf:m('#34302c'),
- tile:backsplash(),
+ tile:m('#e8e5df',{name:'Diamond ceramic tile',roughness:.48}),
  porcelain:m('#f4f3ef',{roughness:.25}), cabinet:m('#e9e6de'), counter:m('#f0e8db',{roughness:.35}),
  oak:m('#a97343'), dark:m('#2b2c2b'), steel:m('#9ea3a3',{metalness:.6,roughness:.3}),
  door:m('#f1efe9'), glass:m('#bcd3d0',{transparent:true,opacity:.35,depthWrite:false}),
@@ -48,12 +33,12 @@ function buildIsland(g,put,{x,d,width,depth,top,thickness},{waterfallEnds,seatin
  const right=x+width/2-(waterfallEnds.includes(1)?thickness:.15);
  const front=near+seatingSetback, back=far-.15, skin=.06;
  island('body','Island base',right-left,underside,back-front-skin,(left+right)/2,
-  underside/2,(front+skin+back)/2,face,panelSource,'cabinets');
+  underside/2,(front+skin+back)/2,MAT.cabinet,panelSource,'cabinets');
  island('panel','Island seating face',right-left,underside,skin,(left+right)/2,
   underside/2,front+skin/2,face,panelSource,'cabinets').userData.islandRole='seating-face';
 }
 
-export function buildInterior(levels,{box,group,setUV=()=>{},preserveFinish=()=>{}},{FF2,upperCeiling=9+4/12}){
+export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2,upperCeiling=9+4/12}){
  const out=[];
  const put=(g,name,w,h,dd,x,y,d,mat,src,finish)=>{const b=box(g,name,w,h,dd,x,y,-d,mat,finish);b.userData.src=src;b.userData.containmentFixture=true;if(finish==='cabinets')b.userData.cabinet={id:`${g.name}/${name}`,label:`${g.name} · ${name}`,axis:dd>w?'x':'z'};out.push(b);return b;};
  const sourced=(...args)=>{const mesh=put(...args);preserveFinish(mesh);return mesh;};
@@ -90,17 +75,16 @@ export function buildInterior(levels,{box,group,setUV=()=>{},preserveFinish=()=>
  const backFit=(front)=>[back-front,(front+back)/2];
  const sideFit=(front)=>[side-front,(front+side)/2];
  const modules=(mesh,kind,axis,turn)=>{
-  if(mesh.material===MAT.whitePaint)preserveFinish(mesh);
   return Object.assign(mesh.userData.cabinet,{modules:kind,axis,turn});
  };
  const cabinetBack=(g,name,w,h,front,x,y,mat,src,finish)=>{const [depth,d]=backFit(front);return put(g,name,w,h,depth,x,y,d,mat,src,finish);};
  const cabinetSide=(g,name,front,h,depth,y,d,mat,src,finish)=>{const [w,x]=sideFit(front);return put(g,name,w,h,depth,x,y,d,mat,src,finish);};
- modules(cabinetBack(K,'Tall pantry cabinet',2.3,8,19.2,9.65,4,MAT.whitePaint,'fpg:40C/41B box x8.5-10.8','cabinets'),'tall','z');
+ modules(cabinetBack(K,'Tall pantry cabinet',2.3,8,19.2,9.65,4,MAT.cabinet,'fpg:40C/41B box x8.5-10.8','cabinets'),'tall','z');
  // The plan gives the refrigerator face, not its concealed depth. Trim the
  // proxy at the wall rather than pulling the face forward into the kitchen.
  const fridgeFront=20.5-1.3, fridgeBack=Math.min(20.5+1.3,back-1/12);
  put(K,'Refrigerator',3.0,6.9,fridgeBack-fridgeFront,12.3,3.45,(fridgeFront+fridgeBack)/2,MAT.steel,'fpg:R symbol (12.2,20.4); rear of proxy limited by room-side wall').userData.appliance={id:'fridge',kind:'fridge'};
- modules(cabinetBack(K,'Back base cabinets',12.7,2.9,19.2,20.25,1.45,MAT.whitePaint,'fpg:back run x13.9-26.6','cabinets'),'base','z');
+ modules(cabinetBack(K,'Back base cabinets',12.7,2.9,19.2,20.25,1.45,MAT.cabinet,'fpg:back run x13.9-26.6','cabinets'),'base','z');
  cabinetBack(K,'Back counter',12.7,.15,19.125,20.25,2.97,MAT.counter,'fpg:back run','counters').userData.cabinet={id:'Kitchen/Back base cabinets',role:'top'};
  const rangeX=20.4;
  const range=put(K,'Range',2.5,.12,2.1,rangeX,3.08,20.3,MAT.dark,'fpg:range (20.4,20.1)');
@@ -108,14 +92,11 @@ export function buildInterior(levels,{box,group,setUV=()=>{},preserveFinish=()=>
  // P10/P21/P26 show an exposed chimney, two dark shelves on the return,
  // and light diamond tile. Fit them to the plan walls, never over a sash.
  const cookingEvidence='photo:P10/P21/P26; appearance and inferred fit-out dimensions';
- modules(cabinetBack(K,'Upper cabinets',4.15,3,20.65,15.98,7.35,MAT.whitePaint,cookingEvidence,'cabinets'),'upper','z');
+ modules(cabinetBack(K,'Upper cabinets',4.15,3,20.65,15.98,7.35,MAT.cabinet,cookingEvidence,'cabinets'),'upper','z');
  cabinetBack(K,'Range hood canopy',2.75,.28,20.06,rangeX,5.76,MAT.hood,cookingEvidence);
  cabinetBack(K,'Range hood chimney',.97,4.10,21.05,rangeX,7.95,MAT.hood,cookingEvidence);
  const skin=1/48, tileDepth=1/48;
- const tile=(name,w,h,depth,x,y,d)=>{
-  const mesh=put(K,`Diamond tile backsplash ${name}`,w,h,depth,x,y,d,MAT.tile,cookingEvidence);
-  setUV(mesh,6,6);return mesh;
- };
+ const tile=(name,w,h,depth,x,y,d)=>put(K,`Diamond tile backsplash ${name}`,w,h,depth,x,y,d,MAT.tile,cookingEvidence);
  tile('cooking wall',12.7,5.34,tileDepth,20.25,5.715,back-skin-tileDepth/2);
  const returnBand=[9.8,back-skin-tileDepth], window=plan.floors[0].openings[8].find(o=>o.kind==='backsplash');
  const jamb=-(plan.floors[0].outline[8][1]+window.startIn/12), other=jamb-window.widthIn/12;
@@ -136,7 +117,7 @@ export function buildInterior(levels,{box,group,setUV=()=>{},preserveFinish=()=>
  // Owner-requested lighting preview; exact can positions are not surveyed.
  const island=K.children.find(m=>m.userData.cabinet?.id==='island'&&m.userData.cabinet.role==='top');
  island.userData.renderFixture={kind:'ceilingLights',ceiling:10};
- modules(cabinetSide(K,'Counter return',26.6,2.9,9.4,1.45,14.5,MAT.whitePaint,'fpg:481 line = cabinet face x26.6-29.2','cabinets'),'base','x',3);
+ modules(cabinetSide(K,'Counter return',26.6,2.9,9.4,1.45,14.5,MAT.cabinet,'fpg:481 line = cabinet face x26.6-29.2','cabinets'),'base','x',3);
  cabinetSide(K,'Counter return top',26.525,.15,9.5,2.97,14.5,MAT.counter,'fpg:counter return','counters').userData.cabinet={id:'Kitchen/Counter return',axis:'x',role:'top'};
  // Desk alcove + skylight: photos 006/018 show a built-in desk right of the slider, opposite the fireplace, under a skylight.
  const D=group(G0,'Desk alcove');
@@ -153,11 +134,11 @@ export function buildInterior(levels,{box,group,setUV=()=>{},preserveFinish=()=>
  // exterior face of the deeper jog. Mount details forward of that backing.
  const datum=facadeDepths[4]-outline[4][1];
  const face=datum+.25, evidence='FPG 7B/7C + P05/P20/P27/P30/P35';
- put(F,'Dark fireplace wall',b[0]-a[0],9.8,.25,center,4.9,datum+.125,MAT.fireWall,evidence);
+ put(F,'Dark fireplace wall',b[0]-a[0],9.8,.25,center,4.9,datum+.125,MAT.dark,evidence);
  put(F,'Low firebox',4.2,1.1,.10,center,1.6,face+.055,MAT.fire,evidence);
- for(const dx of [-2.22,2.22])put(F,'Firebox surround jamb',.24,1.58,.12,center+dx,1.6,face+.07,MAT.fireSteel,evidence);
- for(const dy of [-.67,.67])put(F,'Firebox surround rail',4.20,.24,.12,center,1.6+dy,face+.07,MAT.fireSteel,evidence);
- put(F,'Hearth ledge',b[0]-a[0],.18,.78,center,.09,face+.3,MAT.fireWall,evidence);
+ for(const dx of [-2.22,2.22])put(F,'Firebox surround jamb',.24,1.58,.12,center+dx,1.6,face+.07,MAT.plaster,evidence);
+ for(const dy of [-.67,.67])put(F,'Firebox surround rail',4.20,.24,.12,center,1.6+dy,face+.07,MAT.plaster,evidence);
+ put(F,'Hearth ledge',b[0]-a[0],.18,.78,center,.09,face+.3,MAT.dark,evidence);
  put(F,'TV above fireplace',4.6,2.6,.12,center,5.0,face+.07,MAT.screen,evidence);
  // Powder bath (FPG toilet + vanity between partitions 4C and BA).
  const P=group(G0,'Powder bath');
@@ -172,11 +153,11 @@ export function buildInterior(levels,{box,group,setUV=()=>{},preserveFinish=()=>
  // Ground bedroom bath (FPG: shower, toilet, vanity) + closet in the bath (owner #15).
  const B=group(G0,'Ground bedroom bath');
  detail(fixture(B,'groundShower','Shower pan',.25,0,MAT.porcelain),'shower',{drop:10,square:true,photo:'P07'});
- put(B,'Shower glass',4.9,7,.06,56.7,3.5,12.45,MAT.clearShower,'fpg:jamb line d12.25-12.67');
+ put(B,'Shower glass',4.9,7,.06,56.7,3.5,12.45,MAT.glass,'fpg:jamb line d12.25-12.67');
  const bathToiletShift=Math.max(0,59.3-(plan.floors[0].outline[5][0]-plan.floors[0].facadeDepths[5]-1/12));
  detail(put(B,'Toilet bowl',2.0,1.3,1.4,58.2-bathToiletShift,.65,11.1,MAT.porcelain,'fpg:toilet (57.9,11.1)'),'toilet');
  put(B,'Toilet tank',.7,1.2,1.6,58.95-bathToiletShift,1.8,11.1,MAT.porcelain,'fpg:toilet');
- sourced(B,'Vanity',1.9,2.8,3.8,58.2,1.4,7.8,[MAT.vanity,MAT.vanity,MAT.vanityTop,MAT.vanity,MAT.vanity,MAT.vanity],'fpg:vanity (58.2,7.8)','cabinets');
+ put(B,'Vanity',1.9,2.8,3.8,58.2,1.4,7.8,MAT.cabinet,'fpg:vanity (58.2,7.8)','cabinets');
  detail(put(B,'Basin',1.1,.35,1.4,58.2,2.95,8.4,MAT.porcelain,'fpg:basin'),'basin',{axis:'x',side:1});
  put(B,'Bath closet shelving',4.4,7,1.8,56.8,3.5,1.7,MAT.cabinet,'owner:BRIEF-v4#15','cabinets');
 
@@ -219,7 +200,7 @@ export function buildInterior(levels,{box,group,setUV=()=>{},preserveFinish=()=>
  detail(fixture(EB,'eastToilet','Toilet bowl',1.3,y,MAT.porcelain),'toilet');
  const [,etz,etX,etZ]=bounds('eastToilet');
  put(EB,'Toilet tank',.7,1.2,etZ-etz,etX-.35,y+1.8,-(etz+etZ)/2,MAT.porcelain,'fpg:B21/B22');
- preserveFinish(fixture(EB,'eastVanity','Vanity',2.8,y,[MAT.vanity,MAT.vanity,MAT.vanityTop,MAT.vanity,MAT.vanity,MAT.vanity],'cabinets'));
+ fixture(EB,'eastVanity','Vanity',2.8,y,MAT.cabinet,'cabinets');
  detail(put(EB,'Basin',1.1,.35,1.5,58,y+2.95,8.7,MAT.porcelain,'fpg:AA9/AAD'),'basin',{axis:'x',side:1});
  const L=group(G1,'Laundry closet');
  fixture(L,'laundry','Washer',3.2,y,MAT.porcelain);

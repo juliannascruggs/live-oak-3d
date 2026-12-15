@@ -38,6 +38,8 @@ import {findScene,sceneKey,sceneParts,sceneURL,showScenes} from './scenes.js';
 import {wireDesignTools} from './design-ui.js';
 import {viewBookmarks} from './view-bookmarks.js';
 import {addMeasuredSite,measuredTerrain,terrainHeight} from './site-terrain.js';
+import {applyPhotoFinishes,generatedFinishTargets,legacyFinishTargets,fetchPhotoFinishes} from './photo-finish.js';
+import {preserveFinish} from './model.js';
 
 const $=id=>document.getElementById(id), status=text=>$('status').textContent=text;
 const params=new URLSearchParams(location.search);
@@ -80,6 +82,12 @@ else {
 if(selectedScene?.name){$('scenes').title=selectedScene.address;document.querySelector('h1').textContent=selectedScene.name;document.title=`${selectedScene.name} · Design Studio`;}
 const FF2=G?G.FF2:FF2m,ROOF=G?G.ROOF:ROOFm,P=G?G.plan:plan;
 const {levels,roof}=G||createHouse(root);
+const finishURL=selectedScene?.job?`./api/scene/${selectedScene.id}/finishes.json`:
+ `./data/scenes/${selectedScene?.id??(gen?'generated-preview':'900-w-live-oak-st')}/finishes.json`;
+const embeddedFinishes=document.getElementById(`scene-finishes-${selectedScene?.id}`);
+const photoTable=localQA&&params.get('photo-finishes')==='off'?null:
+ embeddedFinishes?JSON.parse(embeddedFinishes.textContent):await fetchPhotoFinishes(finishURL);
+const photoApplications=applyPhotoFinishes(root,photoTable,G?generatedFinishTargets:legacyFinishTargets,preserveFinish);
 const roofDesign=roofDeckSpec(roof,P.floors.at(-1).outline);
 const siteDesign=G?{lot:G.site?.lot?.map(([x,y])=>[x,-y]),trees:G.site?.trees?.map(t=>({...t,at:[t.at[0],-t.at[1]]}))}:{lot:siteLayout.lot,trees:[siteLayout.referenceTree]};
 const treeReference=referenceTree(siteDesign);
@@ -725,6 +733,7 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
   finally{material.dispose();renderer.render(scene,camera);}
  };
  window.qaScene=scene;
+ window.qaPhotoFinishes=photoApplications;
  window.qaShopView=()=>{const a=built.appliances.find(a=>a.kind==='range');if(!a)return;setFloor('ground');window.qaExteriorView([a.x+2.3,5,a.z+4.3],[a.x,2.0,a.z],56);};
  window.qaFloorPoints=()=>{
   const rect=canvas.getBoundingClientRect(),hits=new Map();camera.updateMatrixWorld();

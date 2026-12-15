@@ -1,0 +1,20 @@
+{
+  "kitchen.cabinets": "Painted perimeter cabinet fronts of open kitchen with chimney hood; not island",
+  "kitchen.island": "Stone on kitchen island, including counter and waterfall; not its cabinets",
+  "kitchen.backsplash": "Tile backsplash behind kitchen range and shelves",
+  "floor.ground": "Main open-plan kitchen/dining/living floor at the ground story; not bath flooring",
+  "floor.primary": "Floor in upper bedroom with muted green end wall and twin corner windows; not a different bedroom",
+  "bedroom.endwall": "Muted accent end wall containing window in upper bedroom with sitting nook; not other walls",
+  "fireplace.wall": "Dark wall finish immediately surrounding the fireplace in the courtyard-facing living room; not the TV, hearth opening or surround frame",
+  "fireplace.trim": "Narrow frame around fireplace opening in courtyard-facing living room, if visibly distinct from backing wall",
+  "bath.vanity": "Cabinet fronts of ground bedroom's dark vanity adjoining walk-in shower; not other bathroom",
+  "bath.top": "Counter on ground bedroom dark vanity adjoining walk-in shower",
+  "bath.glass": "Ground bedroom walk-in shower clear glass, report only if you can sample actual intrinsic tint and not objects behind glass",
+  "entry.frame": "Exterior frame of the single glazed entrance door, not the adjacent windows",
+  "entry.glass": "Glass in single glazed entrance door, only if intrinsic tint can be separated from reflections and view through glass",
+  "courtyard.paving": "Solid concrete slabs of enclosed private courtyard with outdoor seating, not drive/sidewalk or joints",
+  "courtyard.joints": "Dark aggregate between courtyard concrete slabs, only if patch can exclude both adjoining slabs",
+  "exterior.dark": "Dark horizontal siding on recessed upper facade and on band beneath pale upper stucco, not window frames or fence",
+  "exterior.panel": "Pale colored panels beside entrance on ground-level facade, excluding gray masonry and upper stucco",
+  "carport.fascia": "Pale vertical face of separate low carport fascia, not dark top edge or inset ceiling"
+}

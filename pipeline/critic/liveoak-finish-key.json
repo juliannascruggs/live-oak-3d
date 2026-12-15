@@ -1,0 +1,24 @@
+{
+  "commit":"3f2647fe4591db472382add3da2e4b9419b89e1b",
+  "basis":"Authored swatch center/base color, not calibrated real-world color. For patterns the base color does not score pattern or grain fidelity.",
+  "surfaces":{
+    "kitchen.cabinets":["#edeae3","paint"],
+    "kitchen.island":["#ebe8e0","stone"],
+    "kitchen.backsplash":["#efede5","tile"],
+    "floor.ground":["#8a7460",null],
+    "floor.primary":["#7e604b","wood"],
+    "bedroom.endwall":["#92a291","paint"],
+    "fireplace.wall":["#33312f","paint"],
+    "fireplace.trim":["#a9a7a2","metal"],
+    "bath.vanity":["#292d40","paint"],
+    "bath.top":["#ebe8e0","stone"],
+    "bath.glass":[null,"glass"],
+    "entry.frame":["#151819",null],
+    "entry.glass":[null,"glass"],
+    "courtyard.paving":["#958b7b","concrete"],
+    "courtyard.joints":["#534a3e",null],
+    "exterior.dark":["#312e2b","wood"],
+    "exterior.panel":["#859b95",null],
+    "carport.fascia":["#eee9dc",null]
+  }
+}

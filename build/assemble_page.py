@@ -29,9 +29,16 @@ def assemble(bundle):
         if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', slug) or slug in seen:
             raise ValueError(f'Invalid or duplicate scene ID: {slug}')
         seen.add(slug)
+        directory = APP / 'data' / 'scenes' / slug
+        finish = directory / 'finishes.json'
+        if finish.is_file():
+            data = json.loads(finish.read_text())
+            public = {'version':data['version'], 'finishes':{key:{k:row[k] for k in ('color','family')}
+                     for key,row in data['finishes'].items()}}
+            material_data = json.dumps(public, separators=(',', ':'), allow_nan=False).replace('<', '\\u003c')
+            scripts.append(f'<script type="application/json" id="scene-finishes-{slug}">{material_data}</script>')
         if not scene.get('generated'):
             continue
-        directory = APP / 'data' / 'scenes' / slug
         parts = {part: json.loads((directory / f'{part}.json').read_text()) for part in PARTS}
         # HTML's raw-text script parser would otherwise recognize a closing tag in JSON.
         payload = json.dumps(parts, separators=(',', ':'), allow_nan=False).replace('<', '\\u003c')

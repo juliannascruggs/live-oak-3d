@@ -1,0 +1,469 @@
+{
+  "version": 1,
+  "finishes": {
+    "kitchen.cabinets": {
+      "color": "#c5c5c5",
+      "family": "paint",
+      "evidence": [
+        {
+          "target": "kitchen.cabinets",
+          "photo": "P009",
+          "sha256": "45a8d2247f852822c37e787236a78c480a729acb8f2a50ba7161780c049ceb73",
+          "family": "paint",
+          "box": [
+            0.686,
+            0.303,
+            0.703,
+            0.342
+          ],
+          "confidence": 0.96,
+          "rgb": [
+            192,
+            192,
+            192
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "target": "kitchen.cabinets",
+          "photo": "P012",
+          "sha256": "e29e6f6ba02630b0e59786fb1e2b392fab07c7b6eaa16c8d3a3e537d224bd2ec",
+          "family": "paint",
+          "box": [
+            0.154,
+            0.178,
+            0.184,
+            0.223
+          ],
+          "confidence": 0.99,
+          "rgb": [
+            212,
+            211,
+            209
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "target": "kitchen.cabinets",
+          "photo": "P028",
+          "sha256": "749c58634a248053ace68c0e6a12032722fc26309bf79775be48325ed8ad080a",
+          "family": "paint",
+          "box": [
+            0.266,
+            0.205,
+            0.303,
+            0.304
+          ],
+          "confidence": 0.99,
+          "rgb": [
+            197,
+            197,
+            197
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    "fireplace.wall": {
+      "color": "#47444a",
+      "family": "paint",
+      "evidence": [
+        {
+          "target": "fireplace.wall",
+          "photo": "P004",
+          "sha256": "703c9f9c9efcfd9de447566014f2122a4f2381ded5ef18bf85c2a57db6df4e9f",
+          "family": "paint",
+          "box": [
+            0.405,
+            0.254,
+            0.451,
+            0.309
+          ],
+          "confidence": 0.97,
+          "rgb": [
+            69,
+            67,
+            72
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "target": "fireplace.wall",
+          "photo": "P017",
+          "sha256": "6e128a4cc312691840b736f45d465a01671744dbe02c5dc869aac0f28fb98d6b",
+          "family": "paint",
+          "box": [
+            0.124,
+            0.431,
+            0.148,
+            0.484
+          ],
+          "confidence": 0.96,
+          "rgb": [
+            77,
+            75,
+            80
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "target": "fireplace.wall",
+          "photo": "P020",
+          "sha256": "6ae7559054d4602d6294b9baa930615e25f5f741403077b2e099ad3eb8dbfb3f",
+          "family": "paint",
+          "box": [
+            0.468,
+            0.211,
+            0.527,
+            0.273
+          ],
+          "confidence": 0.99,
+          "rgb": [
+            43,
+            43,
+            49
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "target": "fireplace.wall",
+          "photo": "P025",
+          "sha256": "b06ebc4b46457b86da52c4027266ba95cc127c7eb66fd404ffe9d1805ef31cf7",
+          "family": "paint",
+          "box": [
+            0.092,
+            0.445,
+            0.137,
+            0.491
+          ],
+          "confidence": 0.96,
+          "rgb": [
+            73,
+            68,
+            77
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    "courtyard.paving": {
+      "color": "#cbb48d",
+      "family": "concrete",
+      "evidence": [
+        {
+          "target": "courtyard.paving",
+          "photo": "P022",
+          "sha256": "c71b759fdf00fb53a6431b5599e81242a11a3f917f0e0c64bee5a56bb547bf37",
+          "family": "concrete",
+          "box": [
+            0.865,
+            0.932,
+            0.92,
+            0.963
+          ],
+          "confidence": 0.98,
+          "rgb": [
+            212,
+            192,
+            164
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "target": "courtyard.paving",
+          "photo": "P027",
+          "sha256": "5110b88989a20ccc50bfa9b6fd7dca030ffcddf99c420f051bc426f636bc6b13",
+          "family": "concrete",
+          "box": [
+            0.257,
+            0.876,
+            0.305,
+            0.924
+          ],
+          "confidence": 0.98,
+          "rgb": [
+            201,
+            169,
+            121
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "target": "courtyard.paving",
+          "photo": "P031",
+          "sha256": "35431b5920689d8e8e8d9e426bb224eb799c5f1335b15eabd6f9c16d5404c26e",
+          "family": "concrete",
+          "box": [
+            0.416,
+            0.717,
+            0.451,
+            0.737
+          ],
+          "confidence": 0.96,
+          "rgb": [
+            203,
+            180,
+            141
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    "exterior.dark": {
+      "color": "#24221c",
+      "family": "wood",
+      "evidence": [
+        {
+          "target": "exterior.dark",
+          "photo": "P001",
+          "sha256": "2d2942966c3cf4850b0e3168e4a27ab9ecf44c7af300d479e7285d8147268ea5",
+          "family": "wood",
+          "box": [
+            0.821,
+            0.218,
+            0.87,
+            0.236
+          ],
+          "confidence": 0.94,
+          "rgb": [
+            28,
+            27,
+            23
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "target": "exterior.dark",
+          "photo": "P002",
+          "sha256": "13084b5b1af20662db4d5c92e56537fd64ab25d5943f33d41db0fed436660d88",
+          "family": "wood",
+          "box": [
+            0.057,
+            0.303,
+            0.099,
+            0.318
+          ],
+          "confidence": 0.95,
+          "rgb": [
+            40,
+            37,
+            32
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "target": "exterior.dark",
+          "photo": "P003",
+          "sha256": "324e88fbe611cef4b44eb90926249ef9cef5fe0f5d865f2f446ca4484b6a6b09",
+          "family": "wood",
+          "box": [
+            0.662,
+            0.232,
+            0.699,
+            0.249
+          ],
+          "confidence": 0.95,
+          "rgb": [
+            36,
+            33,
+            26
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "target": "exterior.dark",
+          "photo": "P019",
+          "sha256": "1b033927cfac4a88e00bcbd0a8b081678025790b1056ed175bcaaf3c7446b67f",
+          "family": "wood",
+          "box": [
+            0.627,
+            0.36,
+            0.671,
+            0.375
+          ],
+          "confidence": 0.88,
+          "rgb": [
+            37,
+            34,
+            29
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    "exterior.panel": {
+      "color": "#94aaa5",
+      "family": "paint",
+      "evidence": [
+        {
+          "target": "exterior.panel",
+          "photo": "P002",
+          "sha256": "13084b5b1af20662db4d5c92e56537fd64ab25d5943f33d41db0fed436660d88",
+          "family": "paint",
+          "box": [
+            0.287,
+            0.52,
+            0.327,
+            0.544
+          ],
+          "confidence": 0.98,
+          "rgb": [
+            152,
+            171,
+            164
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "target": "exterior.panel",
+          "photo": "P003",
+          "sha256": "324e88fbe611cef4b44eb90926249ef9cef5fe0f5d865f2f446ca4484b6a6b09",
+          "family": "paint",
+          "box": [
+            0.581,
+            0.566,
+            0.62,
+            0.593
+          ],
+          "confidence": 0.98,
+          "rgb": [
+            143,
+            169,
+            166
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    "carport.fascia": {
+      "color": "#e4ded6",
+      "family": "paint",
+      "evidence": [
+        {
+          "target": "carport.fascia",
+          "photo": "P002",
+          "sha256": "13084b5b1af20662db4d5c92e56537fd64ab25d5943f33d41db0fed436660d88",
+          "family": "paint",
+          "box": [
+            0.749,
+            0.401,
+            0.839,
+            0.418
+          ],
+          "confidence": 0.98,
+          "rgb": [
+            227,
+            219,
+            208
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "target": "carport.fascia",
+          "photo": "P003",
+          "sha256": "324e88fbe611cef4b44eb90926249ef9cef5fe0f5d865f2f446ca4484b6a6b09",
+          "family": "paint",
+          "box": [
+            0.753,
+            0.364,
+            0.801,
+            0.383
+          ],
+          "confidence": 0.97,
+          "rgb": [
+            230,
+            225,
+            219
+          ],
+          "white_balance": [
+            1,
+            1,
+            1
+          ]
+        }
+      ]
+    }
+  },
+  "skipped": {
+    "kitchen.island": "fewer than two corroborating captures",
+    "kitchen.backsplash": "fewer than two corroborating captures",
+    "floor.ground": "conflicting material family or sampled color",
+    "floor.primary": "fewer than two corroborating captures",
+    "bedroom.endwall": "fewer than two corroborating captures",
+    "fireplace.trim": "conflicting material family or sampled color",
+    "bath.vanity": "fewer than two corroborating captures",
+    "bath.top": "fewer than two corroborating captures",
+    "bath.glass": "fewer than two corroborating captures",
+    "entry.frame": "fewer than two corroborating captures",
+    "entry.glass": "fewer than two corroborating captures",
+    "courtyard.joints": "fewer than two corroborating captures"
+  }
+}

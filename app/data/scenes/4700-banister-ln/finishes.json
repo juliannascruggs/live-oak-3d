@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "finishes": {},
+  "skipped": {
+    "exterior.walls": "conflicting material family or sampled color",
+    "floor.0.r0_0": "conflicting material family or sampled color",
+    "floor.0.r0_1": "fewer than two corroborating captures",
+    "floor.1.r1_6": "fewer than two corroborating captures"
+  }
+}

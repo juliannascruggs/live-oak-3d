@@ -3,8 +3,6 @@ import plan from './plan-data.js';
 import openingFacts from './opening-data.js';
 import {resolveOpenings, openingKind, glazingSpec, entryRun, railStations} from './opening-layout.js';
 import {buildInterior} from './interior.js';
-import rooms from './legacy-rooms.js';
-import {finishMap, mottle, floorAtlas, paint} from './liveoak-finishes.js';
 import {liningJoins} from './wall-lining.js';
 import {buildDeck, buildExteriorStairs} from './deck.js';
 import {siteLayout as layout} from './site-data.js';
@@ -20,12 +18,8 @@ const frame=fixed('#25292a'), stone=fixed('#a89c87'), asphalt=fixed('#676b6b'), 
 const chalk=fixed('#eee9dc'), grayBlock=fixed('#858582'), cedar=fixed('#765340'), charcoal=fixed('#292b29');
 const darkGlass=fixed('#242c30',{roughness:.28,metalness:.16}); // neighboring house only
 // Neutral smoked glass: keep the pane transmissive and let the reflected sky supply the contrast.
-const entryGlass=finishMap('Clear entry leaf',128,256,c=>{
- const gradient=c.createLinearGradient(0,0,128,256);
- gradient.addColorStop(0,'#69777c');gradient.addColorStop(.52,'#273136');gradient.addColorStop(1,'#182023');
- c.fillStyle=gradient;c.fillRect(0,0,128,256);
-},{...glazingSpec('clear-leaf'),color:'#ffffff',opacity:.22,roughness:.13,metalness:.20});
-const entryFrame=paint('Black entry frame','#151819',{roughness:.49});
+const entryGlass=new T.MeshStandardMaterial(glazingSpec('clear-leaf'));
+entryGlass.name='Clear entry leaf';
 const smokedSash=fixed('#606b70',{transparent:true,opacity:.60,depthWrite:false,roughness:.18,metalness:.09});
 const exteriorGlass=fixed('#b9d2c8',{transparent:true,opacity:.66,depthWrite:false,roughness:.19,metalness:.20,emissive:'#8aa89d',emissiveIntensity:.15});
 const timber=fixed('#332e2b'), black=fixed('#151818'), paleGravel=fixed('#b5a990');
@@ -34,22 +28,18 @@ function wallPattern(kind){
  ctx.fillStyle={block:'#858582',panel:'#859b95',cladding:'#302f2b',head:'#32312e'}[kind];ctx.fillRect(0,0,256,128);
  if(kind==='block'||kind==='panel'||kind==='head'){
   const colors={block:['#858582'],panel:['#859b95','#8ca09a','#81978f'],head:['#34332f','#41413d','#2b2b29']}[kind];
-  const seam={block:'#646460',panel:'#576963',head:'#282523'}[kind];
+  const seam={block:'#646460',panel:'#647b73',head:'#282523'}[kind];
   for(let row=0;row<2;row++){
-   const length=kind==='head'?256:128;
    for(let col=-1;col<2;col++){
-    const x=col*length+row*length/2,y=row*64;
-    ctx.fillStyle=colors[(col+row+colors.length+1)%colors.length];ctx.fillRect(x,y,length,64);
+    const x=col*128+row*64,y=row*64;
+    ctx.fillStyle=colors[(col+row+colors.length+1)%colors.length];ctx.fillRect(x,y,128,64);
     ctx.fillStyle=seam;ctx.fillRect(x,y,2,64);
    }
    ctx.fillStyle=seam;ctx.fillRect(0,row*64,256,2);
   }
  }else{
-  const boards=['#292826','#3d3935','#2c2a28','#363330'];
-  boards.forEach((color,i)=>{const y=i*32;ctx.fillStyle=color;ctx.fillRect(0,y,256,32);ctx.fillStyle='#211f1d';ctx.fillRect(0,y,256,3);ctx.fillStyle='#4b4740';ctx.fillRect(0,y+3,256,2);
-   const rand=rng(45+i);for(let k=0;k<94;k++){const x=rand()*256, yy=y+5+rand()*27, w=15+rand()*165;
-    ctx.fillStyle=rand()>.47?'#b7a79226':'#100f0e55';for(const u of [x,x-256])ctx.fillRect(u,yy,w,.5+rand()*.8);}
-  });
+  const boards=['#302e2a','#36342f','#302f2b','#383631'];
+  boards.forEach((color,i)=>{const y=i*32;ctx.fillStyle=color;ctx.fillRect(0,y,256,32);ctx.fillStyle='#242321';ctx.fillRect(0,y,256,3);ctx.fillStyle='#403e38';ctx.fillRect(0,y+3,256,2);});
  }
  const mat=fixed('#ffffff',{map:texture(c)});mat.name={block:'gray block',panel:'muted blue-green exterior panel',cladding:'black wood',head:'black wood'}[kind];
  return mat;
@@ -66,21 +56,6 @@ function gravel(){
 const soil=gravel();
 const blockwork=wallPattern('block'), cladding=wallPattern('cladding'), entryPanel=wallPattern('panel'), sliderHead=wallPattern('head');
 const exteriorUV=new Map([[cladding,[32,24]],[blockwork,[32,16]],[entryPanel,[84,36]],[sliderHead,[32,8]]]);
-const bedroomGreen=paint('Muted bedroom green','#92a291');
-const pavingAggregate=finishMap('Dark joint aggregate',64,64,c=>mottle(c,64,64,[84,73,61]));
-// P06/P32/P37/P41: the dark fine-aggregate joints are painted into the
-// existing slab finish at the control-joint stations, not cut into the slab.
-const paving=finishMap('Mottled courtyard concrete',768,768,c=>{
- mottle(c,768,768,[149,139,123]);
- for(const x of [-17,-11,-5])c.drawImage(pavingAggregate.map.image,(x+19.8)/17.6*768-4,0,8,768);
- for(const z of [-16.5,-10.75,-5])c.drawImage(pavingAggregate.map.image,0,(-2.1-z)/17.4*768-4,768,8);
-});
-const pavingJoint=paint('Dark courtyard joints','#534a3e');
-// P01/P03/P04: dark coated top edge on the existing cream fascia.
-const coatedEdge=finishMap('Cream fascia with charcoal top',8,128,c=>{
- c.fillStyle='#eee9dc';c.fillRect(0,0,8,128);
- c.fillStyle='#393a37';c.fillRect(0,0,8,12);
-});
 const bark=fixed('#6a513a'), leaves=['#59734d','#688457','#74895b','#849965'].map(c=>fixed(c));
 const texCache=new Map(), meshes=new Map(), originalExterior=new WeakMap(), originalFinish=new WeakMap();
 export const finishDefaults=Object.fromEntries(Object.entries({floors:'white',counters:'marble',cabinets:'white',exterior:'plaster',interior:'plaster',deck:'oak'}).map(([group,key])=>[group,{key,w:palette[key][1],l:palette[key][2]}]));
@@ -121,25 +96,12 @@ export function applyFinish(group,spec,source){
   const original=(isDefault&&originalFinish.get(mesh))||
     (group==='exterior'&&spec.key==='plaster'?originalExterior.get(mesh):null);
   const module=exteriorUV.get(original);
-  const uv=originalUV.get(mesh);
-  if(uv)uv(mesh);
-  if(!uv||!original)setUV(mesh,...(module??[spec.w,spec.l]),Boolean(module));
-  mesh.material=original??mat;mesh.userData.finish=[spec.w,spec.l];
+  setUV(mesh,...(module??[spec.w,spec.l]),Boolean(module));mesh.material=original??mat;mesh.userData.finish=[spec.w,spec.l];
  }
  return mat;
 }
 export function tag(mesh,group){if(!meshes.has(group))meshes.set(group,new Set());meshes.get(group).add(mesh);mesh.userData.surface=group;}
-const originalUV=new WeakMap();
-export function preserveFinish(mesh,uv){
- originalFinish.set(mesh,mesh.material);
- if(uv){originalUV.set(mesh,uv);return;}
- // Snapshot after the builder has resolved coincident faces, before any
- // finish picker rewrites UVs. Reset restores authored box mapping.
- let base;
- originalUV.set(mesh,m=>{const uv=m.geometry.attributes.uv;if(!uv)return;
-  base??=uv.array.slice();if(base.length===uv.array.length){uv.array.set(base);uv.needsUpdate=true;}
- });
-}
+export function preserveFinish(mesh){originalFinish.set(mesh,mesh.material);}
 export function inheritFinish(mesh,source){if(originalFinish.has(source))preserveFinish(mesh);}
 export function release(group){group.traverse(o=>{if(o.geometry){meshes.get(o.userData.surface)?.delete(o);o.geometry.dispose();}});}
 export function surfaces(group){return [...(meshes.get(group)||[])];}
@@ -286,8 +248,7 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
   if(category==='exterior'){originalExterior.set(m,material);const module=exteriorUV.get(material);if(module)setUV(m,...module,true);}
   if(outside){
    // The finish face is 1/4 in inside the wall; it does not compete with the substrate.
-   const finishDepth=1/48, skin=box(g,'Inside finish',e-s,hi-lo,finishDepth,(s+e)/2,(lo+hi)/2,off-thick/2-finishDepth/2,treatment.liningFinish??stone,'interior');
-   if(treatment.liningFinish)preserveFinish(skin);
+   const finishDepth=1/48, skin=box(g,'Inside finish',e-s,hi-lo,finishDepth,(s+e)/2,(lo+hi)/2,off-thick/2-finishDepth/2,stone,'interior');
    if(treatment.cornerMiters){
     const p=skin.geometry.attributes.position;
     for(let i=0;i<p.count;i++){
@@ -337,13 +298,12 @@ function wall(p,name,a,b,y,h,thick,category,openings=[],outside=false,base=stone
    visibleGlass.material=[glass,glass,glass,glass,o.kind==='stacked'?smokedSash:tint,frosted?privacyGlass:o.kind==='entry'?entryGlass:glass];
    const panels=o.kind==='slider'?(o.continuous?4:treatment.glazedBank?2:w>=7?4:2):treatment.split==='vertical'?2:1;
    const bar=(treatment.slimFrame||o.kind==='entry') ? .075 : .12;
-   const sashFrame=o.kind==='entry'?entryFrame:frame;
-   for(let i=0;i<=panels;i++)box(opening,'Vertical frame',bar,hh,.18,s+bar/2+(w-bar)*i/panels,(head+sill)/2,depth,sashFrame);
+   for(let i=0;i<=panels;i++)box(opening,'Vertical frame',bar,hh,.18,s+bar/2+(w-bar)*i/panels,(head+sill)/2,depth,frame);
    const lights=railStations(o.rails??(o.kind==='stacked'?'offset':treatment.split==='stacked'?'three-stack':treatment.split));
    // Rails butt into continuous stiles; crossing solid boxes leave two coincident skins.
    for(const q of lights)for(let i=0;i<panels;i++){
     const pitch=(w-bar)/panels;
-    if(pitch>bar)box(opening,'Horizontal frame',pitch-bar,bar,.18,s+bar/2+pitch*(i+.5),sill+bar/2+(hh-bar)*q,depth,sashFrame);
+    if(pitch>bar)box(opening,'Horizontal frame',pitch-bar,bar,.18,s+bar/2+pitch*(i+.5),sill+bar/2+(hh-bar)*q,depth,frame);
    }
    if(o.kind==='entry')box(g,'Black entry step',w+.55,.18,1.05,mid,-.09,.50,black);
    if(o.kind==='entry'||o.kind==='slider')box(opening,'Door pull',.07,.48,.09,s+w*.88,sill+3.15,depth+.12,frame);
@@ -494,9 +454,9 @@ function buildSite(root){
  runBox(site,'Far curb',[83,14.4],[109,14.4],GRADE-.11,.38,.52,curb);
  const walk=poly(site,'Curving corner concrete sidewalk',[[-47,-42],[-43.4,-42],[-49.7,8.5],[-48.4,11.5],[-44.4,12.85],[59.75,12.85],[59.75,14.55],[-44.8,14.55],[-49.8,13.35],[-52.1,10.35],[-52.9,7.8]],GRADE+.018,.13,curb);walk.castShadow=false;
  const patio=group(site,'Courtyard patio and fences');
- box(patio,'Rectangular concrete patio',17.6,.19,17.4,-11,terrainY(-11)+.08,-10.8,paving);
- for(const xx of [-17,-11,-5])box(patio,'Slab control joint',.026,.006,17.35,xx,terrainY(-11)+.179,-10.8,pavingJoint);
- for(const zz of [-16.5,-10.75,-5])box(patio,'Slab control joint',17.55,.006,.026,-11,terrainY(-11)+.179,zz,pavingJoint);
+ box(patio,'Rectangular concrete patio',17.6,.19,17.4,-11,terrainY(-11)+.08,-10.8,walkway);
+ for(const xx of [-17,-11,-5])box(patio,'Slab control joint',.026,.006,17.35,xx,terrainY(-11)+.179,-10.8,paleGravel);
+ for(const zz of [-16.5,-10.75,-5])box(patio,'Slab control joint',17.55,.006,.026,-11,terrainY(-11)+.179,zz,paleGravel);
  for(let x=-22;x<0;x+=3.45)box(patio,'Individual stepping stone',2.52,.15,2.26,x,terrainY(x)+.075,-22,walkway);
  for(let x=4;x<29;x+=2.65)box(patio,'Side path paver',2.43,.13,2.43,x,terrainY(x)+.08,-23.9,walkway);
  const graySlats=fixed('#5e605e');
@@ -581,8 +541,8 @@ function buildCarport(root){
  box(car,'Carport slab',w,.28,d,x,carportFF-.14,z,charcoal).userData.driveSurface='carport';
  const crest=11.55,bottom=10.05,soffitThickness=.36;
  box(car,'Separate carport canopy',w+.32,.43,d+.34,x,crest-.215,z,timber).userData.roofSurface=true;
- for(const zz of [minZ-.14,maxZ+.14])box(car,'Carport fascia',w+.45,crest-bottom,.22,x,(crest+bottom)/2,zz,[coatedEdge,coatedEdge,charcoal,chalk,coatedEdge,coatedEdge]);
- box(car,'Carport fascia',.24,crest-bottom,d+.31,maxX+.16,(crest+bottom)/2,z,[coatedEdge,coatedEdge,charcoal,chalk,coatedEdge,coatedEdge]);
+ for(const zz of [minZ-.14,maxZ+.14])box(car,'Carport fascia',w+.45,crest-bottom,.22,x,(crest+bottom)/2,zz,chalk);
+ box(car,'Carport fascia',.24,crest-bottom,d+.31,maxX+.16,(crest+bottom)/2,z,chalk);
  // Smooth ceiling closes the structural cavity; the visible fixtures sit in its lower plane.
  const soffit=box(car,'Carport soffit',w,soffitThickness,d,x,bottom+soffitThickness/2,z,charcoal);
  soffit.userData.src='site_img4.jpg; site_img6.jpg';
@@ -668,10 +628,7 @@ export function createHouse(root){
   // concrete at grade); only a thin top skin takes the floor finish, so a floor
   // texture can never wrap the outside of the house as a band (R24).
   poly(g,'Floor structure',f.outline,y-.06,i?FF2-10-.06:3,i?chalk:grayBlock,null,hole);
-  const primary=i&&rooms.floors[i].rooms.find(r=>r.id==='r1_1');
-  const atlas=floorAtlas(f.outline,primary?.poly,swatch('white'));
-  const floor=poly(g,'Floor slab',f.outline,y,.06,atlas.mat,'floors',hole);
-  atlas.uv(floor);preserveFinish(floor,atlas.uv);
+  poly(g,'Floor slab',f.outline,y,.06,stone,'floors',hole);
   // The ordered perimeter keeps each thick masonry run inward of the measured face.
   f.outline.forEach((a,j)=>{
    const b=f.outline[(j+1)%f.outline.length];
@@ -689,8 +646,6 @@ export function createHouse(root){
    const inset=([x,z],depth)=>Math.sign(ux*z-uz*x)*depth;
    treatment.cornerMiters=[inset(prevVec,f.facadeDepths[prev]),inset(nextVec,f.facadeDepths[next])];
    treatment.liningJoins=liningJoins(f.outline,f.facadeDepths,j,1/48);
-   // P14 shows the green wall at upper end window F2-W09-47.
-   if(i&&j===9)treatment.liningFinish=bedroomGreen;
    // Photo 4: dark cladding wraps the broad shoulder; keep the narrow gray return.
    const finish=dark?cladding:!i&&j===9?sliderHead:masonry?blockwork:!i&&[4,5].includes(j)?entryPanel:chalk;
    const openings=facadeOpenings(i,j);
@@ -750,7 +705,7 @@ export function createHouse(root){
   f.interior.forEach(({handle,ends,thickness,openings,heightFraction})=>wall(g,`Partition ${handle}`,...ends,y,heightFraction!=null?heightFraction*FF2:i?CEILING2-FF2:10,thickness,'interior',openings));
   return g;
  });
- buildInterior(levels,{box,group,preserveFinish,setUV},{FF2});
+ buildInterior(levels,{box,group,preserveFinish},{FF2});
  const roof=group(root,'Sloped roof and parapet');const [lower,outline]=plan.floors.map(f=>f.outline);
  // Partition the exposed part of the orthogonal lower outline into cells;
  // the upper slab covers the overlap, not the ground-only setbacks.
