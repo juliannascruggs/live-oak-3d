@@ -1,5 +1,6 @@
 // Generic JSON -> three.js house builder. Plan x east, y north, z up (group is rotated so z is world-up).
 import {roofWallPiece} from './roof-wall-mesh.js';
+import {assignSharedSurfaces} from './shared-surface.js';
 export const PALETTE = {
   stucco_white:'#ece8de', cmu_gray:'#8d8f8c', wood_black:'#2b2723', wood_light:'#c49a62',
   glass:'#9fc4d6', metal_black:'#2f3335', interior:'#e9e4d8', floor:'#b89a72', roof:'#4a4d4f',
@@ -103,6 +104,7 @@ export function buildHouse(THREE, data, opts = {}) {
           const mesh = add(g,solid,w.src,'wall');
           if (mesh) {
             mesh.userData.renderWallId=w.id;
+            mesh.userData.exterior=!!w.exterior;
             if(z0===fl.z)mesh.userData.renderWallBase=[a,b,z1-z0];
             if(aperture&&i===0)mesh.userData.renderAperture=aperture;
             mesh.userData.wall = w.id; mesh.userData.editableWall=!w.exterior&&tag==='full'; mesh.userData.outerFace=outSign>0?2:3; mesh.userData.part = tag; if (zn) mesh.userData.zone = zn.src; }
@@ -272,6 +274,13 @@ export function buildHouse(THREE, data, opts = {}) {
     for (const f of site.fences || []) { const p = f.line; for (let i = 0; i < p.length - 1; i++) { const dx = p[i + 1][0] - p[i][0], dy = p[i + 1][1] - p[i][1];
       add(sg, box((p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2, -2 + 3, Math.hypot(dx, dy), .15, 6, Math.atan2(dy, dx), mat('#8a6a48')), f.src, 'fence'); } }
     (site.poles || []).forEach((p, i) => add(sg, box(p[0], p[1], 14, .6, .6, 32, 0, mat(PALETTE.trunk)), 'site:pole' + i, 'pole'));
+  }
+  if(house.permit_source){
+    // The room finish owns the slab top; the exterior wall owns its face
+    // ahead of a parser's overlapping partition or duplicate wall run.
+    const priority=m=>({floor:0,wall:m.userData.exterior?1:2,'story-band':3})[m.userData.kind];
+    for(const fl of floors)assignSharedSurfaces(THREE,grp('floor'+fl.level).children
+      .filter(m=>priority(m)!==undefined).sort((a,b)=>priority(a)-priority(b)));
   }
   return root;
 }

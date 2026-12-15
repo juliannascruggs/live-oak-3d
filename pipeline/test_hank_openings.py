@@ -1,0 +1,26 @@
+import json
+from pathlib import Path
+
+import pytest
+from scene_permits import place_floors
+
+INTAKE = Path(__file__).resolve().parents[1]/'build/scenes/4513-hank-ave'
+
+
+def test_hank_opening_candidates_reconciled_to_city_ink():
+    if not (INTAKE/'city/house.json').exists():
+        pytest.skip('local city intake absent')
+    topo=json.loads((INTAKE/'topo.json').read_text())
+    site=json.loads((INTAKE/'lot-snapshot-site.json').read_text())
+    placed=place_floors(topo,site,INTAKE)
+    checks=placed['checks']
+    assert checks['unresolved_opening_hosts']==[]
+    assert len({r['id'] for r in checks['hank_openings']})==13
+    stair=next(r for r in checks['hank_openings'] if r['id']=='o1_17')
+    assert stair['host']=='w1_180' and stair['path']==188
+    openings={o['id']:o for f in placed['house']['floors'] for o in f['openings']}
+    assert not {'o0_5','o1_6','o1_13','o1_14','o1_15','o1_19'} & openings.keys()
+    for i,spec in {'o0_17':(3,3,8),'o0_18':(3,1,8),'o1_7':(3,3,7),
+                   'o1_11':(2.5,4.5,8),'o1_12':(2.5,4.5,8),
+                   'o1_18':(2.5,3,7)}.items():
+        assert tuple(openings[i][k] for k in ('width','sill','head'))==pytest.approx(spec,abs=.25)

@@ -200,7 +200,14 @@ def place_floors(topo,site,out):
             upper=parsed[1]
             x,y=sheet_origin(doc,dict(floor_page=4, labels=('LOFT','M. BATH'), sheet_delta=(0,0)),upper)
             conditioned,balcony=source_envelopes(doc[3],lambda u,v:((u-x)/18,(y-v)/18),(87,89))
+            from hank_opening_audit import reviewed_openings
+            original=[list(f['openings']) for f in parsed]
             result['checks']['upper_envelope']=restrict_upper_ink(upper,conditioned,balcony)
+            audit=reviewed_openings(doc,parsed,original)
+            closed={r['id'] for r in audit if r['status']!='unresolved host'}
+            result['checks']['hank_openings']=audit
+            pending=result['checks']['upper_envelope']['unresolved_opening_ids']
+            result['checks']['upper_envelope']['unresolved_opening_ids']=[o for o in pending if o not in closed]
         try:
             window_audit = reconcile_windows(doc, house['permit_source']['sha256'], house)
         except ValueError as exc:

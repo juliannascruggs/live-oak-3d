@@ -900,12 +900,12 @@
             -10.3487
           ],
           "b": [
-            38.1956,
-            2.1951
+            38.8281,
+            3.3463
           ],
           "t": 0.292,
           "exterior": true,
-          "src": "pdf:p3:pairs"
+          "src": "pdf:p3:pairs; pdf:p3:A1 outer face 97 to corner"
         },
         {
           "id": "w0_157",
@@ -1840,18 +1840,6 @@
         {
           "wall": "w0_1",
           "kind": "window",
-          "at": 20.35,
-          "width": 5.28,
-          "hinge": null,
-          "swing": null,
-          "sill": 3.0,
-          "head": 6.67,
-          "src": "pdf:p3:glassline",
-          "id": "o0_5"
-        },
-        {
-          "wall": "w0_1",
-          "kind": "window",
           "at": 7.52,
           "width": 6.04,
           "hinge": null,
@@ -1972,25 +1960,25 @@
         {
           "wall": "w0_156",
           "kind": "window",
-          "at": 12.79,
-          "width": 2.42,
+          "at": 11.271330376519098,
+          "width": 3.0417751736111125,
           "hinge": null,
           "swing": null,
-          "sill": 3.0,
-          "head": 6.67,
-          "src": "pdf:p3:glassline",
+          "sill": 3.000207790798615,
+          "head": 8.021149631076392,
+          "src": "pdf:p3:outer jamb 363, glazed insert 360; nominal window callout; pdf:p5:elevation outer frame 2259",
           "id": "o0_17"
         },
         {
           "wall": "w0_154",
           "kind": "window",
-          "at": 19.69,
-          "width": 2.42,
+          "at": 18.167164740668404,
+          "width": 3.0408352593315975,
           "hinge": null,
           "swing": null,
-          "sill": 3.0,
-          "head": 6.67,
-          "src": "pdf:p3:glassline",
+          "sill": 1,
+          "head": 8,
+          "src": "pdf:p3:outer jamb 396, glazed insert 397; nominal window callout",
           "id": "o0_18"
         }
       ],
@@ -4643,8 +4631,8 @@
         {
           "id": "w1_180",
           "a": [
-            -16.6225,
-            15.2103
+            -18.7668,
+            11.3072
           ],
           "b": [
             -14.5118,
@@ -4652,7 +4640,33 @@
           ],
           "t": 0.5,
           "exterior": true,
-          "src": "pdf:p4:pairs"
+          "src": "pdf:p4:pairs; pdf:p4:A2 stair-window wall faces path 189",
+          "roof_clip": [
+            {
+              "vertices": [
+                [
+                  8.837032762188901,
+                  0.25,
+                  17.04397742494331
+                ],
+                [
+                  8.8370327621889,
+                  -0.25,
+                  17.043979530027723
+                ],
+                [
+                  1.2628786905111156e-15,
+                  -0.25000000000000056,
+                  8.206731615807968
+                ],
+                [
+                  -1.2628786905111156e-15,
+                  0.25000000000000056,
+                  8.206729510723552
+                ]
+              ]
+            }
+          ]
         },
         {
           "id": "w1_181",
@@ -6533,6 +6547,66 @@
           "head": 6.67,
           "src": "pdf:p4:glassline",
           "id": "o1_16"
+        },
+        {
+          "wall": "w1_56",
+          "kind": "window",
+          "at": 0.0018056911892472272,
+          "width": 2.5401943088107544,
+          "hinge": null,
+          "swing": null,
+          "sill": 4.5,
+          "head": 8,
+          "src": "pdf:p4:outer jamb 563, glazed insert 564; nominal window callout",
+          "id": "o1_11"
+        },
+        {
+          "wall": "w1_31",
+          "kind": "window",
+          "at": 1.2308056911892464,
+          "width": 2.5401943088107544,
+          "hinge": null,
+          "swing": null,
+          "sill": 4.5002088758680605,
+          "head": 8.020987955729172,
+          "src": "pdf:p4:outer jamb 575, glazed insert 576; nominal window callout; pdf:p6:elevation outer frame 197",
+          "id": "o1_12"
+        },
+        {
+          "wall": "w1_180",
+          "kind": "window",
+          "at": 0.9375,
+          "width": 2.5416090223524286,
+          "hinge": null,
+          "swing": null,
+          "sill": 2.4786666666666672,
+          "head": 5.978666666666667,
+          "src": "pdf:p4:outer jamb 188, glazed insert 192; nominal window callout",
+          "id": "o1_17"
+        },
+        {
+          "wall": "w1_238",
+          "kind": "window",
+          "at": 0,
+          "width": 2.5381334771050383,
+          "hinge": null,
+          "swing": null,
+          "sill": 3,
+          "head": 7,
+          "src": "pdf:p4:outer jamb 363, glazed insert 364; nominal window callout",
+          "id": "o1_18"
+        },
+        {
+          "wall": "w1_34",
+          "kind": "window",
+          "at": 0.0010847710503512076,
+          "width": 3.039915228949649,
+          "hinge": null,
+          "swing": null,
+          "sill": 3.0002088758680605,
+          "head": 7.020987955729172,
+          "src": "pdf:p4:outer jamb 104, glazed insert 105; nominal window callout; pdf:p6:elevation outer frame 51",
+          "id": "o1_7"
         }
       ],
       "stairs": [],
@@ -9887,8 +9961,8 @@
     {
       "vertices": [
         [
-          -16.6225,
-          15.2103,
+          -18.3873,
+          11.9981,
           21.842926
         ],
         [
@@ -9902,12 +9976,12 @@
           29.89172
         ],
         [
-          -16.6225,
-          15.2103,
-          25.507966
+          -18.3873,
+          11.9981,
+          21.842926
         ]
       ],
-      "src": "pdf:p4:pairs; pdf:p8:roof plan; pdf:p5,6:elevations",
+      "src": "pdf:p4:pairs; pdf:p4:A2 stair-window wall faces path 189; pdf:p8:roof plan; pdf:p5,6:elevations",
       "name": "Upper wall to roof"
     },
     {
