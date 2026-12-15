@@ -80,4 +80,18 @@ Bare opening strings no longer enter the area answer key. `permit_room_controls.
 
 Hank's two upper `2680` openings use measured jambs and wall returns, not the adjacent sliding leaves or tracks. The walk now reaches the primary bath and walk-in closet; garage, entry, porch and the upper linen label remain unresolved. Banister's schedule and jambs corroborate two upper openings (tags 18 and 12); its merged ground-floor office/bath/closet is still blocked. The primary closet, balcony and one upper bath label also remain unresolved. Parsed polygon counts change when faces separate; they are not a complete room inventory. Live Oak held 27/27 (17/17 upstairs) and fresh DXF validation held 24 pass / 3 fail / 7 skip. No release.
 
-Merle's auto-selector finds zero sheets despite thousands of vector drawings: the composite title repeats multiple times, and the individual Unit A/B sheets use `UNIT [AB] - LEVEL n` rather than the floor-title pattern. Forced pp. 8–11 return walls, although p. 8 returned no labels. Do not auto-combine the two duplex units as one house; the intake needs explicit unit-aware selection and face/label validation first.
+## Bypass doors, partial swings and separate duplex units
+
+| House | Chromium reach before → after | Upper before → after | Labels assigned before → after | Matched independent areas; median |
+|---|---|---|---|---|
+| Hank | 11/27 → 13/28 | 7/17 → 7/17 | 15/18 → 17/18 | 4/4; 7.70% unchanged on the same four controls |
+| Banister | 11/19 → 12/21 | 8/11 → 10/12 | 21/25 → 21/25 | 2/4 → 4/4; 18.27% unchanged on the original two, 7.24% across four |
+| Herndon | Not run | Not run | 26/28 → 26/28 | 2/2; unchanged (one is below the scoreboard's size cutoff) |
+| Live Oak | 27/27 | 17/17 | Legacy editor path | Fresh DXF validation 24 pass / 3 fail / 7 skip |
+
+- **Hank:** `BIPASS` callouts and matching structural jambs distinguish the rough opening from thin panel/track ink. Recovered two 4 ft 2 in gaps at PDF x 710–715 pt on p3 and one 6 ft 2 in gap at x 1215–1220 pt on p4. The two new reached polygons are unlabeled, not verified additional named rooms. The p4 `5080 BIPASS` still has competing light jamb strokes; the garage's `3080` and remaining linen annotation are not resolved.
+- **Banister:** The arcs for p5 doors 9 and 10 show only a partial swing; their bounding boxes were too small for the quarter-circle detector. The p2 schedule, partial curve and measured p5 jambs at y 1153.88–1196.00 pt and y 1218.08–1260.08 pt recover separate office, closet and bath faces. The upstairs bath and previously merged closet polygons are reached. The ground office suite is still **not** reached: the walker stops on the near side of a continuous drawn partition before door 7/8, and adding test-only floor support changed nothing. Do not cut that partition based on proximity.
+- **Area checks:** Added revision-pinned clear-face traces for Hank's primary bedroom and bedroom 3, and Banister's ground office and closet. Banister office is 139.0 vs 143.84 sq ft; closet 10.9 vs 12.26 sq ft. Matched area is not a navigation pass.
+- **Merle:** Automatic dedicated sheet selection goes from zero floors to two separate two-floor outputs (A pp8–9; B pp10–11). `duplex.json` indexes `unit-a/house.json` and `unit-b/house.json`; `--unit A` emits a single-unit `house.json` for downstream tools. The printed scale is read, not assumed. No browser reach or area certification; Unit A's ground footprint still has zero assigned labels and both units contain incomplete room segmentation. Do not treat the separate outputs as a combined registered building.
+
+Local run evidence: `build/room-next/`. Door and duplex tests include missing-jamb, missing-arc, mixed-unit and larger disconnected linework controls. No release.

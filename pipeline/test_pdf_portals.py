@@ -63,6 +63,45 @@ class PortalTest(unittest.TestCase):
                 doors = [o for o in floor['openings'] if 'door-schedule' in o['src']]
                 self.assertEqual([o['width'] for o in doors], [2.5] if width==2.5 else [])
 
+    def test_bypass_uses_rough_jamb_width_instead_of_thin_leaf(self):
+        for jamb in (True, False):
+            with pymupdf.open() as pdf:
+                page = pdf.new_page(width=480, height=400)
+                for r in [(60,60,300,69),(60,240,300,249),(60,69,69,240),(291,69,300,240),
+                          (69,150,110,157)]:
+                    page.draw_rect(r, width=1.44)
+                if jamb:
+                    page.draw_rect((185,150,291,157), width=1.44)
+                page.draw_line((110,153),(185,153),width=.3)
+                page.insert_text((120,145), '4080 BYPASS', fontsize=8)
+                page.insert_text((70,295), 'CALLOUTS ARE IN FEET/INCHES', fontsize=8)
+                floor = parse_sheet(page, 0, 18, 0, ())
+                cuts = [o['width'] for o in floor['openings'] if o.get('door_style') == 'bypass']
+                self.assertEqual(cuts, [4.1667] if jamb else [])
+
+    def test_schedule_and_partial_swing_restore_short_jambs(self):
+        for partial_swing in (True, False):
+            with pymupdf.open() as pdf:
+                page = pdf.new_page(width=480, height=400)
+                for r in [(60,60,300,69),(60,240,300,249),(60,69,69,240),(291,69,300,240),
+                          (69,150,140,157),(182,150,291,157)]:
+                    page.draw_rect(r, width=1.44)
+                if partial_swing:
+                    page.draw_bezier((182,157),(182,164),(180,171),(176,178),width=.6)
+                    page.draw_quad(pymupdf.Quad((140,157),(176,178),(142,155),(178,176)),width=.6)
+                page.insert_text((159,155), '9', fontsize=8)
+                page.insert_text((90,103), 'OFFICE', fontsize=8)
+                page.insert_text((90,195), 'BATH RM', fontsize=8)
+                p2 = pdf.new_page(width=480, height=400)
+                p2.insert_text((50,70), 'DOOR SCHEDULE', fontsize=8)
+                p2.insert_text((50,90), '9      2\'6"X8\'0"      INT', fontsize=8)
+                from parse_plan_pdf import garage_schedule
+                floor = parse_sheet(pdf[0], 0, 18, 0, garage_schedule(pdf))
+                doors = [o for o in floor['openings'] if 'partial-swing' in o['src']]
+                self.assertEqual([o['width'] for o in doors], [2.3333] if partial_swing else [])
+                if partial_swing:
+                    self.assertCountEqual([r['labels'] for r in floor['rooms']], [['OFFICE'], ['BATH RM']])
+
     def test_entry_door_annotation_is_not_a_room(self):
         self.assertIsNone(classify_room('4\'6" ENTRY DOOR'))
         self.assertEqual(classify_room('ENTRY'), 'hall')

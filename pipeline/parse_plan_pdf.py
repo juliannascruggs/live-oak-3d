@@ -13,7 +13,7 @@ from shapely.ops import unary_union
 
 EXCL = re.compile(r'ELECTRIC|FRAMING|ROOF|REFLECT|SLAB|FOUNDATION|DEMO|SITE|LIGHTING|HVAC|PLUMB|POWER|LEGEND|NOTES|SCHEDULE|VISITAB|BRAC|SHEAR|DIAGRAM', re.I)
 FLOORT = re.compile(r'(FLOOR|LEVEL|ENTRY|LOWER|UPPER|MAIN|FIRST|SECOND|1ST|2ND)[^\n]{0,14}PLAN|PLAN[^\n]{0,6}LEVEL', re.I)
-SCALE_RE = re.compile(r'(\d+(?:-\d+/\d+|/\d+)?)"\s*=\s*1\'\s*-?\s*0"')
+SCALE_RE = re.compile(r'(\d+(?:-\d+/\d+|/\d+)?)["”″]\s*=\s*1[\'’′]\s*-?\s*0["”″]')
 DIM_RE = re.compile(r"(\d+)'\s*-?\s*(\d+)?(?:\s*(\d+)/(\d+))?\"?\s*[xX]\s*(\d+)'\s*-?\s*(\d+)?(?:\s*(\d+)/(\d+))?\"?")
 ROOMS = [  # (regex, schema name)
  (r'POWDER|^P\.?R\.?$|1/2\s*BATH|HALF\s*BATH', 'powder'),
@@ -343,40 +343,67 @@ def callout_doors(page):
         m = re.fullmatch(r'(\d)(\d)(\d)(\d)', text)
         if not m or int(m[2]) > 11 or int(m[4]) > 11: continue
         width, head = int(m[1])+int(m[2])/12, int(m[3])+int(m[4])/12
-        if 2 <= width <= 6 and head >= 6.5: rows[text] = dict(tag=text, width=width, head=head, kind='door', src=f'pdf:p{page.number+1}:door-callout')
-    return list(rows.values())
+        if 2 <= width <= 9 and head >= 6.5:
+            rows[text] = dict(tag=text, width=width, head=head, kind='door', src=f'pdf:p{page.number+1}:door-callout')
+    # Bind the modifier on the same text line, including vertically rotated
+    # callouts. A bypass leaf size is not the rough opening dimension.
+    sliders = []
+    for b in page.get_text('dict')['blocks']:
+        for line in b.get('lines', []):
+            text = ' '.join(s['text'] for s in line['spans']).strip()
+            m = re.fullmatch(r'(\d{4})\s+(B[IY]PASS|SL\s+GL\s+DR)', text, re.I)
+            if not m or m[1] not in rows:
+                continue
+            x0,y0,x1,y1 = line['bbox']
+            sliders.append(dict(rows[m[1]], anchor=((x0+x1)/2,(y0+y1)/2),
+                                style='slider' if m[2].upper().startswith('SL') else 'bypass'))
+    return list(rows.values()) + sliders
 
 
 def tagged_portals(page, H, V, ppf, schedule):
     """A numbered schedule row must match both structural jambs and returns."""
     eps = .035 * ppf
+    words = page.get_text('words')
+    curves = [it[1:] for d in page.get_drawings() for it in d['items'] if it[0]=='c'] if any(e.get('style')=='partial-swing' for e in schedule) else []
     for entry in schedule:
-        for x0,y0,x1,y1,tag,*_ in page.get_text('words'):
-            if tag != entry['tag']:
-                continue
+        style = entry.get('style')
+        anchors = [entry['anchor']] if 'anchor' in entry else [((x0+x1)/2,(y0+y1)/2)
+                        for x0,y0,x1,y1,tag,*_ in words if tag==entry['tag']]
+        for x,y in anchors:
             matches = set()
             for axis,jambs,faces in ((0,V,H),(1,H,V)):
-                u,v = ((x0+x1)/2,(y0+y1)/2) if axis==0 else ((y0+y1)/2,(x0+x1)/2)
+                u,v = (x,y) if axis==0 else (y,x)
                 pairs = {(round(c,3),round(a,3),round(b,3)) for c,a,b,ink in jambs
-                         if ink>=.7 and .25*ppf <= b-a <= .95*ppf
+                         if (ink>=.7 or style in ('bypass','slider')) and .25*ppf <= b-a <= .95*ppf
                          and abs((a+b)/2-v)<.8*ppf and abs(c-u)<(entry['width']+.3)*ppf}
                 for l,a,b in pairs:
                     for r,c,d in pairs:
-                        if not l-eps <= u <= r+eps or abs(r-l-entry['width']*ppf) > .08*ppf or max(abs(a-c),abs(b-d))>eps:
+                        width_delta = (r-l)/ppf-entry['width']
+                        low, high = (-.23, .08) if style=='partial-swing' else (-.08,.24) if style in ('bypass','slider') else (-.08,.08)
+                        if not l-eps <= u <= r+eps or not low <= width_delta <= high or max(abs(a-c),abs(b-d))>eps:
                             continue
-                        def continues(at, end, sign):
-                            return all(any(ink>=.7 and abs(n-side)<eps and lo-eps<=at<=hi+eps
+                        if style=='partial-swing' and not any(
+                                abs(pt[axis]-j)<.04*ppf and min(abs(pt[1-axis]-side) for side in (a,b))<.05*ppf
+                                and .15*ppf < abs(other[1-axis]-pt[1-axis]) < .65*(r-l)
+                                and l-eps<=other[axis]<=r+eps
+                                for first,_,__,last in curves for pt,other in ((first,last),(last,first)) for j in (l,r)):
+                            continue
+                        def continues(at, sign):
+                            returns = [any(ink>=.7 and abs(n-side)<eps and lo-eps<=at<=hi+eps
                                            and (at-lo if sign<0 else hi-at)>=.20*ppf
-                                           and (hi if sign<0 else lo) * sign >= end * sign - eps
-                                           for n,lo,hi,ink in faces) for side in (a,b))
-                        if continues(l,l,-1) and continues(r,r,1):
+                                           and (hi if sign<0 else lo) * sign >= at * sign - eps
+                                           for n,lo,hi,ink in faces) for side in (a,b)]
+                            # At a T junction the inner face can turn into the
+                            # perpendicular partition rather than continue.
+                            return any(returns) if style=='partial-swing' else all(returns)
+                        if continues(l,-1) and continues(r,1):
                             matches.add((axis,l,r,a,b))
             # Coincident finish and frame variants must not choose a different gap.
             if len(matches)==1:
                 yield next(iter(matches)), entry
 
 
-def parse_sheet(page, pno, ppf, level, garage_bays):
+def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
     t0 = time.time()
     H, V, FILLW, ARCS = segments(page, ppf)
     from permit_stairs import terminal_markers
@@ -555,7 +582,8 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
                     u[axis],v[axis]=(start,end) if w['a'][axis]<w['b'][axis] else (end,start)
                     updated.append(dict(w,id=f"{w['id']}.tag{len(ops)}.{j}",a=u,b=v))
         W = updated
-        src = f"pdf:p{pno+1}:tag-{entry['tag']}+jambs;{entry['src']}"
+        style = entry.get('style')
+        src = f"pdf:p{pno+1}:tag-{entry['tag']}+jambs;{entry['src']}" + (f';{style}' if style else '')
         w = dict(id=f'tag{level}_{len(ops)}',a=list(a),b=list(b),t=thickness,exterior=False,src=src)
         W.append(w)
         for j,(start,end) in enumerate(swing_returns(lo,hi,side1,side2,H if axis==0 else V,ppf)):
@@ -563,7 +591,8 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
             line = LineString([u,v])
             if not any(line.difference(LineString([z['a'],z['b']]).buffer(.09)).length<.025 for z in updated if z is not w):
                 W.append(dict(w,id=f"{w['id']}.return{j}",a=list(u),b=list(v)))
-        ops.append(dict(wall=w['id'],kind='opening',at=0,width=round(high-low,4),sill=0,head=entry['head'],src=src))
+        ops.append(dict(wall=w['id'],kind='opening',at=0,width=round(high-low,4),sill=0,head=entry['head'],src=src,
+                        **({'door_style': style} if style else {})))
     # A dimensioned arch note identifies an opening only when two cross-wall
     # jamb strokes of the same span and orientation agree with the note.
     for b in page.get_text('blocks'):
@@ -612,8 +641,15 @@ def parse_sheet(page, pno, ppf, level, garage_bays):
     # the doorway that closes an exterior loop may never participate in it.
     polys = [LineString([w['a'], w['b']]).buffer(w['t']/2, cap_style='square') for w in W]
     clusters = unary_union([p.buffer(1.2) for p in polys])
-    best = max(getattr(clusters, 'geoms', [clusters]), key=lambda c: sum(
-        math.dist(w['a'], w['b']) for w, p in zip(W, polys) if c.covers(p.centroid)))
+    label_points = [Point(P((b[0]+b[2])/2,(b[1]+b[3])/2))
+                    for b in page.get_text('blocks') if unit is not None
+                    and any(classify_room(s.strip()) for s in b[4].splitlines())]
+    def cluster_score(component):
+        perimeter = Polygon(component.exterior)
+        support = sum(perimeter.covers(p) for p in label_points)
+        length = sum(math.dist(w['a'], w['b']) for w, p in zip(W, polys) if component.covers(p.centroid))
+        return (support if support >= 2 else 0, length)
+    best = max(getattr(clusters, 'geoms', [clusters]), key=cluster_score)
     members = [(w, p) for w, p in zip(W, polys) if best.covers(p.centroid)]
     W = [w for w, _ in members]
     kept = {w['id'] for w in W}
@@ -905,12 +941,16 @@ def garage_schedule(doc):
                 kind='garage'
             elif code=='INT' and re.match(r'BARN DOOR|POCKET DOOR', comments):
                 kind='door'
+            elif code=='INT':
+                kind='door'
             else:
                 continue
             w,wi,h,hi=dim.groups()
             width,head=int(w)+int(wi or 0)/12,int(h)+int(hi or 0)/12
             if not 2<=width<=18 or not 6<=head<=12: continue
             row=dict(tag=tag,width=width,head=head,kind=kind,src=f'pdf:p{page.number+1}:{kind}-schedule')
+            if code=='INT' and not re.match(r'BARN DOOR|POCKET DOOR', comments):
+                row['style'] = 'partial-swing'
             result.setdefault(tag,[]).append(row)
     return [rows[0] for rows in result.values() if len(rows)==1]
 
@@ -942,20 +982,69 @@ def apply_room_controls(floor, controls):
             floor['dims_key'].append(ref)
 
 
-def main(pdf, outdir, pages=None, datum_pages=()):
+UNIT_TITLE = re.compile(r'UNIT\s+([A-Z0-9]+)\s*[-–—]\s*LEVEL\s+([1-9]\d*)', re.I)
+
+
+def unit_title(page):
+    titles = {(m[1].upper(), int(m[2])) for b in page.get_text('blocks')
+              if (m := UNIT_TITLE.fullmatch(' '.join(b[4].split())))}
+    if len(titles) != 1:
+        return None
+    # A dedicated unit viewport may coexist with a repeated identifier in the
+    # title block, but not with a composite or discipline-specific sheet.
+    if any(re.search(r'COMPOSITE|ELECTRIC|FRAMING|ROOF|FOUNDATION|REFLECTED', b[4], re.I)
+           for b in page.get_text('blocks') if b[0] > page.rect.width * .88):
+        return None
+    return next(iter(titles))
+
+
+def main(pdf, outdir, pages=None, datum_pages=(), unit=None):
+    pdf = os.fspath(pdf)
+    outdir = Path(outdir)
+    with pymupdf.open(pdf) as doc:
+        sheets, units = [], collections.defaultdict(list)
+        has_unit_sheets = False
+        for i, page in enumerate(doc):
+            if info := unit_title(page):
+                has_unit_sheets = True
+                if pages is None or i + 1 in pages:
+                    u, level = info
+                    inf = sheet_info(page)
+                    units[u].append((i, dict(inf, title=f'UNIT {u} - LEVEL {level}')))
+            elif pages is None or i + 1 in pages:
+                inf = sheet_info(page)
+                if pages is not None or inf['plan']:
+                    sheets.append((i, inf))
+        if unit is not None:
+            unit = unit.upper()
+            if unit not in units:
+                raise ValueError(f'No selected plan sheets for unit {unit}')
+            return build_house(pdf, doc, outdir, units[unit], datum_pages, unit)
+        if has_unit_sheets:
+            if pages is not None and (len(units) != 1 or sheets):
+                raise ValueError('Explicit pages must belong to one unit or use --unit')
+            if pages is not None:
+                u, entries = next(iter(units.items()))
+                return build_house(pdf, doc, outdir, entries, datum_pages, u)
+            paths = {}
+            for u, entries in sorted(units.items()):
+                path = f'unit-{u.lower()}'
+                build_house(pdf, doc, outdir/path, entries, (), u)
+                paths[u] = f'{path}/house.json'
+            (outdir/'duplex.json').write_text(json.dumps(dict(source=Path(pdf).name, units=paths), indent=2))
+            return
+        return build_house(pdf, doc, outdir, sheets, datum_pages)
+
+
+def build_house(pdf, doc, outdir, sheets, datum_pages, unit=None):
     t0 = time.time(); os.makedirs(outdir, exist_ok=True)
-    doc = pymupdf.open(pdf)
-    sheets = []
-    for i, p in enumerate(doc):
-        inf = sheet_info(p)
-        if (inf['plan'] if pages is None else i + 1 in pages): sheets.append((i, inf))
     floors, log = [], []
     garage_bays = garage_schedule(doc) if sheets else []
     for order, (i, inf) in enumerate(sheets):
         ppf = inf['scale'] or 18.0
         if ppf < 5 or ppf > 80: ppf = 18.0
         lvl = level_of(inf, order)
-        fl = parse_sheet(doc[i], i, ppf, lvl, [d for d in garage_bays if lvl == 0 or d.get('kind')=='door'])
+        fl = parse_sheet(doc[i], i, ppf, lvl, [d for d in garage_bays if lvl == 0 or d.get('kind')=='door'], unit=unit)
         log.append(dict(page=i + 1, title=inf['title'], vp=inf['vp'], scale_ppf=ppf, scale_src=inf['scale_src'] or 'ASSUMED 1/4"=1\'', level=lvl, ok=fl is not None))
         if fl: floors.append(fl)
     # dedupe levels (keep sheet with most wall length), sort
@@ -1011,6 +1100,8 @@ def main(pdf, outdir, pages=None, datum_pages=()):
         # overlay draws in plan feet -> page pts: pt = (ft + org) * ppf  => pass org so that Q(p)=(p-org)*ppf with org=-shift
         overlay(doc, f, ovp, ppf, (-(-f['_org'][0]), f['_org'][1] * 0 + 0)) if False else None
     out = dict(source=os.path.basename(pdf), units_per_ft=12, scale_log=log, floors=[], carport=None, answer_key=[])
+    if unit is not None:
+        out['unit'] = unit
     if floors:
         with open(pdf, 'rb') as source:
             digest = hashlib.file_digest(source, 'sha256').hexdigest()
@@ -1062,6 +1153,7 @@ if __name__ == '__main__':
     cli.add_argument('outdir')
     cli.add_argument('--pages', help='Comma-separated one-based floor sheet pages')
     cli.add_argument('--datums', default='', help='Comma-separated one-based elevation and section pages')
+    cli.add_argument('--unit', help='Build only this unit into the output directory')
     args = cli.parse_args()
     main(args.pdf, args.outdir, {int(n) for n in args.pages.split(',')} if args.pages else None,
-         [int(n) for n in args.datums.split(',') if n])
+         [int(n) for n in args.datums.split(',') if n], args.unit)
