@@ -229,7 +229,18 @@ x1 = low[-1]['ends'][1][0]
 # reaches both: clipping the lower flight to the far wall erases its last
 # station, and starting the landing at the farther nosing cuts a gap.
 z0 = max(low[-1]['ends'][0][1],up[0]['ends'][0][1])
-z1 = line('693',1)[0][1]
+# The mid-flight platform belongs to the story enclosing it, not to the
+# upstairs cantilever. Find the ground inside face across both flight widths.
+face_candidates = []
+for pair in facade_faces[0].split():
+    outer, inner = pair.split(':')
+    (a, z), (b, Z) = line(inner, 0)
+    if z == Z and z < z0 and min(a,b) <= x0 and max(a,b) >= x1:
+        face_candidates.append((z, inner))
+assert face_candidates, 'no measured ground inside wall face behind the stair'
+z1, landing_face = max(face_candidates)
+# Do not trim the upstairs opening to the downstairs wall: it follows its
+# own, independently measured cantilever and upper nosings.
 # Upper opening is bounded by the two flight ends and inside faces. The
 # central partition is itself solid, so leave it out of the opening.
 xn = line('69F',1)[0][0]
@@ -237,7 +248,7 @@ zu = up[-1]['ends'][0][1]
 zl = line('9E5',1)[0][1]
 outline_z = line('693',1)[0][1]
 data['stair'] = dict(lower=low,upper=up, ground=ground_rows,
-    landing=[x0,min(z0,z1),x1,max(z0,z1)], landingSource=['693','B48','A10'],
+    landing=[x0,min(z0,z1),x1,max(z0,z1)], landingSource=[landing_face,'B48','A10'],
     hole=[[x0,outline_z],[x1,outline_z],[x1,zl],[xn,zl],[xn,zu],[x0,zu]],
     directionSources=['556','555','B70','B6F','A14'])
 # 569/56A is the drafted end wall of the under-stair enclosure. The

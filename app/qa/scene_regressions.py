@@ -82,8 +82,22 @@ def check(page, exercise=False):
           return {pass:height>=1.9&&height<=2.6&&width>=1.8&&width<=2.8&&offset>=0&&offset<=h&&
             plant.position.z>f.max.z&&/P01/.test(plant.userData.src??'')&&/P29/.test(plant.userData.src??''),height,width,offset};
         };
-        const results={glazing:glazing(),heights:height(), overlap:overlap(), approach:route(),islandFinish,fireplace:fireplace(),cornerYucca:cornerYucca()};
+        const {checkContainment,measuredPart}=await import('./data/containment.js');
+        const containment=()=>checkContainment(T,root,floors.map(({group},level)=>({
+          group,level,ring:plan.floors[level].outline,axes:[0,2],
+        })),measuredPart);
+        const results={containment:containment(),glazing:glazing(),heights:height(), overlap:overlap(), approach:route(),islandFinish,fireplace:fireplace(),cornerYucca:cornerYucca()};
         if(exercise){
+         const stairLanding=root.getObjectByName('Two-flight stair').getObjectByName('Landing');
+         const depth=stairLanding.geometry.parameters.depth, originalZ=stairLanding.position.z;
+         const rejectsExtension=extension=>{
+           stairLanding.scale.z=(depth+extension)/depth;
+           stairLanding.position.z=originalZ-extension/2;
+           try{return containment().issues.some(i=>i.kind==='landing'&&i.excessSqFt>0);}
+           finally{stairLanding.scale.z=1;stairLanding.position.z=originalZ;}
+         };
+         // 7 in of wall plus 6 in outdoors; reintroduce the original 24 in error too.
+         const catchesLanding=rejectsExtension(13/12), catchesHistoricLanding=rejectsExtension(2);
          const upper=floors[1].group, sash=upper.getObjectByName('Glazing');
          sash.position.y+=.5;
          const shifted=height();
@@ -127,9 +141,9 @@ def check(page, exercise=False):
          if(plant)plant.scale.multiplyScalar(.5);
          const undersizedPlant=cornerYucca();
          if(plant&&originalScale)plant.scale.copy(originalScale);
-         results.exercise={pass:opaqueOwns&&owned&&!opaque.pass&&!undersizedPlant.pass&&shifted.errors.some(s=>s.startsWith('Permit height mismatch'))&&
+         results.exercise={pass:catchesHistoricLanding&&catchesLanding&&opaqueOwns&&owned&&!opaque.pass&&!undersizedPlant.pass&&shifted.errors.some(s=>s.startsWith('Permit height mismatch'))&&
             separated.errors.includes('Gap or overlap between segments')&&duplicate.conflicts===1&&touching.pass,
-            shifted:shifted.errors, separated:separated.errors,duplicate:duplicate.conflicts,touching:touching.conflicts,surfaceOwnership:owned,opaqueOwns};
+            catchesLanding,catchesHistoricLanding,shifted:shifted.errors, separated:separated.errors,duplicate:duplicate.conflicts,touching:touching.conflicts,surfaceOwnership:owned,opaqueOwns};
         }
         return results;
     }''', {'schedule': schedule, 'exercise': exercise})

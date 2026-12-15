@@ -2,6 +2,7 @@
 import {roofWallPiece} from './roof-wall-mesh.js';
 import {exteriorEnvelope} from './exterior-envelope.js';
 import {assignSharedSurfaces} from './shared-surface.js';
+import {checkContainment, generatedPart} from './containment.js';
 import {alignRim} from './story-rim.js';
 import {terrainHeight} from '../site-terrain.js';
 export const PALETTE = {
@@ -68,7 +69,7 @@ export function buildHouse(THREE, data, opts = {}) {
     }
     for (const s of (house.exterior_slabs ?? []).filter(s=>s.level===fl.level)) {
       const mesh=add(g,slab(s.poly,s.top-s.depth,s.top,mat(PALETTE.driveway),s.holes),s.src,'floor');
-      if(mesh){mesh.name=s.name;mesh.userData.exterior=true;}
+      if(mesh){mesh.name=s.name;mesh.userData.exterior=true;mesh.userData.exteriorFloorBoundary=s.poly;}
     }
     // A sourced slab body owns the perimeter seam; walk finishes remain
     // separate and must not manufacture support over the explicit voids.
@@ -86,6 +87,11 @@ export function buildHouse(THREE, data, opts = {}) {
       const finish=mat(exposed&&house.permit_source?PALETTE.driveway:PALETTE.floor);
       const m = add(g, slab(r.poly, floorZ - (fl.preview_slab_faces?.length ? .005 : .4), floorZ,
         house.story_bands?.length?[finish,mat(fl.level?PALETTE.interior:PALETTE.driveway)]:finish, r.holes), r.src, 'floor');
+      // Allow only explicitly traced outdoor surfaces, never just a room label.
+      // Existing permit snapshots store the trace category in their source.
+      if(m && r.src && (r.exterior === true || /:A2 balcony outline$|:slab cut \d+; p\d+:porch area schedule$|:(?:north|south)-deck-board-terminations$/i.test(r.src))) {
+        m.userData.exteriorFloorBoundary=r.poly;
+      }
       if (m) {m.userData.room = r.name || r.id; m.userData.roomId=r.id; m.userData.stair=/^stairs?$/i.test(r.name||'');}
     }
     for (const {edge,src,guard_height_ft,guard_height_src} of fl.open_to_below ?? []) {
@@ -267,7 +273,8 @@ export function buildHouse(THREE, data, opts = {}) {
         }
         for(const l of s.landings){
           const z=base+l.step*rise;
-          add(g,slab(l.poly,z-.35,z,mat(PALETTE.stair)),s.src,'stair');
+          const landing=add(g,slab(l.poly,z-.35,z,mat(PALETTE.stair)),s.src,'stair');
+          if(landing)landing.userData.stairLanding=true;
         }
         continue;
       }
@@ -435,5 +442,8 @@ export function buildHouse(THREE, data, opts = {}) {
     const shell=[...rg.children,...floors.flatMap(fl=>grp('floor'+fl.level).children)];
     assignSharedSurfaces(THREE,shell.filter(m=>priority(m)!==undefined).sort((a,b)=>priority(a)-priority(b)));
   }
+  root.userData.containment=checkContainment(THREE,root,floors.map(f=>({
+    group:grp('floor'+f.level),level:f.level,ring:f.exterior_outline??f.outline,axes:[0,1],
+  })),generatedPart);
   return root;
 }

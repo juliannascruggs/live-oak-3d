@@ -40,7 +40,7 @@ function buildIsland(g,put,{x,d,width,depth,top,thickness},{waterfallEnds,seatin
 
 export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2,upperCeiling=9+4/12}){
  const out=[];
- const put=(g,name,w,h,dd,x,y,d,mat,src,finish)=>{const b=box(g,name,w,h,dd,x,y,-d,mat,finish);b.userData.src=src;if(finish==='cabinets')b.userData.cabinet={id:`${g.name}/${name}`,label:`${g.name} · ${name}`,axis:dd>w?'x':'z'};out.push(b);return b;};
+ const put=(g,name,w,h,dd,x,y,d,mat,src,finish)=>{const b=box(g,name,w,h,dd,x,y,-d,mat,finish);b.userData.src=src;b.userData.containmentFixture=true;if(finish==='cabinets')b.userData.cabinet={id:`${g.name}/${name}`,label:`${g.name} · ${name}`,axis:dd>w?'x':'z'};out.push(b);return b;};
  const sourced=(...args)=>{const mesh=put(...args);preserveFinish(mesh);return mesh;};
  const G0=group(levels[0],'Interior fit-out · ground'), G1=group(levels[1],'Interior fit-out · upper');
 
