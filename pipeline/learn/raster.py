@@ -6,6 +6,7 @@ from collections import defaultdict
 import csv
 from io import StringIO
 import json
+import os
 import shutil
 import subprocess
 
@@ -34,25 +35,27 @@ def ink_cells(gray):
 
 
 def extract(page, sheet, out, tesseract=None, paired=False):
-    from parse_plan_pdf import classify_room, SCALE_RE
-    from fractions import Fraction
+    from parse_plan_pdf import classify_room
+    from raster_plan import bars, dimension_tokens, measure_floor, ocr, printed_scales
     pno = sheet['page']
     prefix = f'raster-p{pno}'
     tesseract = tesseract or shutil.which('tesseract')
     if not tesseract:
         return dict(page=pno, status='UNKNOWN', reason='Tesseract unavailable')
     rotation = sheet.get('ocr_rotation') or 0
-    zoom = min(4, 3000 / max(page.rect.width,page.rect.height))
+    long_edge = max(page.rect.width,page.rect.height)
+    zoom = min(4, 3000/long_edge) if long_edge <= 720 else min(300/72, 5500/long_edge)
     pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom,zoom).prerotate(rotation), colorspace=pymupdf.csGRAY)
     img = pix.tobytes('png')
     (out/f'{prefix}.png').write_bytes(img)
     try:
         text = subprocess.run([tesseract, 'stdin', 'stdout', '--psm', '11', 'tsv'], input=img,
+                              env=os.environ | {'OMP_THREAD_LIMIT':'1'},
                               capture_output=True, timeout=28, check=True).stdout.decode('utf8','replace')
     except (OSError, subprocess.SubprocessError) as exc:
         return dict(page=pno, status='UNKNOWN', reason=type(exc).__name__, image=f'{prefix}.png')
     lines = defaultdict(list)
-    for r in csv.DictReader(StringIO(text), delimiter='\t'):
+    for r in csv.DictReader(StringIO(text), delimiter='\t', quoting=csv.QUOTE_NONE):
         if r.get('text','').strip() and float(r.get('conf','-1')) >= 45:
             lines[tuple(r[k] for k in ('block_num','par_num','line_num'))].append(r)
     gray = np.frombuffer(pix.samples, np.uint8).reshape(pix.height,pix.width)
@@ -60,16 +63,9 @@ def extract(page, sheet, out, tesseract=None, paired=False):
     cell_index = dict(cells)
     overlay = cv2.cvtColor(gray,cv2.COLOR_GRAY2BGR)
     overlay[ink != 0] = (180, 130, 40)
-    labels, scales = [], set()
+    labels = []
     for words in lines.values():
         label = ' '.join(w['text'] for w in words).upper()
-        for match in SCALE_RE.finditer(label):
-            try:
-                scale = 72 * sum(Fraction(part) for part in match[1].split('-'))
-            except (ValueError, ZeroDivisionError):
-                continue
-            if 1 <= scale <= 144:
-                scales.add(float(scale))
         kind = classify_room(label)
         if not kind or not label[0].isalpha():
             continue
@@ -88,22 +84,42 @@ def extract(page, sheet, out, tesseract=None, paired=False):
         x0,y0,x1,y1,_ = cell_index[cell]
         cv2.rectangle(overlay,(x0,y0),(x1,y1),(180,0,180),2)
     cv2.imwrite(str(out/f'{prefix}-overlay.png'),overlay)
-    from raster_plan import measure_floor, ocr, bars
     reading = [((' '.join(w['text'] for w in words)),
                 [min(int(w['left']) for w in words),min(int(w['top']) for w in words),
                  max(int(w['left'])+int(w['width']) for w in words),
                  max(int(w['top'])+int(w['height']) for w in words)]) for words in lines.values()]
+    scales = []
     try:
+        if sheet.get('scale_text'):
+            reading.append((sheet['scale_text'], [0,0,0,0]))
+        if not printed_scales(reading, (page.rect.width/72,page.rect.height/72)) or any(
+                'SCALE' in s.upper() for s,_ in reading):
+            # A thin bottom band has fewer competing lines than full-page OCR.
+            top = round(gray.shape[0]*.88)
+            reading.extend((s,[a,b+top,c,d+top]) for s,(a,b,c,d) in
+                           ocr(gray[top:],tesseract,min_conf=20) if 'SCALE' in s.upper())
+        for s,(a,b,c,d) in list(reading):
+            if not s.upper().startswith('SCALE') or d<=b:
+                continue
+            # Re-read the entire printed scale line, including words dropped
+            # by sparse segmentation (especially the alternate paper size).
+            pad=max(3,(d-b)//3)
+            left,top=max(0,a-pad),max(0,b-pad)
+            right=min(gray.shape[1],max(c+pad,a+43*(d-b)))
+            crop=gray[top:d+pad,left:right]
+            for text,_ in ocr(cv2.resize(crop,None,fx=2,fy=2,interpolation=cv2.INTER_CUBIC),
+                              tesseract,psm=7,min_conf=0):
+                reading.append((text,[left,top,right,d+pad]))
+        scales = printed_scales(reading, (page.rect.width/72,page.rect.height/72))
         if len(scales)==1:
-            # Heavy connected ink can hide text from sparse page segmentation.
+            from raster_plan import bars
             cleaned = gray.copy()
-            for x,y,w,h in bars(ink, max(20, round(2*zoom*next(iter(scales))))):
-                if h > .18*zoom*next(iter(scales)):
+            for x,y,w,h in bars(ink, max(20, round(2*zoom*scales[0]))):
+                if h > .18*zoom*scales[0]:
                     cleaned[y:y+h,x:x+w] = 255
-            extra = list(ocr(cleaned,tesseract))
-            reading.extend((s,b) for s,b in extra if not any(s.casefold()==t.casefold() and
-                           abs(b[0]-c[0])<12 and abs(b[1]-c[1])<12 for t,c in reading))
-        calibration, floor = measure_floor(gray,reading,sorted(scales),zoom,tesseract,pno,(sheet.get('level') or 1)-1,paired)
+            reading.extend((s,b) for s,b in ocr(cleaned,tesseract) if not any(
+                s.casefold()==t.casefold() and abs(b[0]-c[0])<12 and abs(b[1]-c[1])<12 for t,c in reading))
+        calibration, floor = measure_floor(gray,reading,scales,zoom,tesseract,pno,(sheet.get('level') or 1)-1,paired)
     except (OSError, subprocess.SubprocessError) as exc:
         calibration, floor = dict(status='UNKNOWN',reason=type(exc).__name__), None
     if floor:

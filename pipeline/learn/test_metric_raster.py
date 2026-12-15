@@ -5,10 +5,13 @@ import unittest
 
 import pymupdf
 
-from round import build, challenge, read, sha
+from round import PIPE, build, challenge, read, sha
+import sys
+
+sys.path.insert(0, str(PIPE))
 
 
-def scan(root, stretch=1, label_scale=True):
+def scan(root, stretch=1, label_scale=True, reverse=False):
     with pymupdf.open() as source, pymupdf.open() as target:
         p = source.new_page(width=576, height=504)
         for x,y,w,h in [(90,90,360,9),(90,351,360,9),(90,90,9,270),(441,90,9,270),(261,90,9,270)]:
@@ -23,7 +26,9 @@ def scan(root, stretch=1, label_scale=True):
             for u,v in (a,b):
                 p.draw_line((u-4,v+4),(u+4,v-4),width=1)
             if axis==0:
-                p.insert_text((x+length/2-19,y-6),text,fontsize=14)
+                p.insert_text((x+length/2-19,y+(17 if reverse else -6)),text,fontsize=14)
+            elif reverse:
+                p.insert_text((x+17,y+length/2-18),text,fontsize=14,rotate=270)
             else:
                 p.insert_text((x-6,y+length/2+18),text,fontsize=14,rotate=90)
         q=target.new_page(width=576*stretch,height=504)
@@ -43,6 +48,34 @@ class MetricRaster(unittest.TestCase):
             self.assertEqual({r['name'] for r in f['rooms']},{'living','bedroom'})
             self.assertAlmostEqual(max(math.dist(w['a'],w['b']) for w in f['walls']),20,delta=2/12)
             self.assertAlmostEqual(f['walls'][0]['t'],.5,delta=1/12)
+
+    def test_reads_labels_on_either_side_and_vertical_direction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); row=scan(root,reverse=True); out=root/'out'
+            result=build(row,out)
+            self.assertTrue(result['raster'][0]['scale_verified'], result)
+
+    def test_paper_size_selects_printed_ratio_not_first_ratio(self):
+        from raster_plan import printed_scales
+        line = [('''SCALE |/4"=|'-O" (22"X34") - |/8"=|'-O" (II"XIT")''', [])]
+        self.assertEqual(printed_scales(line, (17,11)), [9.0])
+        self.assertEqual(printed_scales(line, (34,22)), [18.0])
+        self.assertEqual(printed_scales(line, (8.5,11)), [9.0,18.0])
+
+    def test_chain_uses_adjacent_witness_lines_not_overall_width(self):
+        import cv2
+        import numpy as np
+        from raster_plan import dimension_hits
+        ink = np.zeros((110,640), np.uint8)
+        cv2.line(ink, (20,70), (620,70), 255, 1)
+        for x in (20,220,620):
+            cv2.line(ink, (x,58), (x,84), 255, 1)
+        hits = dimension_hits(ink, [('10\'-0"', [98,52,142,65])], 20)
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0]['endpoints_px'], [[20,70],[220,70]])
+        self.assertEqual(hits[0]['px_per_ft'], 20)
+        ink[:,220] = 0
+        self.assertFalse(dimension_hits(ink, [('10\'-0"', [98,52,142,65])], 20))
 
     def test_stretched_scan_does_not_get_metric_credit(self):
         with tempfile.TemporaryDirectory() as tmp:

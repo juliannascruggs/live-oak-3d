@@ -9,6 +9,8 @@ from io import StringIO
 import re
 import statistics
 import subprocess
+import os
+from fractions import Fraction
 
 import cv2
 import numpy as np
@@ -16,16 +18,62 @@ from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 
 
-DIM = re.compile(r'''(\d{1,3})['’]\s*-?\s*(\d{1,2})(?:\s+(\d+)/(\d+))?["”]\Z''')
+DIM = re.compile(r'''(\d{1,3})['’′]\s*[-–]?\s*([0-9O]{1,2})(?:\s+(\d+)/(\d+))?["”″]\Z''')
+RATIO = re.compile(r'''(?<![\w/])([1|Il]/\s*[248]|3/\s*(?:8|16))\s*["”″]\s*=\s*[1|Il]\s*['’′]\s*[-–]?\s*[0Oo]\s*(?:["”″]|'')''')
+PAPER_RATIO = re.compile(r'''([1|Il]/\s*[248])\s*["”″]\s*=\s*[1|Il]\s*['’′]?\s*[-–]?\s*[0Oo]\s*(?:["”″]|'')?\s*\(\s*([12I|l][127I|l])\s*"?\s*[Xx×]\s*([13I|l][47TI|l])\s*"?\s*\)''')
 
 
-def ocr(gray, executable, psm=11):
+def printed_scales(lines, paper_inches):
+    """Use the ratio printed for this paper size, not the full-size equivalent."""
+    from parse_plan_pdf import SCALE_RE
+    exact, sized = set(), set()
+    for text, _ in lines:
+        for m in SCALE_RE.finditer(text):
+            try:
+                value = 72 * sum(Fraction(p) for p in m[1].split('-'))
+            except (ValueError, ZeroDivisionError):
+                continue
+            if 1 <= value <= 144:
+                exact.add(float(value))
+        if re.search(r'\bSCALE\b', text, re.I):
+            exact.update(float(72 * Fraction(re.sub(r'^[|Il]', '1', m[1]).replace(' ', '')))
+                         for m in RATIO.finditer(text))
+        for m in PAPER_RATIO.finditer(text):
+            size = tuple(int(s.translate(str.maketrans('I|lT', '1117'))) for s in m.groups()[1:])
+            if all(abs(a-b)<.06 for a,b in zip(sorted(size),sorted(paper_inches))):
+                sized.add(float(72 * Fraction(re.sub(r'^[|Il]', '1', m[1]).replace(' ', ''))))
+        # A labeled full-size/half-size pair sometimes loses its second
+        # paper-size token in OCR. Both explicit ratios are still required.
+        full = list(PAPER_RATIO.finditer(text))
+        if len(full)==1 and re.search(r'\bSCALE\b', text, re.I):
+            m=full[0]
+            size=sorted(int(s.translate(str.maketrans('I|lT','1117'))) for s in m.groups()[1:])
+            second=RATIO.search(text,m.end())
+            if second and all(abs(a/2-b)<.06 for a,b in zip(size,sorted(paper_inches))):
+                first=Fraction(re.sub(r'^[|Il]','1',m[1]).replace(' ',''))
+                other=Fraction(re.sub(r'^[|Il]','1',second[1]).replace(' ',''))
+                if first==2*other:
+                    sized.add(float(72*other))
+    return sorted(sized or exact)
+
+
+def dimension_tokens(text):
+    # Tesseract commonly merges a narrow O with zero and double-primes with
+    # two apostrophes. Do not infer a missing foot mark from a bare hyphen.
+    return DIM.fullmatch(text.strip().replace("''", '"'))
+
+
+def ocr(gray, executable, psm=11, min_conf=45, whitelist=None):
     _, png = cv2.imencode('.png', gray)
-    text = subprocess.run([executable, 'stdin', 'stdout', '--psm', str(psm), 'tsv'],
-                          input=png.tobytes(), capture_output=True, timeout=18, check=True).stdout.decode('utf8','replace')
+    command = [executable, 'stdin', 'stdout', '--psm', str(psm)]
+    if whitelist:
+        command += ['-c', f'tessedit_char_whitelist={whitelist}']
+    text = subprocess.run(command+['tsv'], input=png.tobytes(), capture_output=True,
+                          env=os.environ | {'OMP_THREAD_LIMIT':'1'}, timeout=25,
+                          check=True).stdout.decode('utf8','replace')
     lines = defaultdict(list)
-    for w in csv.DictReader(StringIO(text), delimiter='\t'):
-        if w.get('text','').strip() and float(w.get('conf','-1'))>=45:
+    for w in csv.DictReader(StringIO(text), delimiter='\t', quoting=csv.QUOTE_NONE):
+        if w.get('text','').strip() and float(w.get('conf','-1'))>=min_conf:
             lines[tuple(w[k] for k in ('block_num','par_num','line_num'))].append(w)
     for words in lines.values():
         boxes = [tuple(int(w[k]) for k in ('left','top','width','height')) for w in words]
@@ -39,15 +87,39 @@ def bars(ink, n):
     return [tuple(map(int,r[:4])) for r in stats[1:]]
 
 
+def endpoint(ink, x, y, h, r):
+    cy = y+h//2
+    if x-r<0 or x+r>=ink.shape[1] or cy-r<0 or cy+r>=ink.shape[0]:
+        return None
+    ay, ax = np.nonzero(ink[cy-r:y, x-r:x+r+1])
+    by, bx = np.nonzero(ink[y+h:cy+r+1, x-r:x+r+1])
+    if len(ax)<2 or len(bx)<2:
+        return None
+    # Prefer a witness line through the stroke. Without one, the symmetric
+    # sides of a diagonal tick locate its intersection with the baseline.
+    upper, lower = np.bincount(ax,minlength=2*r+1), np.bincount(bx,minlength=2*r+1)
+    paired = np.minimum(upper,lower)
+    if paired.max() >= max(2,round(.4*r)):
+        peaks = np.flatnonzero(paired==paired.max())
+        if peaks[-1]-peaks[0] > 2:
+            return None
+        return float(x-r+peaks.mean())
+    if np.ptp(np.r_[ay, by+h+r-(cy-y)]) < r:
+        return None
+    return float(x-r + (np.median(ax)+np.median(bx))/2)
+
+
 def dimension_hits(ink, lines, ppf):
-    runs = bars(ink, max(5,round(6*ppf)))
+    # Heal only hairline rendering gaps, not missing dimension spans.
+    linked = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, np.ones((1, 3), np.uint8))
+    runs = bars(linked, max(5,round(6*ppf)))
     hits = []
     for string, bounds in lines:
-        match = DIM.fullmatch(string.strip())
+        match = dimension_tokens(string)
         if not match:
             continue
-        feet, inches, num, den = map(int, (v or '0' for v in match.groups()))
-        if inches >= 12 or (num and not den):
+        feet, inches, num, den = (int((v or '0').replace('O', '0')) for v in match.groups())
+        if inches >= 12 or (num and not den) or (den and num >= den):
             continue
         ft = feet + (inches + (num/den if den else 0))/12
         if ft < 8:
@@ -55,19 +127,33 @@ def dimension_hits(ink, lines, ppf):
         a,b,c,d = bounds
         options = []
         for x,y,w,h in runs:
-            if h > .13*ppf or not 0 < y-d < 1.0*ppf or abs(x+w/2-(a+c)/2) > .09*w:
+            gap = max(y-d, b-(y+h))
+            center = (a+c)/2
+            if h > .13*ppf or not 0 <= gap < max(ppf,.85*(d-b)) or not x<a<c<x+w:
                 continue
-            # Require physical endpoint marks, not an arbitrary nearby line.
+            # A continuous chain can have witness marks inside the run.
+            # Locate stations from ink only, before comparing any lengths.
             r = max(3,round(.18*ppf))
             cy = y+h//2
-            if any(ex-r<0 or ex+r>=ink.shape[1] or cy-r<0 or cy+r>=ink.shape[0] or
-                   not (ink[cy-r:y,ex-r:ex+r].any() and ink[y+h:cy+r+1,ex-r:ex+r].any())
-                   for ex in (x,x+w-1)):
+            if cy-r<0 or cy+r>=ink.shape[0]:
                 continue
-            options.append(dict(text=string,bbox_px=bounds,endpoints_px=[[x,cy],[x+w-1,cy]],
-                                length_ft=ft,px_per_ft=(w-1)/ft))
-        if len(options)==1:
-            hits.extend(options)
+            above = np.count_nonzero(ink[cy-r:y,x:x+w],axis=0)
+            below = np.count_nonzero(ink[y+h:cy+r+1,x:x+w],axis=0)
+            stations = np.flatnonzero(np.minimum(above,below)>=max(2,round(.55*r)))
+            groups = np.split(stations,np.flatnonzero(np.diff(stations)>2)+1)
+            raw = [x+int(round(g.mean())) for g in groups if 0<len(g)<=max(3,r//2)]
+            raw.extend(e for e in (x,x+w-1) if not any(abs(e-s)<=r for s in raw))
+            marked = sorted(set(p for e in raw if (p:=endpoint(ink,e,y,h,r)) is not None))
+            bounding = [(u,v) for u,v in zip(marked,marked[1:]) if u<a<c<v and
+                        v-u>=6*ppf and abs((u+v)/2-center)<.09*(v-u)]
+            if len(bounding)!=1:
+                continue
+            ends = bounding[0]
+            options.append((gap, dict(text=string,bbox_px=bounds,endpoints_px=[[e,cy] for e in ends],
+                                      length_ft=ft,px_per_ft=(ends[1]-ends[0])/ft)))
+        options.sort(key=lambda item:item[0])
+        if options and (len(options)==1 or options[1][0]-options[0][0] > .22*ppf):
+            hits.append(options[0][1])
     return hits
 
 
@@ -75,16 +161,23 @@ def metric_scale(gray, ink, lines, stated, zoom, executable):
     if len(stated)!=1:
         return dict(status='UNKNOWN',reason='No unique printed scale')
     nominal = stated[0]*zoom
-    turned = cv2.rotate(gray,cv2.ROTATE_90_CLOCKWISE)
-    vertical = list(ocr(turned,executable))
     controls = dimension_hits(ink,lines,nominal)
     for c in controls:
         c['axis']='x'
-    for c in dimension_hits(cv2.rotate(ink,cv2.ROTATE_90_CLOCKWISE),vertical,nominal):
-        c['axis']='y'
-        c['endpoints_px']=[[y,gray.shape[0]-1-x] for x,y in c['endpoints_px']]
-        a,b,d,e=c['bbox_px']; c['bbox_px']=[b,gray.shape[0]-d,e,gray.shape[0]-a]
-        controls.append(c)
+    for rotation in (cv2.ROTATE_90_CLOCKWISE, cv2.ROTATE_90_COUNTERCLOCKWISE):
+        upright = cv2.rotate(gray,rotation)
+        vertical = list(ocr(upright,executable,min_conf=25))
+        for c in dimension_hits(cv2.rotate(ink,rotation),vertical,nominal):
+            c['axis']='y'
+            a,b,d,e=c['bbox_px']
+            if rotation == cv2.ROTATE_90_CLOCKWISE:
+                c['endpoints_px']=[[y,gray.shape[0]-1-x] for x,y in c['endpoints_px']]
+                c['bbox_px']=[b,gray.shape[0]-d,e,gray.shape[0]-a]
+            else:
+                c['endpoints_px']=[[gray.shape[1]-1-y,x] for x,y in c['endpoints_px']]
+                c['bbox_px']=[gray.shape[1]-e,a,gray.shape[1]-b,d]
+            if not any(q['axis']=='y' and q['bbox_px']==c['bbox_px'] for q in controls):
+                controls.append(c)
     ratios = [nominal]+[c['px_per_ft'] for c in controls]
     ok = {c['axis'] for c in controls} == {'x','y'} and max(ratios)/min(ratios) <= 1.01
     return dict(status='PASS' if ok else 'UNKNOWN', reason=None if ok else 'Need consistent marked dimensions in both axes within 1%',
