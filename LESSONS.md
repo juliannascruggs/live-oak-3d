@@ -254,3 +254,6 @@ Compare all exterior and interior wall faces, rims and roof closures together, e
 
 ## Cold parcel registration — Separate bearing frames and sheet intent
 Do not assume printed survey bearings and GIS grid north agree. If direct matching fails, use a common rotation of the printed courses only with a uniquely labeled right-of-way tied to the mapped street, the original held-out corner check, and a full boundary comparison at the unchanged 3 ft limit. Prefer a uniquely titled proposed site view over explicitly labeled existing or construction views, not over a second plausible design view. A verified lot does not prove a building footprint or a usable model.
+
+## Permit scale and stair previews
+Match filled slash centers to both the baseline and its perpendicular extension. Bind overall captions to their full dimension line before comparing ratios, and use the architectural floor sheets rather than electrical overlays. Keep both axes and the 1% gate. Recover a missing preview floor envelope from connected wall carriers, never by padding it around a stair. Preserve the stepped void and real under-stringer partitions. Separately record continuous upper-floor reach and full room/label acceptance.

@@ -41,6 +41,31 @@ def test_matches_both_axes_at_ticks_not_line_ends():
         assert result['controls'][0]['endpoints_pt'] == [[100,100],[284.5,100]]
 
 
+@pytest.mark.parametrize('vertical,expected', [(9,'PASS'), (9.25,'UNKNOWN')])
+def test_filled_slashes_and_overall_dimension_caption(vertical, expected):
+    doc = pymupdf.open()
+    with doc:
+        page = doc.new_page(width=900,height=800)
+        for axis,ppf in enumerate((9,vertical)):
+            for station,feet in [(130,34),(230,38)]:
+                pt = lambda a,b: (b,a) if axis else (a,b)
+                start,end = 300,300+feet*ppf
+                page.draw_line(pt(start-1.08,station),pt(end+1.08,station),width=.12)
+                for u in (start,end):
+                    page.draw_line(pt(u,station-1.08),pt(u,station+15),width=.12)
+                    shape=page.new_shape()
+                    shape.draw_polyline([pt(u-1.85,station+1.5),pt(u+1.5,station-1.85),
+                                         pt(u+1.85,station-1.5),pt(u-1.5,station+1.85)])
+                    shape.finish(color=(0,0,0),fill=(0,0,0),width=0,closePath=True)
+                    shape.commit()
+                txt=f'{feet}\'-0" OVERALL DIMENSION'
+                mid=(start+end)/2; half=pymupdf.get_text_length(txt,fontsize=5)/2
+                page.insert_text(pt(mid+half if axis else mid-half,station-2),txt,fontsize=5,rotate=90*axis)
+        result=check(page,9,True)
+        assert result['status']==expected
+        assert len(result['controls'])==4
+
+
 def test_printed_scale_conflict_is_not_accepted_as_resize():
     doc, page = plan()
     with doc:

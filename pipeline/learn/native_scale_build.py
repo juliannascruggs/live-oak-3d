@@ -31,11 +31,32 @@ def build(pdf, outdir, pages, datums):
             return evidence['pt_per_ft'], {}
         return legacy(page, nominal)
 
+    from native_stair_review import REVIEWS, assemble
+    from round import read, dump, sha
+    reviewed = sha(Path(pdf)) in REVIEWS
+    original_shift = parser.shift_floor
+    offsets = []
+
+    def record_shift(floor, x, y):
+        offsets.append((x, y))
+        return original_shift(floor, x, y)
+
     parser.sheet_info, parser.measured_plan_scale = read_sheet, measured
+    if reviewed:
+        parser.shift_floor = record_shift
     try:
         parser.main(pdf, outdir, pages, datums)
+        model = Path(outdir)/'house.json'
+        if reviewed and model.is_file():
+            import pymupdf
+            with pymupdf.open(pdf) as doc:
+                preview, audit = assemble(doc, pdf, read(model), offsets)
+            dump(Path(outdir)/'native-stair-review.json', audit)
+            if preview is not None:
+                dump(Path(outdir)/'whole-house-preview.json', preview)
     finally:
         parser.sheet_info, parser.measured_plan_scale = original_sheet_info, legacy
+        parser.shift_floor = original_shift
         from json import dumps
         (Path(outdir)/'native-scale.json').write_text(dumps(reports, indent=2)+'\n')
 

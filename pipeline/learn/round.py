@@ -121,6 +121,15 @@ def build(row, out, paired=False, partial_raster=False, deadline=float("inf")):
     t = time.monotonic()
     raster = []
     discovery = []
+    if any(s.get('method')=='ocr' for s in raster_pages) and str(row.get('expected_levels'))=='2':
+        import pymupdf
+        sys.path.insert(0,str(PIPE))
+        from native_discovery import discover_dimensioned_pair
+        with pymupdf.open(pdf) as doc:
+            pair = discover_dimensioned_pair(doc, raster_pages)
+        if pair:
+            dump(out/'dimensioned-pair.json', dict(selected=pair, superseded=[*plans,*(s['page'] for s in raster_pages)]))
+            plans, raster_pages = pair, []
     if not plans and not raster_pages and row.get('intake_status') == 'unverified_sheets':
         import pymupdf
         sys.path.insert(0, str(PIPE))

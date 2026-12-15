@@ -6,6 +6,30 @@ TITLE = re.compile(r'(?:(?:\d+) )?(FIRST|SECOND|THIRD|FOURTH|1ST|2ND|3RD|4TH|GRO
 LEVELS = {'FIRST':1,'1ST':1,'GROUND':1,'MAIN':1,'LOWER':1,'SECOND':2,'2ND':2,'UPPER':2,'THIRD':3,'3RD':3,'FOURTH':4,'4TH':4}
 
 
+def discover_dimensioned_pair(doc, indexed):
+    """Replace mislabeled electrical overlays only with a verified dedicated pair."""
+    from native_scale import check
+    from parse_plan_pdf import scale_ppf
+    from collections import defaultdict
+    pair = defaultdict(list)
+    if not indexed or not any(s.get('method') == 'ocr' for s in indexed):
+        return []
+    for page in doc:
+        images = page.get_image_info()
+        if any((page.rect & type(page.rect)(im['bbox'])).get_area() > .9*page.rect.get_area()
+               for im in images):
+            continue
+        lines = [line.strip() for line in page.get_text().splitlines()]
+        titles = [m for line in lines if (m:=re.fullmatch(r'([12])(?:st|nd) Floor Pla(?:n)?',line,re.I))]
+        legends = {scale_ppf(line) for line in lines if line.upper().startswith('SCALE:')}
+        if len(titles)!=1 or len(legends)!=1 or None in legends or sum('OVERALL DIMENSION' in s for s in lines)<3:
+            continue
+        evidence = check(page, next(iter(legends)), True)
+        if evidence['status']=='PASS':
+            pair[int(titles[0][1])].append(page.number+1)
+    return [pair[1][0],pair[2][0]] if len(pair[1])==len(pair[2])==1 else []
+
+
 def discover_native(doc):
     from city_plans import classify
     from parse_plan_pdf import classify_room, sheet_info

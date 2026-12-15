@@ -6,17 +6,30 @@ conflicting readable legend stays unresolved on this path.
 """
 from bisect import bisect_left, bisect_right
 from statistics import median
+import re
 
 from permit_annotations import DIMENSION
 
 
 def controls_for(page):
-    lines = [(a,b,d.get('width') or 0) for d in page.get_drawings()
+    drawings = page.get_drawings()
+    lines = [(a,b,d.get('width') or 0) for d in drawings
              if d['type']=='s' and (d.get('dashes') or '[] 0').strip()=='[] 0'
              for kind,*pts in d['items'] if kind=='l' for a,b in [pts]]
+    filled_ticks = set()
+    for d in drawings:
+        r = d['rect']
+        if (d.get('fill') != (0, 0, 0) or not 1 <= min(r.width,r.height) <= max(r.width,r.height) <= 6
+                or not 3 <= len(d['items']) <= 8 or any(item[0] != 'l' for item in d['items'])):
+            continue
+        pts = {(p.x,p.y) for _,a,b in d['items'] for p in (a,b)}
+        ranges = [max(v)-min(v) for v in ([x+y for x,y in pts],[x-y for x,y in pts])]
+        if max(ranges) >= 3*min(ranges) and max(ranges) >= 3:
+            filled_ticks.add(((r.x0+r.x1)/2,(r.y0+r.y1)/2))
     strokes = []
     for axis in (0,1):
-        rows, tips = set(), set()
+        rows = set()
+        tips = {(p[axis], p[1-axis]) for p in filled_ticks}
         for a,b,w in lines:
             u,v = a[axis],a[1-axis]
             x,y = b[axis],b[1-axis]
@@ -34,7 +47,8 @@ def controls_for(page):
                 continue
             axis = int(abs(row['dir'][1])>.99)
             text = ''.join(s['text'] for s in row['spans']).strip().replace('\u2212','-')
-            match = DIMENSION.fullmatch(text)
+            value = re.sub(r'\s+OVERALL DIMENSION(?:\s+W/[^<>]+)?(?:<>)?$', '', text, flags=re.I)
+            match = DIMENSION.fullmatch(value)
             if not match:
                 continue
             ft,inch,num,den = (int(v or 0) for v in match.groups())
@@ -64,6 +78,10 @@ def controls_for(page):
                     if not stations or a-stations[-1]>.28:
                         stations.append(a)
                 for a,z in zip(stations,stations[1:]):
+                    edge_gap = max(b[1-axis]-c, c-b[3-axis], 0)
+                    if ('OVERALL DIMENSION' in text.upper() and
+                            (max(abs(a-lo),abs(hi-z))>2 or edge_gap>2)):
+                        continue
                     if a<u<z and z-a>=24 and abs(u-(a+z)/2)<=.08*(z-a):
                         options.add((round(abs(c-v),3),c,a,z))
             if not options:
