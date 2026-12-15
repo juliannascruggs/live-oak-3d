@@ -16,9 +16,10 @@ export function wireUnrealRender({$, T, root, design, prune, camera, baked, room
     button.disabled=true;bake.disabled=true; auth.hidden=true;
     status.textContent='Preparing your design…';
     try {
+      if (base !== '/house3d-api') await request('/health');
       const model=structuredClone(design()); model.requests=[];
       const view={eye:camera.position.toArray(),target:camera.getWorldDirection(new T.Vector3()).add(camera.position).toArray(),fov:camera.fov,aspect:camera.aspect};
-      const glb=await exportGLB(root,model,prune,{realistic:true,rooms:quality==='baked'?rooms:[],floorY,outlines:quality==='baked'?outlines:[]});
+      const glb=await exportGLB(root,model,prune,{realistic:base==='/house3d-api'||quality==='baked',rooms:quality==='baked'?rooms:[],floorY,outlines:quality==='baked'?outlines:[]});
       const meta=JSON.stringify({design:model,camera:view,quality});
       const body=new FormData();body.append('snapshot',new Blob([meta]),'snapshot.json');body.append('model',new Blob([glb]),'design.glb');
       status.textContent='Sending your design to the MacBook…';
@@ -48,7 +49,7 @@ export function wireUnrealRender({$, T, root, design, prune, camera, baked, room
       else if(error.code===429||error.code===409)status.textContent='The renderer is busy. Try again in a moment.';
       else if(error.code===413)status.textContent='This design is too large to send to Unreal.';
       else if(error.code===422)status.textContent='Unreal could not read this design or camera view.';
-      else status.textContent='Could not reach the Unreal renderer. Check that the MacBook is awake and Unreal is open, then try again.';
+      else status.textContent='Could not reach the Unreal renderer. The render bridge may be offline. Try again in a moment.';
     }finally{button.disabled=false;bake.disabled=false;}
   }
   const start=q=>{quality=q;if(secret)void render();else{auth.hidden=false;password.focus();}};

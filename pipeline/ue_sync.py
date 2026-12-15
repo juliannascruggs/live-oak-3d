@@ -41,9 +41,14 @@ def execute(command):
         raise RuntimeError(f'Unreal Python returned {resp}')
 
 
+class EditorUnavailable(RuntimeError):
+    pass
+
+
 def repair_editor():
-    """Start LiveOak if absent, or wait for an existing editor; never kill it."""
-    output = ssh('''
+    """Start the fixed LiveOak project, never force-quit an editor."""
+    try:
+        output = ssh('''
 set -e
 app='/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app'
 project="$HOME/AceUnreal/LiveOak/LiveOak.uproject"
@@ -57,9 +62,23 @@ for pid in $(/usr/sbin/lsof -nP -t -iTCP:30010 -sTCP:LISTEN | sort -u); do
 done
 launched=no
 if ! /usr/bin/pgrep -f '^/[^[:cntrl:]]*/MacOS/UnrealEditor [^[:cntrl:]]*LiveOak[.]uproject' >/dev/null; then
-    if /bin/ps -axo comm= | /usr/bin/grep -q '/MacOS/UnrealEditor$'; then
-        printf '%s\\n' 'Another Unreal project is open' >&2; exit 1
+    editors=$(/bin/ps -axww -o command= | /usr/bin/grep -E '^/[^[:cntrl:]]*/MacOS/UnrealEditor( |$)' || true)
+    if [ -n "$editors" ]; then
+        # Only the bare launch signature is eligible for a graceful quit.
+        # A project argument (or any unrecognized launch argument) fails closed.
+        if [ "$editors" != "$app/Contents/MacOS/UnrealEditor" ]; then
+            printf '%s\\n' wrong_project; exit 0
+        fi
+        /usr/bin/osascript -e 'with timeout of 15 seconds' -e 'tell application id "com.epicgames.UnrealEditor" to quit' -e 'end timeout' >/dev/null 2>&1 || { printf '%s\\n' chooser_blocked; exit 0; }
+        for i in {1..15}; do
+            /usr/bin/pgrep -f '^/[^[:cntrl:]]*/MacOS/UnrealEditor( |$)' >/dev/null || break
+            /bin/sleep 1
+        done
+        if /usr/bin/pgrep -f '^/[^[:cntrl:]]*/MacOS/UnrealEditor( |$)' >/dev/null; then
+            printf '%s\\n' chooser_blocked; exit 0
+        fi
     fi
+    test -f "$project" || { printf '%s\\n' project_missing; exit 0; }
     /usr/bin/open -g -a "$app" --args "$project" /Game/DesignStudio/House
     launched=yes
 fi
@@ -70,11 +89,13 @@ for attempt in {1..75}; do
     fi
     /bin/sleep 2
 done
-printf '%s\\n' 'LiveOak editor did not become available' >&2
-exit 1
+printf '%s\\n' editor_unavailable
 ''').decode().strip()
+    except (OSError, subprocess.SubprocessError) as exc:
+        code = 'macbook_offline' if getattr(exc, 'returncode', None) == 255 else 'editor_unavailable'
+        raise EditorUnavailable(code) from exc
     if output not in {'yes', 'no'}:
-        raise RuntimeError('Unexpected Unreal startup status')
+        raise EditorUnavailable(output if output in {'wrong_project', 'chooser_blocked', 'project_missing'} else 'editor_unavailable')
     if output == 'yes':
         import time
         for _ in range(30):
@@ -84,7 +105,7 @@ exit 1
             except (RuntimeError, subprocess.SubprocessError):
                 time.sleep(2)
         else:
-            raise RuntimeError('Unreal reopened but the saved House level did not load')
+            raise EditorUnavailable('editor_unavailable')
     return output == 'yes'
 
 
@@ -95,8 +116,10 @@ def with_editor_recovery(operation):
     except Exception as original:
         try:
             restarted = repair_editor()
+        except EditorUnavailable:
+            raise
         except Exception as recovery:
-            raise RuntimeError('Unreal could not reopen the saved House level') from recovery
+            raise EditorUnavailable('editor_unavailable') from recovery
         if not restarted:
             raise original
         return operation()

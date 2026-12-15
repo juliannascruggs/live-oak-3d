@@ -21,10 +21,17 @@ import uuid
 import zipfile
 
 from PIL import Image
-from ue_sync import ROOT, sync, capture, with_editor_recovery, editor_lock
+from ue_sync import ROOT, sync, capture, with_editor_recovery, editor_lock, EditorUnavailable
 from bake_bridge import bake
 
 PREFIX = '/house3d-api'
+STARTUP_MESSAGES = {
+    'macbook_offline': 'The MacBook is unreachable. Wake it and check its network connection, then try again.',
+    'wrong_project': 'Unreal has another project open. Save and close it, then try again.',
+    'chooser_blocked': 'Unreal’s Project Browser could not close automatically. Close it, then try again.',
+    'project_missing': 'The Live Oak project is missing from the MacBook.',
+    'editor_unavailable': 'Unreal could not start the Live Oak project. Try again in a moment.',
+}
 ITEM = 'kktnubehmvicov7zefnndug2n4'
 LIMIT = 64_000_000
 
@@ -78,6 +85,7 @@ class RenderJob:
         self.result = b''
         self.media = 'image/jpeg'
         self.report = {}
+        self.failure_code = None
 
     def render(self, payload):
         try:
@@ -101,7 +109,12 @@ class RenderJob:
                     out = BytesIO(); image.convert('RGB').save(out,'JPEG',quality=94,subsampling=0)
                     self.result = out.getvalue()
                 self.report = {**report, 'camera':camera}
+                logging.info('Still job %s ready (mode=%s, bytes=%d)', self.id, report.get('mode'), len(self.result))
             self.status = 'ready'
+        except EditorUnavailable as exc:
+            self.failure_code = str(exc)
+            self.status = 'failed'
+            logging.warning('Unreal startup: %s', self.failure_code)
         except Exception:
             logging.exception('Unreal render failed')
             self.status = 'failed'
@@ -158,7 +171,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.reply(code,{'error':'Studio password required'}); return False
 
     def do_OPTIONS(self):
-        if not self.path.startswith(PREFIX+'/render') or not self.valid_origin():
+        if not (self.path in (PREFIX+'/render', PREFIX+'/health') or re.fullmatch(PREFIX+r'/render/[a-f0-9]{32}', self.path)) or not self.valid_origin():
             return self.reply(403,{'error':'Origin refused'})
         self.send_response(204)
         self.send_header('Access-Control-Allow-Methods','GET, POST, OPTIONS')
@@ -198,6 +211,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.reply(202,{'id':job.id})
 
     def do_GET(self):
+        if self.path == PREFIX+'/health':
+            if self.authorized():
+                return self.reply(200, {'status':'ready'})
+            return
         match = re.fullmatch(PREFIX+r'/render/([a-f0-9]{32})',self.path)
         if not match:
             if self.server.serve_editor and not self.path.startswith(PREFIX):
@@ -211,7 +228,7 @@ class Handler(SimpleHTTPRequestHandler):
         if job.status=='ready':
             return self.reply(200,job.result,job.media)
         if job.status=='failed':
-            return self.reply(200,{'status':'failed','message':'Unreal could not render. Check that the MacBook is awake and the House level is open, then try again.'})
+            return self.reply(200, {'status':'failed', 'message':STARTUP_MESSAGES.get(job.failure_code, 'Unreal could not render this design. Try again in a moment.')})
         self.reply(200,{'status':job.status})
 
     def do_HEAD(self):
@@ -270,7 +287,7 @@ def main():
     parser.add_argument('--serve-editor',action='store_true',help='Serve development editor on loopback only')
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    with make_server(args.port,password_digest(),origins=args.origin,serve_editor=args.serve_editor,maintenance=True) as server:
+    with make_server(args.port,password_digest(),origins=args.origin,serve_editor=args.serve_editor,maintenance=args.serve_editor) as server:
         print(f'Render bridge listening at http://127.0.0.1:{server.server_port}',flush=True)
         server.serve_forever()
 
