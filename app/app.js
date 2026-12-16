@@ -131,7 +131,7 @@ const library={cabinet:['Cabinet',30,24,36,'#a8977d'],island:['Island',72,36,36,
 const uuid=()=>globalThis.crypto?.randomUUID?.()??`item-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 function definition(type,x,z,level){const [label,w,d,h,color]=library[type];return {id:uuid(),type,label,w,d,h,color,x:snap(x),z:snap(z),level,turn:0};}
 let design={version:1,finishes:structuredClone(finishDefaults),objects:[],scoped:{},cabinets:{},removed:[],requests:[],productDetails:{},estimate:cleanEstimate(),estimateLines:{},surfaceOps:[],directEdits:[],house:houseKey()};
-let mode='orbit',floor='both',active='materials',measuring=false,front=false,selected=null,points=[], yaw=0,pitch=0,walkLevel=0;
+let mode='orbit',floor='both',active=null,measuring=false,front=false,selected=null,points=[], yaw=0,pitch=0,walkLevel=0;
 let nodes=new Map(),activeTextures=new Map(),surfaceSources=new Map(),imageCache=new Map();
 const ray=new T.Raycaster(), v2=new T.Vector2(), joy=new T.Vector2(), keys=new Set();
 const deck=()=>design.objects.find(o=>o.type==='deck'), deckY=()=>roofDesign.roofPeak+(deck()?.lift??12)/12;
@@ -237,7 +237,16 @@ function measureAt(point){if(points.length===2)clearPoints();points.push(point.c
  if(points.length===1){$('measure-result').value='Pick the second point';return;}
  guides.add(new T.Line(new T.BufferGeometry().setFromPoints(points),new T.LineBasicMaterial({color:'#ad5b26',depthTest:false})));const n=fit(points[0].distanceTo(points[1]));$('measure-result').value=`${Math.floor(n/12)}′ ${n%12}″`;
 }
-function tab(id){direct.cancelDrag();active=id;aceSelectionLabel();if(id!=='measure-panel'){measuring=false;showFront(false);clearPoints();}
+const toolToggle=$('tool-toggle');
+const toolDirectory=$('tool-directory');
+function showDirectory(open){
+ toolDirectory.hidden=!open;
+ toolToggle.setAttribute('aria-expanded',String(open));
+ if(open)toolDirectory.scrollTop=0;
+}
+function tab(id){direct.cancelDrag();showDirectory(false);active=id;
+ $('tool-close').hidden=!id;
+ document.querySelector('.panels').scrollTop=0;aceSelectionLabel();if(id!=='measure-panel'){measuring=false;showFront(false);clearPoints();}
  for(const p of document.querySelectorAll('.panel'))p.hidden=p.id!==id;
  for(const b of document.querySelectorAll('nav [data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===id));
  $('measure').setAttribute('aria-pressed',String(measuring));surfaceUI.mode();if(id==='floor-studio')direct.select(null,false);if(id==='estimate')renderEstimate();if(id==='shop')shop.refresh();bloom?.tabShown();cabStudio?.tabShown();floorStudio.render();
@@ -328,8 +337,25 @@ window.addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(mode==='w
 $('orbit').onclick=()=>{orbitMode(true);if(floor==='ground')setFloor('both');};$('walk').onclick=walk;
 $('reset').onclick=()=>{if(mode==='walk')walk();else if(front)showFrontView();else focusView(...home);};
 for(const id of ['ground','both','cut'])$(id).onclick=()=>setFloor(id);
-for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>tab(b.dataset.tab);
-$('measure').onclick=()=>{if(measuring){tab('materials');return;}measuring=true;tab('measure-panel');};
+toolToggle.onclick=()=>showDirectory(toolDirectory.hidden);
+const groupToggles=[...toolDirectory.querySelectorAll('[data-tools]')];
+for(const toggle of groupToggles)toggle.onclick=()=>{
+ const opening=toggle.getAttribute('aria-expanded')==='false';
+ for(const b of groupToggles){
+  const open=b===toggle&&opening;
+  b.setAttribute('aria-expanded',String(open));
+  $(b.getAttribute('aria-controls')).hidden=!open;
+ }
+};
+function closeTool(){tab(null);toolToggle.focus({preventScroll:true});}
+$('tool-close').onclick=closeTool;
+$('tool-close').addEventListener('keydown',e=>{if(e.key==='Escape')closeTool();});
+toolDirectory.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();showDirectory(false);toolToggle.focus({preventScroll:true});}});
+for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{
+ tab(b.dataset.tab);
+ if(toolDirectory.contains(b))$('tool-close').focus({preventScroll:true});
+};
+$('measure').onclick=()=>{if(measuring){closeTool();return;}measuring=true;tab('measure-panel');$('tool-close').focus({preventScroll:true});};
 function showFrontView(){orbitMode();setFloor('ground');const dist=Math.max(70,99/camera.aspect);focusView([29.875,21,dist],[29.875,0,0]);showFront(true);}
 $('front-view').onclick=showFrontView;$('clear-measure').onclick=clearPoints;
 $('object-list').onchange=e=>selectObject(e.target.value);
