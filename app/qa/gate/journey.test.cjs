@@ -337,6 +337,7 @@ for(const device of ['desktop','ipad','phone']) test(`Point + talk wall and mult
  await point(again[b2]);await waitText(page,'#pt-targets',b2);assert(!(await text(page,'#pt-targets')).includes(a2));
  await press('#pt-add');await point(Object.fromEntries(await find())[a2]);await waitText(page,'#pt-targets',a2);
  assert.equal(await page.locator('#pt-targets span').count(),2);
+ assert(await page.locator('#pt-targets').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Selected target names are clipped sideways');
  const pose=await page.evaluate(()=>qaCamera());const before=await page.evaluate(()=>qaDesign());
  await page.locator('#pt-input').fill('paint these sage');await press('#pt-preview');await waitText(page,'#pt-summary','Sage');
  await waitText(page,'#pt-cost','2 items');await checkLayout(page,['#pt-apply','#pt-cancel']);await shot('point-wall-preview');
