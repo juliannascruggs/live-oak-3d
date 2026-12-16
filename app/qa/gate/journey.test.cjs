@@ -324,7 +324,7 @@ for (const device of ['desktop','ipad','phone']) {
   await shot('point-undone');
  }));
  test(`Point + talk Bloom: ${device}`, {timeout:100_000},()=>withStudio(device,async h=>{
-  const {page,press,point,shot}=h;
+  const {page,press,point,shown,shot}=h;
   await open(h); await press('#ground'); await press('[data-tab=bloom]');
   await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
   await page.evaluate(()=>qaEditView([10,25,5],[18,0,-15]));
@@ -332,7 +332,9 @@ for (const device of ['desktop','ipad','phone']) {
   assert(hit,'No clickable floor'); await point(hit);
   await press('#bl-go'); await page.waitForFunction(()=>qaBloom().ideas[1]?.state==='done',null,{timeout:45000});
   const original=await page.evaluate(()=>qaBloom().ideas.map(i=>i.s));
+  await shown('#bl-tray');
   await press('#bl-tell-ace'); await waitText(page,'#pt-targets','Bloom idea 1');
+  assert.equal(await page.locator('#bl-tray').isVisible(),false,'Bloom paint toolbar must clear the selection during review');
   await page.locator('#pt-input').fill('make it coral and cream'); await press('#pt-preview');
   await waitText(page,'#pt-summary','coral and cream');
   assert.equal(await page.locator('#pt-input:visible').inputValue(),'make it coral and cream');

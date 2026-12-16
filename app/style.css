@@ -159,7 +159,8 @@ body:has(>main:not([hidden])){height:var(--pt-height,100dvh)}
 .pt-receipt,.pt-actions{justify-content:space-between}
 #point-talk button,#selection-tools button{min-width:44px;min-height:44px;padding-inline:8px}
 #bl-tell-ace{margin-bottom:6px}
-main:has(#point-talk:not([hidden])) #bl-tell-ace{display:none}
+/* Bloom's paint controls return when review closes; they must not sit on the subject. */
+main:has(#point-talk:not([hidden])) :is(#bl-tell-ace,#bl-tray){display:none}
 @media(min-width:741px){#point-talk{padding-inline:16px} .pt-heading,#pt-form,#pt-review,.pt-receipt{max-width:900px}}
 @media(max-width:740px){
  #point-talk{padding-inline:8px}
