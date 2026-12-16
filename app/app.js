@@ -44,7 +44,8 @@ import {preserveFinish} from './model.js';
 const $=id=>document.getElementById(id), status=text=>$('status').textContent=text;
 const params=new URLSearchParams(location.search);
 const localQA=['localhost','127.0.0.1'].includes(location.hostname)&&(params.has('qa')||params.get('gen')==='1');
-const selectedScene=findScene(params.get('scene'));
+const requestedScene=findScene(params.get('scene'));
+const selectedScene=requestedScene?.job&&document.querySelector('meta[name="designease-public"]')?null:requestedScene;
 if(!selectedScene&&!localQA)showScenes($,params.has('scene')?'That scene is not saved in this browser.':'');
 else {
 $('scenes').hidden=false;$('scenes').onclick=()=>location.assign(sceneURL());
