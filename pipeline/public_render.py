@@ -1,4 +1,4 @@
-"""No-password stills only. Never uses the owner editor or baking code paths."""
+"""No-password stills only. Uses only the existing editor; no baking or saves."""
 import argparse
 from collections import deque
 from io import BytesIO
@@ -8,8 +8,12 @@ import threading
 import time
 
 from PIL import Image
-from public_still import still, worker_ready
-from render_service import Handler, PREFIX, RenderJob, RenderServer, parse_snapshot
+from public_still import still, worker_status, EditorBusy, EditorOffline
+
+OFFLINE = 'Unreal rendering is offline right now.'
+BUSY = 'Unreal is busy — try again in a minute.'
+from render_service import Handler, PREFIX, RenderJob, RenderServer
+from public_input import LIMIT, parse_public
 
 ORIGIN = 'https://designease.org'
 
@@ -31,14 +35,22 @@ class Admission:
 class StillJob(RenderJob):
     def render(self, payload):
         try:
-            _, camera, glb, _ = payload
-            with Image.open(BytesIO(still(glb, camera))) as im:
+            glb, camera = payload
+            with Image.open(BytesIO(still(glb, camera)), formats=['PNG']) as im:
+                if not (400 <= im.width <= 1600 and 320 <= im.height <= 1600):
+                    raise ValueError('Unexpected render size')
                 out = BytesIO()
                 im.convert('RGB').save(out, 'JPEG', quality=94)
                 self.result = out.getvalue()
             self.status = 'ready'
+        except (EditorBusy, BlockingIOError):
+            self.failure_code = 'busy'
+            self.status = 'failed'
+        except EditorOffline:
+            self.failure_code = 'offline'
+            self.status = 'failed'
         except Exception:
-            logging.exception('Scratch still failed')
+            logging.exception('Temporary still failed')
             self.status = 'failed'
         finally:
             self.finished = time.monotonic()
@@ -56,14 +68,27 @@ class PublicHandler(Handler):
         self.reply(403, {'error':'Origin refused'})
         return False
 
+    def check_ready(self):
+        state = self.server.check_worker()
+        if state == 'ready':
+            return True
+        self.reply(503, {'status': state, 'error': BUSY if state == 'busy' else OFFLINE})
+        return False
+
     def do_GET(self):
         if self.path != PREFIX+'/health':
+            job = self.server.job
+            if job and job.finished and self.path == PREFIX+'/render/'+job.id and job.failure_code in ('busy', 'offline') and time.monotonic()-job.finished < 900:
+                if self.authorized():
+                    return self.reply(503, {'status':job.failure_code, 'error':BUSY if job.failure_code == 'busy' else OFFLINE})
+                return
             return super().do_GET()
         if not self.authorized():
             return
-        if not self.server.check_worker():
-            return self.reply(503, {'status':'offline', 'error':'The Unreal renderer is offline.'})
-        return self.reply(200, {'status':'ready'})
+        if self.server.busy:
+            return self.reply(503, {'status':'busy', 'error':BUSY})
+        if self.check_ready():
+            return self.reply(200, {'status':'ready'})
 
     def do_POST(self):
         if self.path != PREFIX+'/render':
@@ -74,7 +99,7 @@ class PublicHandler(Handler):
         if len(sizes) != 1 or not sizes[0].isascii() or not sizes[0].isdigit() or len(sizes[0]) > 8 or self.headers.get('Transfer-Encoding'):
             return self.reply(400, {'error':'Invalid upload length'})
         size = int(sizes[0])
-        if not 0 < size <= 16_000_000:
+        if not 0 < size <= LIMIT:
             return self.reply(413, {'error':'Design too large'})
         media = self.headers.get('Content-Type','')
         if not media.startswith('multipart/form-data;') or len(media) > 256:
@@ -90,20 +115,27 @@ class PublicHandler(Handler):
                 return self.reply(429, {'error':'Render limit reached'})
             self.server.busy = True
         try:
-            raw = self.rfile.read(size)
-            if len(raw) != size:
-                raise ValueError('Incomplete upload')
-            payload = parse_snapshot(raw, media)
-            if payload[3] != 'high':
-                raise ValueError('Stills only')
-        except (ValueError, TypeError, KeyError, AttributeError, OSError, RecursionError):
+            deadline = time.monotonic() + 25
+            raw = bytearray()
+            while len(raw) < size:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    raise TimeoutError('Upload deadline exceeded')
+                self.connection.settimeout(left)
+                chunk = self.rfile.read1(min(size-len(raw), 128*1024))
+                if not chunk:
+                    raise ValueError('Incomplete upload')
+                raw.extend(chunk)
+            self.connection.settimeout(10)
+            payload = parse_public(bytes(raw), media)
+        except (ValueError, TypeError, KeyError, AttributeError, OSError, RecursionError, OverflowError, Image.DecompressionBombError):
             with self.server.lock:
                 self.server.busy = False
             return self.reply(422, {'error':'Invalid still snapshot'})
-        if not self.server.check_worker():
+        if not self.check_ready():
             with self.server.lock:
                 self.server.busy = False
-            return self.reply(503, {'status':'offline', 'error':'The Unreal renderer is offline.'})
+            return
         job = self.server.job = StillJob()
 
         def run():
@@ -122,7 +154,7 @@ class PublicServer(RenderServer):
         super().__init__(('127.0.0.1', port), PublicHandler)
         self.probe_lock = threading.Lock()
         self.probe_at = float('-inf')
-        self.probe_result = False
+        self.probe_result = 'offline'
         self.allowed_origins = {ORIGIN}
         self.maintenance_stop = threading.Event()
         self.lock = threading.Lock()
@@ -137,7 +169,7 @@ class PublicServer(RenderServer):
             return self.probe_result
         try:
             if time.monotonic() - self.probe_at >= 10:
-                self.probe_result = worker_ready()
+                self.probe_result = worker_status()
                 self.probe_at = time.monotonic()
             return self.probe_result
         finally:

@@ -46,67 +46,11 @@ class EditorUnavailable(RuntimeError):
 
 
 def repair_editor():
-    """Start the fixed LiveOak project, never force-quit an editor."""
-    try:
-        output = ssh('''
-set -e
-app='/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app'
-project="$HOME/AceUnreal/LiveOak/LiveOak.uproject"
-for pid in $(/usr/sbin/lsof -nP -t -iTCP:30010 -sTCP:LISTEN | sort -u); do
-    exe=$(/bin/ps -ww -p "$pid" -o comm= | xargs -0)
-    case "$exe" in
-        '/Users/Shared/Epic Games/UE_5.9/Engine/'*/MacOS/CrashReportClient) kill -TERM "$pid";;
-        "$app/Contents/MacOS/UnrealEditor") ;;
-        *) printf '%s\\n' 'Unexpected process listening on port 30010' >&2; exit 1;;
-    esac
-done
-launched=no
-if ! /usr/bin/pgrep -f '^/[^[:cntrl:]]*/MacOS/UnrealEditor [^[:cntrl:]]*LiveOak[.]uproject' >/dev/null; then
-    editors=$(/bin/ps -axww -o command= | /usr/bin/grep -E '^/[^[:cntrl:]]*/MacOS/UnrealEditor( |$)' || true)
-    if [ -n "$editors" ]; then
-        # Only the bare launch signature is eligible for a graceful quit.
-        # A project argument (or any unrecognized launch argument) fails closed.
-        if [ "$editors" != "$app/Contents/MacOS/UnrealEditor" ]; then
-            printf '%s\\n' wrong_project; exit 0
-        fi
-        /usr/bin/osascript -e 'with timeout of 15 seconds' -e 'tell application id "com.epicgames.UnrealEditor" to quit' -e 'end timeout' >/dev/null 2>&1 || { printf '%s\\n' chooser_blocked; exit 0; }
-        for i in {1..15}; do
-            /usr/bin/pgrep -f '^/[^[:cntrl:]]*/MacOS/UnrealEditor( |$)' >/dev/null || break
-            /bin/sleep 1
-        done
-        if /usr/bin/pgrep -f '^/[^[:cntrl:]]*/MacOS/UnrealEditor( |$)' >/dev/null; then
-            printf '%s\\n' chooser_blocked; exit 0
-        fi
-    fi
-    test -f "$project" || { printf '%s\\n' project_missing; exit 0; }
-    /usr/bin/open -g -a "$app" --args "$project" /Game/DesignStudio/House
-    launched=yes
-fi
-for attempt in {1..75}; do
-    if /usr/bin/curl -fsS --max-time 2 http://127.0.0.1:30010/remote/info >/dev/null 2>&1; then
-        printf '%s\\n' "$launched"
-        exit 0
-    fi
-    /bin/sleep 2
-done
-printf '%s\\n' editor_unavailable
-''').decode().strip()
-    except (OSError, subprocess.SubprocessError) as exc:
-        code = 'macbook_offline' if getattr(exc, 'returncode', None) == 255 else 'editor_unavailable'
-        raise EditorUnavailable(code) from exc
-    if output not in {'yes', 'no'}:
-        raise EditorUnavailable(output if output in {'wrong_project', 'chooser_blocked', 'project_missing'} else 'editor_unavailable')
-    if output == 'yes':
-        import time
-        for _ in range(30):
-            try:
-                execute("import unreal; assert unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_path_name() == '/Game/DesignStudio/House.House'")
-                break
-            except (RuntimeError, subprocess.SubprocessError):
-                time.sleep(2)
-        else:
-            raise EditorUnavailable('editor_unavailable')
-    return output == 'yes'
+    """Attach only: no web or maintenance path may launch an editor."""
+    from public_still import worker_ready
+    if not worker_ready():
+        raise EditorUnavailable('editor_unavailable')
+    return False
 
 
 def with_editor_recovery(operation):

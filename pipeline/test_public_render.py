@@ -24,7 +24,7 @@ class PublicPolicy(unittest.TestCase):
     def test_origin_and_passwordless_health(self):
         self.assertEqual(self.req('GET', '/health'), 403)
         self.assertEqual(self.req('GET', '/health', 'https://example.com'), 403)
-        with patch('public_render.worker_ready', return_value=True):
+        with patch('public_render.worker_status', return_value='ready'):
             self.assertEqual(self.req('GET', '/health', 'https://designease.org'), 200)
         self.assertEqual(self.req('GET', '/render/'+'1'*32, 'https://designease.org'), 404)
 
