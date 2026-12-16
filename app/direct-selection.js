@@ -205,6 +205,14 @@ export function directSelection({root,levels,roof,rooms,roomContains,placed,canv
   addButton.hidden=!r;
  }
  function outline(row){
+  // Assemblies with inset details (e.g. the island sink) get a single
+  // outer outline; individual mesh edges can look like a second selection.
+  if([...row.parts.values()].some(m=>m.userData.editAssembly)){
+   const box=boxFor(row), size=box.getSize(new T.Vector3()), center=box.getCenter(new T.Vector3());
+   const solid=new T.BoxGeometry(size.x,size.y,size.z);
+   const edges=new T.EdgesGeometry(solid).translate(center.x,center.y,center.z);solid.dispose();
+   return new T.LineSegments(edges,new T.LineBasicMaterial({color:0xffad35,depthWrite:false}));
+  }
   const coords=[];
   for(const mesh of members(row).values())if(visible(mesh)){
    const edges=new T.EdgesGeometry(mesh.geometry,25).applyMatrix4(mesh.matrixWorld);

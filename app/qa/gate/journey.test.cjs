@@ -207,7 +207,7 @@ for (const device of ['desktop','ipad','phone']) {
     assert.deepEqual(previewChecks.flatMap(r=>r.status==='rejected'?[r.reason.message]:[]),[],'Bloom preview budget checks');
     await press('#bl-strip > :nth-child(2)');
     await waitText(page,'#bl-title','Idea 2');
-    await checkMoney(page,'$0 so far');
+    await checkMoney(page,'$0');
     await checkPreviewCopy(page);
     if(device==='phone') {
       assert(await page.evaluate(()=>{
@@ -234,16 +234,16 @@ for (const device of ['desktop','ipad','phone']) {
     }
     await open(h);
     // Report independent defects in the same run instead of masking layout with the money failure.
-    const initial = await Promise.allSettled([checkMoney(page,'$0 so far'),checkLayout(page,['#orbit','#reset',...(device==='ipad'?['#swatch']:[])])]);
+    const initial = await Promise.allSettled([checkMoney(page,'$0'),checkLayout(page,['#orbit','#reset',...(device==='ipad'?['#swatch']:[])])]);
     assert.deepEqual(initial.flatMap(r=>r.status==='rejected'?[r.reason.message]:[]),[]);
     await shot('budget-load');
     for (const tab of ['bloom','shop','floor-studio','add']) {
-      await press(`[data-tab=${tab}]`);await checkMoney(page,'$0 so far');await checkLayout(page,[`[data-tab=${tab}]`]);
+      await press(`[data-tab=${tab}]`);await checkMoney(page,'$0');await checkLayout(page,[`[data-tab=${tab}]`]);
     }
     await page.locator('#object-type').selectOption('furniture');
     await page.locator('#object-label').fill('Gate fixture chair');await press('#object-form button');
     await check('1 item not priced yet');
-    await checkMoney(page,'$0 so far'); // Unpriced item remains separately disclosed.
+    await checkMoney(page,'$0'); // Unpriced item remains separately disclosed.
     await press('#running-budget');assert.equal(await page.evaluate(()=>document.activeElement.id),'estimate-heading');
     await shown('#estimate-totals');
     const row=page.locator('#estimate-table tr').filter({hasText:'Gate fixture chair'});
@@ -261,7 +261,7 @@ for (const device of ['desktop','ipad','phone']) {
     await check('$111.60');
     await page.reload();await h.ready();await check('$111.60');await check('+$25.00');
     await press('[data-tab=history-panel]');await press('#history-list button:has-text("Starting design")');
-    await checkMoney(page,'$0 so far');
+    await checkMoney(page,'$0');
   }));
 }
 
@@ -390,6 +390,20 @@ for (const device of ['desktop','ipad','phone']) {
   assert.deepEqual(await page.evaluate(()=>qaDesign()),model,'Dictation applied an edit without confirmation');
   await press('#pt-preview'); await press('#pt-apply');
   await waitText(page,'#pt-status','Applied'); await waitText(page,'#budget-unpriced','1 item');
+  const round5=await page.evaluate(()=>{
+   const $=id=>document.getElementById(id), issues=[];
+   if($('budget-summary').querySelector('strong').textContent!=='Applied so far:'||$('budget-total').textContent!=='$0'||$('budget-unpriced').textContent!=='1 item not priced yet')issues.push('Budget must show a single qualified $0 subtotal');
+   if($('pt-input').value||!$('pt-preview').disabled||$('pt-status').textContent!=='Applied: Kitchen island → Walnut'||$('pt-undo').textContent!=='Undo this change'||$('pt-close').textContent!=='Close')issues.push('Applied state must confirm the change and require a new request');
+   const outlines=qaScene.getObjectByName('Selection highlight').children;
+   if(outlines.length!==1||outlines[0].geometry.attributes.position.count!==24)issues.push('Island must show one 12-edge outline without inset highlights');
+   if($('objects').getClientRects().length)issues.push('Tell Ace must not show the conflicting placed-object editor');
+   return issues;
+  });
+  assert.deepEqual(round5,[]);
+  await page.locator('#pt-input').fill('make this sage');
+  assert(await page.locator('#pt-preview').isEnabled(),'New text must enable preview after Apply');
+  await page.locator('#pt-input').fill('');
+  assert(await page.locator('#pt-preview').isDisabled(),'Clearing a new draft must disable preview again');
   assert.deepEqual(await page.evaluate(()=>qaCamera()),pose,'Edit moved camera');
   assert.equal(await material(),'Walnut'); await shot('point-applied');
   await press('#pt-undo'); await waitText(page,'#pt-status','Undid');
@@ -419,7 +433,11 @@ for (const device of ['desktop','ipad','phone']) {
   assert.deepEqual(await page.evaluate(n=>qaBloom().ideas.slice(0,n).map(i=>i.s),original.length),original);
   await press('#pt-compare'); assert.equal(await originalVisible(),false,'After must display the preview again');
   await shot('point-bloom-preview');
-  await press('#pt-apply'); await waitText(page,'#pt-status','Applied');
+  await press('#pt-apply'); await waitText(page,'#pt-status','Colors updated in Bloom idea 1');
+  assert.equal(await page.locator('#pt-input').inputValue(),'');
+  assert(await page.locator('#pt-preview').isDisabled());
+  assert.equal(await page.locator('#objects').isVisible(),false);
+  await checkPreviewCopy(page);
   const after=await page.evaluate(()=>qaBloom().ideas.map(i=>i.s));
   assert.notDeepEqual(after[0], original[0]); assert.deepEqual(after[1], original[1]);
   await shot('point-bloom-applied'); await press('#pt-undo');
@@ -471,7 +489,8 @@ for(const device of ['desktop','ipad','phone']) test(`Point + talk wall and mult
  await press('#pt-targets .pt-chip:last-child .pt-remove');
  assert.deepEqual(await page.evaluate(()=>qaPointTargets()),[keep],'Removing a chip must not clear other selected targets');
  await press('#pt-targets .pt-chip:last-child .pt-remove');await waitText(page,'#pt-status','Select something');await press('#pt-close');
- assert(await page.locator('#surface-scope').isVisible(),'Done should restore Materials');
+ assert(await page.locator('#surface-scope').isVisible(),'Close should restore Materials');
+ assert(await page.locator('#objects').isVisible(),'Close should restore placed-object tools');
 }));
 
 test('Walk, pointing plus words, History and local save', {timeout:100_000},()=>withStudio('desktop',async h=>{

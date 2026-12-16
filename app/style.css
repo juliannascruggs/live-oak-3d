@@ -150,7 +150,7 @@ body:has(>main:not([hidden])){height:var(--pt-height,100dvh)}
 #pt-targets .pt-chip button:hover{background:#dce8d9}
 #pt-targets .pt-locate{min-width:0;overflow-wrap:anywhere;white-space:normal;text-align:left}
 #pt-targets .pt-remove{font-size:1.1rem}
-#pt-sidebar:not([hidden])~:is(.panel,.wf-chat){display:none}
+#pt-sidebar:not([hidden])~:is(.panel,.wf-chat,#objects){display:none}
 #pt-sidebar p,#pt-sidebar li{overflow-wrap:anywhere}
 #pt-sidebar h3{font-size:1rem;margin-block:1.25rem .5rem}
 #pt-sidebar ol{padding-inline-start:1.25rem}
@@ -161,9 +161,10 @@ body:has(>main:not([hidden])){height:var(--pt-height,100dvh)}
 #selection-tools [data-key="Delete"]{margin-inline-start:auto}
 .pt-locate::before{content:'';display:inline-block;margin-inline-end:6px;width:8px;height:8px;border-radius:50%;background:#ffad35;border:1px solid #9c590c}
 .pt-chip:only-child{width:max-content}
+#pt-form{flex-wrap:wrap}
 #pt-form input{flex:1;min-width:0}
 #pt-form button{width:auto;margin:0}
-#pt-update-hint{color:var(--muted);font-size:.8rem;max-width:9em;line-height:1.15}
+#pt-update-hint{flex-basis:100%;color:var(--muted);font-size:.8rem;line-height:1.15}
 #pt-review{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:6px}
 .pt-review-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .pt-result{overflow-wrap:anywhere}
@@ -179,7 +180,7 @@ body:has(>main:not([hidden])){height:var(--pt-height,100dvh)}
 #bl-tell-ace{margin-bottom:6px}
 /* Bloom's paint controls return when review closes; they must not sit on the subject. */
 main:has(#point-talk:not([hidden])) :is(#bl-tell-ace,#bl-tray){display:none}
-@media(min-width:741px){#point-talk{padding-inline:16px} .pt-heading,#pt-form,#pt-review,.pt-receipt{max-width:900px}}
+@media(min-width:741px){#point-talk{padding-inline:16px}}
 @media(max-width:740px){
  #point-talk{padding-inline:8px}
  .pt-heading>strong{font-size:.875rem}
