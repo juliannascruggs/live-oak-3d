@@ -39,16 +39,13 @@ export function wireUnrealRender({$, T, root, design, prune, camera, baked, room
           status.textContent='Unreal render ready.';return;
         }
         const state=await res.json();
-        if(state.status==='failed'){status.textContent=state.message;return;}
+        if(state.status==='failed')throw Error('Render failed');
         status.textContent=quality==='baked'?'Baking daylight on the MacBook…':'Rendering on the MacBook…';
         await new Promise(resolve=>setTimeout(resolve,1300));
       }
-      status.textContent='The render is taking too long. Try again in a moment.';
-    }catch(error){
-      if(error.code===429||error.code===409)status.textContent='The renderer is busy. Try again in a moment.';
-      else if(error.code===413)status.textContent='This design is too large to send to Unreal.';
-      else if(error.code===422)status.textContent='Unreal could not read this design or camera view.';
-      else status.textContent='Could not reach the Unreal renderer. The render bridge may be offline. Try again in a moment.';
+      throw Error('Render timed out');
+    }catch{
+      status.textContent='Unreal rendering is offline right now';
     }finally{button.disabled=false;}
   }
   button.onclick=()=>void render();

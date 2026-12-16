@@ -17,9 +17,10 @@ def journey(page, touch, shots=None):
         page.locator('#object-form button[type=submit], #object-form button:not([type])').first.click()
     added = page.evaluate('qaDesign().objects.slice(-2)')
     obj, other = added
+    assert len(added)==2 and obj['id']!=other['id']
     tab('add')
     page.locator('#ground').click()
-    page.evaluate('o=>qaEditView([o.x,o.h/12+4,o.z+.2],[o.x,o.h/12,o.z])',obj)
+    page.evaluate('o=>qaEditView([o.x,8,o.z+.5],[o.x,o.h/12,o.z])',obj)
     page.locator('#object-list').select_option('')
     page.evaluate('scrollTo(0,0)')
     page.locator('#viewport canvas').scroll_into_view_if_needed()
