@@ -24,6 +24,11 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {Sky} from 'three/addons/objects/Sky.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 const V=window.VARIANT, ALL=window.VARIANTS, $=id=>document.getElementById(id);
 $('bar').innerHTML=`<span class="t">3007 Garden Villa</span>`+ALL.map(v=>`<a href="../${v.slug}/" class="${v.slug===V.slug?'on':''}">${v.short}</a>`).join('')+`<button id="mode">Walk</button><a href="../">Compare</a>`;
 $('info').innerHTML=`<b>${V.title}</b><br>${V.blurb}<br><span style="opacity:.75">Drag to orbit · pinch/scroll to zoom · Walk: drag to look, joystick or WASD to move</span>`;
@@ -40,10 +45,12 @@ function start(glb){
  r.setPixelRatio(Math.min(devicePixelRatio,2));r.outputColorSpace=T.SRGBColorSpace;
  const scene=new T.Scene();const cam=new T.PerspectiveCamera(55,1,0.05,2000);
  const realtime=V.lighting==='realtime';
- if(realtime){r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.0;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
-  const pm=new T.PMREMGenerator(r);scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=0.55;
-  scene.background=new T.Color('#b9cbe0');scene.fog=new T.Fog('#c9d6e3',60,260);
-  scene.add(new T.HemisphereLight('#dfe9f5','#6b6350',0.7));
+ if(realtime){r.toneMapping=T.AgXToneMapping;r.toneMappingExposure=1.15;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
+    const sky=new Sky();sky.scale.setScalar(4000);const u=sky.material.uniforms;u.turbidity.value=4;u.rayleigh.value=1.2;u.mieCoefficient.value=0.004;u.mieDirectionalG.value=0.8;
+  const sunDir=new T.Vector3(-30,45,25).normalize();u.sunPosition.value.copy(sunDir);scene.add(sky);
+  const pm2=new T.PMREMGenerator(r);const skyScene=new T.Scene();skyScene.add(sky.clone());scene.environment=pm2.fromScene(skyScene).texture;scene.environmentIntensity=0.9;
+  scene.fog=new T.Fog('#cfdbe6',80,400);
+  scene.add(new T.HemisphereLight('#dfe9f5','#6b6350',0.35));
   const sun=new T.DirectionalLight('#fff3df',3.2);sun.position.set(-30,45,25);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);
   Object.assign(sun.shadow.camera,{left:-35,right:35,top:35,bottom:-35,near:1,far:150});sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;scene.add(sun,sun.target);
  }else{r.toneMapping=T.NoToneMapping;scene.background=new T.Color(V.sky||'#c4d3e2');scene.fog=new T.Fog('#c9d6e3',60,260);
@@ -61,7 +68,7 @@ function start(glb){
   const focus=root.getObjectByName('house')||root.getObjectByName('Baked daylight')||root;const box=new T.Box3();focus.traverse(o=>{if(o.isMesh&&o.visible&&!/terrain|site/i.test(o.name+' '+(o.material?.name||'')))box.expandByObject(o)});if(box.isEmpty())box.setFromObject(root);const c=box.getCenter(new T.Vector3()),s=box.getSize(new T.Vector3());
   window.__bbox={c:c.toArray(),s:s.toArray()};
   const ctl=new OrbitControls(cam,canvas);ctl.target.copy(c).add(new T.Vector3(0,-s.y*0.15,0));ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*0.495;
-  const R=Math.max(s.x,s.z);const start=V.camera?new T.Vector3(...V.camera):c.clone().add(new T.Vector3(-R*0.62,R*0.28,R*0.72));
+  const R=Math.max(s.x,s.z);if(realtime){scene.traverse(o=>{if(o.isDirectionalLight&&o.castShadow){o.target.position.copy(c);o.position.copy(c).add(new T.Vector3(-30,45,25));const h=R*0.9;Object.assign(o.shadow.camera,{left:-h,right:h,top:h,bottom:-h,far:200});o.shadow.camera.updateProjectionMatrix();}});}const start=V.camera?new T.Vector3(...V.camera):c.clone().add(new T.Vector3(-R*0.62,R*0.28,R*0.72));
   cam.position.copy(start);ctl.update();
   const meshes=[];root.traverse(o=>{if(o.isMesh&&o.visible)meshes.push(o)});
   const ray=new T.Raycaster();let walk=false,yaw=0,pitch=0;const keys={};const joy={x:0,y:0};
@@ -85,8 +92,9 @@ function start(glb){
   J.addEventListener('pointerdown',e=>{jid=e.pointerId;J.setPointerCapture(jid);mj(e);e.stopPropagation();});
   J.addEventListener('pointermove',e=>{if(e.pointerId===jid)mj(e)});J.addEventListener('pointerup',()=>{jid=null;joy.x=joy.y=0;K.style.left=K.style.top='40px';});
   function mj(e){const b=J.getBoundingClientRect();let x=(e.clientX-b.left-60)/50,y=(e.clientY-b.top-60)/50;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}joy.x=x;joy.y=y;K.style.left=40+x*40+'px';K.style.top=40+y*40+'px';}
+  let composer=null;if(realtime){composer=new EffectComposer(r);composer.addPass(new RenderPass(scene,cam));const ao=new GTAOPass(scene,cam,innerWidth,innerHeight);ao.output=GTAOPass.OUTPUT.Default;ao.updateGtaoMaterial({radius:0.6,distanceExponent:1.5,thickness:1.2,scale:1.1,samples:16});composer.addPass(ao);composer.addPass(new OutputPass());}
   const clock=new T.Clock();
-  function size(){const w=innerWidth,h=innerHeight;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}addEventListener('resize',size);size();
+  function size(){const w=innerWidth,h=innerHeight;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();composer?.setSize(w,h);}addEventListener('resize',size);size();
   $('load').remove();document.body.dataset.ready='true';
   r.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),0.05);
    if(walk){const f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joy.y,st=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x;
@@ -97,7 +105,7 @@ function start(glb){
     if(!blocked){const gy=ground(next.clone().setY(next.y-eye+0.5));if(gy!=null&&Math.abs(gy-(cam.position.y-eye))<0.6)next.y=gy+eye;cam.position.copy(next);}
     cam.rotation.set(pitch,yaw,0,'YXZ');}
    else ctl.update();
-   r.render(scene,cam);});
+   if(composer)composer.render();else r.render(scene,cam);});
  },e=>{console.error(e);$('load').textContent='Model failed to load.';});
 }
 </script></html>
