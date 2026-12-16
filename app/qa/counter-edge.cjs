@@ -1,0 +1,5 @@
+const a=require('node:assert/strict');const {webkit}=require(process.env.QA_PLAYWRIGHT||'playwright');
+(async()=>{const b=await webkit.launch();try{const p=await b.newPage({viewport:{width:1180,height:820}});await p.goto(process.argv[2]);await p.waitForFunction(()=>window.qaEditView);await p.click('#ground');await p.evaluate(()=>qaEditView([17,4.2,-12],[18,2.75,-20]));
+const probe=await p.evaluate(()=>[17,18,23,24].map(x=>[qaProject(x,2.97,-19.125),qaProject(x,2.97,-19.2)]) .find(([pt])=>qaHit(...pt)?.name==='Back counter'));a.ok(probe,'visible counter edge');const [from,to]=probe;
+await p.mouse.dblclick(...from);await p.mouse.move(...from);await p.mouse.down();const dx=to[0]-from[0],dy=to[1]-from[1];await p.mouse.move(from[0]+dx*11,from[1]+dy*11,{steps:9});await p.mouse.move(...to,{steps:6});await p.mouse.up();
+const ops=await p.evaluate(()=>JSON.parse(localStorage.getItem('live-oak-design-v1')).directEdits);a.ok(ops.some(o=>o.kind==='face'&&Math.abs(o.amount+.9)<.05),JSON.stringify(ops));console.log('PASS countertop edge drag snaps to flush');}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

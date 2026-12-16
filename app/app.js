@@ -540,6 +540,7 @@ function cleanHistory(raw,state){
    if(typeof label!=='string'||label.length>350)throw Error('Invalid history');
    const sel=s.selection;
    if(sel&&(typeof sel.id!=='string'||sel.id.length>240))throw Error('Invalid selection');
+   if(sel?.extra&&(!Array.isArray(sel.extra)||sel.extra.length>250||sel.extra.some(id=>typeof id!=='string'||id.length>240)))throw Error('Invalid selection');
    if(sel?.face)cleanDirectEdits([{target:sel.id,kind:'face',face:sel.face,amount:0}]);
    return {label,state:{design:modelState(validate(s.design)),selection:sel??null,floorSelection:cleanFloorSelection(s.floorSelection)}};
   });
@@ -582,6 +583,7 @@ function selectedAce(text){
  return {name:s.name,command,apply:()=>{
   const moveable=!fixedToRoof(item);
   let label;
+  const targetName=direct.ids().length>1?`${direct.ids().length} selected objects`:s.objectName;
   if(command.kind==='rotate')return direct.rotate(s.id,command.degrees);
   if(command.kind==='move'&&moveable){
    const forward=camera.getWorldDirection(new T.Vector3());forward.y=0;
@@ -590,13 +592,13 @@ function selectedAce(text){
    const north=new T.Vector3(Math.cos(a),0,-Math.sin(a)),east=new T.Vector3(Math.sin(a),0,Math.cos(a));
    const v={left:right.clone().negate(),right,forward,back:forward.clone().negate(),backward:forward.clone().negate(),up:new T.Vector3(0,1,0),down:new T.Vector3(0,-1,0),north,east,south:north.clone().negate(),west:east.clone().negate()}[command.dir];
    const delta=v.multiplyScalar(command.size).toArray().map(n=>Math.round(n*1e6)/1e6);
-   label=`Moved ${s.objectName} ${command.size} in ${command.dir}`;
+   label=`Moved ${targetName} ${command.size} in ${command.dir}`;
    return direct.commitTarget(s.id,'move',delta,label)?label:null;
   }
   if(command.kind==='delete'){
    // A face can be painted on its own; deleting it is not the same as deleting its entire owner.
    if(s.face)return null;
-   label=`Removed ${s.objectName}`;
+   label=`Removed ${targetName}`;
    return direct.commitTarget(s.id,'delete',null,label)?label:null;
   }
   if(command.kind==='finish'){
@@ -604,6 +606,7 @@ function selectedAce(text){
    const props={...(s.face?{face:s.face}:{}),...(command.finish?{finish:command.finish}:{color:command.color})};
    return direct.commitTarget(s.id,'finish',null,label,props)?label:null;
   }
+  if(direct.ids().length>1&&!['resize'].includes(command.kind))return null;
   if(command.kind==='resize'&&command.dim==='d'&&!item&&!s.face){
    const m=s.parts.find(p=>p.userData.cabinet), id=m&&`${m.userData.designLevel}:${m.userData.cabinet.id}`, run=built.cabinets.get(id);
    if(run){const depth=design.cabinets[id]?.d??run.d,size=command.relative?depth+command.sign*command.size:command.size;
@@ -677,7 +680,7 @@ function undoAce(before,after){return history.token()===after&&history.jump(befo
 const showEditLevel=i=>i===0||(i==="roof"?floor==="both":Number.isInteger(i)?floor!=="ground":true);
 const surfaceModel=createSurfaceEdits({root,levels,roof,rooms,placed,patches:built.patches,floorY,visible:isVisible,design:()=>design,showLevel:showEditLevel});
 const surfaceUI=wireSurfaceUI({$,canvas,scene,model:surfaceModel,ray:eventRay,design:()=>design,persist,floorY,uuid,download,queue,applyRequest,status,onEdit:()=>{direct.reset();direct.sync();refreshWalkColliders();list();}});
-const direct=directSelection({root,levels,roof,placed,canvas,camera,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!baked.enabled,canRotate:r=>r.name==='Kitchen island'||(r.owner.parent===placed&&!fixedToRoof(design.objects.find(o=>nodes.get(o.id)===r.owner)))||r.owner.userData.editObject===true,draggable:id=>mode==='orbit'&&!fixedToRoof(design.objects.find(o=>`object:${o.id}`===id)),design:()=>design,nodes:()=>nodes,surface:()=>surfaceModel,persist,status,legacy:()=>!$('edit-surfaces').hidden,
+const direct=directSelection({root,levels,roof,placed,canvas,camera,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!baked.enabled,canRotate:r=>r.name==='Kitchen island'||r.name.includes(' · Module ')||(r.owner.parent===placed&&!fixedToRoof(design.objects.find(o=>nodes.get(o.id)===r.owner)))||r.owner.userData.editObject===true,draggable:id=>mode==='orbit'&&!fixedToRoof(design.objects.find(o=>`object:${o.id}`===id)),design:()=>design,nodes:()=>nodes,surface:()=>surfaceModel,persist,status,legacy:()=>!$('edit-surfaces').hidden,
  changed:label=>{selected=direct.placed();list();if(label)persist(label);},
  redraw,
  removePlaced:id=>{const removed=design.objects.find(o=>o.id===id);const ids=new Set(design.objects.filter(o=>o.id===id||(removed?.type==='deck'&&o.level==='roof')).map(o=>o.id));design.objects=design.objects.filter(o=>!ids.has(o.id));design.directEdits=design.directEdits.filter(op=>!op.target.startsWith('object:')||!ids.has(op.target.slice(7)));},
