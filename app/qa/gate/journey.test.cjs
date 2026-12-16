@@ -335,7 +335,7 @@ for(const device of ['desktop','ipad','phone']) test(`Point + talk wall and mult
  await press('#pt-apply');await waitText(page,'#budget-unpriced','2 items');
  assert.deepEqual(await page.evaluate(()=>qaCamera()),pose);
  assert.equal(await page.evaluate(()=>qaDesign().directEdits.filter(x=>x.color==='#9caf88').length),2);
- for(const name of [a2,b2])assert(await page.evaluate(name=>{const m=qaScene.getObjectByName(name)?.material;return [m].flat().some(x=>x?.name==='#9caf88');},name),`Selected wall finish missing: ${name}`);
+ for(const name of [a2,b2])assert(await page.evaluate(name=>{let found=false;qaScene.traverse(o=>{if(o.isMesh&&o.name===name&&[o.material].flat().some(x=>x?.name==='#9caf88'))found=true;});return found;},name),`Selected wall finish missing: ${name}`);
  await press('#pt-undo');assert.deepEqual(await page.evaluate(()=>qaDesign()),before);
  await press('#pt-clear');await waitText(page,'#pt-status','Select something');await press('#pt-close');
 }));
