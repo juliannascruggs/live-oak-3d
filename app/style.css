@@ -102,6 +102,7 @@ nav[aria-label="Design tools"]{display:block;padding:0;border-bottom:1px solid v
 .tool-items button{white-space:normal;text-align:left;background:var(--paper)}
 .tool-items button[aria-pressed=true]{background:var(--green);color:white}
 nav:has(#tool-directory:not([hidden]))+.panels .panel{display:none}
+nav:has(#tool-close[hidden])+.panels #status{margin-top:4px}
 .ace-helper{color:var(--muted)}
 .viewbottom span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .viewbottom button{white-space:nowrap;flex:none}
