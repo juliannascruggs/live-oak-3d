@@ -136,6 +136,20 @@ async function checkLayout(page, required = []) {
   assert.deepEqual(issues, [], 'Budget or editor layout failed (foreground bounds)');
 }
 
+async function checkPhoneCameraHud(page) {
+  const viewport = page.viewportSize();
+  try {
+    for (const size of [viewport,{width:375,height:667}]) {
+      await page.setViewportSize(size);
+      await checkLayout(page,['#reset','#view-hint']);
+      assert(await page.locator('#reset').evaluate(e=>{
+        const r=e.getBoundingClientRect();
+        return r.height>=44&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      }),`Reset view must be tappable at ${size.width}×${size.height}`);
+    }
+  } finally { await page.setViewportSize(viewport); }
+}
+
 async function checkBudgetEdge(page) {
   const issues = await page.evaluate(() => {
     const bar = document.querySelector('.budget-bar');
@@ -374,6 +388,7 @@ for (const device of ['desktop','ipad','phone']) {
   assert(await page.locator('#pt-preview').isDisabled(),'Unchanged request must not regenerate the preview');
   assert.equal(await page.locator('#budget-total').isVisible(),false,'Do not show a $0 subtotal beside an unpriced preview');
   await checkLayout(page,['#pt-preview','#pt-compare']);
+  if(device==='phone') await checkPhoneCameraHud(page);
   await shot('point-preview');
   await page.locator('#pt-input').fill('make this sage');
   assert(await page.locator('#pt-preview').isVisible()&&await page.locator('#pt-preview').isEnabled());
@@ -425,6 +440,7 @@ for (const device of ['desktop','ipad','phone']) {
   assert(hit,'No clickable floor'); await point(hit);
   await press('#bl-go'); await page.waitForFunction(()=>qaBloom().ideas[1]?.state==='done',null,{timeout:45000});
   const original=await page.evaluate(()=>qaBloom().ideas.map(i=>i.s));
+  const roomBefore=await page.evaluate(()=>qaDesign());
   await shown('#bl-tray');
   await press('#bl-tell-ace');
   const unplaced=()=>page.evaluate(()=>{
@@ -435,9 +451,10 @@ for (const device of ['desktop','ipad','phone']) {
     ghosted:visible.length===1&&visible.every(p=>{let n=0,ok=true;p.traverse(o=>{if(o.isMesh&&o.userData.bloom){n++;ok&&=o.material.transparent&&o.material.opacity<1;}});return n>0&&ok;})};
   });
   const checkUnplaced=async()=>{
-   assert.deepEqual(await unplaced(),{label:'Bloom idea · Not placed',guide:false,ghosted:true});
+   assert.deepEqual(await unplaced(),{label:'Bloom preview · Not placed',guide:false,ghosted:true});
    await checkLayout(page,['#pt-bloom-unplaced']);
   };
+  await page.waitForFunction(()=>document.querySelector('#pt-bloom-unplaced').style.left);
   await checkUnplaced();
   await waitText(page,'#pt-targets','Floral arrangement');
   assert.equal(await page.locator('#bl-tray').isVisible(),false,'Bloom paint toolbar must clear the selection during review');
@@ -445,7 +462,7 @@ for (const device of ['desktop','ipad','phone']) {
   await waitText(page,'#pt-summary','coral and cream');
   assert.equal(await page.locator('#pt-input:visible').inputValue(),'make it coral and cream');
   assert.equal(await text(page,'#pt-cost'),'Does not place the idea or change the estimate');
-  assert.equal(await text(page,'#pt-apply'),'Update idea colors');
+  assert.equal(await text(page,'#pt-apply'),'Save colors to idea');
   const originalVisible=()=>page.evaluate(()=>qaBloomPiece().visible);
   assert.equal(await originalVisible(),false,'Proposed Bloom colors are not displayed');
   await press('#pt-compare'); assert.equal(await originalVisible(),true,'Before must display the original Bloom');
@@ -454,14 +471,18 @@ for (const device of ['desktop','ipad','phone']) {
   await press('#pt-compare'); assert.equal(await originalVisible(),false,'After must display the preview again');
   await checkUnplaced();
   await checkLayout(page,['#pt-compare','#pt-apply','#pt-cancel']);
+  if(device==='phone') await checkPhoneCameraHud(page);
   await shot('point-bloom-preview');
-  await press('#pt-apply'); await waitText(page,'#pt-status','Colors applied to idea only');
+  await press('#pt-apply'); await waitText(page,'#pt-status','Colors updated · idea not placed yet');
   assert.equal(await page.locator('#pt-input').inputValue(),'');
   assert(await page.locator('#pt-preview').isDisabled());
   assert.equal(await page.locator('#objects').isVisible(),false);
   assert.equal(await text(page,'#budget-preview'),'Bloom idea · not placed · excluded from estimate');
-   await waitText(page,'#pt-status','Room unchanged');
-   await checkLayout(page,['#pt-status','#pt-undo']);
+   assert.match(await text(page,'#pt-status'),/^Colors updated · idea not placed yet/);
+   assert.deepEqual(await page.evaluate(()=>qaDesign()),roomBefore,'Saving a Bloom idea must not place it in the room');
+   await checkLayout(page,['#pt-status','#pt-undo','#pt-close']);
+   assert.equal(await text(page,'#pt-close'),'Done · Back to Bloom');
+   assert(await page.locator('#pt-bloom-unplaced').evaluate(e=>e.parentElement.id==='view'&&!!e.style.left&&!!e.style.top),'Not placed must follow the arrangement, not the camera toolbar');
    const after=await page.evaluate(()=>qaBloom().ideas.map(i=>i.s));
   assert.notDeepEqual(after[0], original[0]); assert.deepEqual(after[1], original[1]);
   await checkUnplaced();

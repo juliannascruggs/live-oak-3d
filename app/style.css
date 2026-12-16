@@ -186,7 +186,7 @@ body:has(>main:not([hidden])){height:var(--pt-height,100dvh)}
 #pt-status{min-width:0;overflow-wrap:anywhere;font-weight:700}
 #pt-status::before{content:'✓';color:var(--green);margin-inline-end:.4em}
 #pt-message{font-size:.875rem}
-#pt-bloom-unplaced{align-self:flex-start;background:var(--panel);color:#513598;border:1px solid #7858bd;border-radius:9px;padding:6px 9px;font-size:.85rem;font-weight:700;pointer-events:none}
+#pt-bloom-unplaced{position:absolute;z-index:2;background:var(--panel);color:#513598;border:1px solid #7858bd;border-radius:9px;padding:6px 9px;font-size:.85rem;font-weight:700;pointer-events:none}
 #pt-undo{flex:none}
 #point-talk button,#selection-tools button{min-width:44px;min-height:44px;padding-inline:8px}
 #bl-tell-ace{margin-bottom:6px}
@@ -210,7 +210,7 @@ main:has(#point-talk:not([hidden])) :is(#bl-tell-ace,#bl-tray){display:none}
  #pt-cost{grid-row:1;grid-column:1/-1}
  #pt-form:has(#pt-preview:disabled) #pt-preview{color:var(--green);background:#e9efe5;opacity:1;border-color:var(--line)}
  #pt-edit-label{flex-basis:100%;margin-inline:0}
- #point-talk:not([hidden]):has(#pt-review:not([hidden])) + .workspace #view{height:clamp(310px,calc(var(--pt-height,100dvh) - 330px),56dvh)}
- #point-talk:not([hidden]):has(#pt-status:not([hidden])) + .workspace .view-stack{height:max(100%,340px)}
- #point-talk:not([hidden]):has(#pt-status:not([hidden])) + .workspace #view{height:100%;min-height:0}
+ /* Fit the camera and its HUD to the actual space left by the dock. */
+ #point-talk:not([hidden]) + .workspace .view-stack{height:100%;scroll-margin-top:0}
+ #point-talk:not([hidden]) + .workspace #view{height:100%;min-height:0}
 }

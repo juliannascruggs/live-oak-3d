@@ -93,7 +93,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     cx.putImageData(im, 0, 0); return cv.toDataURL('image/jpeg', .82);
   }
   function pump() { // Genmoji-style: one idea at a time, staying a few ahead of the selection
-    clearTimeout(genTimer); if (step !== 'studio' || building) return;
+    clearTimeout(genTimer); if (step !== 'studio' || building || talkReview) return;
     const next = ideas.findIndex(x => x.state !== 'done');
     if (next < 0) { if (ideas.length < Math.min(MAX_IDEAS, cur + 1 + AHEAD)) { ideas.push(newIdea(ideas.length)); renderStrip(); genTimer = setTimeout(pump, 30); } return; }
     const it = ideas[next]; it.state = 'working'; renderStrip(); if (next === cur) preview(it.s);
@@ -106,10 +106,21 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     }, 650);
   }
   function regenerate(it) { it.state = 'queued'; it.thumb = null; if (ideas.indexOf(it) === cur) { swap(null); preview(it.s); } renderStrip(); if (!building) pump(); }
+  const pendingThumbs=new Set();
+  function queueThumb(it){
+    clearTimeout(it.thumbTimer);pendingThumbs.add(it);
+    if(talkReview)return;
+    it.thumbTimer=setTimeout(()=>{
+      if(talkReview)return;
+      pendingThumbs.delete(it);
+      if(!ideas.includes(it))return;
+      it.thumb=thumbnail(it);renderStrip();save();
+    },400);
+  }
   function refreshCurrent() { // settings changed on the selected idea: rebuild now, re-thumb in the background
     const it = idea(); if (!it || it.state !== 'done') return;
     const keep = new Set(sel); swap(build(box, it.s, isBacked())); sel = new Set([...keep].filter(i => i < piece.userData.bloom.plan.blooms.length)); drawSel();
-    clearTimeout(it.thumbTimer); it.thumbTimer = setTimeout(() => { it.thumb = thumbnail(it); renderStrip(); save(); }, 400); syncDialog(); save();
+    queueThumb(it); syncDialog(); return save();
   }
   function renderStrip() {
     $('bl-strip').replaceChildren(...ideas.map((it, i) => {
@@ -420,20 +431,47 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   let talkReview=false,talkPreview=null;
   const ghostMaterials=new WeakMap();
   function ghostTalkPiece(model,on){
-    model?.traverse(o=>{
+    if(!model)return;
+    model.position.y=on ? Math.min(1,box.H*.25) : 0;
+    model.traverse(o=>{
       if(!o.isMesh||!o.userData.bloom)return;
       const original=ghostMaterials.get(o);
       if(on&&!original){
         ghostMaterials.set(o,o.material);
         o.material=o.material.clone();
         o.material.transparent=true;o.material.opacity=.56;o.material.depthWrite=false;
+        o.material.forceSinglePass=true;
       }else if(!on&&original){
         o.material.dispose();o.material=original;ghostMaterials.delete(o);
       }
     });
   }
   function setTalkReview(on){
+    if(talkReview===on)return;
     talkReview=on;guide.visible=selFx.visible=!on;ghostTalkPiece(piece,on);
+    // Thumbnail readbacks flush the same GPU queue as the live preview. Keep
+    // them out of the decision flow; resume the strip when it is visible again.
+    if(on){
+      clearTimeout(genTimer);clearTimeout(building);building=null;
+      for(const it of ideas)if(it.state==='working')it.state='queued';
+    }else{
+      for(const it of pendingThumbs)queueThumb(it);
+      pump();
+    }
+  }
+  function positionTalkLabel(){
+    const label=$('pt-bloom-unplaced');
+    const planter=(talkPreview?.display??piece)?.getObjectByName('Planter');
+    if(!planter){label.hidden=true;return;}
+    const p=planter.getWorldPosition(new T.Vector3()).project(camera);
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    const x=(p.x+1)*w/2,y=(1-p.y)*h/2;
+    label.hidden=p.z < -1 || p.z > 1 || x<0 || x>w || y<0 || y>h;
+    if(label.hidden)return;
+    const lw=label.offsetWidth,lh=label.offsetHeight;
+    const hud=$('reset').getBoundingClientRect().top-canvas.getBoundingClientRect().top;
+    label.style.left=`${clamp(x+10,8,w-lw-8)}px`;
+    label.style.top=`${clamp(y+8,8,hud-lh-6)}px`;
   }
   ui(); renderStrip();
   if (step === 'studio') {
@@ -459,14 +497,14 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   }
   function commitTalk(p){
     if(p.token!==talkToken())throw Error('The Bloom idea changed. Preview it again.');
-    const before=idea().s;idea().s=p.state;refreshCurrent();return {bloom:true,token:talkToken(),before,saved:save()};
+    const before=idea().s;idea().s=p.state;const saved=refreshCurrent();return {bloom:true,token:talkToken(),before,saved};
   }
   function undoTalk(r){if(r.token!==talkToken())return false;idea().s=r.before;refreshCurrent();return true;}
   return {
     talkSubject,stageTalk,previewTalk,cancelTalk,commitTalk,undoTalk,setTalkReview,
     busy: () => active() && ['draw', 'height', 'ready', 'studio'].includes(step),
     tabShown: () => { if (active() && step === 'idle') startDraw(); ui(); if (active() && step === 'studio' && !piece) { show(Math.max(cur, 0)); pump(); } },
-    frame: () => { if (selFx.children.length) billboard(); },
+    frame: () => { if (selFx.visible && selFx.children.length) billboard(); if(talkReview)positionTalkLabel(); },
     qa: () => ({step, box: box && {...box, u: box.u.toArray(), n: box.n.toArray()}, cur, ideas: ideas.map(x => ({state: x.state, s: structuredClone(x.s), thumb: !!x.thumb})), sel: [...sel],
       handle: handle.parent ? handle.getWorldPosition(new T.Vector3()).toArray() : null, frameInverse: frame.matrixWorld.clone().invert().toArray(), frameMatrix: frame.matrixWorld.toArray(),
       lit: piece?.userData.bloom.lit.length ?? null, flowers: piece?.userData.bloom.plan.blooms.length ?? null, made: lastMade && {count: lastMade.rows.length, rows: lastMade.rows, shop: {lights: lastMade.shop.lights, total: lastMade.shop.total, rows: lastMade.shop.rows.map(r => ({name: r.part.name, qty: r.qty, url: r.part.url}))}, files: lastMade.files}}),

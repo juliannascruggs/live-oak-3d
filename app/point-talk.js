@@ -77,10 +77,14 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
    cross.setAttribute('aria-label',label);cross.title=label;
   }
   input.placeholder=bloomMode?'e.g. make it coral':'e.g. make this marble';
-  apply.textContent=bloomMode?'Update idea colors':'Apply change';
+  apply.textContent=bloomMode?'Save colors to idea':'Apply change';
   $('pt-undo').textContent=bloomMode?'Undo color change':'Undo this change';
   apply.disabled=!!dirty;
   $('pt-close').hidden=pending;
+  $('pt-close').textContent=bloomMode?(receipt?'Done · Back to Bloom':'Back to Bloom'):'Close panel';
+  $('pt-close-detail').textContent=bloomMode?'Keeps the idea colors and returns to Bloom Studio.':'Keeps applied changes and selection; clears any unsent request.';
+  $('pt-form').hidden=!!receipt?.bloom&&!pending;
+  $('pt-form').querySelector('label').textContent=bloomMode?'Describe idea colors':'Describe a change';
   $('pt-clear').hidden=pending||bloomMode||subject.length<2;
   for(const button of tools)button.disabled=pending;
   compare.setAttribute('aria-pressed',String(showingBefore));
@@ -92,7 +96,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   targets.replaceChildren(...subject.map(s=>{
    const chip=document.createElement('span');chip.className='pt-chip';
    if(s.tooltip)chip.title=s.tooltip;
-   const name=document.createElement(bloomMode?'span':'button');name.textContent=s.name;chip.append(name);
+   const name=document.createElement(bloomMode?'span':'button');name.textContent=bloomMode?`${s.name} · Bloom idea`:s.name;chip.append(name);
    if(!bloomMode){
     name.type='button';name.className='pt-locate';name.setAttribute('aria-label',`Locate ${s.name} in the 3D view`);name.onclick=()=>spotlight(s);
     const cross=document.createElement('button');cross.type='button';cross.className='pt-remove';cross.textContent='Deselect';cross.dataset.name=s.name;chip.append(cross);
@@ -140,7 +144,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
    $('pt-summary').textContent=staged.summary;
    const cost=staged.bloom?'Does not place the idea or change the estimate':pointTalkCost(estimate(),estimate(staged.state),staged.costIds);
    $('pt-cost').textContent=/^This change: price unknown/.test(cost)?`${cost} · Unknown costs excluded`:cost;
-   const result=staged.bloom?`Colors applied to idea only. Room unchanged.`:request.kind==='finish'?`Applied: ${subject.map(s=>s.name).join(', ')} → ${request.label}`:`Applied: ${staged.summary}`;
+   const result=staged.bloom?`Colors updated · idea not placed yet. Saved in Bloom. The room hasn’t changed.`:request.kind==='finish'?`Applied: ${subject.map(s=>s.name).join(', ')} → ${request.label}`:`Applied: ${staged.summary}`;
    proposal={staged,revision:revision(),subject:key(subject),request:requestText,result};showingBefore=false;
    preview(staged);paintReview();say('');apply.focus({preventScroll:true});
   }catch(error){say(error.message);}
