@@ -115,7 +115,11 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
       b.setAttribute('aria-label', `Idea ${i + 1}, ${STYLES[it.s.style].label}${it.state === 'done' ? '' : ', generating'}`);
       if (it.thumb) { const im = new Image(); im.src = it.thumb; im.alt = ''; b.append(im); } else b.append(Object.assign(document.createElement('span'), {className: 'bl-fuzz'}));
       const n = document.createElement('small'); n.textContent = i + 1; b.append(n);
-      b.onclick = () => { show(i); pump(); b.scrollIntoView({block: 'nearest', inline: 'center'}); };
+      b.onclick = () => {
+        show(i); pump();
+        if (matchMedia('(max-width:740px)').matches) $('bl-see-room').click();
+        else $('bl-strip').children[i]?.focus({preventScroll:true});
+      };
       return b;
     }));
     $('bl-strip-count').textContent = `${ideas.filter(x => x.state === 'done').length} of ${ideas.length} ready`;
@@ -223,13 +227,18 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     say('Ideas are growing one at a time. Tap a thumbnail to see it in the room.');
   };
   $('bl-frame').onclick = () => box && frameBox();
+  $('bl-see-room').onclick = () => {
+    if (!box) return;
+    frameBox();
+    $('view').scrollIntoView({block:'start'});
+  };
   $('bl-clear').onclick = () => { reset(); ui(); save(); say('Cleared. Tap Draw bloom box to start again.'); };
   $('bl-generate').onclick = () => generate();
   function reset() { clearTimeout(genTimer); clearTimeout(building); building = null; box = null; ideas = []; cur = -1; sel.clear(); swap(null); fuzz.clear(); drawSel(); drawGuide(); step = 'idle'; $('bl-made').hidden = true; }
   function ui() {
     $('bl-start').hidden = step === 'studio'; $('bl-go').hidden = step !== 'ready'; $('bl-size').hidden = !box;
     $('bl-draw').setAttribute('aria-pressed', String(step === 'draw' || step === 'height'));
-    $('bl-studio').hidden = step !== 'studio'; orbit.enabled = !drag;
+    $('bl-studio').hidden = step !== 'studio'; $('budget-preview').hidden = step !== 'studio'; orbit.enabled = !drag;
     $('bl-tray').hidden = !(step === 'studio' && active()); drawGuide();
   }
 

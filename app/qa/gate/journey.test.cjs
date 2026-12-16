@@ -1,0 +1,225 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {readFile} = require('node:fs/promises');
+const path = require('node:path');
+const {PNG} = require('pngjs');
+const {withStudio,uxAuditPath} = require('./harness.cjs');
+const scene = '?scene=900-w-live-oak-st&qa';
+const available = ['ace','materials','add','floor-studio','shop','estimate','deck','yard','files','bloom','cabinets','history-panel'];
+const text = (page, s) => page.locator(s).innerText();
+const waitText = (page,s,part) => page.waitForFunction(([sel,w])=>document.querySelector(sel)?.innerText.includes(w),[s,part]);
+
+for (const device of ['desktop','ipad','phone']) {
+  test(`entry and tools: ${device}`, {timeout:150_000}, () => withStudio(device, async ({page,url,press,shown,ready,checkText,shot,simulated}) => {
+    await page.goto(url());
+    await shown('#scene-selector');
+    assert.match(await text(page,'#scene-selector'),/New scene from address[\s\S]*Saved scenes/);
+    if(device==='desktop') {
+      await page.locator('#scene-address').fill('No street number');
+      await press('#scene-form button');
+      await waitText(page,'#scene-status','Enter an Austin street number');
+      await page.locator('#scene-address').fill('999999 Gate Fixture Way');
+      await press('#scene-form button');
+      await waitText(page,'#scene-status','Scene service unavailable');
+      assert.equal(await page.locator('#scene-address').inputValue(),'999999 Gate Fixture Way');
+      assert.equal(simulated.filter(x=>x==='scene service offline').length,1);
+    }
+    const start=performance.now();
+    await press('#scene-list a[href*="scene=900-w-live-oak-st"]');
+    await ready();
+    assert.match(await text(page,'h1'),/Live Oak/);
+    const elapsed=performance.now()-start;
+    // Measure actual frame delivery with continuous orbit during the sample.
+    if (device==='desktop') {
+      const r=await page.locator('#viewport canvas').boundingBox();
+      await page.mouse.move(r.x+r.width*.45,r.y+r.height*.5); await page.mouse.down();
+    }
+    const sample=page.evaluate(() => new Promise(resolve=>{
+      const start=performance.now(); let frames=0;
+      const next=now=>{if(now-start>=1200)resolve(frames*1000/(now-start));else{frames++;requestAnimationFrame(next);}};
+      requestAnimationFrame(next);
+    }));
+    if(device==='desktop') {
+      const r=await page.locator('#viewport canvas').boundingBox();
+      await page.mouse.move(r.x+r.width*.55,r.y+r.height*.52,{steps:16});await page.mouse.up();
+    }
+    const fps=await sample;
+    console.log(`${device}: click to ready ${Math.round(elapsed)} ms, ${fps.toFixed(1)} browser frames/s`);
+    // Headless software GPU frame rates are diagnostic, not an iPad FPS claim.
+    assert(fps>0,'No browser frames delivered');
+    await press('#ground'); assert.equal(await page.locator('#ground').getAttribute('aria-pressed'),'true');
+    await press('#walk'); assert.equal(await page.locator('#walk').getAttribute('aria-pressed'),'true');
+    if(device!=='desktop') for(const s of ['#walk-look','#joystick']) await shown(s);
+    await press('#orbit');
+    const tabs=await page.locator('nav [data-tab]:visible').evaluateAll(xs=>xs.map(x=>x.dataset.tab));
+    for(const tab of available) assert(tabs.includes(tab),`Lost tool: ${tab}`);
+    for(const tab of tabs) {
+      await press(`nav [data-tab="${tab}"]`); await shown(`#${tab}`); await checkText();
+      const label=await text(page,`#${tab}`);
+      assert(label.trim() && !/could not load|failed to load/i.test(label),`Empty or broken ${tab} panel`);
+    }
+    await press('[data-tab=materials]');
+    await shot('editor');
+    const src=await readFile(uxAuditPath,'utf8');
+    const script=src.split('AUDIT_JS = r"""')[1]?.split('"""')[0];
+    assert(script,'Could not load the shared ux_audit.py measurements');
+    const ux=await page.evaluate(script);
+    console.log(`${device} ux_audit: ${JSON.stringify({tapBelow44:ux.tap.length,textBelow16:ux.small.length,textBelow12:ux.tiny.length,contrast:ux.contrast.length,overlap:ux.overlap.length,filled:ux.primaries.length,width:ux.docW,viewport:ux.vw,tapExamples:ux.tap,tiny:ux.tiny,filledExamples:ux.primaries,contrastExamples:ux.contrast.slice(0,3)})}`);
+    const issues=[];
+    if(elapsed>12000)issues.push('click-to-ready exceeded 12 s');
+    if(device!=='desktop'&&fps<30)issues.push('WebKit frame sample below 30 fps');
+    if(device!=='desktop'&&ux.tap.length)issues.push(`${ux.tap.length} targets below 44px`);
+    if(device!=='desktop'&&ux.tiny.length)issues.push(`${ux.tiny.length} text runs below 12px`);
+    if(ux.contrast.length)issues.push(`${ux.contrast.length} contrast flags`);
+    if(ux.overlap.length)issues.push(`${ux.overlap.length} overlaps`);
+    if(ux.primaries.length>2)issues.push(`${ux.primaries.length} filled buttons`);
+    if(ux.docW>ux.vw+1)issues.push('sideways overflow');
+    assert.deepEqual(issues,[],'UI measurements failed (review heuristic flags against screenshot)');
+  }));
+}
+
+async function open(h, deep=scene) { await h.page.goto(h.url(deep)); await h.ready(); }
+async function floorPoint(page) {
+  const canvas=page.locator('#viewport canvas'); await canvas.scrollIntoViewIfNeeded();
+  return page.evaluate(()=>{
+    const c=document.querySelector('#viewport canvas'),r=c.getBoundingClientRect();
+    for(let fy=.4;fy<.82;fy+=.03) for(let fx=.22;fx<.77;fx+=.03){
+      const x=r.x+r.width*fx,y=r.y+r.height*fy;
+      if(document.elementFromPoint(x,y)!==c)continue;
+      const h=qaHit(x,y);if(h?.normal[1]>.9&&h.name==='Floor slab')return [x,y];
+    }return null;
+  });
+}
+
+for (const device of ['desktop','ipad','phone']) {
+  test(`Bloom first gesture and ideas: ${device}`,{timeout:100_000},()=>withStudio(device,async h=>{
+    const {page,press,shown,point,shot}=h;
+    await open(h); await press('#ground'); await press('[data-tab=bloom]');
+    await page.evaluate(()=>qaEditView([10,25,5],[18,0,-15]));
+    const hit=await floorPoint(page);assert(hit,'No uncovered floor target available for first gesture');
+    await point(hit); await shown('#bl-go');
+    assert.equal(await page.evaluate(()=>qaBloom().step),'ready');
+    await press('#bl-go');
+    await shown('#bl-strip').catch(()=>assert.fail('Bloom it did not open the Ideas strip after the first tap'));
+    await page.waitForFunction(()=>qaBloom().ideas.filter(x=>x.state==='done').length>=2,null,{timeout:45000});
+    await waitText(page,'#running-budget','Bloom preview · Not priced');
+    await shot('bloom-preview');
+    await press('#bl-strip > :nth-child(2)');
+    await waitText(page,'#bl-title','Idea 2');
+    await waitText(page,'#running-budget','No changes to price');
+    await waitText(page,'#running-budget','Bloom preview · Not priced');
+    if(device==='phone') {
+      assert(await page.evaluate(()=>{
+        const piece=qaBloomPiece();const r=document.querySelector('#viewport canvas').getBoundingClientRect();
+        const bar=document.querySelector('#running-budget').getBoundingClientRect();
+        const x=r.x+r.width/2,y=r.y+r.height/2;
+        return piece?.visible&&piece.parent?.visible&&y>=bar.bottom&&y<innerHeight&&document.elementFromPoint(x,y)?.matches('canvas');
+      }),'In-room Bloom still offscreen after picking an idea');
+      await press('#bl-see-room');
+    }
+    await shot('bloom');
+    console.log(`${device}: first surface gesture → Bloom it → picked Idea 2`);
+  }));
+}
+
+for (const device of ['desktop','ipad','phone']) {
+  test(`Running budget: ${device}`, {timeout:100_000},()=>withStudio(device,async h=>{
+    const {page,press,shown,shot}=h;
+    const budget=page.locator('#running-budget');
+    async function check(part) {
+      assert(await budget.isVisible(),'Running budget missing or hidden');
+      await waitText(page,'#running-budget',part);
+      assert(await budget.evaluate(e=>{
+        const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.height>=44&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===e;
+      }),'Budget is covered, too small, or offscreen');
+    }
+    await open(h);await check('No changes to price');await shot('budget-load');
+    for (const tab of ['bloom','shop','floor-studio','add']) {
+      await press(`[data-tab=${tab}]`);await check('No changes to price');
+    }
+    await page.locator('#object-type').selectOption('furniture');
+    await page.locator('#object-label').fill('Gate fixture chair');await press('#object-form button');
+    await check('1 item not priced yet');
+    assert(!/\$0\.00/.test(await budget.innerText()),'Unpriced work shown as zero');
+    await press('#running-budget');assert.equal(await page.evaluate(()=>document.activeElement.id),'estimate-heading');
+    await shown('#estimate-totals');
+    const row=page.locator('#estimate-table tr').filter({hasText:'Gate fixture chair'});
+    const quote=async (field,v)=>{const input=row.locator(`[data-cost=${field}]`);await input.fill(v);await input.press('Tab');};
+    await quote('price','80');await check('$86.60');await check('1 item not priced yet');
+    await quote('rate','25');await check('$111.60');await check('+$25.00'); // 80 + 8.25% materials tax + 25 labor
+    assert.match(await text(page,'#estimate-totals'),/Known subtotal \$111\.60/);
+    await shot('budget-estimate');
+    await press('[data-tab=history-panel]');
+    await press('#history-list button:has-text("Updated estimate pricing") >> nth=0');
+    await check('$86.60');await check('1 item not priced yet');
+    await press('#history-list button:has-text("Updated estimate pricing") >> nth=1');
+    await check('$111.60');
+    await page.reload();await h.ready();await check('$111.60');await check('+$25.00');
+    await press('[data-tab=history-panel]');await press('#history-list button:has-text("Starting design")');
+    await check('No changes to price');
+  }));
+}
+
+test('Walk, pointing plus words, History and local save', {timeout:100_000},()=>withStudio('desktop',async h=>{
+  const {page,press,point,shown,shot}=h;
+  await open(h);await press('#walk');
+  const before=await page.evaluate(()=>qaWalkPose());
+  await page.keyboard.down('w');await new Promise(r=>setTimeout(r,1250));await page.keyboard.up('w');
+  const after=await page.evaluate(()=>qaWalkPose());
+  assert(Math.hypot(after[2]-before[2],after[4]-before[4])>=3,'First W press moved less than 3 ft');
+  await press('#orbit');await press('#ground');
+  await press('[data-tab=ace]');
+  await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
+  await page.evaluate(()=>qaEditView([19.2,8,-7],[19.2,2.5,-14]));
+  const hit=await page.evaluate(()=>qaProject(18.7,3.045,-13.4));
+  assert.equal(await page.evaluate(p=>qaHit(...p)?.name,hit),'Island counter');
+  await point(hit);await waitText(page,'#selection-label','Kitchen island');
+  const camera=await page.evaluate(()=>qaCamera());
+  await page.locator('#ace-request').fill('delete this');await press('#ace-submit');
+  await page.waitForFunction(()=>!qaScene.getObjectByName('Island counter').visible);
+  assert.equal(await page.locator('#ace-request').inputValue(),'');
+  assert.deepEqual(await page.evaluate(()=>qaCamera()),camera,'Edit moved the camera');
+  await press('[data-tab=history-panel]'); await waitText(page,'#history-list','Kitchen island');
+  await press('#history-list button:has-text("Starting design")');
+  await page.waitForFunction(()=>qaScene.getObjectByName('Island counter').visible);
+  await press('[data-tab=ace]'); await page.locator('#ace-request').fill('delete this');
+  // History resets selection; point at the island again before the second edit.
+  await page.locator('#viewport canvas').scrollIntoViewIfNeeded();await point(hit);
+  await press('#ace-submit');await page.waitForFunction(()=>!qaScene.getObjectByName('Island counter').visible);
+  await press('[data-tab=files]');await press('#save');await page.reload();await h.ready();
+  assert.equal(await page.evaluate(()=>qaScene.getObjectByName('Island counter').visible),false,'Saved edit was lost on reload');
+  await shot('history-save');
+}));
+
+test('Shopping and floor options without sending a request outside', {timeout:80_000},()=>withStudio('desktop',async h=>{
+  const {page,press,shown}=h;
+  await open(h);
+  await press('[data-tab=shop]'); await press('#shop-examples button:has-text("Wolf ranges")');
+  await shown('#shop-results article:first-child');
+  assert.match(await text(page,'#shop-results'),/Wolf/);
+  await press('[data-tab=floor-studio]');
+  await page.locator('#floor-room-list').selectOption({index:1});
+  await waitText(page,'#floor-selection','1 room');
+  await page.locator('#floor-query').fill('light white oak 7-in plank under $8/sq ft');await press('#floor-send');
+  await shown('#floor-results article:first-child'); assert.match(await text(page,'#floor-results'),/Lyon Valley/i);
+  await press('[data-tab=cabinets]');await press('#cs-draw');assert.equal(await page.locator('#cs-draw').getAttribute('aria-pressed'),'true');
+  await press('[data-tab=estimate]');await shown('#estimate-totals');
+  assert.match(await text(page,'#estimate'),/design changes only/);
+  assert(await page.locator('#estimate-csv').isDisabled(),'Empty estimate offered a download');
+  await press('[data-tab=add]');await page.locator('#object-type').selectOption('furniture');
+  await page.locator('#object-label').fill('Gate fixture chair');await press('#object-form button');
+  await press('[data-tab=estimate]');await waitText(page,'#estimate-totals','Materials');
+  const [csv]=await Promise.all([page.waitForEvent('download',{timeout:20000}),press('#estimate-csv')]);
+  assert.match(csv.suggestedFilename(),/\.csv$/);
+  assert.match(await readFile(await csv.path(),'utf8'),/Gate fixture chair/);
+}));
+
+test('Approved exterior screenshot has not changed', {timeout:60_000},()=>withStudio('desktop',async h=>{
+  await open(h);
+  const current=PNG.sync.read(await h.shot('default-canvas',h.page.locator('#viewport canvas')));
+  const dir=process.env.QA_BASELINE;
+  assert(dir,'BLOCKED: supply QA_BASELINE with an independently approved default-canvas.png; never accept the candidate as its own baseline');
+  const approved=PNG.sync.read(await readFile(path.join(dir,'default-canvas.png')));
+  assert.equal(current.width,approved.width);assert.equal(current.height,approved.height);
+  assert(current.data.equals(approved.data),'Default exterior pixels changed; inspect compared views, never silently re-baseline');
+}));

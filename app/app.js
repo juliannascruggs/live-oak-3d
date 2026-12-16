@@ -29,7 +29,7 @@ import {navigation,obstacle,eyeHeight} from './walk-mode.js';
 import {walkInput,lookPad} from './walk-input.js';
 import {frameLandmarks} from './opening-layout.js';
 import {modularize,moduleTarget,widths,heights,findModuleSlot,cabinetUI,describeCabinetAdd,area} from './cabinets.js';
-import {cleanEstimate,cleanLines,estimateRows} from './estimate.js';
+import {cleanEstimate,cleanLines,estimateRows,totals} from './estimate.js';
 import {wireEstimate} from './estimate-ui.js';
 import {wireBloom} from './bloom-ui.js';
 import {wireCabinetStudio} from './cabinet-studio.js';
@@ -524,7 +524,7 @@ async function restore(raw){if(loadBusy)return;loadBusy=true;try{const data=JSON
  const restoredDeck=state.objects.find(o=>o.type==='deck');
  if(restoredDeck){[restoredDeck.x,restoredDeck.z]=roofDesign.center;restoredDeck.turn=0;state.objects=state.objects.filter((o,i,a)=>o.type!=='extstairs'||i===a.findIndex(t=>t.type==='extstairs'));for(const o of state.objects)if(o.type==='extstairs'){o.level='roof';o.x=roofDesign.stairs.x;o.z=roofDesign.stairs.z;}}
  else state.objects=state.objects.filter(o=>o.type!=='extstairs');
- direct.reset();surfaceModel.reset();design=state;surfaceSources=s;direct.select(savedHistory?.entries[savedHistory.cursor].state.selection??null,false);surfaceUI.reset();floorStudio.restore(savedHistory?.entries[savedHistory.cursor].state.floorSelection??[]);redraw();materialForm();queueView();history.start(savedHistory);saveDesign();status(misses?`Design loaded. ${misses} product image(s) unavailable; default finishes shown for those surfaces.`:'Design loaded.');
+ direct.reset();surfaceModel.reset();design=state;surfaceSources=s;direct.select(savedHistory?.entries[savedHistory.cursor].state.selection??null,false);surfaceUI.reset();floorStudio.restore(savedHistory?.entries[savedHistory.cursor].state.floorSelection??[]);redraw();materialForm();queueView();history.start(savedHistory);renderEstimate();saveDesign();status(misses?`Design loaded. ${misses} product image(s) unavailable; default finishes shown for those surfaces.`:'Design loaded.');
  }catch(e){status(`Design not loaded: ${e instanceof SyntaxError?'file is not valid JSON':e.message}`);}finally{loadBusy=false;}}
 $('save').onclick=()=>{status(saveDesign()?'Design saved on this browser.':'Browser save unavailable. Download a JSON copy instead.');};
 $('load').onclick=()=>{try{const v=localStorage.getItem(key);if(v)restore(v);else status('No design saved on this browser yet.');}catch{status('Browser save unavailable.');}};
@@ -593,8 +593,17 @@ const direct=directSelection({root,levels,roof,placed,canvas,camera,ray:eventRay
 });
 const history=editHistory({list:$('history-list'),capture:()=>structuredClone({design:modelState(design),selection:direct.selection(),floorSelection:floorStudio.selection()}),
  apply:s=>{direct.reset();surfaceSources.clear();design={...s.design,requests:design.requests,productDetails:design.productDetails};direct.select(s.selection,false);floorStudio.restore(s.floorSelection??[]);redraw();materialForm();},save:saveDesign});
-const estimateData=()=>estimateRows(design,{modules:sourceModules,rooms,finishDefaults,finishLabel:f=>palette[f.key]?.[0]??f.key,floorArea:r=>area(r.poly)});
-const renderEstimate=wireEstimate({$,design:()=>design,collect:estimateData,persist,download});
+const estimateData=(state=design)=>estimateRows(state,{modules:sourceModules,rooms,finishDefaults,finishLabel:f=>palette[f.key]?.[0]??f.key,floorArea:r=>area(r.poly)});
+const renderEstimate=wireEstimate({$,design:()=>design,collect:estimateData,previousTotal:()=>{
+ const {entries,cursor}=history.json();
+ const previous=entries[cursor-1]?.state.design;
+ return previous?totals(estimateData({...previous,productDetails:design.productDetails})).total:null;
+},persist,download});
+const budgetBar=$('running-budget').parentElement;
+new ResizeObserver(()=>document.documentElement.style.setProperty('--budget-height',`${budgetBar.offsetHeight}px`)).observe(budgetBar);
+$('running-budget').onclick=()=>{
+ tab('estimate');const heading=$('estimate-heading');heading.focus({preventScroll:true});heading.scrollIntoView({block:'start'});
+};
 const shop=wireShop({$,rooms,design:()=>design,tab,status,
  applyRange(p){
   const sources=built.appliances.filter(a=>a.kind==='range'||a.kind==='oven');
@@ -830,6 +839,6 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
 }
 scopes();redraw();materialForm();objectForm();queueView();history.start();
 try{const saved=localStorage.getItem(key);if(saved)await restore(saved);}catch{/* Storage can be disabled. */}
-frame(performance.now());$('startup').hidden=true;document.body.dataset.ready='true';
+renderEstimate();frame(performance.now());$('startup').hidden=true;document.body.dataset.ready='true';
 
 }}
