@@ -475,7 +475,7 @@ for (const device of ['desktop','ipad','phone']) {
   await shot('point-bloom-preview');
   await press('#pt-apply');
   assert.equal(await text(page,'#pt-status'),'Colors saved to this idea');
-  assert.equal(await text(page,'#pt-status-detail'),'Not in your room yet');
+  assert.equal(await text(page,'#pt-status-detail'),'Saved as an idea · your room is unchanged');
   assert.match(await text(page,'#pt-status-next'),/Bloom ideas stay in Bloom/);
   assert.equal(await page.locator('#pt-input').inputValue(),'');
   assert(await page.locator('#pt-review').isHidden());

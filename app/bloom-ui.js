@@ -439,7 +439,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
       if(on&&!original){
         ghostMaterials.set(o,o.material);
         o.material=o.material.clone();
-        o.material.transparent=true;o.material.opacity=.56;o.material.depthWrite=false;
+        o.material.transparent=true;o.material.opacity=.38;o.material.depthWrite=false;if(o.material.color)o.material.color.lerp(new T.Color('#9a7fe0'),.55);if(o.material.emissive){o.material.emissive.set('#3b2470');}
         o.material.forceSinglePass=true;
       }else if(!on&&original){
         o.material.dispose();o.material=original;ghostMaterials.delete(o);

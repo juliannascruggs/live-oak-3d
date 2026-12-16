@@ -75,7 +75,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   const savedBloom=!pending&&!!receipt?.bloom;
   const detail=$('pt-status-detail'), next=$('pt-status-next');
   detail.hidden=next.hidden=!savedBloom;
-  detail.textContent=savedBloom?'Not in your room yet':'';
+  detail.textContent=savedBloom?'Saved as an idea · your room is unchanged':'';
   $('pt-bloom-unplaced').textContent=savedBloom?'Not placed':'Bloom preview · Not placed';
   for(const cross of targets.querySelectorAll('.pt-remove')){
    const label=`Deselect ${cross.dataset.name}${pending?' (discards preview)':''}`;
