@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<title>DesignEase · 3007 Garden Villa</title>
+<style>
+html,body{margin:0;height:100%;background:#111;color:#eee;font:15px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden}
+#lock{position:fixed;inset:0;display:grid;place-items:center;background:#f7f5f1;color:#1d1d1b;z-index:9}
+#lock form{width:min(340px,86vw)}#lock input,#lock button{box-sizing:border-box;width:100%;padding:13px;margin:6px 0;font:inherit;border-radius:10px;border:1px solid #b9b5ad}
+#lock button{background:#1f3a5f;color:#fff}#err{color:#a22;min-height:1.2em}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#bar{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:10px 12px;background:linear-gradient(#000a,#0000);z-index:3;flex-wrap:wrap}
+#bar a,#bar button{color:#fff;background:#ffffff1f;border:1px solid #ffffff33;border-radius:999px;padding:6px 12px;text-decoration:none;font:inherit;cursor:pointer}
+#bar a.on{background:#fff;color:#111}#bar .t{font-weight:600;margin-right:6px}
+#info{position:fixed;left:12px;bottom:12px;max-width:min(520px,90vw);background:#000b;border-radius:12px;padding:10px 14px;z-index:3;font-size:13px}
+#load{position:fixed;inset:0;display:grid;place-items:center;z-index:2;color:#ccc}
+#joy{position:fixed;right:22px;bottom:22px;width:120px;height:120px;border-radius:50%;background:#ffffff22;border:1px solid #ffffff55;z-index:3;display:none;touch-action:none}
+#knob{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:#fffc}
+</style>
+<div id="lock"><form id="f"><h2 style="margin:0 0 4px">DesignEase</h2><p style="margin:0 0 8px">3007 Garden Villa · renderer comparison</p><input id="pw" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Password" required><button id="go" disabled>Loading…</button><p id="err"></p></form></div>
+<canvas id="c"></canvas><div id="load">Loading model…</div>
+<div id="bar"></div><div id="info"></div><div id="joy"><div id="knob"></div></div>
+<script>window.VARIANT={"slug": "splat", "short": "Photo-real splat", "title": "4 \u00b7 Photoreal capture (Gaussian splat)", "lighting": "baked", "live": true, "blurb": "A different kind of 3D. Blender path-traces 216 photoreal views around and through the house, and a Gaussian splat (millions of soft, coloured points) is trained to reproduce them from any angle. Best realism per megabyte; not editable, so it's a presentation layer on top of the real model.", "metrics": "216 path-traced views (~25 min) + training (~8 min so far) on a Mac mini \u00b7 10.9 MB download \u00b7 first pass, sharper version training now", "meta": {"center": [4.780674934387207, -4.832343101501465, 4.194416522979736], "size": [22.03742790222168, 24.964521408081055, 6.67512321472168], "n": 216}, "entry": {"p": [2.77575945854187, -8.485681533813477, 1.4106048345565796], "yaw": -0.7551220666274899}, "fileType": "spz", "model": "./model.bin"};window.VARIANTS=[{"slug": "threejs", "short": "Three.js"}, {"slug": "blender", "short": "Blender"}, {"slug": "splat", "short": "Photo-real splat"}];</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.181.0/examples/jsm/","@sparkjsdev/spark":"https://cdn.jsdelivr.net/npm/@sparkjsdev/spark@2.4.0/dist/spark.module.js"}}</script>
+<script type="module">
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {SplatMesh,SparkRenderer} from '@sparkjsdev/spark';
+const V=window.VARIANT,$=id=>document.getElementById(id);
+$('bar').innerHTML=`<span class="t">3007 Garden Villa</span>`+window.VARIANTS.map(x=>`<a href="../${x.slug}/" class="${x.slug===V.slug?'on':''}">${x.short}</a>`).join('')+`<a href="../">All</a><button id="mode">Walk</button>`;
+$('info').innerHTML=`<b>${V.title}</b><br>${V.blurb}<br><span style="opacity:.75">${V.metrics||''}</span><br><span style="opacity:.6">Drag to look around · Walk mode: arrow keys/WASD or the joystick</span>`;
+async function keyFor(pw,salt){const m=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['decrypt']);}
+async function decryptAsset(url,pw){const buf=new Uint8Array(await (await fetch(url,{cache:'no-cache'})).arrayBuffer());const salt=buf.slice(0,16),iv=buf.slice(16,28);const k=await keyFor(pw,salt);return crypto.subtle.decrypt({name:'AES-GCM',iv},k,buf.slice(28));}
+async function unlock(pw){const bytes=await decryptAsset(V.model,pw);try{sessionStorage.setItem('dash_pw',pw)}catch(_){}$('lock').remove();start(new Uint8Array(bytes));}
+$('f').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;$('go').textContent='Unlocking…';$('err').textContent='';try{await unlock($('pw').value.trim())}catch(x){console.error(x);$('err').textContent='That password did not work.';$('go').disabled=false;$('go').textContent='Unlock';}};
+$('go').disabled=false;$('go').textContent='Unlock';
+const saved=(()=>{try{return sessionStorage.getItem('dash_pw')}catch(_){return null}})();if(saved)unlock(saved).catch(()=>{});
+// Splat coordinates are the render computer's Z-up world; turn them to the browser's Y-up.
+const zup=p=>new T.Vector3(p[0],p[2],-p[1]);
+function start(bytes){
+ const canvas=$('c');const r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
+ r.setPixelRatio(Math.min(devicePixelRatio,2));
+ const scene=new T.Scene();scene.background=new T.Color('#c4d3e2');
+ const cam=new T.PerspectiveCamera(60,1,0.05,1000);
+ scene.add(new SparkRenderer({renderer:r}));
+ const m=V.meta;const c=zup(m.center),s=new T.Vector3(m.size[0],m.size[2],m.size[1]);
+ const splat=new SplatMesh({fileBytes:bytes,fileType:V.fileType,onLoad:()=>{$('load').remove();document.body.dataset.ready='true';}});
+ splat.rotation.x=-Math.PI/2;scene.add(splat);
+ window.__bbox={c:c.toArray(),s:s.toArray()};
+ const ctl=new OrbitControls(cam,canvas);ctl.target.copy(c).add(new T.Vector3(0,-s.y*0.15,0));ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*0.495;
+ const R=Math.max(s.x,s.z);const startPos=c.clone().add(new T.Vector3(-R*0.62,R*0.28,R*0.72));cam.position.copy(startPos);ctl.update();
+ let walk=false,yaw=0,pitch=0;const keys={};const joy={x:0,y:0};
+ $('mode').onclick=()=>{walk=!walk;$('mode').textContent=walk?'Orbit':'Walk';ctl.enabled=!walk;$('joy').style.display=walk?'block':'none';
+  if(walk){const e=V.entry;cam.position.copy(zup(e.p));yaw=e.yaw;pitch=-0.05;}else{cam.position.copy(startPos);ctl.target.copy(c);ctl.update();}};
+ let drag=null;canvas.addEventListener('pointerdown',e=>{if(walk&&e.target===canvas)drag={x:e.clientX,y:e.clientY};});
+ addEventListener('pointermove',e=>{if(drag){yaw-=(e.clientX-drag.x)*0.004;pitch=Math.max(-1.2,Math.min(1.2,pitch-(e.clientY-drag.y)*0.004));drag={x:e.clientX,y:e.clientY};}});
+ addEventListener('pointerup',()=>drag=null);addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+ const J=$('joy'),K=$('knob');let jid=null;
+ J.addEventListener('pointerdown',e=>{jid=e.pointerId;J.setPointerCapture(jid);mj(e);e.stopPropagation();});
+ J.addEventListener('pointermove',e=>{if(e.pointerId===jid)mj(e)});J.addEventListener('pointerup',()=>{jid=null;joy.x=joy.y=0;K.style.left=K.style.top='40px';});
+ function mj(e){const b=J.getBoundingClientRect();let x=(e.clientX-b.left-60)/50,y=(e.clientY-b.top-60)/50;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}joy.x=x;joy.y=y;K.style.left=40+x*40+'px';K.style.top=40+y*40+'px';}
+ const clock=new T.Clock();
+ function size(){const w=innerWidth,h=innerHeight;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}addEventListener('resize',size);size();
+ window.__walkTo=(p,y)=>{walk=true;ctl.enabled=false;cam.position.copy(zup(p));yaw=y;pitch=-0.05;};
+ r.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),0.05);
+  if(walk){const f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joy.y,st=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x;
+   const sp=1.6*dt;const fw=new T.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),rt=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+   cam.position.addScaledVector(fw,f*sp).addScaledVector(rt,st*sp);cam.rotation.set(pitch,yaw,0,'YXZ');}
+  else ctl.update();
+  r.render(scene,cam);});
+}
+</script></html>
