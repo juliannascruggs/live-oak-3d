@@ -1,4 +1,4 @@
-import {parseObjectEdit} from './ace-edits.js';
+import {parseObjectEdit,parseRotation} from './ace-edits.js';
 import {colorValue,inches} from './design-request.js';
 
 const reference=/^(?:this|that|these|them|it|(?:the )?selection|(?:the )?selected(?: one)?)(?: |$)/;
@@ -12,6 +12,8 @@ export function selectedRequest(raw,palette,subject){
  const refers=s=>reference.test(s)||!s||subject.names.some(name=>named(s)===name.toLowerCase())||subject.categories.includes(named(s));
  const targetMatch=s=>refers(s)?'selected':'named';
  let m;
+ const turn=parseRotation(raw);
+ if(turn)return {...turn,target:targetMatch(turn.noun)};
  if((m=text.match(/^(?:delete|remove|get rid of|take out|duplicate|copy)(?: (.*))?$/))){
   return {target:targetMatch(m[1]??''),kind:/^(?:duplicate|copy)/.test(text)?'duplicate':'delete'};
  }

@@ -28,11 +28,6 @@ select{min-width:0;text-overflow:ellipsis}
 #selected-surfaces:empty::after{content:'Nothing selected';color:var(--muted)}
 #edit-surfaces summary{cursor:pointer;padding:12px 0;min-height:44px;font-weight:650}
 #edit-surfaces small{display:block;margin-top:12px}
-#selection-tools{position:absolute;z-index:2;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 18px #25372d28;max-width:calc(100% - 16px);width:max-content}
-#selection-label{flex-basis:100%;text-align:center;font-size:.8rem;overflow-wrap:anywhere}
-#selection-tools button{padding:0 6px}
-#selection-tools>div{display:flex;gap:4px}
-#selection-tools:not([data-face=true]) .face-arrows{display:none}
 #history-list{list-style:none;margin:0;padding:0;display:grid;gap:5px}
 #history-list button{width:100%;text-align:left;white-space:normal;padding:7px 10px;overflow-wrap:anywhere}
 #history-list button[data-future=true]{color:#626963;background:#f0f1ec}
@@ -87,6 +82,11 @@ nav{grid-template-columns:repeat(3,minmax(0,1fr))}
 #floor-results article{border:1px solid #d6ddd9;border-radius:10px;padding:12px;display:grid;gap:6px;margin:12px 0}
 #floor-results article img{width:100%;height:100px;object-fit:cover;border-radius:5px}
 #floor-results article h3,#floor-results article p{margin:0}
+
+#selected-panel{flex:none;padding:10px 14px 8px;border-bottom:1px solid var(--line);background:var(--panel);overflow-wrap:anywhere}
+#selected-panel strong{display:block;margin-top:3px}
+#selected-panel .add-row{margin:6px 0 0}
+#selected-panel:not([data-face=true]) .face-arrows{display:none}
 
 /* Task groups stay in the sidebar, not over the model. */
 nav[aria-label="Design tools"]{display:block;padding:0;border-bottom:1px solid var(--line);max-height:100%;overflow:auto;overscroll-behavior:contain}

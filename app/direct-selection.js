@@ -3,12 +3,16 @@ import {palette,finishMaterial} from './model.js';
 
 // Stable source identities: placed objects have UUIDs; modeled parts use their
 // source hierarchy and construction order, not runtime Three.js IDs.
-export function directSelection({root,levels,roof,placed,canvas,camera,ray,visible,enabled,draggable,design,nodes,surface,persist,status,changed,legacy,redraw,applied,removePlaced}){
+export function directSelection({root,levels,roof,placed,canvas,camera,ray,visible,enabled,canRotate,draggable,design,nodes,surface,persist,status,changed,legacy,redraw,applied,removePlaced}){
  const sources=new Map(), sourceByMesh=new WeakMap(), dynamic=new Map(), original=new Map(), hidden=new Set();
- const toolbar=document.getElementById('selection-tools'), label=document.getElementById('selection-label');
- const viewEl=toolbar.parentElement, topControls=viewEl.querySelector('.viewtop'), bottomControls=viewEl.querySelector('.viewbottom');
+ const toolbar=document.getElementById('selected-panel'), label=document.getElementById('selection-label');
  const overlay=new T.Group();overlay.name='Selection highlight';root.parent.add(overlay);
- let selection=null,gesture,tap,visual,anchor;
+ let selection=null,gesture,tap,visual,anchor,spin;
+ const icon=document.createElement('canvas');icon.width=icon.height=96;
+ const ink=icon.getContext('2d');ink.beginPath();ink.arc(48,48,45,0,2*Math.PI);ink.fillStyle='#36594a';ink.fill();ink.lineWidth=5;ink.strokeStyle='#fffef9';ink.stroke();
+ ink.beginPath();ink.arc(48,48,22,.2,5.4);ink.lineWidth=6;ink.stroke();ink.beginPath();ink.moveTo(66,25);ink.lineTo(68,41);ink.lineTo(52,37);ink.fillStyle='#fffef9';ink.fill();
+ const handle=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(icon),depthTest:false,depthWrite:false,transparent:true,sizeAttenuation:false}));
+ handle.name='Rotate selection handle';handle.renderOrder=40;handle.visible=false;overlay.add(handle);
  const painted=new Map(), finishes=new Set();
  function register(m,id,owner,idOwner,name){
   if(!sources.has(idOwner))sources.set(idOwner,{name, owner, parts:new Map()});
@@ -49,13 +53,13 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
  }
  function movingTargets(r){return r.owner.isMesh?[...members(r).values()]:r.owner.userData.editObject||dynamicHasOwner(r.owner)?[r.owner]:[...members(r).values()];}
  function dynamicHasOwner(n){return [...dynamic.values()].some(r=>r.owner===n);}
- function baseline(n){if(!original.has(n))original.set(n,{position:n.position.clone(),geometry:n.geometry});return original.get(n);}
+ function baseline(n){if(!original.has(n))original.set(n,{position:n.position.clone(),rotation:n.quaternion.clone(),geometry:n.geometry});return original.get(n);}
  function reset(){
   cancelDrag();
   for(const [m,mat] of painted)m.material=mat;
   for(const mat of finishes){mat.map?.dispose();mat.dispose();}
   painted.clear();finishes.clear();
-  for(const [m,s] of original){m.position.copy(s.position);if(m.geometry!==s.geometry){m.geometry.dispose();m.geometry=s.geometry;}}
+  for(const [m,s] of original){m.position.copy(s.position);m.quaternion.copy(s.rotation);if(m.geometry!==s.geometry){m.geometry.dispose();m.geometry=s.geometry;}}
   original.clear();for(const m of hidden)m.visible=true;hidden.clear();
  }
  function translate(n,delta){baseline(n);n.parent.updateWorldMatrix(true,false);const inv=n.parent.matrixWorld.clone().invert(),v=new T.Vector3().fromArray(delta).divideScalar(12);v.applyMatrix4(inv).sub(new T.Vector3().applyMatrix4(inv));n.position.add(v);}
@@ -79,6 +83,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   for(const op of design().directEdits??[]){const r=row(op.target);if(!r)continue;
    if(op.kind==='delete')for(const m of members(r).values()){if(m.visible){hidden.add(m);m.visible=false;}}
    if(op.kind==='move')for(const n of movingTargets(r))translate(n,op.delta);
+   if(op.kind==='rotate'&&canRotate(r))turnNodes(movingTargets(r),new T.Vector3().fromArray(op.pivot),op.degrees);
    if(op.kind==='finish'){
     const material=op.finish?finishMaterial({key:op.finish}):new T.MeshStandardMaterial({color:op.color});
     finishes.add(material);
@@ -144,6 +149,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   if(visual){visual.geometry.dispose();visual.material.dispose();visual.removeFromParent();visual=null;}anchor=null;
   const r=row(selection?.id),b=r&&boxFor(r);
   toolbar.hidden=!b||b.isEmpty();if(toolbar.hidden)return;
+  document.getElementById('rotate').disabled=!!selection.face||!canRotate(r);
   const f=selection.face,m=r.parts.get(f?.part);
   if(m&&validFace(m,f)&&visible(m)){
    const g=m.geometry,coords=[],v=new T.Vector3();
@@ -155,36 +161,64 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   }
   visual.renderOrder=30;overlay.add(visual);label.textContent=name();toolbar.dataset.face=String(!!f);
  }
- function frame(){if(!anchor)return;const p=anchor.clone().project(camera),w=canvas.clientWidth,h=canvas.clientHeight;
-  toolbar.style.visibility=p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1?'hidden':'';
-  const b=visual.geometry.boundingBox;
-  // Project the actual selection bounds, not just its center. A wall-sized
-  // selection may fill the view; in that case park the controls at its edge.
-  const bounds=new T.Box2();
-  const extent=visual.box??b;
-  for(const x of [extent.min.x,extent.max.x])for(const y of [extent.min.y,extent.max.y])for(const z of [extent.min.z,extent.max.z]){
-   const q=new T.Vector3(x,y,z).project(camera);bounds.expandByPoint(new T.Vector2((1+q.x)*w/2,(1-q.y)*h/2));
-  }
-  const rect=viewEl.getBoundingClientRect(), minY=topControls.getBoundingClientRect().bottom-rect.top+8;
-  const tw=toolbar.offsetWidth, th=toolbar.offsetHeight, maxY=Math.max(minY,bottomControls.getBoundingClientRect().top-rect.top-th-8);
-  const minX=8,maxX=Math.max(minX,w-tw-8), clampX=x=>T.MathUtils.clamp(x,minX,maxX), clampY=y=>T.MathUtils.clamp(y,minY,maxY);
-  const cx=clampX((1+p.x)*w/2-tw/2), cy=clampY((1-p.y)*h/2-th/2);
-  const above=bounds.min.y-th-8, right=bounds.max.x+8, left=bounds.min.x-tw-8, below=bounds.max.y+8;
-  const [x,y]=above>=minY?[cx,clampY(above)]:right<=maxX?[clampX(right),cy]:left>=minX?[clampX(left),cy]:below<=maxY?[cx,clampY(below)]:[cx,Math.abs(cy-minY)>Math.abs(cy-maxY)?minY:maxY];
-  toolbar.style.left=`${x}px`;toolbar.style.top=`${y}px`;
+ function frame(){
+  const r=row(selection?.id);
+  handle.visible=!!(anchor&&r&&!selection.face&&canRotate(r)&&enabled()&&!legacy());
+  if(!handle.visible)return;
+  const b=visual.box,c=b.getCenter(new T.Vector3());
+  handle.position.set(c.x,b.max.y+.25,c.z);
+  // Offset toward screen-right so the handle can be grabbed without hiding the center.
+  const right=new T.Vector3(1,0,0).applyQuaternion(camera.quaternion);
+  handle.position.addScaledVector(right,Math.min(4,Math.max(b.max.x-b.min.x,b.max.z-b.min.z)*.40));
+  handle.scale.setScalar(2*19/canvas.clientHeight/camera.projectionMatrix.elements[5]*2);
  }
+ function turnNodes(targets,pivot,degrees,initial){
+  const q=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-degrees*Math.PI/180);
+  targets.forEach((n,i)=>{
+   if(!initial)baseline(n);
+   const [pos,rotation]=initial?.[i]??[n.position.clone(),n.quaternion.clone()];
+   n.parent.updateWorldMatrix(true,false);
+   const pq=n.parent.getWorldQuaternion(new T.Quaternion());
+   n.position.copy(n.parent.worldToLocal(n.parent.localToWorld(pos.clone()).sub(pivot).applyQuaternion(q).add(pivot)));
+   n.quaternion.copy(pq.clone().invert().multiply(q).multiply(pq).multiply(rotation));
+   n.updateMatrixWorld(true);
+  });
+ }
+ function rotate(id,degrees){
+  const r=row(id);if(!r||!canRotate(r)||(id===selection?.id&&selection.face)||!Number.isFinite(degrees)||!degrees||Math.abs(degrees)>360)return null;
+  const box=boxFor(r);if(box.isEmpty())return null;
+  const label=`Rotated ${r.name} ${Math.abs(degrees)}°${degrees<0?' counterclockwise':''}`;
+  return commitTarget(id,'rotate',null,label,{degrees,pivot:box.getCenter(new T.Vector3()).toArray()})?label:null;
+ }
+ function restoreSpin(){
+  if(!spin)return;
+  spin.targets.forEach((n,i)=>{n.position.copy(spin.initial[i][0]);n.quaternion.copy(spin.initial[i][1]);n.updateMatrixWorld(true);});
+  spin=null;view();
+ }
+ function pixel(point){const r=canvas.getBoundingClientRect(),p=point.clone().project(camera);return [r.left+(1+p.x)*r.width/2,r.top+(1-p.y)*r.height/2];}
+ function angle(e,[x,y]){return Math.atan2(e.clientY-y,e.clientX-x);}
  function restoreDrag(g){
   if(!g?.grab)return;
   for(const [node,pos] of g.nodes)node.position.copy(pos);
   canvas.style.cursor='';root.updateMatrixWorld(true);view();
  }
  function cancelDrag(){
+  restoreSpin();
   const g=gesture;gesture=null;tap=null;
   restoreDrag(g);
   if(g?.grab&&canvas.hasPointerCapture(g.id))canvas.releasePointerCapture(g.id);
  }
  canvas.addEventListener('pointerdown',e=>{
   if(!enabled()||legacy()||e.button!==0||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.isPrimary&&handle.visible){
+   const [x,y]=pixel(handle.position);
+   if(Math.hypot(e.clientX-x,e.clientY-y)<=22){
+    const r=row(selection.id),pivot=boxFor(r).getCenter(new T.Vector3()),center=pixel(pivot),targets=movingTargets(r);
+    spin={id:e.pointerId,target:selection.id,pivot,center,start:angle(e,center),targets,initial:targets.map(n=>[n.position.clone(),n.quaternion.clone()]),degrees:0};
+    if(e.isTrusted)canvas.setPointerCapture(e.pointerId);
+    e.stopImmediatePropagation();return;
+   }
+  }
   if(!e.isPrimary){const held=gesture?.grab;cancelDrag();if(held)e.stopImmediatePropagation();return;}
   const g=gesture={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,drag:false};
   if(!selection||selection.face||toolbar.hidden||!draggable(selection.id))return;
@@ -208,12 +242,18 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   canvas.style.cursor='grabbing';root.updateMatrixWorld(true);view();
  }
  canvas.addEventListener('pointermove',e=>{
+  if(spin?.id===e.pointerId){
+   e.stopImmediatePropagation();if(!enabled()||legacy()){restoreSpin();return;}
+   const step=e.shiftKey?1:15, d=angle(e,spin.center)-spin.start;
+   spin.degrees=Math.round(Math.atan2(Math.sin(d),Math.cos(d))*180/Math.PI/step)*step;
+   turnNodes(spin.targets,spin.pivot,spin.degrees,spin.initial);view();return;
+  }
   const g=gesture;if(g?.id!==e.pointerId)return;
   if(g.grab){e.stopImmediatePropagation();if(!enabled()||legacy()){cancelDrag();return;}}
   if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>6){g.drag=true;tap=null;}
   if(g.grab&&g.drag)dragAt(g,e);
  },true);
- for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(gesture?.id===e.pointerId)cancelDrag();},true);
+ for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(gesture?.id===e.pointerId||spin?.id===e.pointerId)cancelDrag();},true);
  window.addEventListener('blur',cancelDrag);
  function selectAt(e){
   const rect=canvas.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>=rect.right||e.clientY<rect.top||e.clientY>=rect.bottom)return;
@@ -223,6 +263,10 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   canvas.focus({preventScroll:true});select(pick(e,twice));
  }
  canvas.addEventListener('pointerup',e=>{
+  if(spin?.id===e.pointerId){
+   e.stopImmediatePropagation();const {target,degrees}=spin;restoreSpin();
+   const label=rotate(target,degrees);if(label)status(label);return;
+  }
   const g=gesture;if(g?.id!==e.pointerId)return;gesture=null;
   if(g.grab){
    e.stopImmediatePropagation();
@@ -291,18 +335,19 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   if(/^delete (this|selection)[.!]?$/i.test(text)){if(edit('Delete',1)){status(`Selection deleted.`);document.getElementById('surface-result').textContent='Selection deleted.';return true;}}
   return false;
  }
- return {subject,editableRows,commitTarget,reset,cancelDrag,sync,view,frame,select,selectAt,edit,command,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
+ return {subject,editableRows,rotate,commitTarget,reset,cancelDrag,sync,view,frame,select,selectAt,edit,command,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
 }
 
 export function cleanDirectEdits(ops=[]){
  if(!Array.isArray(ops)||ops.length>10000)throw Error('Invalid model edits.');
  const number=(n,max)=>Number.isFinite(n)&&Math.abs(n)<=max;
  const ids=(a,max)=>Array.isArray(a)&&a.length>0&&a.length<=20000&&a.every(n=>Number.isInteger(n)&&n>=0&&n<max);
- return ops.map(({target,kind,delta,face,amount,finish,color})=>{
+ return ops.map(({target,kind,delta,face,amount,finish,color,degrees,pivot})=>{
  const faceOK=()=>face&&typeof face.part==='string'&&face.part.length<=240&&Array.isArray(face.normal)&&face.normal.length===3&&face.normal.every(x=>number(x,1.001))&&Math.abs(Math.hypot(...face.normal)-1)<.001&&ids(face.vertices,1e6)&&ids(face.tris,1e6);
  const cleanFace=()=>({part:face.part,normal:face.normal,vertices:face.vertices,tris:face.tris});
   if(typeof target==='string'&&target.length<=240){
    if(kind==='delete')return {kind,target};
+   if(kind==='rotate'&&number(degrees,360)&&degrees&&Array.isArray(pivot)&&pivot.length===3&&pivot.every(n=>number(n,1e6)))return {kind,target,degrees,pivot};
    if(kind==='move'&&Array.isArray(delta)&&delta.length===3&&delta.every(x=>number(x,600)))return {kind,target,delta};
    if(kind==='face'&&number(amount,12)&&faceOK())return {kind,target,face:cleanFace(),amount};
    if(kind==='finish'&&(!face||faceOK())&&(finish?finish!=='custom'&&Object.hasOwn(palette,finish):typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color)))return {kind,target,...(finish?{finish}:{color}),...(face?{face:cleanFace()}:{})};
