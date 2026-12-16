@@ -2,8 +2,8 @@ const assert = require('node:assert/strict');
 const {chromium,webkit}=require('playwright');
 const {mkdirSync}=require('node:fs');
 const url=process.argv[2], out=process.argv[3], localFile=process.env.QA_LOCAL_HTML;
-const groups={design:['materials','floor-studio','cabinets','add'],outside:['yard','deck'],bloom:['bloom'],budget:['estimate','shop'],project:['files','history-panel','measure-panel']};
-const sizes=[['ipad',1180,820,webkit],['phone',390,844,webkit],['desktop',1440,900,chromium]];
+const groups={design:['materials','floor-studio','cabinets','add','objects'],outside:['yard','deck'],bloom:['bloom'],budget:['estimate','shop'],project:['files','history-panel','measure-panel']};
+const sizes=[['ipad',1180,820,webkit],['phone',390,844,webkit],['desktop',1440,900,webkit]].filter(([name])=>!process.env.QA_DEVICE||process.env.QA_DEVICE===name);
 (async()=>{mkdirSync(out,{recursive:true});const failures=[];for(const [name,width,height,engine] of sizes){
  const browser=await engine.launch(engine===chromium?{args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{});
  try{const c=await browser.newContext({viewport:{width,height},hasTouch:name!=='desktop',acceptDownloads:true});const page=await c.newPage();page.setDefaultTimeout(12000);
