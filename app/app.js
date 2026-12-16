@@ -604,6 +604,12 @@ function selectedAce(text){
    const props={...(s.face?{face:s.face}:{}),...(command.finish?{finish:command.finish}:{color:command.color})};
    return direct.commitTarget(s.id,'finish',null,label,props)?label:null;
   }
+  if(command.kind==='resize'&&command.dim==='d'&&!item&&!s.face){
+   const m=s.parts.find(p=>p.userData.cabinet), id=m&&`${m.userData.designLevel}:${m.userData.cabinet.id}`, run=built.cabinets.get(id);
+   if(run){const depth=design.cabinets[id]?.d??run.d,size=command.relative?depth+command.sign*command.size:command.size;
+    if(size<1||size>600)return null;
+    (design.cabinets[id]??={}).d=size;redraw();label=`Set ${run.label} depth to ${+size.toFixed(2)} in`;persist(label);return label;}
+  }
   if(command.kind==='resize'&&item&&moveable&&!item.replaces){
    const size=command.relative?item[command.dim]+command.size*command.sign:command.size;
    if(size<1||size>600)return null;
