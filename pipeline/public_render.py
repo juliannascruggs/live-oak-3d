@@ -8,7 +8,7 @@ import threading
 import time
 
 from PIL import Image
-from public_still import still
+from public_still import still, worker_ready
 from render_service import Handler, PREFIX, RenderJob, RenderServer, parse_snapshot
 
 ORIGIN = 'https://designease.org'
@@ -45,6 +45,8 @@ class StillJob(RenderJob):
 
 
 class PublicHandler(Handler):
+    server: 'PublicServer'  # pyright: ignore[reportIncompatibleVariableOverride]
+
     def valid_origin(self):
         return self.headers.get_all('Origin') == [ORIGIN]
 
@@ -53,6 +55,15 @@ class PublicHandler(Handler):
             return True
         self.reply(403, {'error':'Origin refused'})
         return False
+
+    def do_GET(self):
+        if self.path != PREFIX+'/health':
+            return super().do_GET()
+        if not self.authorized():
+            return
+        if not self.server.check_worker():
+            return self.reply(503, {'status':'offline', 'error':'The Unreal renderer is offline.'})
+        return self.reply(200, {'status':'ready'})
 
     def do_POST(self):
         if self.path != PREFIX+'/render':
@@ -89,6 +100,10 @@ class PublicHandler(Handler):
             with self.server.lock:
                 self.server.busy = False
             return self.reply(422, {'error':'Invalid still snapshot'})
+        if not self.server.check_worker():
+            with self.server.lock:
+                self.server.busy = False
+            return self.reply(503, {'status':'offline', 'error':'The Unreal renderer is offline.'})
         job = self.server.job = StillJob()
 
         def run():
@@ -102,16 +117,35 @@ class PublicHandler(Handler):
         self.reply(202, {'id':job.id})
 
 
+class PublicServer(RenderServer):
+    def __init__(self, port):
+        super().__init__(('127.0.0.1', port), PublicHandler)
+        self.probe_lock = threading.Lock()
+        self.probe_at = float('-inf')
+        self.probe_result = False
+        self.allowed_origins = {ORIGIN}
+        self.maintenance_stop = threading.Event()
+        self.lock = threading.Lock()
+        self.admit = Admission()
+        self.busy = False
+        self.job: StillJob | None = None
+        self.serve_editor = False
+
+    def check_worker(self):
+        # Never fan out public health traffic into concurrent laptop SSH calls.
+        if not self.probe_lock.acquire(blocking=False):
+            return self.probe_result
+        try:
+            if time.monotonic() - self.probe_at >= 10:
+                self.probe_result = worker_ready()
+                self.probe_at = time.monotonic()
+            return self.probe_result
+        finally:
+            self.probe_lock.release()
+
+
 def make_public(port):
-    server = RenderServer(('127.0.0.1',port), PublicHandler)
-    server.allowed_origins = {ORIGIN}
-    server.maintenance_stop = threading.Event()
-    server.lock = threading.Lock()
-    server.admit = Admission()
-    server.busy = False
-    server.job = None
-    server.serve_editor = False
-    return server
+    return PublicServer(port)
 
 
 if __name__ == '__main__':

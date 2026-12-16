@@ -1,6 +1,7 @@
 from http.client import HTTPConnection
 import threading
 import unittest
+from unittest.mock import patch
 
 from public_render import make_public
 
@@ -23,7 +24,8 @@ class PublicPolicy(unittest.TestCase):
     def test_origin_and_passwordless_health(self):
         self.assertEqual(self.req('GET', '/health'), 403)
         self.assertEqual(self.req('GET', '/health', 'https://example.com'), 403)
-        self.assertEqual(self.req('GET', '/health', 'https://designease.org'), 200)
+        with patch('public_render.worker_ready', return_value=True):
+            self.assertEqual(self.req('GET', '/health', 'https://designease.org'), 200)
         self.assertEqual(self.req('GET', '/render/'+'1'*32, 'https://designease.org'), 404)
 
     def test_wrong_origin_no_upload(self):

@@ -1,13 +1,30 @@
 """Render browser snapshots only in the separate DesignEaseStill project."""
 import json
 from pathlib import Path
+import subprocess
 import uuid
 
-from ue_sync import ROOT, ssh
+from ue_sync import ROOT, SSH, ssh
 
 PROJECT = '/Users/julianna/AceUnreal/DesignEaseStill'
 WORLD = '/Game/DesignStudio/House.House'
 GUARD = f"assert Path(unreal.Paths.get_project_file_path()).resolve() == Path({PROJECT+'/DesignEaseStill.uproject'!r}); assert unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_path_name() == {WORLD!r}"
+
+
+def worker_ready():
+    """Bound the entire laptop probe, including connection setup. Never launch Unreal."""
+    probe = f'''
+set -e
+pid=$(/usr/sbin/lsof -nP -t -iTCP@127.0.0.1:30011 -sTCP:LISTEN)
+/bin/ps -ww -p "$pid" -o command= | /usr/bin/grep -F -- '{PROJECT}/DesignEaseStill.uproject ' >/dev/null
+/usr/bin/curl -fsS --connect-timeout 1 --max-time 2 http://127.0.0.1:30011/remote/info >/dev/null
+'''
+    try:
+        return subprocess.run([SSH, '-o', 'ConnectTimeout=2', probe],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              timeout=4).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 def execute(script):
@@ -32,6 +49,6 @@ def still(glb, camera):
         assert 'if False:' in capture
         script = (ROOT/'unreal/remote/public_still_job.py').read_text()
         execute(f"d={{}}; exec({capture!r},d); exec({script!r},d); d['run']({folder!r},{eye!r},{target!r},{fov!r},{width},{height})")
-        return ssh(f'for i in {{1..60}}; do if test -s {folder}/ready; then cat {folder}/still.png; exit; fi; sleep 1; done; exit 1')
+        return ssh(f'for i in {{1..60}}; do if test -f {folder}/ready && test -s {folder}/still.png; then cat {folder}/still.png; exit; fi; sleep 1; done; exit 1')
     finally:
         ssh(f'rm -rf -- {folder}')
