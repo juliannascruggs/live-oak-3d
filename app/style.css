@@ -93,6 +93,10 @@ main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto au
 #budget-summary strong,#budget-unpriced,#budget-preview{color:var(--muted);font-size:.85rem;font-weight:550}
 #budget-total,#budget-delta{font-variant-numeric:tabular-nums}
 #budget-total{font-size:1.25rem;font-weight:750}
+#budget-summary.has-unpriced #budget-total{font-size:.95rem}
+#budget-summary.has-unpriced #budget-unpriced::before{content:'· '}
+#budget-bloom-idea,main:has(#point-talk:not([hidden])) #budget-bloom-preview{display:none}
+main:has(#point-talk:not([hidden])) #budget-bloom-idea{display:inline}
 .budget-arrow{font-size:1.3rem;line-height:1;color:var(--green)}
 /* The already-present Bloom tip is the single notice while the tool is open. */
 aside:has(#bloom:not([hidden])) #status{display:none}
@@ -175,7 +179,9 @@ body:has(>main:not([hidden])){height:var(--pt-height,100dvh)}
  .pt-decision{grid-template-columns:auto fit-content(24em) auto;justify-content:end}}
 #point-talk:not([hidden]):has(#pt-review:not([hidden])) + .workspace #selection-tools{display:none}
 #pt-status:empty,.pt-receipt:has(#pt-status:empty):not(:has(#pt-undo:not([hidden]))){display:none}
-.pt-receipt{justify-content:space-between}
+.pt-receipt{justify-content:flex-start;gap:12px}
+#pt-status{min-width:0;overflow-wrap:anywhere}
+#pt-undo{flex:none}
 #point-talk button,#selection-tools button{min-width:44px;min-height:44px;padding-inline:8px}
 #bl-tell-ace{margin-bottom:6px}
 /* Bloom's paint controls return when review closes; they must not sit on the subject. */

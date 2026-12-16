@@ -136,8 +136,8 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
    let staged;
    try{staged=plan(request,subject);}catch(error){if(old&&!before)preview(old.staged);throw error;}
    $('pt-summary').textContent=staged.summary;
-   $('pt-cost').textContent=staged.bloom?'This change: color only · outside budget':pointTalkCost(estimate(),estimate(staged.state),staged.costIds);
-   const result=staged.bloom?`Colors updated in ${subject[0].name} · not in estimate`:request.kind==='finish'?`Applied: ${subject.map(s=>s.name).join(', ')} → ${request.label}`:`Applied: ${staged.summary}`;
+   $('pt-cost').textContent=staged.bloom?'Idea colors only · excluded from estimate':pointTalkCost(estimate(),estimate(staged.state),staged.costIds);
+   const result=staged.bloom?`Colors updated in ${subject[0].name} · room unchanged`:request.kind==='finish'?`Applied: ${subject.map(s=>s.name).join(', ')} → ${request.label}`:`Applied: ${staged.summary}`;
    proposal={staged,revision:revision(),subject:key(subject),request:requestText,result};showingBefore=false;
    preview(staged);paintReview();say('');apply.focus({preventScroll:true});
   }catch(error){say(error.message);}

@@ -371,7 +371,7 @@ for (const device of ['desktop','ipad','phone']) {
   await checkLayout(page,['#pt-input','#pt-view-state','#pt-cost','#pt-apply','#pt-cancel','#pt-targets']);
   assert.equal(await page.locator('#selection-tools').isVisible(),false,'Pending preview must leave room for the canvas');
   assert.equal(await page.locator('#pt-preview').isVisible(),false,'Do not show a disabled Update preview action');
-  await waitText(page,'#pt-update-hint','Edit the request to update');
+  await waitText(page,'#pt-update-hint','Edit the request, then select Update preview.');
   await shot('point-preview');
   await page.locator('#pt-input').fill('make this sage');
   assert(await page.locator('#pt-preview').isVisible()&&await page.locator('#pt-preview').isEnabled());
@@ -425,7 +425,7 @@ for (const device of ['desktop','ipad','phone']) {
   await page.locator('#pt-input').fill('make it coral and cream'); await press('#pt-preview');
   await waitText(page,'#pt-summary','coral and cream');
   assert.equal(await page.locator('#pt-input:visible').inputValue(),'make it coral and cream');
-  assert.equal(await text(page,'#pt-cost'),'This change: color only · outside budget');
+  assert.equal(await text(page,'#pt-cost'),'Idea colors only · excluded from estimate');
   const originalVisible=()=>page.evaluate(()=>qaBloomPiece().visible);
   assert.equal(await originalVisible(),false,'Proposed Bloom colors are not displayed');
   await press('#pt-compare'); assert.equal(await originalVisible(),true,'Before must display the original Bloom');
@@ -437,8 +437,10 @@ for (const device of ['desktop','ipad','phone']) {
   assert.equal(await page.locator('#pt-input').inputValue(),'');
   assert(await page.locator('#pt-preview').isDisabled());
   assert.equal(await page.locator('#objects').isVisible(),false);
-  await checkPreviewCopy(page);
-  const after=await page.evaluate(()=>qaBloom().ideas.map(i=>i.s));
+  assert.equal(await text(page,'#budget-preview'),'Bloom idea · not placed · excluded from estimate');
+   await waitText(page,'#pt-status','room unchanged');
+   await checkLayout(page,['#pt-status','#pt-undo']);
+   const after=await page.evaluate(()=>qaBloom().ideas.map(i=>i.s));
   assert.notDeepEqual(after[0], original[0]); assert.deepEqual(after[1], original[1]);
   await shot('point-bloom-applied'); await press('#pt-undo');
   assert.deepEqual(await page.evaluate(()=>qaBloom().ideas.slice(0,2).map(i=>i.s)),original.slice(0,2));

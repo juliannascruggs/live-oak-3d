@@ -61,6 +61,7 @@ export function wireEstimate({$,design,collect,previousTotal,persist,download}){
   const set=(id,value)=>{const node=$(id);if(node.textContent!==value)node.textContent=value;node.hidden=!value;};
   // This is the priced subtotal, not a quote for the items still missing prices.
   set('budget-total',sum.total===0?'$0':fmt(sum.total));
+ $('budget-summary').classList.toggle('has-unpriced',sum.incomplete>0);
   set('budget-unpriced',sum.incomplete?`${sum.incomplete} ${sum.incomplete===1?'item':'items'} not priced yet`:'');
   const before=previousTotal();
   const delta=before==null?0:Math.round((sum.total-before)*100)/100;
