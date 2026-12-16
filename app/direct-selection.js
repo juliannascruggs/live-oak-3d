@@ -3,14 +3,35 @@ import {finishMaterial,palette,setUV} from './model.js';
 
 // Stable source identities: placed objects have UUIDs; modeled parts use their
 // source hierarchy and construction order, not runtime Three.js IDs.
-export function directSelection({root,levels,roof,placed,canvas,camera,ray,visible,enabled,design,nodes,surface,persist,status,changed,legacy,redraw,applied,removePlaced}){
+export function directSelection({root,levels,roof,rooms,roomContains,placed,canvas,camera,ray,visible,enabled,design,nodes,surface,persist,status,changed,legacy,redraw,applied,removePlaced}){
  const paintOriginal=new Map();
  const sources=new Map(), sourceByMesh=new WeakMap(), dynamic=new Map(), original=new Map(), hidden=new Set();
  const toolbar=document.getElementById('selection-tools'), label=document.getElementById('selection-label');
  const overlay=new T.Group();overlay.name='Selection highlight';root.parent.add(overlay);
- let selection=null,gesture,tap,visual, extras=[], marks=[];
+ let selection=null,gesture,tap,visual, extras=[], marks=[], spotlit=null;
  const addButton=document.getElementById('pt-add');
  addButton.onclick=()=>addButton.setAttribute('aria-pressed',String(addButton.getAttribute('aria-pressed')==='false'));
+ function wallName(owner,i){
+  const {len,faces}=owner.userData.renderWall;
+  const level=i===0?'Ground floor':i===1?'Upper floor':`Floor ${i+1}`;
+  const candidates=rooms.filter(r=>r.level===i&&!/^(other|room|unknown)$/i.test(r.name));
+  const labels=[];
+  owner.updateWorldMatrix(true,false);
+  for(const side of [-1,1]){
+   const hits=new Map();
+   for(const t of [.25,.5,.75])for(const gap of [.2,.5,1,1.5]){
+    const p=owner.localToWorld(new T.Vector3(len*t,0,side*(Math.abs(faces[1])+gap)));
+    const room=candidates.find(r=>roomContains(p.x,p.z,r.poly));
+    if(room){hits.set(room.name,(hits.get(room.name)||0)+1);break;}
+   }
+   const best=[...hits].sort((a,b)=>b[1]-a[1])[0];
+   if(!best)continue;
+   const n=new T.Vector3(0,0,-side).transformDirection(owner.matrixWorld);
+   const dir=Math.abs(n.x)>Math.abs(n.z)?(n.x>0?'east':'west'):(n.z>0?'south':'north');
+   labels.push(`${best[0][0].toUpperCase()+best[0].slice(1)} · ${dir} wall`);
+  }
+  return labels.length?labels[0]:`${level} · ${Math.abs(Math.sin(owner.rotation.y))>.707?'north–south':'east–west'} interior wall`;
+ }
  function register(m,id,owner,idOwner,name){
   if(!sources.has(idOwner))sources.set(idOwner,{name, owner, parts:new Map()});
   sources.get(idOwner).parts.set(id,m);sourceByMesh.set(m,{id,idOwner});
@@ -24,6 +45,10 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
     const idOwner=opening?`${i}:opening:${opening}`:cabinet?.module?cabinet.module.replace(/^(\d+):/,'$1:cabinet-module:'):cabinet?`${i}:cabinet:${cabinet.id}`:wall?`${i}:wall:${wall}`:ownerId??path;
     const fallback=n.userData.room?`${n.userData.room} floor`:n.userData.kind==='glass'?'Window':n.userData.fixture||n.userData.kind||'House part';
     register(n,path,opening?n.parent:owner??n,idOwner,opening?n.parent.name.replace(/ · .*$/,''):cabinet?.moduleLabel??cabinet?.label??owner?.name??(n.name||fallback));
+    if(!opening&&/^Partition /.test(owner?.name)&&owner.userData.renderWall){
+     const source=sources.get(idOwner);
+     if(!source.tooltip){source.tooltip=owner.name;source.name=wallName(owner,i);}
+    }
     if(cabinet?.module){ // Replay older whole-run edits without exposing that alias for picking.
      const key=`${i}:cabinet:${cabinet.id}`;
      if(!sources.has(key))sources.set(key,{name:cabinet.label,owner:n,parts:new Map(),alias:true});
@@ -164,6 +189,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   for(const mark of marks){mark.geometry.dispose();mark.material.dispose();mark.removeFromParent();}marks=[];
   if(visual){visual.geometry.dispose();visual.material.dispose();visual.removeFromParent();visual=null;}
   const r=row(selection?.id),b=r&&boxFor(r);
+   label.title=r?.tooltip||'';
   toolbar.hidden=!b||b.isEmpty();if(toolbar.hidden)return;
   const f=selection.face,m=r.parts.get(f?.part);
   if(m&&validFace(m,f)&&visible(m)){
@@ -193,14 +219,28 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   const mark=new T.Mesh(g,new T.MeshBasicMaterial({color:0xffad35,depthTest:false,depthWrite:false}));mark.renderOrder=30;return mark;
  }
- function highlight(id,active){
-  for(const mark of [visual,...marks])if(mark?.userData.target===id){
-   mark.material.color.setHex(active?0xffe3a4:0xffad35);
-   if(mark.material.transparent)mark.material.opacity=active?.82:.57;
+ function highlight(id){
+  if(!spotlit&&!id)return;
+  spotlit=id;
+  for(const mark of [visual,...marks])if(mark){
+   const hot=mark.userData.target===id;
+   mark.material.color.setHex(hot?0xffe3a4:0xffad35);
+   mark.material.transparent=!!id||mark===visual&&!!selection?.face&&mark.material.side===T.DoubleSide;
+   mark.material.opacity=id?(hot?1:.2):(mark.material.transparent?.57:1);
+   mark.material.needsUpdate=true;
   }
  }
+ function highlightPoint(id){
+  const mark=[visual,...marks].find(m=>m?.userData.target===id);
+  if(!mark)return null;
+  mark.geometry.computeBoundingBox();
+  const p=mark.geometry.boundingBox.getCenter(new T.Vector3()).project(camera);
+  const r=canvas.getBoundingClientRect();
+  if(Math.abs(p.x)>1||Math.abs(p.y)>1||Math.abs(p.z)>1)return null;
+  return {x:(p.x+1)*r.width/2,y:(1-p.y)*r.height/2,width:r.width,height:r.height};
+ }
  function restoreSubjects(subjects){
-  [selection=null,...extras]=subjects.map(({name,...s})=>s);view();changed(null);
+  [selection=null,...extras]=subjects.map(({name,tooltip,...s})=>s);view();changed(null);
  }
  function finishName({id,face}){
   const r=row(id);if(!r)return '';
@@ -226,7 +266,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   return box;
  }
  canvas.addEventListener('pointerdown',e=>{
-  if(!enabled()||legacy()||e.button!==0)return;
+  if(!enabled()||legacy()||e.button!==0||document.querySelector('#pt-review:not([hidden])'))return;
   if(!e.isPrimary||gesture){gesture=null;tap=null;return;}
   gesture={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,drag:false};
  },true);
@@ -270,6 +310,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   reset();(design().directEdits??=[]).push(op);sync();applied();changed(null);persist(message);status(message);return true;
  }
  window.addEventListener('keydown',e=>{
+   if(document.getElementById('point-talk').contains(e.target)||document.querySelector('#pt-review:not([hidden])'))return;
   if(!enabled()||legacy()||!selection||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input, textarea, select, button, [contenteditable]'))return;
   if(e.key==='Escape'){tap=null;select(selection.face?{id:selection.id}:null);e.preventDefault();}
   else if(edit(e.key,e.shiftKey?12:1)){e.preventDefault();e.stopImmediatePropagation();}
@@ -290,7 +331,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   if(/^delete (this|selection)[.!]?$/i.test(text)){if(edit('Delete',1)){status(`Selection deleted.`);document.getElementById('surface-result').textContent='Selection deleted.';return true;}}
   return false;
  }
- function selectedSubjects(){return [selection,...extras].filter(s=>{const r=row(s?.id);return r&&!boxFor(r).isEmpty();}).map(s=>({...s,name:name(s)}));}
+ function selectedSubjects(){return [selection,...extras].filter(s=>{const r=row(s?.id);return r&&!boxFor(r).isEmpty();}).map(s=>({...s,name:name(s),...(row(s.id).tooltip?{tooltip:row(s.id).tooltip}:{})}));}
  function stage(request,subject){
   const forward=camera.getWorldDirection(new T.Vector3()).setY(0).normalize();if(!forward.lengthSq())forward.set(0,0,-1);
   const right=new T.Vector3(-forward.z,0,forward.x);
@@ -303,7 +344,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
    return {target:id,kind:'delete'};
   });
  }
- return {editableRows,commitTarget,reset,sync,view,highlight,removeSubject,restoreSubjects,finishName,selectionBox,select,selectAt,edit,command,selectedSubjects,stage,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
+ return {editableRows,commitTarget,reset,sync,view,highlight,highlightPoint,removeSubject,restoreSubjects,finishName,selectionBox,select,selectAt,edit,command,selectedSubjects,stage,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
 }
 
 export function cleanDirectEdits(ops=[]){

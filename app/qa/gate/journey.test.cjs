@@ -265,6 +265,21 @@ for (const device of ['desktop','ipad','phone']) {
   }));
 }
 
+test('Point + talk sidebar footer clearance', {timeout:100_000},()=>withStudio('desktop',async h=>{
+ const {page}=h;
+ await open(h);
+ for(const [width,height] of [[1440,900],[1280,800]]){
+  await page.setViewportSize({width,height});
+  await page.locator('#finish').evaluate(e=>e.scrollIntoView({block:'end',behavior:'instant'}));
+  const boxes=await page.evaluate(()=>{
+   const rect=id=>document.getElementById(id).getBoundingClientRect();
+   const f=rect('finish'),s=rect('status');
+   return {clear:f.bottom+12<=s.top,footer:s.bottom<=innerHeight,hit:document.elementFromPoint(f.x+f.width/2,f.y+f.height/2)?.id};
+  });
+  assert.deepEqual(boxes,{clear:true,footer:true,hit:'finish'},`${width}×${height} Finish needs clearance above the footer`);
+ }
+}));
+
 for (const device of ['desktop','ipad','phone']) {
  test(`Point + talk finish: ${device}`, {timeout:100_000},()=>withStudio(device,async h=>{
   const {page,press,point,shown,shot}=h;
@@ -284,7 +299,7 @@ for (const device of ['desktop','ipad','phone']) {
   const pose=await page.evaluate(()=>qaCamera());
   const model=await page.evaluate(()=>qaDesign());
   await page.locator('#pt-input').fill('make this walnut'); await press('#pt-preview');
-  await waitText(page,'#pt-summary','Walnut'); await waitText(page,'#pt-cost','not priced');
+  await waitText(page,'#pt-summary','Walnut');
   assert.deepEqual(await page.evaluate(()=>qaDesign()),model,'Preview changed committed model');
   const review=await page.evaluate(()=>{
    const panel=document.querySelector('#point-talk'), input=document.querySelector('#pt-input');
@@ -295,16 +310,30 @@ for (const device of ['desktop','ipad','phone']) {
     overlap:t.left<c.right&&t.right>c.left&&t.top<c.bottom&&t.bottom>c.top,
     cost:document.querySelector('#pt-cost').textContent};
   });
-  const failures=[];
+  const failures=await page.evaluate(()=>{
+   const $=id=>document.getElementById(id), visible=id=>!!$(id)?.getClientRects().length;
+   const failures=[];
+   if(!visible('pt-view-state')||$('pt-view-state').textContent!=='Preview — not applied'||!visible('pt-compare'))failures.push('Scene must explicitly show unapplied preview and allow comparison');
+   if($('pt-preview').textContent!=='Update preview')failures.push('Composer still says Preview during review');
+   const cost=$('pt-cost'),apply=$('pt-apply'),a=apply.getBoundingClientRect(),c=cost.getBoundingClientRect();
+   if(!/^This change: price unknown (?:\(1 item\))$/.test(cost.textContent)||apply.textContent!=='Apply change'||c.right>a.left||a.left-c.right>12||c.bottom<=a.top||c.top>=a.bottom)failures.push('Cost must immediately precede Apply change on the same row');
+   if(visible('pt-close')||visible('pt-clear')||$('pt-cancel').textContent!=='Discard preview')failures.push('Preview must have one clear discard action');
+   if(!visible('pt-sidebar')||visible('surface-scope')||document.querySelector('nav [aria-pressed=true]:not([data-tab=ace])'))failures.push('Tell Ace summary must replace Materials and be the only active sidebar tool');
+   if(![...document.querySelectorAll('#selection-tools button:not([hidden])')].filter(b=>b.getClientRects().length).every(b=>b.disabled))failures.push('Selection tools must be disabled during preview');
+   return failures;
+  });
   if(!review.editable||review.draft!=='make this walnut') failures.push('Request must stay visible and editable');
-  if(!/^Price unknown/i.test(review.cost)||review.cost.includes('$0.00')) failures.push('Unpriced edit must not read as $0.00');
+  if(!/price unknown/i.test(review.cost)||review.cost.includes('$0.00')) failures.push('Unpriced edit must not read as $0.00');
   if(review.visibleEntries!==1) failures.push('Only one enabled Tell Ace entry');
   if(review.overlap) failures.push('Fallback toolbar must clear the canvas and therefore the projected selection');
   assert.deepEqual(failures,[]);
   await checkLayout(page,['#pt-input','#pt-apply','#pt-cancel','#pt-targets']);
   await shot('point-preview');
   await page.locator('#pt-input').fill('make this sage');
-  assert.equal(await page.locator('#pt-apply').isVisible(),false,'Editing the request must invalidate the old preview');
+  assert(await page.locator('#pt-apply').isDisabled(),'Editing the request must prevent applying the old preview');
+   await press('#pt-preview');await waitText(page,'#pt-summary','Sage');
+   await press('#pt-compare');await waitText(page,'#pt-view-state','Before — current design');
+   await press('#pt-compare');await waitText(page,'#pt-view-state','Preview — not applied');
   await page.locator('#pt-input').fill('make this walnut'); await press('#pt-preview');
   await press('#pt-cancel'); assert.deepEqual(await page.evaluate(()=>qaDesign()),model);
   await page.locator('#pt-input').fill('make it bigger and better'); await press('#pt-preview');
@@ -338,7 +367,7 @@ for (const device of ['desktop','ipad','phone']) {
   await page.locator('#pt-input').fill('make it coral and cream'); await press('#pt-preview');
   await waitText(page,'#pt-summary','coral and cream');
   assert.equal(await page.locator('#pt-input:visible').inputValue(),'make it coral and cream');
-  assert.equal(await text(page,'#pt-cost'),'Colours only · not part of the design budget');
+  assert.equal(await text(page,'#pt-cost'),'This change: color only · outside budget');
   const originalVisible=()=>page.evaluate(()=>qaBloomPiece().visible);
   assert.equal(await originalVisible(),false,'Proposed Bloom colors are not displayed');
   await press('#pt-compare'); assert.equal(await originalVisible(),true,'Before must display the original Bloom');
@@ -362,14 +391,25 @@ for(const device of ['desktop','ipad','phone']) test(`Point + talk wall and mult
   for(let y=.38;y<.81;y+=.065)for(let x=.13;x<.9;x+=.05){const p=[b.x+b.width*x,b.y+b.height*y];if(!document.elementFromPoint(...p)?.matches('canvas'))continue;const hit=qaHit(...p);if(hit&&/Partition/.test(hit.name))hits[hit.name]??=p;}
   return Object.entries(hits);
  });
- const [a,b]=await find();assert(a&&b,'Need two visible partitions');await point(a[1]);await press('#point-talk-open');await waitText(page,'#pt-targets',a[0]);
+ const [a,b]=await find();assert(a&&b,'Need two visible partitions');await point(a[1]);await press('#point-talk-open');assert.match(await text(page,'#pt-targets'), /(?:north|south|east|west|interior) wall/i); assert(!/Partition/i.test(await text(page,'#pt-targets')),'Wall chip shows an internal partition ID');
  const [a2,b2]=[a,b].map(([name])=>name);
+  const aLabel=(await page.evaluate(()=>qaPointTargets()))[0].name;
  // Opening review can frame the first wall; orbit back to both targets to add another.
  await page.evaluate(()=>qaEditView([14,5.5,-6],[30,5,-6]));
  const again=Object.fromEntries(await find());assert(again[b2],'Second partition must be reachable after reframing');
- await point(again[b2]);await waitText(page,'#pt-targets',b2);assert(!(await text(page,'#pt-targets')).includes(a2));
- await press('#pt-add');await point(Object.fromEntries(await find())[a2]);await waitText(page,'#pt-targets',a2);
- assert.equal(await page.locator('#pt-targets span').count(),2);
+ await point(again[b2]);const bLabel=(await page.evaluate(()=>qaPointTargets()))[0].name;
+  assert.match(bLabel,/(?:north|south|east|west|interior) wall/i);assert(!/Partition/i.test(bLabel));
+  assert(await page.locator('.pt-chip[title]').evaluate(e=>e.title)===b2);
+  await waitText(page,'#pt-targets',bLabel);
+ await press('#pt-add');await point(Object.fromEntries(await find())[a2]);await waitText(page,'#pt-targets',aLabel);
+  const locator=page.locator('.pt-locate').first();
+  const markState=()=>page.evaluate(()=>qaScene.getObjectByName('Selection highlight').children.map(m=>m.material.opacity));
+  await press('.pt-locate:first-child >> nth=0');
+  await waitText(page,'#pt-object-label',bLabel);
+  assert.deepEqual(await markState(),[1,.2]);
+  await page.locator('#pt-object-label').waitFor({state:'hidden'});
+  assert(await locator.isVisible());
+ assert.equal(await page.locator('#pt-targets .pt-chip').count(),2);
  assert(await page.locator('#pt-targets').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Selected target names are clipped sideways');
  const pose=await page.evaluate(()=>qaCamera());const before=await page.evaluate(()=>qaDesign());
  await page.locator('#pt-input').fill('paint these sage');await press('#pt-preview');await waitText(page,'#pt-summary','Sage');
@@ -381,12 +421,13 @@ for(const device of ['desktop','ipad','phone']) test(`Point + talk wall and mult
  assert.equal(await page.evaluate(()=>qaDesign().directEdits.filter(x=>x.color==='#9caf88').length),2);
  for(const name of [a2,b2])assert(await page.evaluate(name=>{let found=false;qaScene.traverse(o=>{if(o.isMesh&&o.name===name&&[o.material].flat().some(x=>x?.name==='#9caf88'))found=true;});return found;},name),`Selected wall finish missing: ${name}`);
  await press('#pt-undo');assert.deepEqual(await page.evaluate(()=>qaDesign()),before);
- const chipRemovers=page.locator('#pt-targets button');
- assert.equal(await chipRemovers.count(),await page.locator('#pt-targets span').count(),'Each chip needs its own remove button');
+ const chipRemovers=page.locator('#pt-targets .pt-remove');
+ assert.equal(await chipRemovers.count(),await page.locator('#pt-targets .pt-chip').count(),'Each chip needs its own remove button');
  const keep=(await page.evaluate(()=>qaPointTargets()))[0];
- await press('#pt-targets button:last-child');
+ await press('#pt-targets .pt-chip:last-child .pt-remove');
  assert.deepEqual(await page.evaluate(()=>qaPointTargets()),[keep],'Removing a chip must not clear other selected targets');
- await press('#pt-targets button:last-child');await waitText(page,'#pt-status','Select something');await press('#pt-close');
+ await press('#pt-targets .pt-chip:last-child .pt-remove');await waitText(page,'#pt-status','Select something');await press('#pt-close');
+ assert(await page.locator('#surface-scope').isVisible(),'Done should restore Materials');
 }));
 
 test('Walk, pointing plus words, History and local save', {timeout:100_000},()=>withStudio('desktop',async h=>{

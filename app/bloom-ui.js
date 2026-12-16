@@ -19,7 +19,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   const handle = new T.Mesh(new T.SphereGeometry(.24, 20, 14), new T.MeshBasicMaterial({color: PURPLE, depthTest: false, transparent: true, opacity: .95}));
   handle.renderOrder = 31; handle.name = 'Bloom height handle';
   const brush = document.createElement('div'); brush.className = 'bl-brush'; brush.hidden = true; canvas.parentElement.append(brush);
-  const active = () => document.querySelector('[data-tab=bloom]')?.getAttribute('aria-pressed') === 'true';
+  const active = () => !$('bloom').hidden;
   const growingNotice = 'Ideas are growing one at a time. Tap a thumbnail to see it in the room.';
   const say = t => { const tip = $('bl-step'); tip.textContent = t; tip.hidden = false; status(t); };
   const worldNormal = h => h.face.normal.clone().transformDirection(h.object.matrixWorld).normalize();

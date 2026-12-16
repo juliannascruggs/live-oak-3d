@@ -142,21 +142,36 @@ aside:has(#bloom:not([hidden])) #status{display:none}
 
 /* Separate dock row: never floats over the canvas, budget or camera controls. */
 body:has(>main:not([hidden])){height:var(--pt-height,100dvh)}
-#point-talk{background:var(--panel);border-bottom:1px solid var(--line);padding:4px 12px 8px;display:grid;gap:6px;min-width:0;max-height:45dvh;overflow:auto}
+#point-talk{background:var(--panel);border-bottom:1px solid var(--line);padding:4px 12px 8px;display:grid;gap:6px;min-width:0;max-height:calc(var(--pt-height,100dvh) - 185px);overflow:auto}
 .pt-heading,#pt-form,#pt-review,.pt-actions,.pt-receipt{display:flex;align-items:center;gap:6px;min-width:0;margin:0}
 #pt-targets{display:flex;flex-wrap:wrap;gap:4px;flex:1;min-width:0}
-#pt-targets .pt-chip{display:inline-flex;align-items:center;gap:6px;background:#e9efe5;border-radius:7px;padding:4px 8px;overflow-wrap:anywhere;white-space:normal;text-align:left;max-width:100%}
-.pt-chip::before{content:'';flex:0 0 8px;height:8px;border-radius:50%;background:#ffad35;border:1px solid #9c590c}
-.pt-chip>span{min-width:0}
-.pt-chip b{font-size:1.1rem}
+#pt-targets .pt-chip{display:inline-flex;align-items:stretch;background:#e9efe5;border-radius:9px;max-width:100%;min-width:0}
+#pt-targets .pt-chip button{border:0;background:none}
+#pt-targets .pt-chip button:hover{background:#dce8d9}
+#pt-targets .pt-locate{min-width:0;overflow-wrap:anywhere;white-space:normal;text-align:left}
+#pt-targets .pt-remove{font-size:1.1rem}
+#pt-sidebar:not([hidden])~:is(.panel,.wf-chat){display:none}
+#pt-sidebar p,#pt-sidebar li{overflow-wrap:anywhere}
+#pt-sidebar h3{font-size:1rem;margin-block:1.25rem .5rem}
+#pt-sidebar ol{padding-inline-start:1.25rem}
+#pt-sidebar li+li{margin-block-start:.6rem}
+#pt-view-state,#pt-object-label{position:absolute;pointer-events:none;z-index:2;border:1px solid var(--green);background:var(--panel);padding:5px 9px;border-radius:12px;font-size:.875rem;font-weight:650;color:var(--ink);max-width:80%;overflow-wrap:anywhere}
+#pt-view-state{bottom:72px;left:12px}
+#pt-object-label{transform:translate(-50%,10px);box-shadow:0 2px 8px #24342d40}
+#pt-edit-label{font-size:.8rem;font-weight:650;margin-inline:4px}
+#selection-tools [data-key="Delete"]{margin-inline-start:auto}
+.pt-locate::before{content:'';display:inline-block;margin-inline-end:6px;width:8px;height:8px;border-radius:50%;background:#ffad35;border:1px solid #9c590c}
 .pt-chip:only-child{width:max-content}
 #pt-form input,.pt-result{flex:1;min-width:0}
 #pt-form button{width:auto;margin:0}
 #pt-review{border-top:1px solid var(--line);padding-top:6px}
 .pt-result{overflow-wrap:anywhere}
-#pt-cost{display:block;color:var(--muted)}
+#pt-cost{color:var(--ink);font-size:.875rem;line-height:1.25;overflow-wrap:anywhere}
+.pt-decision{display:flex;align-items:center;gap:8px;min-width:0;margin-inline-start:auto}
+.pt-actions{flex-wrap:wrap;justify-content:flex-end}
+@media(min-width:741px){.panels{scroll-padding-block:8px 16px;padding-bottom:32px}.panels :is(input,select,button){scroll-margin-bottom:8px}}
 #pt-status:empty,.pt-receipt:has(#pt-status:empty):not(:has(#pt-undo:not([hidden]))){display:none}
-.pt-receipt,.pt-actions{justify-content:space-between}
+.pt-receipt{justify-content:space-between}
 #point-talk button,#selection-tools button{min-width:44px;min-height:44px;padding-inline:8px}
 #bl-tell-ace{margin-bottom:6px}
 /* Bloom's paint controls return when review closes; they must not sit on the subject. */
@@ -167,5 +182,6 @@ main:has(#point-talk:not([hidden])) :is(#bl-tell-ace,#bl-tray){display:none}
  .pt-heading>strong{font-size:.875rem}
  #pt-review{flex-wrap:wrap}
  .pt-result{flex-basis:100%}
- .pt-actions{margin-inline-start:auto}
+ .pt-actions{width:100%}
+ .pt-decision{flex-basis:100%;justify-content:flex-end}
 }
