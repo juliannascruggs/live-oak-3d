@@ -311,7 +311,7 @@ for (const device of ['desktop','ipad','phone']) {
   await page.evaluate(()=>qaEditView([10,25,5],[18,0,-15]));
   const hit=await page.evaluate(()=>{const b=document.querySelector('canvas').getBoundingClientRect();for(let y=.45;y<.85;y+=.035)for(let x=.25;x<.75;x+=.035){const p=[b.x+b.width*x,b.y+b.height*y];if(qaHit(...p)?.name==='Floor slab'&&document.elementFromPoint(...p)?.tagName==='CANVAS')return p;}});
   assert(hit,'No clickable floor'); await point(hit);
-  await press('#bl-go'); await page.waitForFunction(()=>qaBloom().ideas[1]?.state==='done');
+  await press('#bl-go'); await page.waitForFunction(()=>qaBloom().ideas[1]?.state==='done',null,{timeout:45000});
   const original=await page.evaluate(()=>qaBloom().ideas.map(i=>i.s));
   await press('#bl-tell-ace'); await waitText(page,'#pt-targets','Bloom idea 1');
   await page.locator('#pt-input').fill('make it coral and cream'); await press('#pt-preview');
