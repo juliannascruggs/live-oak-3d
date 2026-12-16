@@ -28,7 +28,10 @@ select{min-width:0;text-overflow:ellipsis}
 #selected-surfaces:empty::after{content:'Nothing selected';color:var(--muted)}
 #edit-surfaces summary{cursor:pointer;padding:12px 0;min-height:44px;font-weight:650}
 #edit-surfaces small{display:block;margin-top:12px}
-#selection-tools{position:absolute;z-index:2;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 18px #25372d28;max-width:calc(100% - 16px);width:max-content}
+.view-stack{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0}
+.view-stack>#view{grid-row:2}
+#selection-tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px 8px;background:var(--panel);border-bottom:1px solid var(--line);min-width:0}
+main:has(#point-talk:not([hidden])) :is(#point-talk-open,#selection-label){display:none}
 #selection-label{flex-basis:100%;text-align:center;font-size:.8rem;overflow-wrap:anywhere}
 #selection-tools button{padding:0 6px}
 #selection-tools>div{display:flex;gap:4px}
@@ -139,18 +142,29 @@ aside:has(#bloom:not([hidden])) #status{display:none}
 
 /* Separate dock row: never floats over the canvas, budget or camera controls. */
 body:has(>main:not([hidden])){height:var(--pt-height,100dvh)}
-#point-talk{background:var(--panel);border-bottom:1px solid var(--line);padding:4px 12px 6px;display:grid;gap:4px;min-width:0;max-height:45dvh;overflow:auto}
-.pt-heading,#pt-form,#pt-review,.pt-receipt{display:flex;align-items:center;gap:6px;min-width:0;margin:0}
-.pt-heading>strong{white-space:nowrap}
-#pt-targets{display:flex;gap:4px;flex:1;overflow:auto;min-width:0}
-#pt-targets span{background:#e9efe5;border-radius:7px;padding:4px 7px;overflow-wrap:anywhere;flex:none;max-width:100%}
-#pt-form input,#pt-review>div{flex:1;min-width:0}
+#point-talk{background:var(--panel);border-bottom:1px solid var(--line);padding:4px 12px 8px;display:grid;gap:6px;min-width:0;max-height:45dvh;overflow:auto}
+.pt-heading,#pt-form,#pt-review,.pt-actions,.pt-receipt{display:flex;align-items:center;gap:6px;min-width:0;margin:0}
+#pt-targets{display:flex;flex-wrap:wrap;gap:4px;flex:1;min-width:0}
+#pt-targets .pt-chip{display:inline-flex;align-items:center;gap:6px;background:#e9efe5;border-radius:7px;padding:4px 8px;overflow-wrap:anywhere;white-space:normal;text-align:left;max-width:100%}
+.pt-chip::before{content:'';flex:0 0 8px;height:8px;border-radius:50%;background:#ffad35;border:1px solid #9c590c}
+.pt-chip>span{min-width:0}
+.pt-chip b{font-size:1.1rem}
+.pt-chip:only-child{width:max-content}
+#pt-form input,.pt-result{flex:1;min-width:0}
 #pt-form button{width:auto;margin:0}
+#pt-review{border-top:1px solid var(--line);padding-top:6px}
+.pt-result{overflow-wrap:anywhere}
 #pt-cost{display:block;color:var(--muted)}
-#pt-status:empty{display:none}
-.pt-receipt{justify-content:space-between}
-#point-talk button,#pt-add,#point-talk-open{min-width:44px;min-height:44px;padding-inline:8px}
-#pt-add[aria-pressed=true]{background:var(--green);color:white}
+#pt-status:empty,.pt-receipt:has(#pt-status:empty):not(:has(#pt-undo:not([hidden]))){display:none}
+.pt-receipt,.pt-actions{justify-content:space-between}
+#point-talk button,#selection-tools button{min-width:44px;min-height:44px;padding-inline:8px}
 #bl-tell-ace{margin-bottom:6px}
-@media(min-width:741px){#point-talk{padding-inline:16px} #pt-form,#pt-review{max-width:900px}}
-@media(max-width:740px){#point-talk{padding-inline:8px}.pt-heading{flex-wrap:wrap}.pt-heading>strong{font-size:.875rem}#pt-targets{order:1;flex:0 0 100%;flex-wrap:wrap;max-height:64px}#pt-form input{font-size:16px}#pt-review{flex-wrap:wrap}#pt-review>div{flex-basis:100%}}
+main:has(#point-talk:not([hidden])) #bl-tell-ace{display:none}
+@media(min-width:741px){#point-talk{padding-inline:16px} .pt-heading,#pt-form,#pt-review,.pt-receipt{max-width:900px}}
+@media(max-width:740px){
+ #point-talk{padding-inline:8px}
+ .pt-heading>strong{font-size:.875rem}
+ #pt-review{flex-wrap:wrap}
+ .pt-result{flex-basis:100%}
+ .pt-actions{margin-inline-start:auto}
+}

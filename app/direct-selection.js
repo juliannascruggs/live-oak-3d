@@ -7,9 +7,8 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
  const paintOriginal=new Map();
  const sources=new Map(), sourceByMesh=new WeakMap(), dynamic=new Map(), original=new Map(), hidden=new Set();
  const toolbar=document.getElementById('selection-tools'), label=document.getElementById('selection-label');
- const viewEl=toolbar.parentElement, topControls=viewEl.querySelector('.viewtop'), bottomControls=viewEl.querySelector('.viewbottom');
  const overlay=new T.Group();overlay.name='Selection highlight';root.parent.add(overlay);
- let selection=null,gesture,tap,visual,anchor, extras=[], marks=[];
+ let selection=null,gesture,tap,visual, extras=[], marks=[];
  const addButton=document.getElementById('pt-add');
  addButton.onclick=()=>addButton.setAttribute('aria-pressed',String(addButton.getAttribute('aria-pressed')==='false'));
  function register(m,id,owner,idOwner,name){
@@ -163,7 +162,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
  }
  function view(){
   for(const mark of marks){mark.geometry.dispose();mark.material.dispose();mark.removeFromParent();}marks=[];
-  if(visual){visual.geometry.dispose();visual.material.dispose();visual.removeFromParent();visual=null;}anchor=null;
+  if(visual){visual.geometry.dispose();visual.material.dispose();visual.removeFromParent();visual=null;}
   const r=row(selection?.id),b=r&&boxFor(r);
   toolbar.hidden=!b||b.isEmpty();if(toolbar.hidden)return;
   const f=selection.face,m=r.parts.get(f?.part);
@@ -171,31 +170,60 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
    const g=m.geometry,coords=[],v=new T.Vector3();
    for(const i of f.tris)for(let j=0;j<3;j++)coords.push(...v.fromBufferAttribute(g.attributes.position,vertex(g,i*3+j)).applyMatrix4(m.matrixWorld).toArray());
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(coords,3));geo.computeBoundingBox();
-   visual=new T.Mesh(geo,new T.MeshBasicMaterial({color:0xf4a339,side:T.DoubleSide,opacity:.57,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));anchor=geo.boundingBox.getCenter(new T.Vector3());
+   visual=new T.Mesh(geo,new T.MeshBasicMaterial({color:0xffad35,side:T.DoubleSide,opacity:.57,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
   }else{
-   const holder=new T.Box3Helper(b,0xf5a63a);holder.material.depthTest=false;visual=holder;anchor=b.getCenter(new T.Vector3());
+   visual=outline(b);
   }
-  visual.renderOrder=30;overlay.add(visual);label.textContent=extras.length?`${extras.length+1} selected`:name();toolbar.dataset.face=String(!!f);
-  for(const s of extras){const other=row(s.id),b=other&&boxFor(other);if(b&&!b.isEmpty()){const mark=new T.Box3Helper(b,0xf5a63a);mark.material.depthTest=false;marks.push(mark);overlay.add(mark);}}
+  visual.userData.target=selection.id;visual.renderOrder=30;overlay.add(visual);label.textContent=extras.length?`${extras.length+1} selected`:name();toolbar.dataset.face=String(!!f);
+  for(const s of extras){const other=row(s.id),b=other&&boxFor(other);if(b&&!b.isEmpty()){const mark=outline(b);mark.userData.target=s.id;marks.push(mark);overlay.add(mark);}}
   addButton.hidden=!r;
  }
- function frame(){if(!anchor)return;const p=anchor.clone().project(camera),w=canvas.clientWidth,h=canvas.clientHeight;
-  toolbar.style.visibility=p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1?'hidden':'';
-  const b=visual.geometry.boundingBox;
-  // Project the actual selection bounds, not just its center. A wall-sized
-  // selection may fill the view; in that case park the controls at its edge.
-  const bounds=new T.Box2();
-  const extent=visual.box??b;
-  for(const x of [extent.min.x,extent.max.x])for(const y of [extent.min.y,extent.max.y])for(const z of [extent.min.z,extent.max.z]){
-   const q=new T.Vector3(x,y,z).project(camera);bounds.expandByPoint(new T.Vector2((1+q.x)*w/2,(1-q.y)*h/2));
+ function outline(box){
+  const size=box.getSize(new T.Vector3()), d=Math.min(.075,Math.max(.018,size.length()*.004));
+  const positions=[],{min,max}=box;
+  for(const axis of ['x','y','z']){
+   const [a,b]=['x','y','z'].filter(k=>k!==axis);
+   const dimensions={x:d,y:d,z:d,[axis]:size[axis]+d};
+   for(const u of [min[a],max[a]])for(const v of [min[b],max[b]]){
+    const center={x:0,y:0,z:0,[axis]:(min[axis]+max[axis])/2,[a]:u,[b]:v};
+    const edge=new T.BoxGeometry(dimensions.x,dimensions.y,dimensions.z).translate(center.x,center.y,center.z);
+    const p=edge.attributes.position;for(const i of edge.index.array)positions.push(p.getX(i),p.getY(i),p.getZ(i));edge.dispose();
+   }
   }
-  const rect=viewEl.getBoundingClientRect(), minY=topControls.getBoundingClientRect().bottom-rect.top+8;
-  const tw=toolbar.offsetWidth, th=toolbar.offsetHeight, maxY=Math.max(minY,bottomControls.getBoundingClientRect().top-rect.top-th-8);
-  const minX=8,maxX=Math.max(minX,w-tw-8), clampX=x=>T.MathUtils.clamp(x,minX,maxX), clampY=y=>T.MathUtils.clamp(y,minY,maxY);
-  const cx=clampX((1+p.x)*w/2-tw/2), cy=clampY((1-p.y)*h/2-th/2);
-  const above=bounds.min.y-th-8, right=bounds.max.x+8, left=bounds.min.x-tw-8, below=bounds.max.y+8;
-  const [x,y]=above>=minY?[cx,clampY(above)]:right<=maxX?[clampX(right),cy]:left>=minX?[clampX(left),cy]:below<=maxY?[cx,clampY(below)]:[cx,Math.abs(cy-minY)>Math.abs(cy-maxY)?minY:maxY];
-  toolbar.style.left=`${x}px`;toolbar.style.top=`${y}px`;
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  const mark=new T.Mesh(g,new T.MeshBasicMaterial({color:0xffad35,depthTest:false,depthWrite:false}));mark.renderOrder=30;return mark;
+ }
+ function highlight(id,active){
+  for(const mark of [visual,...marks])if(mark?.userData.target===id){
+   mark.material.color.setHex(active?0xffe3a4:0xffad35);
+   if(mark.material.transparent)mark.material.opacity=active?.82:.57;
+  }
+ }
+ function restoreSubjects(subjects){
+  [selection=null,...extras]=subjects.map(({name,...s})=>s);view();changed(null);
+ }
+ function finishName({id,face}){
+  const r=row(id);if(!r)return '';
+  const materials=face?[r.parts.get(face.part)].filter(Boolean).flatMap(m=>{
+   if(!Array.isArray(m.material))return [m.material];
+   return face.tris.map(tri=>m.material[m.geometry.groups.find(g=>tri*3>=g.start&&tri*3<g.start+g.count)?.materialIndex??0]);
+  }):[...members(r).values()].filter(visible).flatMap(m=>m.material);
+  const names=new Set(materials.map(m=>m?.name?.trim()));
+  return names.size===1?[...names][0]||'':'';
+ }
+ function removeSubject(id){
+  const remaining=[selection,...extras].filter(s=>s&&s.id!==id);
+  selection=remaining.shift()??null;extras=remaining;
+  view();changed(selection?`Selected ${name()}`:'Cleared selection');
+ }
+ function selectionBox(){
+  const box=new T.Box3();
+  for(const s of [selection,...extras]){
+   const r=row(s?.id);if(!r)continue;
+   if(s.face&&s===selection&&visual?.material.transparent)box.union(visual.geometry.boundingBox);
+   else box.union(boxFor(r));
+  }
+  return box;
  }
  canvas.addEventListener('pointerdown',e=>{
   if(!enabled()||legacy()||e.button!==0)return;
@@ -275,7 +303,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
    return {target:id,kind:'delete'};
   });
  }
- return {editableRows,commitTarget,reset,sync,view,frame,select,selectAt,edit,command,selectedSubjects,stage,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
+ return {editableRows,commitTarget,reset,sync,view,highlight,removeSubject,restoreSubjects,finishName,selectionBox,select,selectAt,edit,command,selectedSubjects,stage,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
 }
 
 export function cleanDirectEdits(ops=[]){

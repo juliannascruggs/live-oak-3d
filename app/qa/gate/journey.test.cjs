@@ -286,7 +286,26 @@ for (const device of ['desktop','ipad','phone']) {
   await page.locator('#pt-input').fill('make this walnut'); await press('#pt-preview');
   await waitText(page,'#pt-summary','Walnut'); await waitText(page,'#pt-cost','not priced');
   assert.deepEqual(await page.evaluate(()=>qaDesign()),model,'Preview changed committed model');
-  await checkLayout(page,['#pt-apply','#pt-cancel','#pt-targets']); await shot('point-preview');
+  const review=await page.evaluate(()=>{
+   const panel=document.querySelector('#point-talk'), input=document.querySelector('#pt-input');
+   const t=document.querySelector('#selection-tools').getBoundingClientRect(),
+    c=document.querySelector('#viewport canvas').getBoundingClientRect();
+   return {draft:input.value,editable:!!input.getClientRects().length&&!input.readOnly&&panel.contains(input),
+    visibleEntries:[...document.querySelectorAll('button')].filter(b=>b.textContent.trim()==='Tell Ace'&&!b.disabled&&b.checkVisibility({visibilityProperty:true})).length,
+    overlap:t.left<c.right&&t.right>c.left&&t.top<c.bottom&&t.bottom>c.top,
+    cost:document.querySelector('#pt-cost').textContent};
+  });
+  const failures=[];
+  if(!review.editable||review.draft!=='make this walnut') failures.push('Request must stay visible and editable');
+  if(!/^Price unknown/i.test(review.cost)||review.cost.includes('$0.00')) failures.push('Unpriced edit must not read as $0.00');
+  if(review.visibleEntries!==1) failures.push('Only one enabled Tell Ace entry');
+  if(review.overlap) failures.push('Fallback toolbar must clear the canvas and therefore the projected selection');
+  assert.deepEqual(failures,[]);
+  await checkLayout(page,['#pt-input','#pt-apply','#pt-cancel','#pt-targets']);
+  await shot('point-preview');
+  await page.locator('#pt-input').fill('make this sage');
+  assert.equal(await page.locator('#pt-apply').isVisible(),false,'Editing the request must invalidate the old preview');
+  await page.locator('#pt-input').fill('make this walnut'); await press('#pt-preview');
   await press('#pt-cancel'); assert.deepEqual(await page.evaluate(()=>qaDesign()),model);
   await page.locator('#pt-input').fill('make it bigger and better'); await press('#pt-preview');
   await waitText(page,'#pt-status','Try'); assert.deepEqual(await page.evaluate(()=>qaDesign()),model);
@@ -315,7 +334,16 @@ for (const device of ['desktop','ipad','phone']) {
   const original=await page.evaluate(()=>qaBloom().ideas.map(i=>i.s));
   await press('#bl-tell-ace'); await waitText(page,'#pt-targets','Bloom idea 1');
   await page.locator('#pt-input').fill('make it coral and cream'); await press('#pt-preview');
-  await waitText(page,'#pt-summary','coral and cream'); await shot('point-bloom-preview');
+  await waitText(page,'#pt-summary','coral and cream');
+  assert.equal(await page.locator('#pt-input:visible').inputValue(),'make it coral and cream');
+  assert.equal(await text(page,'#pt-cost'),'Colours only · not part of the design budget');
+  const originalVisible=()=>page.evaluate(()=>qaBloomPiece().visible);
+  assert.equal(await originalVisible(),false,'Proposed Bloom colors are not displayed');
+  await press('#pt-compare'); assert.equal(await originalVisible(),true,'Before must display the original Bloom');
+  // Background generation may append ideas; compare only those that already existed.
+  assert.deepEqual(await page.evaluate(n=>qaBloom().ideas.slice(0,n).map(i=>i.s),original.length),original);
+  await press('#pt-compare'); assert.equal(await originalVisible(),false,'After must display the preview again');
+  await shot('point-bloom-preview');
   await press('#pt-apply'); await waitText(page,'#pt-status','Applied');
   const after=await page.evaluate(()=>qaBloom().ideas.map(i=>i.s));
   assert.notDeepEqual(after[0], original[0]); assert.deepEqual(after[1], original[1]);
@@ -333,7 +361,10 @@ for(const device of ['desktop','ipad','phone']) test(`Point + talk wall and mult
   return Object.entries(hits);
  });
  const [a,b]=await find();assert(a&&b,'Need two visible partitions');await point(a[1]);await press('#point-talk-open');await waitText(page,'#pt-targets',a[0]);
- const [a2,b2]=[a,b].map(([name])=>name);const again=Object.fromEntries(await find());
+ const [a2,b2]=[a,b].map(([name])=>name);
+ // Opening review can frame the first wall; orbit back to both targets to add another.
+ await page.evaluate(()=>qaEditView([14,5.5,-6],[30,5,-6]));
+ const again=Object.fromEntries(await find());assert(again[b2],'Second partition must be reachable after reframing');
  await point(again[b2]);await waitText(page,'#pt-targets',b2);assert(!(await text(page,'#pt-targets')).includes(a2));
  await press('#pt-add');await point(Object.fromEntries(await find())[a2]);await waitText(page,'#pt-targets',a2);
  assert.equal(await page.locator('#pt-targets span').count(),2);
@@ -342,11 +373,18 @@ for(const device of ['desktop','ipad','phone']) test(`Point + talk wall and mult
  await page.locator('#pt-input').fill('paint these sage');await press('#pt-preview');await waitText(page,'#pt-summary','Sage');
  await waitText(page,'#pt-cost','2 items');await checkLayout(page,['#pt-apply','#pt-cancel']);await shot('point-wall-preview');
  await press('#pt-apply');await waitText(page,'#budget-unpriced','2 items');
- assert.deepEqual(await page.evaluate(()=>qaCamera()),pose);
+ const afterPose=await page.evaluate(()=>qaCamera());
+ assert.equal(afterPose[6],pose[6]);
+ assert(afterPose.slice(0,6).every((v,i)=>Math.abs(v-pose[i])<1e-8),'Apply moved the camera');
  assert.equal(await page.evaluate(()=>qaDesign().directEdits.filter(x=>x.color==='#9caf88').length),2);
  for(const name of [a2,b2])assert(await page.evaluate(name=>{let found=false;qaScene.traverse(o=>{if(o.isMesh&&o.name===name&&[o.material].flat().some(x=>x?.name==='#9caf88'))found=true;});return found;},name),`Selected wall finish missing: ${name}`);
  await press('#pt-undo');assert.deepEqual(await page.evaluate(()=>qaDesign()),before);
- await press('#pt-clear');await waitText(page,'#pt-status','Select something');await press('#pt-close');
+ const chipRemovers=page.locator('#pt-targets button');
+ assert.equal(await chipRemovers.count(),await page.locator('#pt-targets span').count(),'Each chip needs its own remove button');
+ const keep=(await page.evaluate(()=>qaPointTargets()))[0];
+ await press('#pt-targets button:last-child');
+ assert.deepEqual(await page.evaluate(()=>qaPointTargets()),[keep],'Removing a chip must not clear other selected targets');
+ await press('#pt-targets button:last-child');await waitText(page,'#pt-status','Select something');await press('#pt-close');
 }));
 
 test('Walk, pointing plus words, History and local save', {timeout:100_000},()=>withStudio('desktop',async h=>{

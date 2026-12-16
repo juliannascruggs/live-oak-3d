@@ -430,7 +430,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     const it=idea();if(!talkSubject().length||!piece)throw Error('Wait for this idea to finish generating.');
     const state=structuredClone(it.s), ids=sel.size?[...sel]:piece.userData.bloom.plan.blooms.map((_,i)=>i);
     ids.forEach((i,k)=>(state.flowers[i]??={}).color=request.colors[k%request.colors.length]);
-    return {bloom:true,token:talkToken(),state,label:`Bloom idea ${cur+1} · ${request.names.join(' and ')}`};
+    return {bloom:true,token:talkToken(),state,summary:`${talkSubject()[0].name} · Colors → ${request.names.join(' and ')}`,label:`Bloom idea ${cur+1} · ${request.names.join(' and ')}`};
   }
   function previewTalk(p){
     if(p.token!==talkToken())throw Error('The Bloom idea changed. Preview it again.');

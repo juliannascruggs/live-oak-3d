@@ -597,7 +597,7 @@ const history=editHistory({list:$('history-list'),capture:()=>structuredClone({d
  apply:s=>{pointTalk?.cancel();direct.reset();surfaceSources.clear();design={...s.design,requests:design.requests,productDetails:design.productDetails};direct.select(s.selection,false);floorStudio.restore(s.floorSelection??[]);redraw();materialForm();},save:saveDesign});
 function planPointTalk(request,subject){
  if(request.kind==='bloom')return bloom.stageTalk(request);
- const ops=direct.stage(request,subject),state=structuredClone(design);
+ const ops=direct.stage(request,subject),state=structuredClone(design),costIds=[];
  for(const [i,op] of ops.entries()){
   const costId=`point:${op.target}${op.face?`:${op.face.part}:${op.face.tris[0]}`:''}`.slice(0,220);
   if(op.kind==='delete'){
@@ -615,10 +615,15 @@ function planPointTalk(request,subject){
   }else{
    state.directEdits.push(op);
    const id=op.kind==='move'?`${costId}:move`:costId;
+   costIds.push(id);
    state.estimateLines[id]={item:`${op.kind==='move'?'Relocate':request.label+' finish'} · ${subject[i].name}`.slice(0,200),category:op.kind==='move'?'Other':'Finishes',qty:1,unit:'ea'};
   }
  }
- return {ops,state,label:`${request.label} · ${subject.length===1?subject[0].name:`${subject.length} selections`}`};
+ const targets=subject.map(s=>s.name).join(', ');
+ const finishes=new Set(request.kind==='finish'?subject.map(direct.finishName):[]);
+ const from=finishes.size===1?[...finishes][0]:'';
+ const summary=request.kind==='finish'?`${targets} · ${from?from+' → ':'Finish → '}${request.label}`:`${targets} · ${request.label}`;
+ return {ops,state,summary,costIds,label:`${request.label} · ${subject.length===1?subject[0].name:`${subject.length} selections`}`};
 }
 const estimateData=(state=design)=>estimateRows(state,{modules:sourceModules,rooms,finishDefaults,finishLabel:f=>palette[f.key]?.[0]??f.key,floorArea:r=>area(r.poly)});
 const renderEstimate=wireEstimate({$,design:()=>design,collect:estimateData,previousTotal:()=>{
@@ -677,7 +682,24 @@ async function applyFloor(p,targets,layout){
 if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('legacy-surfaces'))document.querySelector('[data-tab=edit-surfaces]').hidden=false;
 var bloom=wireBloom({$,scene,root,camera,orbit,canvas,renderer,ray:eventRay,visible:isVisible,status,download});
 let showingPointPreview=false;
-pointTalk=wirePointTalk({$,palette,selection:direct.selectedSubjects,clearSelection:()=>direct.select(null),plan:planPointTalk,
+function framePointSelection(){
+ if(mode!=='orbit')return;
+ const box=direct.selectionBox();if(box.isEmpty())return;
+ const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
+ camera.aspect=rect.width/rect.height;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ const points=[];
+ for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])points.push(new T.Vector3(x,y,z));
+ const limit=axis=>axis==='x'?.91:.84;
+ if(points.every(point=>{const p=point.clone().project(camera);return p.z>=-1&&p.z<=1&&Math.abs(p.x)<limit('x')&&Math.abs(p.y)<limit('y');}))return;
+ const center=box.getCenter(new T.Vector3());
+ const back=camera.getWorldDirection(new T.Vector3()).negate();
+ const right=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,0), up=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,1);
+ const v=Math.tan(T.MathUtils.degToRad(camera.fov/2)), h=v*camera.aspect;
+ const distance=Math.max(orbit.minDistance,...points.map(point=>{const p=point.clone().sub(center);return p.dot(back)+Math.max(.25,Math.abs(p.dot(right))/(h*limit('x')),Math.abs(p.dot(up))/(v*limit('y')));}));
+ focusView(center.clone().addScaledVector(back,Math.min(distance,orbit.maxDistance)).toArray(),center.toArray());
+}
+
+pointTalk=wirePointTalk({$,palette,selection:direct.selectedSubjects,removeSubject:direct.removeSubject,clearSelection:()=>direct.select(null),highlight:direct.highlight,frameSelection:framePointSelection,plan:planPointTalk,
  revision:()=>history.token(),estimate:estimateData,bloom:{subject:()=>bloom.talkSubject()},
  preview:staged=>{
   if(staged?.bloom){bloom.previewTalk(staged);return;}
@@ -687,11 +709,11 @@ pointTalk=wirePointTalk({$,palette,selection:direct.selectedSubjects,clearSelect
  },
  commit:staged=>{
   if(staged.bloom)return bloom.commitTalk(staged);
-  const before=history.json().cursor;
+  const before=history.json().cursor,subjects=direct.selectedSubjects();
   // Record any nonhistorical selection change before making the single edit.
   direct.reset();design=staged.state;if(staged.ops.some(o=>o.kind==='delete'))direct.select(null,false);
-  redraw();const saved=persist(staged.label);return {before,token:history.token(),saved};
- },undo:r=>r.bloom?bloom.undoTalk(r):undoAce(r.before,r.token)
+  redraw();const saved=persist(staged.label);return {before,token:history.token(),subjects,saved};
+ },undo:r=>{if(r.bloom)return bloom.undoTalk(r);if(!undoAce(r.before,r.token))return false;direct.restoreSubjects(r.subjects);return true;}
 });
 $('point-talk-open').onclick=()=>pointTalk.open();
 $('bl-tell-ace').onclick=()=>{pointTalk.open(true);$('view').scrollIntoView({block:'start'});};
@@ -743,7 +765,7 @@ wireUnrealRender({$,T,root,design:()=>design,prune:stripHiddenSources,camera,bak
 new ResizeObserver(()=>{const {clientWidth:w,clientHeight:h}=$('viewport');if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);if(front)showFrontView();}).observe($('viewport'));
 let previousRender=performance.now();function frame(now){
  if(mode==='orbit'&&orbit.enabled)orbit.update();if(mode==='walk')tickWalk();
- baked.visibility();bloom?.frame();renderer.render(scene,camera);if(!baked.enabled)direct.frame();quality.frame((now-previousRender)/1000);previousRender=now;updateScale();
+ baked.visibility();bloom?.frame();renderer.render(scene,camera);quality.frame((now-previousRender)/1000);previousRender=now;updateScale();
  if(front){const w=$('viewport').clientWidth,h=$('viewport').clientHeight;[...$('corners').children].forEach((b,i)=>{const p=cornerPoint(i).project(camera);b.style.left=`${(p.x+1)*w*.5}px`;b.style.top=`${(1-p.y)*h*.5}px`;b.hidden=p.z>1||Math.abs(p.x)>.98||Math.abs(p.y)>.98;});}
  requestAnimationFrame(frame);
 }
