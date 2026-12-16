@@ -23,6 +23,7 @@ import {wireUnrealRender} from './unreal-render.js';
 import {cleanOps,createSurfaceEdits} from './surface-edits.js';
 import {wireSurfaceUI} from './surface-ui.js';
 import {directSelection,cleanDirectEdits} from './direct-selection.js';
+import {selectedRequest} from './selected-request.js';
 import {editHistory} from './edit-history.js';
 import {compassSide,parseObjectEdit,resolveObjectEdit} from './ace-edits.js';
 import {navigation,obstacle,eyeHeight} from './walk-mode.js';
@@ -225,7 +226,8 @@ function list(){
  for(const o of design.objects)select.add(new Option(o.label+(visible(o)?'':' (hidden)'),o.id));
  select.value=selected||'';
  $('rotate').disabled=!selected||fixedToRoof(design.objects.find(o=>o?.id===selected));$('delete').disabled=!selected||!direct.editable();updateTreeDistance();
- $('selection-hint').textContent=direct.name()?`${direct.name()} · ${direct.selection().face?'Arrows push or pull':'Arrows move · Page Up/Down lifts or lowers'} · Delete removes`:'Click or tap an object to edit. Double-click or double-tap for a face.';
+ aceSelectionLabel();
+ $('selection-hint').textContent=direct.name()?`${direct.name()} · ${direct.selection().face?'Push or pull the face':'Drag the object to move it · Page Up/Down lifts or lowers'} · Delete removes`:'Click or tap an object to edit. Double-click or double-tap for a face.';
 }
 function focusView(eye,target){orbit.target.set(...target);camera.position.set(...eye);orbit.update();}
 function clearPoints(){points=[];for(const o of [...guides.children]){o.geometry.dispose();o.material.dispose();o.removeFromParent();}$('measure-result').value='Pick the first point';}
@@ -235,7 +237,7 @@ function measureAt(point){if(points.length===2)clearPoints();points.push(point.c
  if(points.length===1){$('measure-result').value='Pick the second point';return;}
  guides.add(new T.Line(new T.BufferGeometry().setFromPoints(points),new T.LineBasicMaterial({color:'#ad5b26',depthTest:false})));const n=fit(points[0].distanceTo(points[1]));$('measure-result').value=`${Math.floor(n/12)}′ ${n%12}″`;
 }
-function tab(id){active=id;if(id!=='measure-panel'){measuring=false;showFront(false);clearPoints();}
+function tab(id){direct.cancelDrag();active=id;aceSelectionLabel();if(id!=='measure-panel'){measuring=false;showFront(false);clearPoints();}
  for(const p of document.querySelectorAll('.panel'))p.hidden=p.id!==id;
  for(const b of document.querySelectorAll('nav [data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===id));
  $('measure').setAttribute('aria-pressed',String(measuring));surfaceUI.mode();if(id==='floor-studio')direct.select(null,false);if(id==='estimate')renderEstimate();if(id==='shop')shop.refresh();bloom?.tabShown();cabStudio?.tabShown();floorStudio.render();
@@ -536,7 +538,63 @@ $('glb').onclick=async()=>{
  try{const bytes=await exportGLB(root,design,stripHiddenSources);download(new Blob([bytes],{type:'model/gltf-binary'}),G?'house-design.glb':'900-w-live-oak.glb');status('Model downloaded.');}
  catch(error){console.error(error);status('Could not export the model. Try again after product images finish loading.');}finally{$('glb').disabled=false;}
 };
-const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
+const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,selectedAce,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
+function aceSelectionLabel(){
+ const el=$('ace-selection'), subject=$('edit-surfaces').hidden&&direct.subject();
+ el.hidden=!subject;el.textContent=subject?`Selected: ${subject.name}`:'';
+}
+function selectedAce(text){
+ if(!$('edit-surfaces').hidden)return null;
+ const s=direct.subject();if(!s)return null;
+ const item=s.id.startsWith('object:')&&design.objects.find(o=>o.id===s.id.slice(7));
+ const categories=new Set(`${s.objectName} ${item?.type??''} ${s.parts.map(m=>`${m.userData.fixture??''} ${m.userData.kind??''}`).join(' ')}`.toLowerCase().match(/\b(?:desk|cabinet|island|vanity|wall|floor|door|window|sofa|chair|table|rug|furniture|counter|appliance|shelf|bench|toilet|tub|box|tree|deck|stairs)\b/g)||[]);
+ if(s.parts.some(m=>m.userData.cabinet))categories.add('cabinet');
+ if(s.face)categories.add('face');
+ const command=selectedRequest(text,palette,{names:[s.name,s.objectName],categories:[...categories]});
+ if(command?.target==='named')return {name:s.name,named:true,command};
+ const fail=()=>({name:s.name,command,apply:()=>null});
+ if(!command)return fail();
+ return {name:s.name,command,apply:()=>{
+  const moveable=!fixedToRoof(item);
+  let label;
+  if(command.kind==='move'&&moveable){
+   const forward=camera.getWorldDirection(new T.Vector3());forward.y=0;
+   if(forward.lengthSq()<1e-8)forward.set(0,0,-1);else forward.normalize();
+   const right=new T.Vector3(-forward.z,0,forward.x), a=xBearingDeg*Math.PI/180;
+   const north=new T.Vector3(Math.cos(a),0,-Math.sin(a)),east=new T.Vector3(Math.sin(a),0,Math.cos(a));
+   const v={left:right.clone().negate(),right,forward,back:forward.clone().negate(),backward:forward.clone().negate(),up:new T.Vector3(0,1,0),down:new T.Vector3(0,-1,0),north,east,south:north.clone().negate(),west:east.clone().negate()}[command.dir];
+   const delta=v.multiplyScalar(command.size).toArray().map(n=>Math.round(n*1e6)/1e6);
+   label=`Moved ${s.objectName} ${command.size} in ${command.dir}`;
+   return direct.commitTarget(s.id,'move',delta,label)?label:null;
+  }
+  if(command.kind==='delete'){
+   // A face can be painted on its own; deleting it is not the same as deleting its entire owner.
+   if(s.face)return null;
+   label=`Removed ${s.objectName}`;
+   return direct.commitTarget(s.id,'delete',null,label)?label:null;
+  }
+  if(command.kind==='finish'){
+   label=`Changed ${s.name} to ${command.label}`;
+   const props={...(s.face?{face:s.face}:{}),...(command.finish?{finish:command.finish}:{color:command.color})};
+   return direct.commitTarget(s.id,'finish',null,label,props)?label:null;
+  }
+  if(command.kind==='resize'&&item&&moveable&&!item.replaces){
+   const size=command.relative?item[command.dim]+command.size*command.sign:command.size;
+   if(size<1||size>600)return null;
+   if(item[command.dim]===size)return `No change: ${s.objectName} is already ${size} in`;
+   item[command.dim]=size;redraw();label=`Resized ${s.objectName} to ${size} in ${ {w:'wide',d:'deep',h:'tall'}[command.dim]}`;persist(label);return label;
+  }
+  if(command.kind==='duplicate'&&item&&moveable&&!item.replaces&&design.objects.length<250){
+   const copy={...structuredClone(item),id:uuid(),label:`${item.label.slice(0,55)} copy`};
+   const edits=design.directEdits.filter(op=>op.target===s.id&&(op.kind==='move'||op.kind==='finish'||op.kind==='face')).map(op=>({...structuredClone(op),target:`object:${copy.id}`}));
+   const distance=(item.turn%2?item.d:item.w)+6;
+   copy.x+=distance/12;
+   design.objects.push(copy);design.directEdits.push(...edits);redraw();direct.select({id:`object:${copy.id}`},false);
+   label=`Duplicated ${s.objectName}`;persist(label);return label;
+  }
+  return null;
+ }};
+}
 function aceTargets(text){
  const command=parseObjectEdit(text,palette);if(!command)return null;
  root.updateMatrixWorld(true);
@@ -586,7 +644,7 @@ function undoAce(before,after){return history.token()===after&&history.jump(befo
 const showEditLevel=i=>i===0||(i==="roof"?floor==="both":Number.isInteger(i)?floor!=="ground":true);
 const surfaceModel=createSurfaceEdits({root,levels,roof,rooms,placed,patches:built.patches,floorY,visible:isVisible,design:()=>design,showLevel:showEditLevel});
 const surfaceUI=wireSurfaceUI({$,canvas,scene,model:surfaceModel,ray:eventRay,design:()=>design,persist,floorY,uuid,download,queue,applyRequest,status,onEdit:()=>{direct.reset();direct.sync();refreshWalkColliders();list();}});
-const direct=directSelection({root,levels,roof,placed,canvas,camera,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!baked.enabled,design:()=>design,nodes:()=>nodes,surface:()=>surfaceModel,persist,status,legacy:()=>!$('edit-surfaces').hidden,
+const direct=directSelection({root,levels,roof,placed,canvas,camera,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!baked.enabled,draggable:id=>mode==='orbit'&&!fixedToRoof(design.objects.find(o=>`object:${o.id}`===id)),design:()=>design,nodes:()=>nodes,surface:()=>surfaceModel,persist,status,legacy:()=>!$('edit-surfaces').hidden,
  changed:label=>{selected=direct.placed();list();if(label)persist(label);},
  redraw,
  removePlaced:id=>{const removed=design.objects.find(o=>o.id===id);const ids=new Set(design.objects.filter(o=>o.id===id||(removed?.type==='deck'&&o.level==='roof')).map(o=>o.id));design.objects=design.objects.filter(o=>!ids.has(o.id));design.directEdits=design.directEdits.filter(op=>!op.target.startsWith('object:')||!ids.has(op.target.slice(7)));},

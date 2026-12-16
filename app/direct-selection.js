@@ -1,13 +1,15 @@
 import * as T from 'three';
+import {palette,finishMaterial} from './model.js';
 
 // Stable source identities: placed objects have UUIDs; modeled parts use their
 // source hierarchy and construction order, not runtime Three.js IDs.
-export function directSelection({root,levels,roof,placed,canvas,camera,ray,visible,enabled,design,nodes,surface,persist,status,changed,legacy,redraw,applied,removePlaced}){
+export function directSelection({root,levels,roof,placed,canvas,camera,ray,visible,enabled,draggable,design,nodes,surface,persist,status,changed,legacy,redraw,applied,removePlaced}){
  const sources=new Map(), sourceByMesh=new WeakMap(), dynamic=new Map(), original=new Map(), hidden=new Set();
  const toolbar=document.getElementById('selection-tools'), label=document.getElementById('selection-label');
  const viewEl=toolbar.parentElement, topControls=viewEl.querySelector('.viewtop'), bottomControls=viewEl.querySelector('.viewbottom');
  const overlay=new T.Group();overlay.name='Selection highlight';root.parent.add(overlay);
  let selection=null,gesture,tap,visual,anchor;
+ const painted=new Map(), finishes=new Set();
  function register(m,id,owner,idOwner,name){
   if(!sources.has(idOwner))sources.set(idOwner,{name, owner, parts:new Map()});
   sources.get(idOwner).parts.set(id,m);sourceByMesh.set(m,{id,idOwner});
@@ -49,6 +51,10 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
  function dynamicHasOwner(n){return [...dynamic.values()].some(r=>r.owner===n);}
  function baseline(n){if(!original.has(n))original.set(n,{position:n.position.clone(),geometry:n.geometry});return original.get(n);}
  function reset(){
+  cancelDrag();
+  for(const [m,mat] of painted)m.material=mat;
+  for(const mat of finishes){mat.map?.dispose();mat.dispose();}
+  painted.clear();finishes.clear();
   for(const [m,s] of original){m.position.copy(s.position);if(m.geometry!==s.geometry){m.geometry.dispose();m.geometry=s.geometry;}}
   original.clear();for(const m of hidden)m.visible=true;hidden.clear();
  }
@@ -73,6 +79,26 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   for(const op of design().directEdits??[]){const r=row(op.target);if(!r)continue;
    if(op.kind==='delete')for(const m of members(r).values()){if(m.visible){hidden.add(m);m.visible=false;}}
    if(op.kind==='move')for(const n of movingTargets(r))translate(n,op.delta);
+   if(op.kind==='finish'){
+    const material=op.finish?finishMaterial({key:op.finish}):new T.MeshStandardMaterial({color:op.color});
+    finishes.add(material);
+    for(const m of members(r).values()){
+     if(op.face&&r.parts.get(op.face.part)!==m)continue;
+     if(!painted.has(m))painted.set(m,m.material);
+     if(!op.face){m.material=Array.isArray(m.material)?m.material.map(()=>material):material;continue;}
+     if(!validFace(m,op.face))continue;
+     const g=m.geometry;if(baseline(m).geometry===g)m.geometry=g.clone();
+     const mats=Array.isArray(m.material)?m.material.slice():[m.material], index=mats.push(material)-1;
+     const groups=g.groups.slice(), tris=new Set(op.face.tris), total=g.index?.count??g.attributes.position.count;
+     m.geometry.clearGroups();
+     let start=0,last=-1;
+     for(let i=0;i<=total;i+=3){
+      const slot=i===total?-1:tris.has(i/3)?index:groups.find(gr=>i>=gr.start&&i<gr.start+gr.count)?.materialIndex??0;
+      if(slot!==last){if(last>=0)m.geometry.addGroup(start,i-start,last);start=i;last=slot;}
+     }
+     m.material=mats;
+    }
+   }
    if(op.kind==='face'){const m=r.parts.get(op.face.part);if(m&&validFace(m,op.face))displace(m,op.face,op.amount,true);}
   }
   root.updateMatrixWorld(true);view();
@@ -94,16 +120,17 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   }
   return sourceByMesh.get(m);
  }
- function pick(e,face){
+ function pick(e,face,grab=false){
   root.updateMatrixWorld(true);camera.updateMatrixWorld();
   for(const hit of ray(e).intersectObject(root,true)){
    if(!visible(hit.object))continue;
    const ref=resolve(hit.object);if(!ref)return null;
-   return {id:ref.idOwner,...(face?{face:faceOf(hit,ref.id)}:{})};
+   return {id:ref.idOwner,...(face?{face:faceOf(hit,ref.id)}:{}),...(grab?{point:hit.point}: {})};
   }
   return null;
  }
  function select(s,record=true){
+  if(gesture?.grab)cancelDrag();
   if(JSON.stringify(s)===JSON.stringify(selection))return;
   selection=s;view();changed(record?(s?`Selected ${name()}`:'Cleared selection'):null);
  }
@@ -146,13 +173,48 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   const [x,y]=above>=minY?[cx,clampY(above)]:right<=maxX?[clampX(right),cy]:left>=minX?[clampX(left),cy]:below<=maxY?[cx,clampY(below)]:[cx,Math.abs(cy-minY)>Math.abs(cy-maxY)?minY:maxY];
   toolbar.style.left=`${x}px`;toolbar.style.top=`${y}px`;
  }
+ function restoreDrag(g){
+  if(!g?.grab)return;
+  for(const [node,pos] of g.nodes)node.position.copy(pos);
+  canvas.style.cursor='';root.updateMatrixWorld(true);view();
+ }
+ function cancelDrag(){
+  const g=gesture;gesture=null;tap=null;
+  restoreDrag(g);
+  if(g?.grab&&canvas.hasPointerCapture(g.id))canvas.releasePointerCapture(g.id);
+ }
  canvas.addEventListener('pointerdown',e=>{
-  if(!enabled()||legacy()||e.button!==0)return;
-  if(!e.isPrimary||gesture){gesture=null;tap=null;return;}
-  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,drag:false};
+  if(!enabled()||legacy()||e.button!==0||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(!e.isPrimary){const held=gesture?.grab;cancelDrag();if(held)e.stopImmediatePropagation();return;}
+  const g=gesture={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,drag:false};
+  if(!selection||selection.face||toolbar.hidden||!draggable(selection.id))return;
+  const hit=pick(e,false,true);if(hit?.id!==selection.id)return;
+  const r=row(hit.id);
+  g.grab=hit;g.plane=new T.Plane(new T.Vector3(0,1,0),-hit.point.y);
+  g.nodes=movingTargets(r).map(n=>[n,n.position.clone()]);
+  g.title=r.name;
+  if(e.isTrusted)canvas.setPointerCapture(e.pointerId);
+  e.stopImmediatePropagation();
  },true);
- canvas.addEventListener('pointermove',e=>{if(gesture?.id===e.pointerId&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>6){gesture.drag=true;tap=null;}},true);
- canvas.addEventListener('pointercancel',()=>{gesture=null;tap=null;});
+ function dragAt(g,e){
+  const hit=ray(e).ray.intersectPlane(g.plane,new T.Vector3());if(!hit)return;
+  const step=e.shiftKey?12:1, snap=v=>T.MathUtils.clamp(Math.round(v*12/step)*step,-600,600);
+  g.delta=[snap(hit.x-g.grab.point.x),0,snap(hit.z-g.grab.point.z)];
+  const delta=new T.Vector3().fromArray(g.delta).divideScalar(12);
+  for(const [n,pos] of g.nodes){
+   n.parent.updateWorldMatrix(true,false);const inv=n.parent.matrixWorld.clone().invert();
+   n.position.copy(pos).add(delta.clone().applyMatrix4(inv).sub(new T.Vector3().applyMatrix4(inv)));
+  }
+  canvas.style.cursor='grabbing';root.updateMatrixWorld(true);view();
+ }
+ canvas.addEventListener('pointermove',e=>{
+  const g=gesture;if(g?.id!==e.pointerId)return;
+  if(g.grab){e.stopImmediatePropagation();if(!enabled()||legacy()){cancelDrag();return;}}
+  if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>6){g.drag=true;tap=null;}
+  if(g.grab&&g.drag)dragAt(g,e);
+ },true);
+ for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(gesture?.id===e.pointerId)cancelDrag();},true);
+ window.addEventListener('blur',cancelDrag);
  function selectAt(e){
   const rect=canvas.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>=rect.right||e.clientY<rect.top||e.clientY>=rect.bottom)return;
   const now=e.timeStamp,point=[e.clientX,e.clientY];
@@ -162,7 +224,19 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
  }
  canvas.addEventListener('pointerup',e=>{
   const g=gesture;if(g?.id!==e.pointerId)return;gesture=null;
-  if(g.drag||Math.hypot(e.clientX-g.x,e.clientY-g.y)>6||e.timeStamp-g.time>300){tap=null;return;}
+  if(g.grab){
+   e.stopImmediatePropagation();
+   if(enabled()&&!legacy()&&(g.drag||Math.hypot(e.clientX-g.x,e.clientY-g.y)>6)){
+    dragAt(g,e);restoreDrag(g);tap=null;
+    if(g.delta?.some(Boolean)){
+     const message=`Moved ${g.title} ${Math.round(Math.hypot(...g.delta))} in`;
+     commitTarget(g.grab.id,'move',g.delta,message);status(message);
+    }
+    return;
+   }
+   restoreDrag(g);
+  }
+  if(!enabled()||legacy()||g.drag||Math.hypot(e.clientX-g.x,e.clientY-g.y)>6||e.timeStamp-g.time>300){tap=null;return;}
   selectAt(e);
  },true);
  function edit(key,step){
@@ -192,37 +266,46 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
  }
  window.addEventListener('keydown',e=>{
   if(!enabled()||legacy()||!selection||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input, textarea, select, button, [contenteditable]'))return;
-  if(e.key==='Escape'){tap=null;select(selection.face?{id:selection.id}:null);e.preventDefault();}
+  if(e.key==='Escape'){if(gesture?.grab)cancelDrag();else select(selection.face?{id:selection.id}:null);e.preventDefault();}
   else if(edit(e.key,e.shiftKey?12:1)){e.preventDefault();e.stopImmediatePropagation();}
  },true);
  toolbar.addEventListener('click',e=>{const key=e.target.closest('[data-key]')?.dataset.key;if(key)edit(key,1);});
+ function subject(){
+  if(toolbar.hidden)return null;
+  const r=row(selection?.id);if(!r)return null;
+  const parts=[...members(r).values()].filter(visible);
+  return parts.length?{...selection,name:name(),objectName:r.name,parts}:null;
+ }
  function editableRows(){return [...sources,...dynamic].filter(([,r])=>!r.alias).map(([id,r])=>{
   const parts=[...members(r).values()].filter(m=>m.visible&&!surface().prunes(m));
   const box=new T.Box3();for(const m of parts)box.union(new T.Box3().setFromObject(m,true));
   return {id,name:r.name,parts,box};
  }).filter(r=>!r.box.isEmpty());}
- function commitTarget(id,action,delta,label){
+ function commitTarget(id,action,delta,label,props={}){
   const r=row(id);if(!r)return false;
   if(action==='delete'&&id.startsWith('object:')){reset();selection=null;removePlaced(id.slice(7));redraw();}
-  else{reset();selection=action==='delete'?null:{id};(design().directEdits??=[]).push({kind:action,target:id,...(delta?{delta}:{})});sync();applied();}
+  else{reset();selection=action==='delete'?null:{id,...(props.face?{face:props.face}:{})};(design().directEdits??=[]).push({kind:action,target:id,...props,...(delta?{delta}:{})});sync();applied();}
   changed(null);persist(label);return true;
  }
  function command(text){
   if(/^delete (this|selection)[.!]?$/i.test(text)){if(edit('Delete',1)){status(`Selection deleted.`);document.getElementById('surface-result').textContent='Selection deleted.';return true;}}
   return false;
  }
- return {editableRows,commitTarget,reset,sync,view,frame,select,selectAt,edit,command,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
+ return {subject,editableRows,commitTarget,reset,cancelDrag,sync,view,frame,select,selectAt,edit,command,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
 }
 
 export function cleanDirectEdits(ops=[]){
  if(!Array.isArray(ops)||ops.length>10000)throw Error('Invalid model edits.');
  const number=(n,max)=>Number.isFinite(n)&&Math.abs(n)<=max;
  const ids=(a,max)=>Array.isArray(a)&&a.length>0&&a.length<=20000&&a.every(n=>Number.isInteger(n)&&n>=0&&n<max);
- return ops.map(({target,kind,delta,face,amount})=>{
+ return ops.map(({target,kind,delta,face,amount,finish,color})=>{
+ const faceOK=()=>face&&typeof face.part==='string'&&face.part.length<=240&&Array.isArray(face.normal)&&face.normal.length===3&&face.normal.every(x=>number(x,1.001))&&Math.abs(Math.hypot(...face.normal)-1)<.001&&ids(face.vertices,1e6)&&ids(face.tris,1e6);
+ const cleanFace=()=>({part:face.part,normal:face.normal,vertices:face.vertices,tris:face.tris});
   if(typeof target==='string'&&target.length<=240){
    if(kind==='delete')return {kind,target};
    if(kind==='move'&&Array.isArray(delta)&&delta.length===3&&delta.every(x=>number(x,600)))return {kind,target,delta};
-   if(kind==='face'&&number(amount,12)&&face&&typeof face.part==='string'&&face.part.length<=240&&Array.isArray(face.normal)&&face.normal.length===3&&face.normal.every(x=>number(x,1.001))&&Math.abs(Math.hypot(...face.normal)-1)<.001&&ids(face.vertices,1e6)&&ids(face.tris,1e6))return {kind,target,face:{part:face.part,normal:face.normal,vertices:face.vertices,tris:face.tris},amount};
+   if(kind==='face'&&number(amount,12)&&faceOK())return {kind,target,face:cleanFace(),amount};
+   if(kind==='finish'&&(!face||faceOK())&&(finish?finish!=='custom'&&Object.hasOwn(palette,finish):typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color)))return {kind,target,...(finish?{finish}:{color}),...(face?{face:cleanFace()}:{})};
   }
   throw Error('Invalid model edit.');
  });

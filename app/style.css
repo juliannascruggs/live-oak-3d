@@ -32,7 +32,7 @@ select{min-width:0;text-overflow:ellipsis}
 #selection-label{flex-basis:100%;text-align:center;font-size:.8rem;overflow-wrap:anywhere}
 #selection-tools button{padding:0 6px}
 #selection-tools>div{display:flex;gap:4px}
-#selection-tools[data-face=true] .object-arrows,#selection-tools:not([data-face=true]) .face-arrows{display:none}
+#selection-tools:not([data-face=true]) .face-arrows{display:none}
 #history-list{list-style:none;margin:0;padding:0;display:grid;gap:5px}
 #history-list button{width:100%;text-align:left;white-space:normal;padding:7px 10px;overflow-wrap:anywhere}
 #history-list button[data-future=true]{color:#626963;background:#f0f1ec}

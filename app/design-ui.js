@@ -105,19 +105,29 @@ export function wireDesignTools(ctx){
  async function applyRequest(text){
   if(!text||pending||busy)return false;
   const choices=$('ace-choices'),undo=$('ace-undo');choices.hidden=true;choices.replaceChildren();undo.hidden=true;
+  const showEdit=(before,label)=>{
+   const after=ctx.historyIndex();choices.hidden=true;choices.replaceChildren();undo.hidden=after===before;const token=ctx.historyToken();
+   undo.onclick=()=>{undo.hidden=true;result(ctx.undoAce(before,token)?`Undid: ${label}`:'Use History to undo an earlier edit.');};
+   result(`${label}.`);return true;
+  };
+  const selected=ctx.selectedAce(text);
   const c=parseRequest(text,palette);
+  if(selected?.command&&!selected.named){
+   const before=ctx.historyIndex(), label=selected.apply();
+   if(label)return showEdit(before,label);
+   const tip=selected.command.kind==='duplicate'||selected.command.kind==='resize'?'Try this on a placed object.':selected.command.kind==='delete'?'Select the whole object to remove it.':'Try a smaller move, or tell me what color to use.';
+   result(`That change can’t be applied to ${selected.name}. ${tip}`);return false;
+  }
   if(!c&&ctx.shopText?.(text)){result('Choose a product in Shop.');return true;}
   const local=c?false:await ctx.surfaceCommand(text);if(local!==false){result($('surface-result').textContent);return local===true;}
   if(!c){
    const edit=ctx.aceTargets(text);
-   if(!edit){result('Try naming one object and what to do with it, for example “remove the cabinet in the primary bedroom.”');return false;}
+   if(!edit){result(selected?`Selected: ${selected.name}. Try “paint it sage” or “move it 6 inches right”.`:'Try naming one object and what to do with it, for example “remove the cabinet in the primary bedroom.”');return false;}
    const finish=o=>{
     if(edit.command.kind==='describe'){result(`That matches ${o.name}.`);choices.hidden=true;choices.replaceChildren();return true;}
     const before=ctx.historyIndex(), label=ctx.aceApply(edit.command,o);
     if(!label){result('That change did not apply. Try a different size or select the object again.');return false;}
-    const after=ctx.historyIndex();choices.hidden=true;choices.replaceChildren();undo.hidden=after===before;const token=ctx.historyToken();
-    undo.onclick=()=>{undo.hidden=true;result(ctx.undoAce(before,token)?`Undid: ${label}`:'Use History to undo an earlier edit.');};
-    result(`${label}.`);return true;
+    return showEdit(before,label);
    };
    if(edit.options.length===1)return finish(edit.options[0]);
    if(edit.options.length>1&&edit.options.length<=4){
