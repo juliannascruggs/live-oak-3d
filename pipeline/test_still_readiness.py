@@ -18,15 +18,18 @@ class StillResult(unittest.TestCase):
             jobs.mkdir()
 
             def laptop(command, data=None):
+                if command.endswith('fixture-hash'):
+                    return b'unchanged'
                 return subprocess.run(['/bin/zsh', '-fc', command], input=data,
                                       capture_output=True, check=True, timeout=3).stdout
 
-            def capture(_):
+            def capture(_, **kwargs):
                 job, = jobs.iterdir()
                 (job / 'still.png').write_bytes(b'image-bytes')
-                (job / 'ready').touch()
+                (job / 'status').write_text('ready')
 
-            with (patch('public_still.PROJECT', folder), patch('public_still.ssh', side_effect=laptop),
+            with (patch('public_still.JOBS', str(jobs)), patch('public_still.HASH', 'fixture-hash'),
+                  patch('public_still.worker_ready', return_value=True), patch('public_still.ssh', side_effect=laptop),
                   patch('public_still.execute', side_effect=capture)):
                 self.assertEqual(still(b'glb', dict(eye=[1, 0, 0], target=[0, 0, 0], fov=50, aspect=1)), b'image-bytes')
             self.assertEqual(list(jobs.iterdir()), [])
@@ -38,7 +41,7 @@ class StillReadiness(unittest.TestCase):
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
-                with patch('public_render.worker_ready', return_value=False):
+                with patch('public_render.worker_status', return_value='offline'):
                     conn = HTTPConnection('127.0.0.1', server.server_port, timeout=6)
                     try:
                         conn.request('GET', '/house3d-api/health', headers={'Origin': ORIGIN})

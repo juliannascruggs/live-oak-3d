@@ -1,4 +1,4 @@
-"""No-password stills only. Never uses the owner editor or baking code paths."""
+"""No-password stills only. Uses only the existing editor; no baking or saves."""
 import argparse
 from collections import deque
 from io import BytesIO
@@ -8,7 +8,10 @@ import threading
 import time
 
 from PIL import Image
-from public_still import still, worker_ready
+from public_still import still, worker_status, EditorBusy, EditorOffline
+
+OFFLINE = 'Unreal rendering is offline right now.'
+BUSY = 'Unreal is busy — try again in a minute.'
 from render_service import Handler, PREFIX, RenderJob, RenderServer, parse_snapshot
 
 ORIGIN = 'https://designease.org'
@@ -37,8 +40,14 @@ class StillJob(RenderJob):
                 im.convert('RGB').save(out, 'JPEG', quality=94)
                 self.result = out.getvalue()
             self.status = 'ready'
+        except (EditorBusy, BlockingIOError):
+            self.failure_code = 'busy'
+            self.status = 'failed'
+        except EditorOffline:
+            self.failure_code = 'offline'
+            self.status = 'failed'
         except Exception:
-            logging.exception('Scratch still failed')
+            logging.exception('Temporary still failed')
             self.status = 'failed'
         finally:
             self.finished = time.monotonic()
@@ -56,14 +65,25 @@ class PublicHandler(Handler):
         self.reply(403, {'error':'Origin refused'})
         return False
 
+    def check_ready(self):
+        state = self.server.check_worker()
+        if state == 'ready':
+            return True
+        self.reply(503, {'status': state, 'error': BUSY if state == 'busy' else OFFLINE})
+        return False
+
     def do_GET(self):
         if self.path != PREFIX+'/health':
+            job = self.server.job
+            if job and job.finished and self.path == PREFIX+'/render/'+job.id and job.failure_code in ('busy', 'offline') and time.monotonic()-job.finished < 900:
+                if self.authorized():
+                    return self.reply(503, {'status':job.failure_code, 'error':BUSY if job.failure_code == 'busy' else OFFLINE})
+                return
             return super().do_GET()
         if not self.authorized():
             return
-        if not self.server.check_worker():
-            return self.reply(503, {'status':'offline', 'error':'The Unreal renderer is offline.'})
-        return self.reply(200, {'status':'ready'})
+        if self.check_ready():
+            return self.reply(200, {'status':'ready'})
 
     def do_POST(self):
         if self.path != PREFIX+'/render':
@@ -100,10 +120,10 @@ class PublicHandler(Handler):
             with self.server.lock:
                 self.server.busy = False
             return self.reply(422, {'error':'Invalid still snapshot'})
-        if not self.server.check_worker():
+        if not self.check_ready():
             with self.server.lock:
                 self.server.busy = False
-            return self.reply(503, {'status':'offline', 'error':'The Unreal renderer is offline.'})
+            return
         job = self.server.job = StillJob()
 
         def run():
@@ -122,7 +142,7 @@ class PublicServer(RenderServer):
         super().__init__(('127.0.0.1', port), PublicHandler)
         self.probe_lock = threading.Lock()
         self.probe_at = float('-inf')
-        self.probe_result = False
+        self.probe_result = 'offline'
         self.allowed_origins = {ORIGIN}
         self.maintenance_stop = threading.Event()
         self.lock = threading.Lock()
@@ -137,7 +157,7 @@ class PublicServer(RenderServer):
             return self.probe_result
         try:
             if time.monotonic() - self.probe_at >= 10:
-                self.probe_result = worker_ready()
+                self.probe_result = worker_status()
                 self.probe_at = time.monotonic()
             return self.probe_result
         finally:

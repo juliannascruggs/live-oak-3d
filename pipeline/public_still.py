@@ -1,54 +1,91 @@
-"""Render browser snapshots only in the separate DesignEaseStill project."""
+"""Still-only bridge to the existing Live Oak editor. No launch or recovery."""
 import json
-from pathlib import Path
+import math
 import subprocess
 import uuid
 
-from ue_sync import ROOT, SSH, ssh
+from ue_sync import ROOT, SSH, ssh, editor_lock
 
-PROJECT = '/Users/julianna/AceUnreal/DesignEaseStill'
-WORLD = '/Game/DesignStudio/House.House'
-GUARD = f"assert Path(unreal.Paths.get_project_file_path()).resolve() == Path({PROJECT+'/DesignEaseStill.uproject'!r}); assert unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_path_name() == {WORLD!r}"
+PROJECT = '/Users/julianna/AceUnreal/LiveOak'
+JOBS = '/Users/julianna/AceUnreal/still-jobs'
+GUARD = r'''
+set -e
+editors=$(/bin/ps -axww -o pid=,command= | /usr/bin/awk '$0 ~ /^[[:space:]]*[0-9]+[[:space:]]+\/.*\/MacOS\/UnrealEditor([[:space:]]|$)/ {print $1}')
+pid=$(/usr/sbin/lsof -nP -t -iTCP@127.0.0.1:30010 -sTCP:LISTEN)
+[ -n "$pid" ] && [ "$editors" = "$pid" ] || exit 71
+/bin/ps -ww -p "$pid" -o command= | /usr/bin/grep -F -- '/Users/julianna/AceUnreal/LiveOak/LiveOak.uproject ' >/dev/null || exit 71
+'''
+HASH = f'/usr/bin/shasum -a 256 {PROJECT}/Content/DesignStudio/House.umap {PROJECT}/Saved/ace-mirror-state.json'
+SCRIPT = ROOT/'unreal/remote/single_editor_still.py'
+
+
+class EditorBusy(RuntimeError):
+    pass
+
+
+class EditorOffline(RuntimeError):
+    pass
+
+
+# Fail closed for the service lifetime once an invariant fails.
+unsafe = False
 
 
 def worker_ready():
-    """Bound the entire laptop probe, including connection setup. Never launch Unreal."""
-    probe = f'''
-set -e
-pid=$(/usr/sbin/lsof -nP -t -iTCP@127.0.0.1:30011 -sTCP:LISTEN)
-/bin/ps -ww -p "$pid" -o command= | /usr/bin/grep -F -- '{PROJECT}/DesignEaseStill.uproject ' >/dev/null
-/usr/bin/curl -fsS --connect-timeout 1 --max-time 2 http://127.0.0.1:30011/remote/info >/dev/null
-'''
+    if unsafe:
+        return False
     try:
-        return subprocess.run([SSH, '-o', 'ConnectTimeout=2', probe],
+        return subprocess.run([SSH, '-o', 'ConnectTimeout=2', GUARD +
+                               '/usr/bin/curl -fsS --max-time 2 http://127.0.0.1:30010/remote/info >/dev/null'],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                              timeout=4).returncode == 0
+                              timeout=5).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
 
 
-def execute(script):
-    command = 'import unreal; from pathlib import Path\n'+GUARD+'\n'+script
-    body = json.dumps({'objectPath':'/Script/PythonScriptPlugin.Default__PythonScriptLibrary', 'functionName':'ExecutePythonCommand', 'parameters':{'PythonCommand':command}}).encode()
-    result = json.loads(ssh('curl -fsS --max-time 95 -X PUT -H "Content-Type: application/json" --data-binary @- http://127.0.0.1:30011/remote/object/call',body))
+def execute(script, *, seconds=10):
+    body = json.dumps({'objectPath':'/Script/PythonScriptPlugin.Default__PythonScriptLibrary', 'functionName':'ExecutePythonCommand', 'parameters':{'PythonCommand':script}}).encode()
+    result = json.loads(ssh(GUARD + f'/usr/bin/curl -fsS --max-time {seconds} -X PUT -H "Content-Type: application/json" --data-binary @- http://127.0.0.1:30010/remote/object/call', body))
     if result.get('ReturnValue') is not True:
-        raise RuntimeError('Scratch Unreal rejected the request')
+        raise EditorBusy('Unreal is busy — try again in a minute.')
+
+
+def worker_status():
+    if not worker_ready():
+        return 'offline'
+    try:
+        code = SCRIPT.read_text() + '\nassert current_world() is not None'
+        execute(code, seconds=3)
+        return 'ready'
+    except EditorBusy:
+        return 'busy'
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return 'offline'
 
 
 def still(glb, camera):
-    import math
-    folder = PROJECT+'/jobs/'+uuid.uuid4().hex
-    ssh(f'umask 077; mkdir {folder}')
-    try:
-        ssh(f'umask 077; cat > {folder}/mesh.glb',glb)
-        eye, target = [(x*30.48,z*30.48,y*30.48) for x,y,z in (camera['eye'],camera['target'])]
-        aspect = camera['aspect']
-        width, height = (1600, round(1600/aspect)) if aspect >= 1 else (round(1600*aspect),1600)
-        fov = math.degrees(2*math.atan(math.tan(math.radians(camera['fov'])/2)*aspect))
-        capture = (ROOT/'unreal/remote/render_still.py').read_text().replace('if map_clean:', 'if False:')
-        assert 'if False:' in capture
-        script = (ROOT/'unreal/remote/public_still_job.py').read_text()
-        execute(f"d={{}}; exec({capture!r},d); exec({script!r},d); d['run']({folder!r},{eye!r},{target!r},{fov!r},{width},{height})")
-        return ssh(f'for i in {{1..60}}; do if test -f {folder}/ready && test -s {folder}/still.png; then cat {folder}/still.png; exit; fi; sleep 1; done; exit 1')
-    finally:
-        ssh(f'rm -rf -- {folder}')
+    global unsafe
+    folder = JOBS+'/'+uuid.uuid4().hex
+    if not worker_ready():
+        raise EditorOffline('Unreal rendering is offline right now.')
+    with editor_lock(blocking=False):
+        before = ssh(GUARD + HASH)
+        ssh(f'umask 077; mkdir -p {folder}')
+        try:
+            ssh(f'umask 077; cat > {folder}/mesh.glb',glb)
+            eye, target = [(x*30.48,z*30.48,y*30.48) for x,y,z in (camera['eye'],camera['target'])]
+            aspect = camera['aspect']
+            width, height = (1600, round(1600/aspect)) if aspect >= 1 else (round(1600*aspect),1600)
+            fov = math.degrees(2*math.atan(math.tan(math.radians(camera['fov'])/2)*aspect))
+            execute(SCRIPT.read_text()+f'\nrun({folder!r},{eye!r},{target!r},{fov!r},{width},{height})', seconds=210)
+            status = ssh(f'for i in {{1..45}}; do if test -f {folder}/status; then cat {folder}/status; exit; fi; sleep 1; done; exit 1').decode()
+            if ssh(GUARD + HASH) != before or status == 'unsafe':
+                unsafe = True
+                raise EditorOffline('Unreal render safety check failed')
+            if status == 'busy':
+                raise EditorBusy('Unreal is busy — try again in a minute.')
+            if status != 'ready':
+                raise RuntimeError('Temporary Unreal render failed')
+            return ssh(f'cat {folder}/still.png')
+        finally:
+            ssh(f'rm -rf -- {folder}')
