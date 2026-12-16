@@ -72,6 +72,11 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   previewButton.disabled=!subject.length||!input.value.trim()||pending&&!dirty;
   confirmation.hidden=$('pt-undo').hidden=pending||!receipt;
   confirmation.textContent=receipt?.message??'';
+  const savedBloom=!pending&&!!receipt?.bloom;
+  const detail=$('pt-status-detail'), next=$('pt-status-next');
+  detail.hidden=next.hidden=!savedBloom;
+  detail.textContent=savedBloom?'Not in your room yet':'';
+  $('pt-bloom-unplaced').textContent=savedBloom?'Not placed':'Bloom preview · Not placed';
   for(const cross of targets.querySelectorAll('.pt-remove')){
    const label=`Deselect ${cross.dataset.name}${pending?' (discards preview)':''}`;
    cross.setAttribute('aria-label',label);cross.title=label;
@@ -81,7 +86,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   $('pt-undo').textContent=bloomMode?'Undo color change':'Undo this change';
   apply.disabled=!!dirty;
   $('pt-close').hidden=pending;
-  $('pt-close').textContent=bloomMode?(receipt?'Done · Back to Bloom':'Back to Bloom'):'Close panel';
+  $('pt-close').textContent=bloomMode?'Back to Bloom':'Close panel';
   $('pt-close-detail').textContent=bloomMode?'Keeps the idea colors and returns to Bloom Studio.':'Keeps applied changes and selection; clears any unsent request.';
   $('pt-form').hidden=!!receipt?.bloom&&!pending;
   $('pt-form').querySelector('label').textContent=bloomMode?'Describe idea colors':'Describe a change';
@@ -144,7 +149,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
    $('pt-summary').textContent=staged.summary;
    const cost=staged.bloom?'Does not place the idea or change the estimate':pointTalkCost(estimate(),estimate(staged.state),staged.costIds);
    $('pt-cost').textContent=/^This change: price unknown/.test(cost)?`${cost} · Unknown costs excluded`:cost;
-   const result=staged.bloom?`Colors updated · idea not placed yet. Saved in Bloom. The room hasn’t changed.`:request.kind==='finish'?`Applied: ${subject.map(s=>s.name).join(', ')} → ${request.label}`:`Applied: ${staged.summary}`;
+   const result=staged.bloom?'Colors saved to this idea':request.kind==='finish'?`Applied: ${subject.map(s=>s.name).join(', ')} → ${request.label}`:`Applied: ${staged.summary}`;
    proposal={staged,revision:revision(),subject:key(subject),request:requestText,result};showingBefore=false;
    preview(staged);paintReview();say('');apply.focus({preventScroll:true});
   }catch(error){say(error.message);}

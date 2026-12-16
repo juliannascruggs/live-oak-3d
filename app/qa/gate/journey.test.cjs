@@ -450,8 +450,8 @@ for (const device of ['desktop','ipad','phone']) {
    return {label:label?.getClientRects().length?label.textContent:null,guide:bloom.getObjectByName('Bloom box').visible,
     ghosted:visible.length===1&&visible.every(p=>{let n=0,ok=true;p.traverse(o=>{if(o.isMesh&&o.userData.bloom){n++;ok&&=o.material.transparent&&o.material.opacity<1;}});return n>0&&ok;})};
   });
-  const checkUnplaced=async()=>{
-   assert.deepEqual(await unplaced(),{label:'Bloom preview · Not placed',guide:false,ghosted:true});
+  const checkUnplaced=async(label='Bloom preview · Not placed')=>{
+   assert.deepEqual(await unplaced(),{label,guide:false,ghosted:true});
    await checkLayout(page,['#pt-bloom-unplaced']);
   };
   await page.waitForFunction(()=>document.querySelector('#pt-bloom-unplaced').style.left);
@@ -473,19 +473,28 @@ for (const device of ['desktop','ipad','phone']) {
   await checkLayout(page,['#pt-compare','#pt-apply','#pt-cancel']);
   if(device==='phone') await checkPhoneCameraHud(page);
   await shot('point-bloom-preview');
-  await press('#pt-apply'); await waitText(page,'#pt-status','Colors updated · idea not placed yet');
+  await press('#pt-apply');
+  assert.equal(await text(page,'#pt-status'),'Colors saved to this idea');
+  assert.equal(await text(page,'#pt-status-detail'),'Not in your room yet');
+  assert.match(await text(page,'#pt-status-next'),/Bloom ideas stay in Bloom/);
   assert.equal(await page.locator('#pt-input').inputValue(),'');
-  assert(await page.locator('#pt-preview').isDisabled());
+  assert(await page.locator('#pt-review').isHidden());
+  assert(await page.locator('#pt-form').isHidden());
   assert.equal(await page.locator('#objects').isVisible(),false);
   assert.equal(await text(page,'#budget-preview'),'Bloom idea · not placed · excluded from estimate');
-   assert.match(await text(page,'#pt-status'),/^Colors updated · idea not placed yet/);
-   assert.deepEqual(await page.evaluate(()=>qaDesign()),roomBefore,'Saving a Bloom idea must not place it in the room');
-   await checkLayout(page,['#pt-status','#pt-undo','#pt-close']);
-   assert.equal(await text(page,'#pt-close'),'Done · Back to Bloom');
-   assert(await page.locator('#pt-bloom-unplaced').evaluate(e=>e.parentElement.id==='view'&&!!e.style.left&&!!e.style.top),'Not placed must follow the arrangement, not the camera toolbar');
-   const after=await page.evaluate(()=>qaBloom().ideas.map(i=>i.s));
+  assert.deepEqual(await page.evaluate(()=>qaDesign()),roomBefore,'Saving a Bloom idea must not place it in the room');
+  await checkLayout(page,['#pt-status','#pt-status-detail','#pt-undo','#pt-close']);
+  assert.equal(await text(page,'#pt-close'),'Back to Bloom');
+  await checkUnplaced('Not placed');
+  const nearPlanter=await page.evaluate(()=>{
+   const planter=qaBloomPiece().getObjectByName('Planter');
+   const [x,y]=qaProject(...planter.getWorldPosition(planter.position.clone()).toArray());
+   const {left,right,top,bottom}=document.querySelector('#pt-bloom-unplaced').getBoundingClientRect();
+   return Math.hypot(Math.max(left-x,x-right,0),Math.max(top-y,y-bottom,0));
+  });
+  assert(nearPlanter<=24,`Not placed tag is ${nearPlanter.toFixed(1)}px from the arrangement`);
+  const after=await page.evaluate(()=>qaBloom().ideas.map(i=>i.s));
   assert.notDeepEqual(after[0], original[0]); assert.deepEqual(after[1], original[1]);
-  await checkUnplaced();
   await shot('point-bloom-applied'); await press('#pt-undo');
   assert.deepEqual(await page.evaluate(()=>qaBloom().ideas.slice(0,2).map(i=>i.s)),original.slice(0,2));
  }));
