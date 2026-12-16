@@ -1,5 +1,6 @@
 """Run a still in the existing editor. Never import actor scenes or save packages."""
 from pathlib import Path
+import time
 import traceback
 import unreal as u
 
@@ -33,6 +34,7 @@ def run(folder, eye, target, fov, width, height):
     spawned = []
     prefix = '/Temp/DesignEase_'+root.name
     callback = None
+    deadline = time.monotonic() + 120
 
     def finish_job(state):
         if callback is not None:
@@ -86,7 +88,9 @@ def run(folder, eye, target, fov, width, height):
         def tick(_dt):
             nonlocal frame
             try:
-                if not u.SystemLibrary.is_valid(camera) or not u.SystemLibrary.is_valid(model) or u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world() != world:
+                if time.monotonic() >= deadline or not (root/'mesh.glb').is_file():
+                    return finish_job('failed')
+                if not u.SystemLibrary.is_valid(camera) or not u.SystemLibrary.is_valid(model) or current_world() != world:
                     return finish_job('busy')
                 view.capture_scene()
                 frame += 1

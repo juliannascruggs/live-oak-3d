@@ -12,7 +12,8 @@ from public_still import still, worker_status, EditorBusy, EditorOffline
 
 OFFLINE = 'Unreal rendering is offline right now.'
 BUSY = 'Unreal is busy — try again in a minute.'
-from render_service import Handler, PREFIX, RenderJob, RenderServer, parse_snapshot
+from render_service import Handler, PREFIX, RenderJob, RenderServer
+from public_input import LIMIT, parse_public
 
 ORIGIN = 'https://designease.org'
 
@@ -34,8 +35,10 @@ class Admission:
 class StillJob(RenderJob):
     def render(self, payload):
         try:
-            _, camera, glb, _ = payload
-            with Image.open(BytesIO(still(glb, camera))) as im:
+            glb, camera = payload
+            with Image.open(BytesIO(still(glb, camera)), formats=['PNG']) as im:
+                if not (400 <= im.width <= 1600 and 320 <= im.height <= 1600):
+                    raise ValueError('Unexpected render size')
                 out = BytesIO()
                 im.convert('RGB').save(out, 'JPEG', quality=94)
                 self.result = out.getvalue()
@@ -82,6 +85,8 @@ class PublicHandler(Handler):
             return super().do_GET()
         if not self.authorized():
             return
+        if self.server.busy:
+            return self.reply(503, {'status':'busy', 'error':BUSY})
         if self.check_ready():
             return self.reply(200, {'status':'ready'})
 
@@ -94,7 +99,7 @@ class PublicHandler(Handler):
         if len(sizes) != 1 or not sizes[0].isascii() or not sizes[0].isdigit() or len(sizes[0]) > 8 or self.headers.get('Transfer-Encoding'):
             return self.reply(400, {'error':'Invalid upload length'})
         size = int(sizes[0])
-        if not 0 < size <= 16_000_000:
+        if not 0 < size <= LIMIT:
             return self.reply(413, {'error':'Design too large'})
         media = self.headers.get('Content-Type','')
         if not media.startswith('multipart/form-data;') or len(media) > 256:
@@ -110,13 +115,20 @@ class PublicHandler(Handler):
                 return self.reply(429, {'error':'Render limit reached'})
             self.server.busy = True
         try:
-            raw = self.rfile.read(size)
-            if len(raw) != size:
-                raise ValueError('Incomplete upload')
-            payload = parse_snapshot(raw, media)
-            if payload[3] != 'high':
-                raise ValueError('Stills only')
-        except (ValueError, TypeError, KeyError, AttributeError, OSError, RecursionError):
+            deadline = time.monotonic() + 25
+            raw = bytearray()
+            while len(raw) < size:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    raise TimeoutError('Upload deadline exceeded')
+                self.connection.settimeout(left)
+                chunk = self.rfile.read1(min(size-len(raw), 128*1024))
+                if not chunk:
+                    raise ValueError('Incomplete upload')
+                raw.extend(chunk)
+            self.connection.settimeout(10)
+            payload = parse_public(bytes(raw), media)
+        except (ValueError, TypeError, KeyError, AttributeError, OSError, RecursionError, OverflowError, Image.DecompressionBombError):
             with self.server.lock:
                 self.server.busy = False
             return self.reply(422, {'error':'Invalid still snapshot'})

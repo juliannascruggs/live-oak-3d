@@ -77,9 +77,18 @@ def still(glb, camera):
             aspect = camera['aspect']
             width, height = (1600, round(1600/aspect)) if aspect >= 1 else (round(1600*aspect),1600)
             fov = math.degrees(2*math.atan(math.tan(math.radians(camera['fov'])/2)*aspect))
-            execute(SCRIPT.read_text()+f'\nrun({folder!r},{eye!r},{target!r},{fov!r},{width},{height})', seconds=210)
-            status = ssh(f'for i in {{1..45}}; do if test -f {folder}/status; then cat {folder}/status; exit; fi; sleep 1; done; exit 1').decode()
-            if ssh(GUARD + HASH) != before or status == 'unsafe':
+            try:
+                execute(SCRIPT.read_text()+f'\nrun({folder!r},{eye!r},{target!r},{fov!r},{width},{height})', seconds=120)
+                status = ssh(f'for i in {{1..125}}; do if test -f {folder}/status; then cat {folder}/status; exit; fi; sleep 1; done; exit 1').decode()
+            except (OSError, subprocess.SubprocessError, ValueError):
+                # Cleanup could not be confirmed; stop accepting work in this editor.
+                unsafe = True
+                raise EditorOffline('Unreal render cleanup could not be confirmed')
+            try:
+                verified = ssh(GUARD + HASH) == before and status in ('ready', 'busy', 'failed')
+            except (OSError, subprocess.SubprocessError):
+                verified = False
+            if not verified:
                 unsafe = True
                 raise EditorOffline('Unreal render safety check failed')
             if status == 'busy':
