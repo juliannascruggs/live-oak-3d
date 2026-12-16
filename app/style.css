@@ -78,19 +78,45 @@ nav{grid-template-columns:repeat(3,minmax(0,1fr))}
 .wf-opt[aria-pressed=true]{border-color:#8b5cf6;box-shadow:0 0 0 3px #8b5cf640}.wf-opt b{font-size:.74rem;line-height:1.2}.wf-opt small{color:var(--muted)}.wf-opt.over{opacity:.65}.wf-swatch{height:54px;border-radius:8px;background-size:cover}
 .wf-detail{font-size:.8rem;margin:0;line-height:1.4}.wf-detail:empty{display:none}#wf-form{display:grid;grid-template-columns:1fr auto auto;gap:6px}
 
-/* Budget has its own row so it never sits over a camera or editing control. */
-main{grid-template-rows:auto minmax(0,1fr)}
-.budget-bar{grid-column:1/-1;position:sticky;top:0;z-index:5;display:flex;justify-content:flex-end;padding:0 12px;background:var(--paper);border-bottom:1px solid var(--line)}
-#running-budget{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:0 12px;min-width:0;max-width:100%;padding:7px 5px;border:0;border-radius:0;background:none;white-space:normal;font-size:1rem;text-align:right;color:var(--ink)}
-#budget-summary{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 8px}
+/* Reserve a row above the workspace; only the workspace (or desktop sidebar) scrolls. */
+html:has(body>main:not([hidden])){overflow:clip}
+body:has(>main:not([hidden])){position:fixed;inset:0 0 auto;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:clip}
+main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:auto;min-height:0}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 350px;min-height:0}
+@media(max-width:1080px){.workspace{grid-template-columns:minmax(0,1fr) 310px}}
+.budget-bar{display:flex;justify-content:flex-end;padding:0 12px;background:var(--paper);border-bottom:1px solid var(--line)}
+#running-budget{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:2px 12px;min-width:0;max-width:100%;padding:6px 5px;border:0;border-radius:0;background:none;white-space:normal;font-size:1rem;text-align:right;color:var(--ink);overflow-wrap:anywhere}
+#budget-summary{display:flex;align-items:baseline;flex-wrap:wrap;justify-content:flex-end;gap:1px 8px;min-width:0}
+#budget-summary strong,#budget-unpriced,#budget-preview{color:var(--muted);font-size:.85rem;font-weight:550}
 #budget-total,#budget-delta{font-variant-numeric:tabular-nums}
-#budget-unpriced,#budget-preview{color:var(--muted);font-weight:500}
+#budget-total{font-size:1.25rem;font-weight:750}
 .budget-arrow{font-size:1.3rem;line-height:1;color:var(--green)}
-#estimate-heading,#view{scroll-margin-top:var(--budget-height, 0px)}
+/* The already-present Bloom tip is the single notice while the tool is open. */
+aside:has(#bloom:not([hidden])) #status{display:none}
+#bloom .an-cycle{grid-template-columns:44px minmax(0,1fr) auto}
+#bl-title{overflow-wrap:anywhere;text-wrap:balance}
+@media(min-width:741px){
+ #bloom .eyebrow{margin-top:5px!important}
+ #bloom .bl-step{padding:8px 10px;margin:6px 0 8px}
+ #bloom .bl-strip{padding-bottom:4px}
+ #bloom .an-cycle button{padding-inline:8px}
+ .panels:has(#materials:not([hidden])) #materials p:not(.eyebrow){margin-bottom:10px}
+ #material-form{gap:7px}
+}
+@media(min-width:741px) and (max-height:860px){
+ nav{padding-block:8px;gap:4px}
+ .panels{padding-top:12px}
+ #bloom .bl-thumb{height:60px;flex-basis:60px}
+ #bloom .add-row{margin-block:4px}
+ #materials form{gap:5px}
+ #materials p:not(.eyebrow){line-height:1.35}
+ #materials #swatch{height:34px}
+}
 /* Selected tools remain distinct without competing with the panel action. */
 nav button[aria-pressed=true],.viewtop .seg button[aria-pressed=true]{background:var(--panel);color:var(--green);border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
 #bl-see-room{display:none}
 @media(max-width:740px){
+ .workspace{display:block;overflow:auto;overscroll-behavior:contain}
  #bl-see-room{display:block;width:100%;margin:0 0 6px}
  #running-budget,#budget-summary{justify-content:flex-start;text-align:left}
  #bloom .fields.two-col{grid-template-columns:minmax(0,1fr);gap:0}

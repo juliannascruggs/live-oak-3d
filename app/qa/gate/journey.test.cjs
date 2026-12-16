@@ -79,6 +79,56 @@ for (const device of ['desktop','ipad','phone']) {
 }
 
 async function open(h, deep=scene) { await h.page.goto(h.url(deep)); await h.ready(); }
+
+// Only foreground UI participates. A scrollable table/idea rail is allowed to
+// extend its contents; check its visible wrapper or a specifically revealed item.
+async function checkLayout(page, required = []) {
+  const issues = await page.evaluate(required => {
+    const budget = document.querySelector('.budget-bar');
+    const bar = budget.getBoundingClientRect();
+    const visible = e => e.getClientRects().length>0 && getComputedStyle(e).visibility==='visible';
+    const overlaps = (a,b) => Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 &&
+      Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+    const name = e => e.id || e.dataset.tab || e.getAttribute('aria-label') || e.textContent.trim().slice(0,40);
+    const results = [];
+    for (const e of document.querySelectorAll('header, #view, aside, button, input, select, textarea, a[href], summary, footer')) {
+      if (budget.contains(e) || !visible(e)) continue;
+      const r=e.getBoundingClientRect();
+      // The phone workspace deliberately scrolls behind its own clipped edge,
+      // not under the budget. Ignore items outside that scrollport.
+      const workspace=e.closest('.workspace');
+      const w=workspace?.getBoundingClientRect();
+      const box=w ? {left:Math.max(r.left,w.left),right:Math.min(r.right,w.right),top:Math.max(r.top,w.top),bottom:Math.min(r.bottom,w.bottom)} : r;
+      if (overlaps(bar,box)) results.push(`Budget overlap: ${name(e)}`);
+    }
+    for (const selector of required) {
+      const e = document.querySelector(selector);
+      if (!e || !visible(e)) { results.push(`Missing: ${selector}`); continue; }
+      const r = e.getBoundingClientRect();
+      const fits = (a,b) => a.left>=b.left-1 && a.top>=b.top-1 && a.right<=b.right+1 && a.bottom<=b.bottom+1;
+      const viewport = {left:0,top:0,right:innerWidth,bottom:innerHeight};
+      let clip = !fits(r,viewport) || r.width<=0 || r.height<=0;
+      for (let p=e.parentElement; p && !clip; p=p.parentElement) {
+        const s=getComputedStyle(p), b=p.getBoundingClientRect();
+        const x=b.left+p.clientLeft,y=b.top+p.clientTop;
+        if (s.overflowX!=='visible' && (r.left<x-1 || r.right>x+p.clientWidth+1)) clip=true;
+        if (s.overflowY!=='visible' && (r.top<y-1 || r.bottom>y+p.clientHeight+1)) clip=true;
+      }
+      if (clip || e.scrollWidth>e.clientWidth+1 || e.scrollHeight>e.clientHeight+1) results.push(`Clipped: ${selector}`);
+      if (selector==='#running-budget' && (r.height<44 || !e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))) results.push('Budget is covered or too small');
+    }
+    return results;
+  }, ['#running-budget','#budget-total',...required]);
+  assert.deepEqual(issues, [], 'Budget or editor layout failed (foreground bounds)');
+}
+
+async function checkMoney(page, expected) {
+  const amount = page.locator('#budget-total');
+  assert(await amount.isVisible(), 'Running dollar subtotal is not visible');
+  const value = await amount.innerText();
+  assert.match(value, /^\$[\d,]+(?:\.\d{2})?(?: so far)?$/, 'Running subtotal must be a dollar figure, not status text');
+  assert.equal(value,expected);
+}
 async function floorPoint(page) {
   const canvas=page.locator('#viewport canvas'); await canvas.scrollIntoViewIfNeeded();
   return page.evaluate(()=>{
@@ -103,10 +153,12 @@ for (const device of ['desktop','ipad','phone']) {
     await shown('#bl-strip').catch(()=>assert.fail('Bloom it did not open the Ideas strip after the first tap'));
     await page.waitForFunction(()=>qaBloom().ideas.filter(x=>x.state==='done').length>=2,null,{timeout:45000});
     await waitText(page,'#running-budget','Bloom preview · Not priced');
+    if (device==='phone') await page.locator('#bl-title').evaluate(e=>e.scrollIntoView({block:'center'}));
+    await checkLayout(page,['#budget-preview','#bl-prev','#bl-title','#bl-next',...(device==='phone'?['#bl-style']:[])]);
     await shot('bloom-preview');
     await press('#bl-strip > :nth-child(2)');
     await waitText(page,'#bl-title','Idea 2');
-    await waitText(page,'#running-budget','No changes to price');
+    await checkMoney(page,'$0 so far');
     await waitText(page,'#running-budget','Bloom preview · Not priced');
     if(device==='phone') {
       assert(await page.evaluate(()=>{
@@ -129,25 +181,29 @@ for (const device of ['desktop','ipad','phone']) {
     async function check(part) {
       assert(await budget.isVisible(),'Running budget missing or hidden');
       await waitText(page,'#running-budget',part);
-      assert(await budget.evaluate(e=>{
-        const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.height>=44&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===e;
-      }),'Budget is covered, too small, or offscreen');
+      await checkLayout(page);
     }
-    await open(h);await check('No changes to price');await shot('budget-load');
+    await open(h);
+    // Report independent defects in the same run instead of masking layout with the money failure.
+    const initial = await Promise.allSettled([checkMoney(page,'$0 so far'),checkLayout(page,['#orbit','#reset',...(device==='ipad'?['#swatch']:[])])]);
+    assert.deepEqual(initial.flatMap(r=>r.status==='rejected'?[r.reason.message]:[]),[]);
+    await shot('budget-load');
     for (const tab of ['bloom','shop','floor-studio','add']) {
-      await press(`[data-tab=${tab}]`);await check('No changes to price');
+      await press(`[data-tab=${tab}]`);await checkMoney(page,'$0 so far');await checkLayout(page,[`[data-tab=${tab}]`]);
     }
     await page.locator('#object-type').selectOption('furniture');
     await page.locator('#object-label').fill('Gate fixture chair');await press('#object-form button');
     await check('1 item not priced yet');
-    assert(!/\$0\.00/.test(await budget.innerText()),'Unpriced work shown as zero');
+    await checkMoney(page,'$0 so far'); // Unpriced item remains separately disclosed.
     await press('#running-budget');assert.equal(await page.evaluate(()=>document.activeElement.id),'estimate-heading');
     await shown('#estimate-totals');
     const row=page.locator('#estimate-table tr').filter({hasText:'Gate fixture chair'});
     const quote=async (field,v)=>{const input=row.locator(`[data-cost=${field}]`);await input.fill(v);await input.press('Tab');};
-    await quote('price','80');await check('$86.60');await check('1 item not priced yet');
-    await quote('rate','25');await check('$111.60');await check('+$25.00'); // 80 + 8.25% materials tax + 25 labor
+    await quote('price','80');await checkMoney(page,'$86.60');await check('1 item not priced yet');
+    await quote('rate','25');await checkMoney(page,'$111.60');await check('+$25.00'); // 80 + 8.25% materials tax + 25 labor
     assert.match(await text(page,'#estimate-totals'),/Known subtotal \$111\.60/);
+    await page.locator('#estimate-heading').evaluate(e=>e.scrollIntoView({block:'start'}));
+    await checkLayout(page,['#estimate-heading','#estimate-totals','#budget-delta']);
     await shot('budget-estimate');
     await press('[data-tab=history-panel]');
     await press('#history-list button:has-text("Updated estimate pricing") >> nth=0');
@@ -156,7 +212,7 @@ for (const device of ['desktop','ipad','phone']) {
     await check('$111.60');
     await page.reload();await h.ready();await check('$111.60');await check('+$25.00');
     await press('[data-tab=history-panel]');await press('#history-list button:has-text("Starting design")');
-    await check('No changes to price');
+    await checkMoney(page,'$0 so far');
   }));
 }
 

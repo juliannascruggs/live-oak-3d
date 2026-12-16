@@ -599,8 +599,6 @@ const renderEstimate=wireEstimate({$,design:()=>design,collect:estimateData,prev
  const previous=entries[cursor-1]?.state.design;
  return previous?totals(estimateData({...previous,productDetails:design.productDetails})).total:null;
 },persist,download});
-const budgetBar=$('running-budget').parentElement;
-new ResizeObserver(()=>document.documentElement.style.setProperty('--budget-height',`${budgetBar.offsetHeight}px`)).observe(budgetBar);
 $('running-budget').onclick=()=>{
  tab('estimate');const heading=$('estimate-heading');heading.focus({preventScroll:true});heading.scrollIntoView({block:'start'});
 };
