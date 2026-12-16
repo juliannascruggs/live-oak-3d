@@ -708,7 +708,7 @@ function framePointSelection(){
 }
 
 pointTalk=wirePointTalk({$,palette,selection:direct.selectedSubjects,removeSubject:direct.removeSubject,clearSelection:()=>direct.select(null),highlight:direct.highlight,highlightPoint:direct.highlightPoint,frameSelection:framePointSelection,plan:planPointTalk,
- revision:()=>history.token(),estimate:estimateData,bloom:{subject:()=>bloom.talkSubject()},
+ revision:()=>history.token(),estimate:estimateData,bloom:{subject:bloom.talkSubject,setReview:bloom.setTalkReview},
  preview:staged=>{
   if(staged?.bloom){bloom.previewTalk(staged);return;}
   bloom.cancelTalk();

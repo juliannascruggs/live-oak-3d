@@ -34,7 +34,7 @@ export function pointTalkCost(before,after,affected=[]){
 }
 
 export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,highlight,highlightPoint,frameSelection,plan,preview,commit,revision,undo,estimate,bloom}){
- const panel=$('point-talk'), input=$('pt-input'), mic=$('pt-mic'), feedback=$('pt-status'), targets=$('pt-targets');
+ const panel=$('point-talk'), input=$('pt-input'), mic=$('pt-mic'), feedback=$('pt-message'), confirmation=$('pt-status'), targets=$('pt-targets');
  const entry=document.querySelector('nav [data-tab="ace"]'), compare=$('pt-compare'), review=$('pt-review'), previewButton=$('pt-preview');
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
  const apply=$('pt-apply'), badge=$('pt-view-state'), objectLabel=$('pt-object-label');
@@ -55,7 +55,6 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   position();labelTimer=setTimeout(()=>{objectLabel.hidden=true;cancelAnimationFrame(labelFrame);},1500);
  }
  function paintSidebar(){
-  $('pt-sidebar-selection').textContent=subject.length?`Selected: ${subject.map(s=>s.name).join(', ')}`:'No selection';
   $('pt-sidebar-empty').hidden=records.length>0;
   historyList.replaceChildren(...records.map(r=>{const li=document.createElement('li');li.textContent=`${r.request} — ${r.undone?'Undone':r.bloom?'Idea updated':'Applied'}`;return li;}));
  }
@@ -68,22 +67,24 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
  function paintReview(){
   const pending=!!proposal, dirty=pending&&input.value.trim()!==proposal.request;
   review.hidden=badge.hidden=!pending;
-  badge.textContent=pending?(showingBefore?'Before — current design':'Preview — not applied'):'';
+  badge.textContent=pending?(showingBefore?(bloomMode?'Before — current idea':'Before — current design'):'Showing preview · Not applied'):'';
   previewButton.textContent=pending?'Update preview':'Preview';
   previewButton.disabled=!subject.length||!input.value.trim()||pending&&!dirty;
-  $('pt-undo').hidden=pending||!receipt;
+  confirmation.hidden=$('pt-undo').hidden=pending||!receipt;
+  confirmation.textContent=receipt?.message??'';
   for(const cross of targets.querySelectorAll('.pt-remove')){
-   const label=`Remove ${cross.dataset.name} from selection${pending?' (discards preview)':''}`;
+   const label=`Deselect ${cross.dataset.name}${pending?' (discards preview)':''}`;
    cross.setAttribute('aria-label',label);cross.title=label;
   }
-  previewButton.hidden=pending&&previewButton.disabled;
-  $('pt-update-hint').hidden=!previewButton.hidden;
+  input.placeholder=bloomMode?'e.g. make it coral':'e.g. make this marble';
+  apply.textContent=bloomMode?'Update idea colors':'Apply change';
+  $('pt-undo').textContent=bloomMode?'Undo color change':'Undo this change';
   apply.disabled=!!dirty;
   $('pt-close').hidden=pending;
   $('pt-clear').hidden=pending||bloomMode||subject.length<2;
   for(const button of tools)button.disabled=pending;
   compare.setAttribute('aria-pressed',String(showingBefore));
-  compare.textContent=showingBefore?'Show after':'Show before';
+  compare.textContent=showingBefore?'Show preview':'Show before';
  }
  function cancel(){if(!proposal)return;proposal=null;showingBefore=false;preview(null);paintReview();}
  function paintTargets(){
@@ -94,7 +95,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
    const name=document.createElement(bloomMode?'span':'button');name.textContent=s.name;chip.append(name);
    if(!bloomMode){
     name.type='button';name.className='pt-locate';name.setAttribute('aria-label',`Locate ${s.name} in the 3D view`);name.onclick=()=>spotlight(s);
-    const cross=document.createElement('button');cross.type='button';cross.className='pt-remove';cross.textContent='×';cross.dataset.name=s.name;chip.append(cross);
+    const cross=document.createElement('button');cross.type='button';cross.className='pt-remove';cross.textContent='Deselect';cross.dataset.name=s.name;chip.append(cross);
     chip.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')spotlight(s);});
     chip.addEventListener('pointerleave',()=>{if(lit===s.id&&!chip.contains(document.activeElement))clearSpotlight();});
     chip.addEventListener('focusin',()=>spotlight(s));
@@ -109,17 +110,18 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
  }
  function open(useBloom=false, opener=document.activeElement){
   if(!panel.hidden&&bloomMode===useBloom)return;
-  cancel();stopVoice();bloomMode=useBloom;subject=current();input.value='';paintTargets();
+  cancel();stopVoice();bloomMode=useBloom;receipt=null;subject=current();input.value='';paintTargets();
+  bloom.setReview(useBloom);$('pt-bloom-unplaced').hidden=!useBloom;
   if(panel.hidden){previousNav=nav.map(b=>b.getAttribute('aria-pressed'));previousScroll=sidebar.parentElement.scrollTop;launcher=opener;}
   panel.hidden=sidebar.hidden=false;nav.forEach(b=>b.setAttribute('aria-pressed',String(b===entry)));entry.setAttribute('aria-expanded','true');sidebar.parentElement.scrollTop=0;
-  receipt=null;$('pt-undo').hidden=true;mic.disabled=!subject.length;
+  mic.disabled=!subject.length;
   say(subject.length?'':'Select something in the 3D view to start.');
   if(!useBloom){$('selection-tools').scrollIntoView({block:'start'});frameSelection();}
   if(!matchMedia('(pointer:coarse)').matches)input.focus({preventScroll:true});
  }
  function close(restoreFocus=false){
   if(panel.hidden)return;
-  cancel();stopVoice();clearSpotlight();panel.hidden=sidebar.hidden=true;
+  cancel();stopVoice();clearSpotlight();bloom.setReview(false);$('pt-bloom-unplaced').hidden=true;panel.hidden=sidebar.hidden=true;
   nav.forEach((b,i)=>b.setAttribute('aria-pressed',previousNav[i]));entry.setAttribute('aria-expanded','false');
   sidebar.parentElement.scrollTop=previousScroll;document.body.style.removeProperty('--pt-height');
   if(restoreFocus)(launcher?.getClientRects().length?launcher:entry).focus({preventScroll:true});
@@ -128,7 +130,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   if(!proposal)return;
   try{showingBefore=!showingBefore;preview(showingBefore?null:proposal.staged);paintReview();}catch(error){cancel();say(error.message);}
  };
- input.addEventListener('input',()=>{paintReview();say(proposal&&apply.disabled?'Request changed. Update the preview before applying.':!proposal&&receipt?receipt.message:'');});
+ input.addEventListener('input',()=>{paintReview();say(proposal&&apply.disabled?(input.value.trim()?'Select Update preview before applying.':'Enter a request to update the preview.'):'');});
  $('pt-form').onsubmit=e=>{e.preventDefault();if(!proposal)refresh();stopVoice();const requestText=input.value.trim();if(!subject.length||!requestText||requestText===proposal?.request)return;
   try{const request=interpretPointTalk(requestText,palette,bloomMode);
    const old=proposal,before=showingBefore;
@@ -136,19 +138,20 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
    let staged;
    try{staged=plan(request,subject);}catch(error){if(old&&!before)preview(old.staged);throw error;}
    $('pt-summary').textContent=staged.summary;
-   $('pt-cost').textContent=staged.bloom?'Idea colors only · excluded from estimate':pointTalkCost(estimate(),estimate(staged.state),staged.costIds);
-   const result=staged.bloom?`Colors updated in ${subject[0].name} · room unchanged`:request.kind==='finish'?`Applied: ${subject.map(s=>s.name).join(', ')} → ${request.label}`:`Applied: ${staged.summary}`;
+   const cost=staged.bloom?'Does not place the idea or change the estimate':pointTalkCost(estimate(),estimate(staged.state),staged.costIds);
+   $('pt-cost').textContent=/^This change: price unknown/.test(cost)?`${cost} · Unknown costs excluded`:cost;
+   const result=staged.bloom?`Colors applied to idea only. Room unchanged.`:request.kind==='finish'?`Applied: ${subject.map(s=>s.name).join(', ')} → ${request.label}`:`Applied: ${staged.summary}`;
    proposal={staged,revision:revision(),subject:key(subject),request:requestText,result};showingBefore=false;
    preview(staged);paintReview();say('');apply.focus({preventScroll:true});
   }catch(error){say(error.message);}
  };
- $('pt-cancel').onclick=()=>{cancel();say('Preview discarded.');previewButton.focus({preventScroll:true});};
+ $('pt-cancel').onclick=()=>{cancel();say('Preview discarded. Your request is still editable.');previewButton.focus({preventScroll:true});};
  apply.onclick=()=>{const p=proposal;if(!p||apply.disabled)return;cancel();stopVoice();
   if(p.revision!==revision()||p.subject!==key(current())){refresh();say('The selection or design changed. Preview it again.');return;}
-  try{receipt=commit(p.staged);receipt.record={request:p.request,undone:false,bloom:p.staged.bloom};receipt.message=p.result+(receipt.saved===false?' · Browser save unavailable':'');records.unshift(receipt.record);subject=current();input.value='';paintTargets();mic.disabled=!subject.length;say(receipt.message);$('pt-undo').focus({preventScroll:true});}
+  try{receipt=commit(p.staged);receipt.record={request:p.request,undone:false,bloom:p.staged.bloom};receipt.message=p.result+(receipt.saved===false?' · Browser save unavailable':'');records.unshift(receipt.record);subject=current();input.value='';paintTargets();mic.disabled=!subject.length;say('');$('pt-undo').focus({preventScroll:true});}
   catch(error){say(error.message);}
  };
- $('pt-undo').onclick=()=>{cancel();stopVoice();const ok=receipt&&undo(receipt);if(ok)receipt.record.undone=true;$('pt-undo').hidden=true;receipt=null;refresh();paintSidebar();say(ok?'Undid the change.':'The design has changed. Use History for earlier edits.');$('pt-close').focus({preventScroll:true});};
+ $('pt-undo').onclick=()=>{cancel();stopVoice();const ok=receipt&&undo(receipt);if(ok)receipt.record.undone=true;receipt=null;refresh();paintSidebar();paintReview();say(ok?'Undid the change.':'The design has changed. Use History for earlier edits.');$('pt-close').focus({preventScroll:true});};
  $('pt-clear').onclick=()=>{clearSelection();$('pt-close').focus({preventScroll:true});};
  $('pt-close').onclick=()=>close(true);
  mic.onclick=()=>{

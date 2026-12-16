@@ -78,7 +78,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     if (it.state !== 'done') { swap(null); preview(it.s); renderStrip(); syncDialog(); return; }
     fuzz.visible = false; swap(build(box, it.s, isBacked())); renderStrip(); syncDialog();
   }
-  function swap(p) { if (piece) { piece.traverse(o => o.geometry?.dispose()); piece.removeFromParent(); } piece = p; if (p) { p.getObjectByName('Light positions').visible = $('bl-show-lights').checked; frame.add(p); } }
+  function swap(p) { if (piece) { ghostTalkPiece(piece,false);piece.traverse(o => o.geometry?.dispose()); piece.removeFromParent(); } piece = p; if (p) { p.getObjectByName('Light positions').visible = $('bl-show-lights').checked; frame.add(p); ghostTalkPiece(p,talkReview); } }
   function thumbnail(it) { // render the idea alone, then the room again
     const p = build(box, it.s, isBacked()), sc = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, .05, 200);
     sc.background = new T.Color('#1d1b26'); sc.add(new T.HemisphereLight('#ffffff', '#3a3550', 1.4)); const d = new T.DirectionalLight('#ffffff', 1.6); d.position.set(3, 6, 8); sc.add(d, p);
@@ -417,15 +417,32 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
       step = s.step === 'studio' && ideas.length ? 'studio' : 'ready';
     }
   } catch { /* fresh start */ }
+  let talkReview=false,talkPreview=null;
+  const ghostMaterials=new WeakMap();
+  function ghostTalkPiece(model,on){
+    model?.traverse(o=>{
+      if(!o.isMesh||!o.userData.bloom)return;
+      const original=ghostMaterials.get(o);
+      if(on&&!original){
+        ghostMaterials.set(o,o.material);
+        o.material=o.material.clone();
+        o.material.transparent=true;o.material.opacity=.56;o.material.depthWrite=false;
+      }else if(!on&&original){
+        o.material.dispose();o.material=original;ghostMaterials.delete(o);
+      }
+    });
+  }
+  function setTalkReview(on){
+    talkReview=on;guide.visible=selFx.visible=!on;ghostTalkPiece(piece,on);
+  }
   ui(); renderStrip();
   if (step === 'studio') {
     $('bl-step').hidden = true; // A restored preview no longer needs the initial drawing tip.
     show(Math.max(cur, 0));
   }
 
-  let talkPreview=null;
   const talkToken=()=>JSON.stringify([cur,box,idea()?.s,[...sel]]);
-  function talkSubject(){return active()&&step==='studio'&&idea()?.state==='done'?[{id:`bloom:${cur}`,name:`Bloom idea ${cur+1}${sel.size?` · ${sel.size} selected`:''}`,revision:talkToken()}]:[];}
+  function talkSubject(){return active()&&step==='studio'&&idea()?.state==='done'?[{id:`bloom:${cur}`,name:`Floral arrangement${sel.size?` · ${sel.size} flowers selected`:''}`,revision:talkToken()}]:[];}
   function stageTalk(request){
     const it=idea();if(!talkSubject().length||!piece)throw Error('Wait for this idea to finish generating.');
     const state=structuredClone(it.s), ids=sel.size?[...sel]:piece.userData.bloom.plan.blooms.map((_,i)=>i);
@@ -435,10 +452,10 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   function previewTalk(p){
     if(p.token!==talkToken())throw Error('The Bloom idea changed. Preview it again.');
     const display=build(box,p.state,isBacked());talkPreview={original:piece,display};piece.visible=false;frame.add(display);
-    display.getObjectByName('Light positions').visible=$('bl-show-lights').checked;
+    display.getObjectByName('Light positions').visible=$('bl-show-lights').checked;ghostTalkPiece(display,talkReview);
   }
   function cancelTalk(){if(!talkPreview)return;const {original,display}=talkPreview;talkPreview=null;
-    original.visible=true;display.removeFromParent();display.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.();});
+    original.visible=true;display.removeFromParent();ghostTalkPiece(display,false);display.traverse(o=>o.geometry?.dispose());
   }
   function commitTalk(p){
     if(p.token!==talkToken())throw Error('The Bloom idea changed. Preview it again.');
@@ -446,7 +463,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   }
   function undoTalk(r){if(r.token!==talkToken())return false;idea().s=r.before;refreshCurrent();return true;}
   return {
-    talkSubject,stageTalk,previewTalk,cancelTalk,commitTalk,undoTalk,
+    talkSubject,stageTalk,previewTalk,cancelTalk,commitTalk,undoTalk,setTalkReview,
     busy: () => active() && ['draw', 'height', 'ready', 'studio'].includes(step),
     tabShown: () => { if (active() && step === 'idle') startDraw(); ui(); if (active() && step === 'studio' && !piece) { show(Math.max(cur, 0)); pump(); } },
     frame: () => { if (selFx.children.length) billboard(); },
