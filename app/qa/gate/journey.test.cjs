@@ -8,6 +8,11 @@ const scene = '?scene=900-w-live-oak-st&qa';
 const available = ['ace','materials','add','floor-studio','shop','estimate','deck','yard','files','bloom','cabinets','history-panel'];
 const text = (page, s) => page.locator(s).innerText();
 const waitText = (page,s,part) => page.waitForFunction(([sel,w])=>document.querySelector(sel)?.innerText.includes(w),[s,part]);
+const previewCopy = 'Bloom preview · not priced · not in total';
+async function checkPreviewCopy(page) {
+  assert(await page.locator('#budget-preview').isVisible(), 'Bloom preview disclosure is not visible');
+  assert.equal(await text(page,'#budget-preview'), previewCopy, 'Bloom preview must say that it is not in the total');
+}
 
 for (const device of ['desktop','ipad','phone']) {
   test(`entry and tools: ${device}`, {timeout:150_000}, () => withStudio(device, async ({page,url,press,shown,ready,checkText,shot,simulated}) => {
@@ -59,6 +64,7 @@ for (const device of ['desktop','ipad','phone']) {
       assert(label.trim() && !/could not load|failed to load/i.test(label),`Empty or broken ${tab} panel`);
     }
     await press('[data-tab=materials]');
+    await checkBudgetEdge(page);
     await shot('editor');
     const src=await readFile(uxAuditPath,'utf8');
     const script=src.split('AUDIT_JS = r"""')[1]?.split('"""')[0];
@@ -122,6 +128,36 @@ async function checkLayout(page, required = []) {
   assert.deepEqual(issues, [], 'Budget or editor layout failed (foreground bounds)');
 }
 
+async function checkBudgetEdge(page) {
+  const issues = await page.evaluate(() => {
+    const bar = document.querySelector('.budget-bar');
+    const budget = bar.getBoundingClientRect();
+    const visible = [];
+    for (const element of document.querySelectorAll('main *')) {
+      if (bar.contains(element) || element.contains(bar) || !element.checkVisibility() || getComputedStyle(element).visibility !== 'visible') continue;
+      const box = element.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) continue;
+      let {left, right, top, bottom} = box;
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+        const style = getComputedStyle(parent);
+        const bounds = parent.getBoundingClientRect();
+        const x = bounds.left + parent.clientLeft, y = bounds.top + parent.clientTop;
+        if (style.overflowX !== 'visible') { left = Math.max(left, x); right = Math.min(right, x + parent.clientWidth); }
+        if (style.overflowY !== 'visible') { top = Math.max(top, y); bottom = Math.min(bottom, y + parent.clientHeight); }
+      }
+      if (right <= left || bottom <= top) continue;
+      const across = Math.min(right, budget.right) - Math.max(left, budget.left) > 0.5;
+      const overlap = Math.min(bottom, budget.bottom) - Math.max(top, budget.top) > 0.5;
+      // A scrollport clips its children correctly but can still leave a
+      // fragment of the colored Bloom tip touching the bottom of the bar.
+      const tipFragment = element.id === 'bl-step' && box.top < budget.bottom - 0.5 && top <= budget.bottom + 0.5;
+      if (across && (overlap || tipFragment)) visible.push(`${element.id || element.tagName}: ${box.top.toFixed(1)}–${box.bottom.toFixed(1)} (budget ends at ${budget.bottom.toFixed(1)})`);
+    }
+    return visible;
+  });
+  assert.deepEqual(issues, [], 'Visible editor content crosses the budget edge');
+}
+
 async function checkMoney(page, expected) {
   const amount = page.locator('#budget-total');
   assert(await amount.isVisible(), 'Running dollar subtotal is not visible');
@@ -152,14 +188,19 @@ for (const device of ['desktop','ipad','phone']) {
     await press('#bl-go');
     await shown('#bl-strip').catch(()=>assert.fail('Bloom it did not open the Ideas strip after the first tap'));
     await page.waitForFunction(()=>qaBloom().ideas.filter(x=>x.state==='done').length>=2,null,{timeout:45000});
-    await waitText(page,'#running-budget','Bloom preview · Not priced');
+    await shown('#budget-preview');
     if (device==='phone') await page.locator('#bl-title').evaluate(e=>e.scrollIntoView({block:'center'}));
     await checkLayout(page,['#budget-preview','#bl-prev','#bl-title','#bl-next',...(device==='phone'?['#bl-style']:[])]);
     await shot('bloom-preview');
+    const previewChecks = await Promise.allSettled([
+      checkBudgetEdge(page),
+      checkPreviewCopy(page),
+    ]);
+    assert.deepEqual(previewChecks.flatMap(r=>r.status==='rejected'?[r.reason.message]:[]),[],'Bloom preview budget checks');
     await press('#bl-strip > :nth-child(2)');
     await waitText(page,'#bl-title','Idea 2');
     await checkMoney(page,'$0 so far');
-    await waitText(page,'#running-budget','Bloom preview · Not priced');
+    await checkPreviewCopy(page);
     if(device==='phone') {
       assert(await page.evaluate(()=>{
         const piece=qaBloomPiece();const r=document.querySelector('#viewport canvas').getBoundingClientRect();

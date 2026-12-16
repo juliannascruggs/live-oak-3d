@@ -20,7 +20,8 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   handle.renderOrder = 31; handle.name = 'Bloom height handle';
   const brush = document.createElement('div'); brush.className = 'bl-brush'; brush.hidden = true; canvas.parentElement.append(brush);
   const active = () => document.querySelector('[data-tab=bloom]')?.getAttribute('aria-pressed') === 'true';
-  const say = t => { $('bl-step').textContent = t; status(t); };
+  const growingNotice = 'Ideas are growing one at a time. Tap a thumbnail to see it in the room.';
+  const say = t => { const tip = $('bl-step'); tip.textContent = t; tip.hidden = false; status(t); };
   const worldNormal = h => h.face.normal.clone().transformDirection(h.object.matrixWorld).normalize();
   const hitRoot = e => ray(e).intersectObject(root, true).find(h => visible(h.object) && h.face);
   const idea = () => ideas[cur];
@@ -99,6 +100,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     building = setTimeout(() => {
       building = null; if (step !== 'studio' || !ideas.includes(it)) return;
       it.thumb = thumbnail(it); it.state = 'done';
+      if ($('bl-step').textContent === growingNotice) $('bl-step').hidden = true;
       if (ideas.indexOf(it) === cur) show(cur); else renderStrip();
       save(); genTimer = setTimeout(pump, 120);
     }, 650);
@@ -224,7 +226,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   $('bl-go').onclick = () => {
     if (!box) return; step = 'studio'; box.touch = contacts(); drawGuide(); frameBox();
     if (!ideas.length) ideas.push(newIdea(0)); ui(); show(Math.max(cur, 0)); pump();
-    say('Ideas are growing one at a time. Tap a thumbnail to see it in the room.');
+    say(growingNotice);
   };
   $('bl-frame').onclick = () => box && frameBox();
   $('bl-see-room').onclick = () => {
@@ -415,7 +417,11 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
       step = s.step === 'studio' && ideas.length ? 'studio' : 'ready';
     }
   } catch { /* fresh start */ }
-  ui(); renderStrip(); if (step === 'studio') show(Math.max(cur, 0));
+  ui(); renderStrip();
+  if (step === 'studio') {
+    $('bl-step').hidden = true; // A restored preview no longer needs the initial drawing tip.
+    show(Math.max(cur, 0));
+  }
 
   return {
     busy: () => active() && ['draw', 'height', 'ready', 'studio'].includes(step),
