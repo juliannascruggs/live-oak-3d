@@ -407,7 +407,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
 
   // ---- persistence ----
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify({box: box && {...box, u: box.u.toArray(), n: box.n.toArray()}, step: step === 'studio' ? 'studio' : box ? 'ready' : 'idle', cur, ideas: ideas.map(x => ({s: x.s, thumb: x.state === 'done' ? x.thumb : null}))})); } catch { /* storage full or off */ }
+    try { localStorage.setItem(KEY, JSON.stringify({box: box && {...box, u: box.u.toArray(), n: box.n.toArray()}, step: step === 'studio' ? 'studio' : box ? 'ready' : 'idle', cur, ideas: ideas.map(x => ({s: x.s, thumb: x.state === 'done' ? x.thumb : null}))})); return true; } catch { return false; }
   }
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -423,7 +423,30 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     show(Math.max(cur, 0));
   }
 
+  let talkPreview=null;
+  const talkToken=()=>JSON.stringify([cur,box,idea()?.s,[...sel]]);
+  function talkSubject(){return active()&&step==='studio'&&idea()?.state==='done'?[{id:`bloom:${cur}`,name:`Bloom idea ${cur+1}${sel.size?` · ${sel.size} selected`:''}`,revision:talkToken()}]:[];}
+  function stageTalk(request){
+    const it=idea();if(!talkSubject().length||!piece)throw Error('Wait for this idea to finish generating.');
+    const state=structuredClone(it.s), ids=sel.size?[...sel]:piece.userData.bloom.plan.blooms.map((_,i)=>i);
+    ids.forEach((i,k)=>(state.flowers[i]??={}).color=request.colors[k%request.colors.length]);
+    return {bloom:true,token:talkToken(),state,label:`Bloom idea ${cur+1} · ${request.names.join(' and ')}`};
+  }
+  function previewTalk(p){
+    if(p.token!==talkToken())throw Error('The Bloom idea changed. Preview it again.');
+    const display=build(box,p.state,isBacked());talkPreview={original:piece,display};piece.visible=false;frame.add(display);
+    display.getObjectByName('Light positions').visible=$('bl-show-lights').checked;
+  }
+  function cancelTalk(){if(!talkPreview)return;const {original,display}=talkPreview;talkPreview=null;
+    original.visible=true;display.removeFromParent();display.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.();});
+  }
+  function commitTalk(p){
+    if(p.token!==talkToken())throw Error('The Bloom idea changed. Preview it again.');
+    const before=idea().s;idea().s=p.state;refreshCurrent();return {bloom:true,token:talkToken(),before,saved:save()};
+  }
+  function undoTalk(r){if(r.token!==talkToken())return false;idea().s=r.before;refreshCurrent();return true;}
   return {
+    talkSubject,stageTalk,previewTalk,cancelTalk,commitTalk,undoTalk,
     busy: () => active() && ['draw', 'height', 'ready', 'studio'].includes(step),
     tabShown: () => { if (active() && step === 'idle') startDraw(); ui(); if (active() && step === 'studio' && !piece) { show(Math.max(cur, 0)); pump(); } },
     frame: () => { if (selFx.children.length) billboard(); },

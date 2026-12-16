@@ -257,6 +257,89 @@ for (const device of ['desktop','ipad','phone']) {
   }));
 }
 
+for (const device of ['desktop','ipad','phone']) {
+ test(`Point + talk finish: ${device}`, {timeout:100_000},()=>withStudio(device,async h=>{
+  const {page,press,point,shown,shot}=h;
+  await page.context().addInitScript(()=>{
+   window.SpeechRecognition=class {
+    start(){window.deliverTestTranscript=text=>this.onresult?.({results:[[{transcript:text}]]});}
+    stop(){this.onend?.();} abort(){}
+   };
+  });
+  await open(h); await press('#ground');
+  await page.evaluate(()=>qaEditView([19.2,9,-4],[19.2,2.5,-14]));
+  const hit=await page.evaluate(()=>qaProject(18.7,3.045,-13.4));
+  assert.equal(await page.evaluate(p=>qaHit(...p)?.name,hit),'Island counter');
+  await point(hit); await waitText(page,'#selection-label','Kitchen island');
+  await press('#point-talk-open'); await waitText(page,'#pt-targets','Kitchen island');
+  await shot('point-selected');
+  const pose=await page.evaluate(()=>qaCamera());
+  const model=await page.evaluate(()=>qaDesign());
+  await page.locator('#pt-input').fill('make this walnut'); await press('#pt-preview');
+  await waitText(page,'#pt-summary','Walnut'); await waitText(page,'#pt-cost','not priced');
+  assert.deepEqual(await page.evaluate(()=>qaDesign()),model,'Preview changed committed model');
+  await checkLayout(page,['#pt-apply','#pt-cancel','#pt-targets']); await shot('point-preview');
+  await press('#pt-cancel'); assert.deepEqual(await page.evaluate(()=>qaDesign()),model);
+  await page.locator('#pt-input').fill('make it bigger and better'); await press('#pt-preview');
+  await waitText(page,'#pt-status','Try'); assert.deepEqual(await page.evaluate(()=>qaDesign()),model);
+  await press('#pt-mic'); await waitText(page,'#pt-status','Listening');
+  await page.evaluate(()=>deliverTestTranscript('make this walnut'));
+  await press('#pt-mic'); await waitText(page,'#pt-status','Review what we heard');
+  assert.equal(await page.locator('#pt-input').inputValue(),'make this walnut');
+  assert.deepEqual(await page.evaluate(()=>qaDesign()),model,'Dictation applied an edit without confirmation');
+  await press('#pt-preview'); await press('#pt-apply');
+  await waitText(page,'#pt-status','Applied'); await waitText(page,'#budget-unpriced','1 item');
+  assert.deepEqual(await page.evaluate(()=>qaCamera()),pose,'Edit moved camera');
+  const material=()=>page.evaluate(()=>qaScene.getObjectByName('Island counter').material.name);
+  assert.equal(await material(),'Walnut'); await shot('point-applied');
+  await press('#pt-undo'); await waitText(page,'#pt-status','Undid');
+  assert.notEqual(await material(),'Walnut'); assert.deepEqual(await page.evaluate(()=>qaDesign()),model);
+  await shot('point-undone');
+ }));
+ test(`Point + talk Bloom: ${device}`, {timeout:100_000},()=>withStudio(device,async h=>{
+  const {page,press,point,shot}=h;
+  await open(h); await press('#ground'); await press('[data-tab=bloom]');
+  await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
+  await page.evaluate(()=>qaEditView([10,25,5],[18,0,-15]));
+  const hit=await page.evaluate(()=>{const b=document.querySelector('canvas').getBoundingClientRect();for(let y=.45;y<.85;y+=.035)for(let x=.25;x<.75;x+=.035){const p=[b.x+b.width*x,b.y+b.height*y];if(qaHit(...p)?.name==='Floor slab'&&document.elementFromPoint(...p)?.tagName==='CANVAS')return p;}});
+  assert(hit,'No clickable floor'); await point(hit);
+  await press('#bl-go'); await page.waitForFunction(()=>qaBloom().ideas[1]?.state==='done');
+  const original=await page.evaluate(()=>qaBloom().ideas.map(i=>i.s));
+  await press('#bl-tell-ace'); await waitText(page,'#pt-targets','Bloom idea 1');
+  await page.locator('#pt-input').fill('make it coral and cream'); await press('#pt-preview');
+  await waitText(page,'#pt-summary','coral and cream'); await shot('point-bloom-preview');
+  await press('#pt-apply'); await waitText(page,'#pt-status','Applied');
+  const after=await page.evaluate(()=>qaBloom().ideas.map(i=>i.s));
+  assert.notDeepEqual(after[0], original[0]); assert.deepEqual(after[1], original[1]);
+  await shot('point-bloom-applied'); await press('#pt-undo');
+  assert.deepEqual(await page.evaluate(()=>qaBloom().ideas.slice(0,2).map(i=>i.s)),original.slice(0,2));
+ }));
+}
+
+for(const device of ['desktop','ipad','phone']) test(`Point + talk wall and multi-selection: ${device}`, {timeout:100_000},()=>withStudio(device,async h=>{
+ const {page,point,press,shot}=h;
+ await open(h);await press('#ground');await page.evaluate(()=>qaEditView([14,5.5,-6],[30,5,-6]));
+ const find=()=>page.evaluate(()=>{
+  const b=document.querySelector('#viewport canvas').getBoundingClientRect(), hits={};
+  for(let y=.38;y<.81;y+=.065)for(let x=.13;x<.9;x+=.05){const p=[b.x+b.width*x,b.y+b.height*y];if(!document.elementFromPoint(...p)?.matches('canvas'))continue;const hit=qaHit(...p);if(hit&&/Partition/.test(hit.name))hits[hit.name]??=p;}
+  return Object.entries(hits);
+ });
+ const [a,b]=await find();assert(a&&b,'Need two visible partitions');await point(a[1]);await press('#point-talk-open');await waitText(page,'#pt-targets',a[0]);
+ const [a2,b2]=[a,b].map(([name])=>name);const again=Object.fromEntries(await find());
+ await point(again[b2]);await waitText(page,'#pt-targets',b2);assert(!(await text(page,'#pt-targets')).includes(a2));
+ await press('#pt-add');await point(Object.fromEntries(await find())[a2]);await waitText(page,'#pt-targets',a2);
+ assert.equal(await page.locator('#pt-targets span').count(),2);
+ const pose=await page.evaluate(()=>qaCamera());const before=await page.evaluate(()=>qaDesign());
+ await page.locator('#pt-input').fill('paint these sage');await press('#pt-preview');await waitText(page,'#pt-summary','Sage');
+ await waitText(page,'#pt-cost','2 items');await checkLayout(page,['#pt-apply','#pt-cancel']);await shot('point-wall-preview');
+ await press('#pt-apply');await waitText(page,'#budget-unpriced','2 items');
+ assert.deepEqual(await page.evaluate(()=>qaCamera()),pose);
+ assert.equal(await page.evaluate(()=>qaDesign().directEdits.filter(x=>x.color==='#9caf88').length),2);
+ for(const name of [a2,b2])assert(await page.evaluate(name=>{const m=qaScene.getObjectByName(name)?.material;return [m].flat().some(x=>x?.name==='#9caf88');},name),`Selected wall finish missing: ${name}`);
+ await press('#pt-undo');assert.deepEqual(await page.evaluate(()=>qaDesign()),before);
+ await press('#pt-clear');await waitText(page,'#pt-status','Select something');await press('#pt-close');
+}));
+
 test('Walk, pointing plus words, History and local save', {timeout:100_000},()=>withStudio('desktop',async h=>{
   const {page,press,point,shown,shot}=h;
   await open(h);await press('#walk');

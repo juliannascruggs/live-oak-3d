@@ -1,13 +1,17 @@
 import * as T from 'three';
+import {finishMaterial,palette,setUV} from './model.js';
 
 // Stable source identities: placed objects have UUIDs; modeled parts use their
 // source hierarchy and construction order, not runtime Three.js IDs.
 export function directSelection({root,levels,roof,placed,canvas,camera,ray,visible,enabled,design,nodes,surface,persist,status,changed,legacy,redraw,applied,removePlaced}){
+ const paintOriginal=new Map();
  const sources=new Map(), sourceByMesh=new WeakMap(), dynamic=new Map(), original=new Map(), hidden=new Set();
  const toolbar=document.getElementById('selection-tools'), label=document.getElementById('selection-label');
  const viewEl=toolbar.parentElement, topControls=viewEl.querySelector('.viewtop'), bottomControls=viewEl.querySelector('.viewbottom');
  const overlay=new T.Group();overlay.name='Selection highlight';root.parent.add(overlay);
- let selection=null,gesture,tap,visual,anchor;
+ let selection=null,gesture,tap,visual,anchor, extras=[], marks=[];
+ const addButton=document.getElementById('pt-add');
+ addButton.onclick=()=>addButton.setAttribute('aria-pressed',String(addButton.getAttribute('aria-pressed')==='false'));
  function register(m,id,owner,idOwner,name){
   if(!sources.has(idOwner))sources.set(idOwner,{name, owner, parts:new Map()});
   sources.get(idOwner).parts.set(id,m);sourceByMesh.set(m,{id,idOwner});
@@ -31,6 +35,14 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   }
   visit(level,`part:${i}`);
  }
+ // The site and carport are outside the story/roof trees. Keep existing IDs intact.
+ function siteVisit(n,path){
+  if(n===placed||levels.includes(n)||n===roof||n.name==='Floor finish patches')return;
+  if(n.isMesh&&!sourceByMesh.has(n)&&!n.userData.guide&&n.geometry)
+   register(n,path,n,path,n.name||n.userData.kind||n.parent.name||'Site surface');
+  n.children.forEach((child,i)=>siteVisit(child,`${path}.${i}`));
+ }
+ siteVisit(root,'site');
  function partsFor(n){const p=new Map();n.traverse(m=>{if(m.isMesh)p.set(String(p.size),m);});return p;}
  function index(){
   dynamic.clear();
@@ -48,7 +60,39 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
  function movingTargets(r){return r.owner.isMesh?[...members(r).values()]:r.owner.userData.editObject||dynamicHasOwner(r.owner)?[r.owner]:[...members(r).values()];}
  function dynamicHasOwner(n){return [...dynamic.values()].some(r=>r.owner===n);}
  function baseline(n){if(!original.has(n))original.set(n,{position:n.position.clone(),geometry:n.geometry});return original.get(n);}
+ function clearPaint(){
+  for(const [m,b] of paintOriginal){if(m.geometry!==b.geometry)m.geometry.dispose();m.geometry=b.geometry;m.material=b.material;for(const mat of b.owned){mat.map?.dispose();mat.dispose();}}
+  paintOriginal.clear();
+ }
+ function paint(r,op){
+  const f=op.face;
+  for(const m of f?[r.parts.get(f.part)]:members(r).values()){
+   if(!m?.isMesh||f&&!validFace(m,f))continue;
+   if(!paintOriginal.has(m))paintOriginal.set(m,{geometry:m.geometry,material:m.material,owned:[]});
+   const b=paintOriginal.get(m),base=Array.isArray(m.material)?m.material:[m.material];
+   const mat=op.finish?finishMaterial({key:op.finish}):new T.MeshStandardMaterial({color:op.color,roughness:.8,side:base[0]?.side});
+   mat.name=op.finish?palette[op.finish][0]:op.color;b.owned.push(mat);
+   if(!f&&!op.finish){m.material=mat;continue;}
+   const old=m.geometry, selected=new Set(f?.tris),groups=old.groups.map(x=>({...x}));
+   // Keep geometry used for picking stable; face indices refer to the original triangle order.
+   m.geometry=f&&op.finish&&old.index?old.toNonIndexed():old.clone();
+   if(op.finish){
+    setUV(m,palette[op.finish][1],palette[op.finish][2],false,false);
+    const uv=m.geometry.attributes.uv, originalUV=old.attributes.uv;
+    if(f&&originalUV){for(let i=0;i<uv.count;i++)if(!selected.has(Math.floor(i/3))){const at=old.index?old.index.getX(i):i;uv.setXY(i,originalUV.getX(at),originalUV.getY(at));}uv.needsUpdate=true;}
+   }
+   if(old!==b.geometry)old.dispose();
+   if(!f){m.material=mat;continue;}
+   const out=m.geometry;out.clearGroups();let start=0,last=-1;
+   for(let i=0,n=(out.index?.count??out.attributes.position.count)/3;i<=n;i++){
+    const val=i===n?-1:selected.has(i)?base.length:groups.find(x=>i*3>=x.start&&i*3<x.start+x.count)?.materialIndex??0;
+    if(val!==last){if(last>=0)out.addGroup(start*3,(i-start)*3,last);start=i;last=val;}
+   }
+   m.material=[...base,mat];
+  }
+ }
  function reset(){
+  clearPaint();
   for(const [m,s] of original){m.position.copy(s.position);if(m.geometry!==s.geometry){m.geometry.dispose();m.geometry=s.geometry;}}
   original.clear();for(const m of hidden)m.visible=true;hidden.clear();
  }
@@ -68,14 +112,14 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   for(const i of f.vertices){v.fromBufferAttribute(dest,i).add(delta);dest.setXYZ(i,v.x,v.y,v.z);}
   dest.needsUpdate=true;m.geometry.computeVertexNormals();m.geometry.computeBoundingBox();m.geometry.computeBoundingSphere();return true;
  }
- function sync(){
-  index();
-  for(const op of design().directEdits??[]){const r=row(op.target);if(!r)continue;
+ function sync(ops=design().directEdits??[]){
+  clearPaint();index();
+  for(const op of ops.filter(o=>o.kind!=='finish')){const r=row(op.target);if(!r)continue;
    if(op.kind==='delete')for(const m of members(r).values()){if(m.visible){hidden.add(m);m.visible=false;}}
    if(op.kind==='move')for(const n of movingTargets(r))translate(n,op.delta);
    if(op.kind==='face'){const m=r.parts.get(op.face.part);if(m&&validFace(m,op.face))displace(m,op.face,op.amount,true);}
   }
-  root.updateMatrixWorld(true);view();
+  root.updateMatrixWorld(true);for(const op of ops)if(op.kind==='finish'){const r=row(op.target);if(r)paint(r,op);}view();
  }
  function validFace(m,f){const g=m.geometry,n=g.attributes.position.count,total=(g.index?.count??n)/3;return f.vertices.every(i=>i<n)&&f.tris.every(i=>i<total);}
  function vertex(g,i){return g.index?g.index.getX(i):i;}
@@ -103,17 +147,22 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   }
   return null;
  }
- function select(s,record=true){
-  if(JSON.stringify(s)===JSON.stringify(selection))return;
-  selection=s;view();changed(record?(s?`Selected ${name()}`:'Cleared selection'):null);
+ function select(s,record=true,add=false){
+  if(add&&s&&selection){
+   if(selection.id===s.id)return;
+   if(extras.some(x=>x.id===s.id))extras=extras.filter(x=>x.id!==s.id);
+   else if(extras.length<5)extras=[...extras,s];
+  }else{if(JSON.stringify(s)===JSON.stringify(selection)&&!extras.length)return;selection=s;extras=[];}
+  view();changed(record?(s?`Selected ${name(s)}`:'Cleared selection'):null);
  }
  function boxFor(r){const b=new T.Box3();for(const m of members(r).values())if(visible(m)){m.geometry.computeBoundingBox();b.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld));}return b;}
- function name(){const r=row(selection?.id);if(!r)return '';
-  const f=selection.face,m=r.parts.get(f?.part);if(!m)return r.name||'House part';
+ function name(s=selection){const r=row(s?.id);if(!r)return '';
+  const f=s.face,m=r.parts.get(f?.part);if(!m)return r.name||'House part';
   m.updateWorldMatrix(true,false);const n=new T.Vector3().fromArray(f.normal).applyMatrix3(new T.Matrix3().getNormalMatrix(m.matrixWorld)).normalize();
   return `${r.name||'House part'} · ${n.y>.65?'top':n.y<-.65?'bottom':'side'} face`;
  }
  function view(){
+  for(const mark of marks){mark.geometry.dispose();mark.material.dispose();mark.removeFromParent();}marks=[];
   if(visual){visual.geometry.dispose();visual.material.dispose();visual.removeFromParent();visual=null;}anchor=null;
   const r=row(selection?.id),b=r&&boxFor(r);
   toolbar.hidden=!b||b.isEmpty();if(toolbar.hidden)return;
@@ -126,7 +175,9 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   }else{
    const holder=new T.Box3Helper(b,0xf5a63a);holder.material.depthTest=false;visual=holder;anchor=b.getCenter(new T.Vector3());
   }
-  visual.renderOrder=30;overlay.add(visual);label.textContent=name();toolbar.dataset.face=String(!!f);
+  visual.renderOrder=30;overlay.add(visual);label.textContent=extras.length?`${extras.length+1} selected`:name();toolbar.dataset.face=String(!!f);
+  for(const s of extras){const other=row(s.id),b=other&&boxFor(other);if(b&&!b.isEmpty()){const mark=new T.Box3Helper(b,0xf5a63a);mark.material.depthTest=false;marks.push(mark);overlay.add(mark);}}
+  addButton.hidden=!r;
  }
  function frame(){if(!anchor)return;const p=anchor.clone().project(camera),w=canvas.clientWidth,h=canvas.clientHeight;
   toolbar.style.visibility=p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1?'hidden':'';
@@ -158,7 +209,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   const now=e.timeStamp,point=[e.clientX,e.clientY];
   const twice=tap&&tap.type===e.pointerType&&now-tap.time<450&&Math.hypot(point[0]-tap.x,point[1]-tap.y)<9;
   tap=twice?null:{type:e.pointerType,time:now,x:point[0],y:point[1]};
-  canvas.focus({preventScroll:true});select(pick(e,twice));
+  canvas.focus({preventScroll:true});const add=e.shiftKey||addButton.getAttribute('aria-pressed')==='true';select(pick(e,twice&&!add),true,add);
  }
  canvas.addEventListener('pointerup',e=>{
   const g=gesture;if(g?.id!==e.pointerId)return;gesture=null;
@@ -211,18 +262,34 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   if(/^delete (this|selection)[.!]?$/i.test(text)){if(edit('Delete',1)){status(`Selection deleted.`);document.getElementById('surface-result').textContent='Selection deleted.';return true;}}
   return false;
  }
- return {editableRows,commitTarget,reset,sync,view,frame,select,selectAt,edit,command,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
+ function selectedSubjects(){return [selection,...extras].filter(s=>{const r=row(s?.id);return r&&!boxFor(r).isEmpty();}).map(s=>({...s,name:name(s)}));}
+ function stage(request,subject){
+  const forward=camera.getWorldDirection(new T.Vector3()).setY(0).normalize();if(!forward.lengthSq())forward.set(0,0,-1);
+  const right=new T.Vector3(-forward.z,0,forward.x);
+  const dirs={left:right.clone().negate(),right,forward,back:forward.clone().negate(),up:new T.Vector3(0,1,0),down:new T.Vector3(0,-1,0)};
+  return subject.map(({id,face,name})=>{
+   const r=row(id);if(!r||boxFor(r).isEmpty())throw Error('Select a visible target again.');
+   if(request.kind==='finish')return {target:id,kind:'finish',...(face?{face}:{}),...(request.finish?{finish:request.finish}:{color:request.color})};
+   if(face||/^site.*grade|terrain|floor slab/i.test(name))throw Error(face?'Select the whole object to move or remove it.':'This surface can be recolored, but not moved or removed here.');
+   if(request.kind==='move')return {target:id,kind:'move',delta:dirs[request.dir].clone().multiplyScalar(request.inches).toArray()};
+   return {target:id,kind:'delete'};
+  });
+ }
+ return {editableRows,commitTarget,reset,sync,view,frame,select,selectAt,edit,command,selectedSubjects,stage,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
 }
 
 export function cleanDirectEdits(ops=[]){
  if(!Array.isArray(ops)||ops.length>10000)throw Error('Invalid model edits.');
  const number=(n,max)=>Number.isFinite(n)&&Math.abs(n)<=max;
  const ids=(a,max)=>Array.isArray(a)&&a.length>0&&a.length<=20000&&a.every(n=>Number.isInteger(n)&&n>=0&&n<max);
- return ops.map(({target,kind,delta,face,amount})=>{
+ return ops.map(({target,kind,delta,face,amount,finish,color})=>{
   if(typeof target==='string'&&target.length<=240){
    if(kind==='delete')return {kind,target};
    if(kind==='move'&&Array.isArray(delta)&&delta.length===3&&delta.every(x=>number(x,600)))return {kind,target,delta};
-   if(kind==='face'&&number(amount,12)&&face&&typeof face.part==='string'&&face.part.length<=240&&Array.isArray(face.normal)&&face.normal.length===3&&face.normal.every(x=>number(x,1.001))&&Math.abs(Math.hypot(...face.normal)-1)<.001&&ids(face.vertices,1e6)&&ids(face.tris,1e6))return {kind,target,face:{part:face.part,normal:face.normal,vertices:face.vertices,tris:face.tris},amount};
+   const valid=face&&typeof face.part==='string'&&face.part.length<=240&&Array.isArray(face.normal)&&face.normal.length===3&&face.normal.every(x=>number(x,1.001))&&Math.abs(Math.hypot(...face.normal)-1)<.001&&ids(face.vertices,1e6)&&ids(face.tris,1e6);
+   const f=valid?{part:face.part,normal:face.normal,vertices:face.vertices,tris:face.tris}:null;
+   if(kind==='face'&&number(amount,12)&&f)return {target,kind,face:f,amount};
+   if(kind==='finish'&&(!face||f)&&(finish!==undefined?finish!=='custom'&&Object.hasOwn(palette,finish):typeof color==='string'&&/^#[\da-f]{6}$/i.test(color)))return {target,kind,...(f?{face:f}:{}),...(finish?{finish}:{color})};
   }
   throw Error('Invalid model edit.');
  });
