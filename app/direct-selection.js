@@ -220,8 +220,31 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   restoreDrag(g);
   if((g?.grab||g?.edge)&&canvas.hasPointerCapture(g.id))canvas.releasePointerCapture(g.id);
  }
+ const touches=new Map();let twist=null;
+ function twistDown(e){
+  if(e.pointerType!=='touch')return false;
+  touches.set(e.pointerId,{x:e.clientX,y:e.clientY,selected:ids().includes(pick(e,false)?.id)});
+  if(touches.size!==2||!selection||selection.face||!ids().every(id=>canRotate(row(id)))||![...touches.values()].some(p=>p.selected))return false;
+  cancelDrag();const [a,b]=[...touches.values()];
+  twist={target:selection.id,start:Math.atan2(b.y-a.y,b.x-a.x),degrees:0};
+  if(e.isTrusted)canvas.setPointerCapture(e.pointerId);
+  return true;
+ }
+ function twistMove(e){
+  if(!twist||!touches.has(e.pointerId))return false;
+  const t=touches.get(e.pointerId);t.x=e.clientX;t.y=e.clientY;
+  const [a,b]=[...touches.values()];if(b){const d=Math.atan2(b.y-a.y,b.x-a.x)-twist.start;twist.degrees=Math.round(Math.atan2(Math.sin(d),Math.cos(d))*12/Math.PI)*15;}
+  return true;
+ }
+ function twistEnd(e,commit){
+  if(!touches.delete(e.pointerId)||!twist)return false;
+  const {target,degrees}=twist;twist=null;touches.clear();
+  if(commit&&enabled()){const label=rotate(target,degrees);if(label)status(label);}
+  return true;
+ }
  canvas.addEventListener('pointerdown',e=>{
   if(!enabled()||legacy()||e.button!==0||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(twistDown(e)){e.stopImmediatePropagation();return;}
   if(e.isPrimary&&!e.shiftKey&&handle.visible){
    const [x,y]=pixel(handle.position);
    if(Math.hypot(e.clientX-x,e.clientY-y)<=22){
@@ -276,6 +299,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   canvas.style.cursor='grabbing';root.updateMatrixWorld(true);view();
  }
  canvas.addEventListener('pointermove',e=>{
+  if(twistMove(e)){e.stopImmediatePropagation();return;}
   if(spin?.id===e.pointerId){
    e.stopImmediatePropagation();if(!enabled()||legacy()){restoreSpin();return;}
    const step=e.shiftKey?1:15, d=angle(e,spin.center)-spin.start;
@@ -288,6 +312,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>6){g.drag=true;tap=null;}
   if(g.grab&&g.drag)dragAt(g,e);
  },true);
+ canvas.addEventListener('pointercancel',e=>twistEnd(e,false),true);
  for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(gesture?.id===e.pointerId||spin?.id===e.pointerId)cancelDrag();},true);
  window.addEventListener('blur',cancelDrag);
  function selectAt(e){
@@ -298,6 +323,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   canvas.focus({preventScroll:true});if(e.shiftKey){tap=null;toggle(pick(e,false));}else select(pick(e,twice));
  }
  canvas.addEventListener('pointerup',e=>{
+  if(twistEnd(e,true)){e.stopImmediatePropagation();return;}
   if(spin?.id===e.pointerId){
    e.stopImmediatePropagation();const {target,degrees}=spin;restoreSpin();
    const label=rotate(target,degrees);if(label)status(label);return;
