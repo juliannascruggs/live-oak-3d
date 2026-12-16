@@ -80,10 +80,15 @@ def journey(browser,url,shots,phone=False,webkit=False,offline=False):
         tab('history-panel');click('#history-list [aria-current=step] >> xpath=../preceding-sibling::li[1]/button')
         assert state()['directEdits']==before['directEdits']
         if offline:
-            ctx.route('**/house3d-api/health',lambda route:route.abort('failed'))
-            tab('files');click('#render-unreal')
-            expect(page.locator('#render-status')).to_have_text('Unreal rendering is offline right now')
-            assert page.locator('input[type=password]').count()==0
+            messages=iter(['Unreal rendering is offline right now','Unreal is busy — try again in a minute'])
+            def no_unreal(route):
+                assert route.request.method=='GET' and route.request.url.endswith('/health')
+                route.fulfill(status=503,json={'message':next(messages)},headers={'access-control-allow-origin':'*'})
+            ctx.route('**/house3d-api/**',no_unreal)
+            tab('files')
+            for message in ['Unreal rendering is offline right now','Unreal is busy — try again in a minute']:
+                click('#render-unreal');expect(page.locator('#render-status')).to_have_text(message)
+                assert page.locator('input[type=password]').count()==0
         assert not errors,errors
         print(f'PASS cold {url}: {"phone" if phone else "desktop"}, 7 Tell Ace edits, Undo, 24 in drag, unchanged camera, reload, History'+(', forced Unreal outage' if offline else ''),flush=True)
 

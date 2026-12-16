@@ -9,7 +9,13 @@ export function wireUnrealRender({$, T, root, design, prune, camera, baked, room
   async function request(path, options={}) {
     const res=await fetch(base+path,{...options,cache:'no-store',credentials:'omit',redirect:'error',
       signal:AbortSignal.timeout(75_000)});
-    if(!res.ok){const error=new Error();error.code=res.status;throw error;}
+    if(!res.ok){
+      const state=res.status===503?await res.json().catch(()=>null):null;
+      const reason=state?.message??state?.error;
+      const busy=res.status===409||res.status===429||(res.status===503&&(state?.status==='busy'||reason==='Unreal is busy — try again in a minute'));
+      const error=new Error(busy?'Unreal is busy — try again in a minute':'Unreal rendering is offline right now');
+      error.renderStatus=true;throw error;
+    }
     return res;
   }
   async function render() {
@@ -44,8 +50,8 @@ export function wireUnrealRender({$, T, root, design, prune, camera, baked, room
         await new Promise(resolve=>setTimeout(resolve,1300));
       }
       throw Error('Render timed out');
-    }catch{
-      status.textContent='Unreal rendering is offline right now';
+    }catch(error){
+      status.textContent=error.renderStatus?error.message:'Unreal rendering is offline right now';
     }finally{button.disabled=false;}
   }
   button.onclick=()=>void render();
