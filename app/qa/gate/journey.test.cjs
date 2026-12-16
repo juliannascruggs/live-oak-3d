@@ -78,7 +78,15 @@ for (const device of ['desktop','ipad','phone']) {
     if(device!=='desktop'&&ux.tiny.length)issues.push(`${ux.tiny.length} text runs below 12px`);
     if(ux.contrast.length)issues.push(`${ux.contrast.length} contrast flags`);
     if(ux.overlap.length)issues.push(`${ux.overlap.length} overlaps`);
-    if(ux.primaries.length>2)issues.push(`${ux.primaries.length} filled buttons`);
+    // The generic fill heuristic also counts the approved camera/floor state
+    // indicators. They aren't calls to action; keep them in every other audit.
+    const viewStates=await page.locator('.viewtop .seg button[aria-pressed=true]:visible').allInnerTexts();
+    const filledActions=[...ux.primaries];
+    for(const label of viewStates){
+      const i=filledActions.indexOf(label.trim());
+      if(i!==-1)filledActions.splice(i,1);
+    }
+    if(filledActions.length>2)issues.push(`${filledActions.length} filled actions: ${filledActions.join(', ')}`);
     if(ux.docW>ux.vw+1)issues.push('sideways overflow');
     assert.deepEqual(issues,[],'UI measurements failed (review heuristic flags against screenshot)');
   }));
@@ -395,11 +403,23 @@ test('Shopping and floor options without sending a request outside', {timeout:80
 }));
 
 test('Approved exterior screenshot has not changed', {timeout:60_000},()=>withStudio('desktop',async h=>{
-  await open(h);
-  const current=PNG.sync.read(await h.shot('default-canvas',h.page.locator('#viewport canvas')));
   const dir=process.env.QA_BASELINE;
   assert(dir,'BLOCKED: supply QA_BASELINE with an independently approved default-canvas.png; never accept the candidate as its own baseline');
   const approved=PNG.sync.read(await readFile(path.join(dir,'default-canvas.png')));
+  await open(h);
+  const canvas=h.page.locator('#viewport canvas');
+  const {width,height}=await canvas.boundingBox();
+  const viewport=h.page.viewportSize();
+  // Keep the budget row and overlays visible. Give Chromium enough space to
+  // render natively at the approved DPR-1 canvas size, never scale a PNG.
+  await h.page.setViewportSize({width:viewport.width+approved.width-width,height:viewport.height+approved.height-height});
+  await h.page.waitForFunction(({width,height})=>{
+    const canvas=document.querySelector('#viewport canvas');
+    const rect=canvas.getBoundingClientRect();
+    return rect.width===width && rect.height===height && canvas.width===width && canvas.height===height;
+  },{width:approved.width,height:approved.height});
+  await h.page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const current=PNG.sync.read(await h.shot('default-canvas',canvas));
   assert.equal(current.width,approved.width);assert.equal(current.height,approved.height);
   assert(current.data.equals(approved.data),'Default exterior pixels changed; inspect compared views, never silently re-baseline');
 }));
