@@ -198,26 +198,21 @@ export function directSelection({root,levels,roof,rooms,roomContains,placed,canv
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(coords,3));geo.computeBoundingBox();
    visual=new T.Mesh(geo,new T.MeshBasicMaterial({color:0xffad35,side:T.DoubleSide,opacity:.57,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
   }else{
-   visual=outline(b);
+   visual=outline(r);
   }
   visual.userData.target=selection.id;visual.renderOrder=30;overlay.add(visual);label.textContent=extras.length?`${extras.length+1} selected`:name();toolbar.dataset.face=String(!!f);
-  for(const s of extras){const other=row(s.id),b=other&&boxFor(other);if(b&&!b.isEmpty()){const mark=outline(b);mark.userData.target=s.id;marks.push(mark);overlay.add(mark);}}
+  for(const s of extras){const other=row(s.id),b=other&&boxFor(other);if(b&&!b.isEmpty()){const mark=outline(other);mark.userData.target=s.id;marks.push(mark);overlay.add(mark);}}
   addButton.hidden=!r;
  }
- function outline(box){
-  const size=box.getSize(new T.Vector3()), d=Math.min(.075,Math.max(.018,size.length()*.004));
-  const positions=[],{min,max}=box;
-  for(const axis of ['x','y','z']){
-   const [a,b]=['x','y','z'].filter(k=>k!==axis);
-   const dimensions={x:d,y:d,z:d,[axis]:size[axis]+d};
-   for(const u of [min[a],max[a]])for(const v of [min[b],max[b]]){
-    const center={x:0,y:0,z:0,[axis]:(min[axis]+max[axis])/2,[a]:u,[b]:v};
-    const edge=new T.BoxGeometry(dimensions.x,dimensions.y,dimensions.z).translate(center.x,center.y,center.z);
-    const p=edge.attributes.position;for(const i of edge.index.array)positions.push(p.getX(i),p.getY(i),p.getZ(i));edge.dispose();
-   }
+ function outline(row){
+  const coords=[];
+  for(const mesh of members(row).values())if(visible(mesh)){
+   const edges=new T.EdgesGeometry(mesh.geometry,25).applyMatrix4(mesh.matrixWorld);
+   for(const value of edges.attributes.position.array)coords.push(value);
+   edges.dispose();
   }
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-  const mark=new T.Mesh(g,new T.MeshBasicMaterial({color:0xffad35,depthTest:false,depthWrite:false}));mark.renderOrder=30;return mark;
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(coords,3));
+  const mark=new T.LineSegments(g,new T.LineBasicMaterial({color:0xffad35,depthWrite:false}));mark.renderOrder=30;return mark;
  }
  function highlight(id){
   if(!spotlit&&!id)return;

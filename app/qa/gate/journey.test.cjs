@@ -265,19 +265,36 @@ for (const device of ['desktop','ipad','phone']) {
   }));
 }
 
+async function footerCollisions(page){
+ return page.evaluate(()=>{
+  const footer=document.getElementById('status'), f=footer.getBoundingClientRect();
+  if(!f.height||f.top>=innerHeight||f.bottom<=0)return [];
+  return [...document.querySelectorAll('aside :is(button,select,input,textarea,a[href],summary,[tabindex])')]
+   .filter(e=>!footer.contains(e)&&e.getClientRects().length&&getComputedStyle(e).visibility==='visible')
+   .filter(e=>{const r=e.getBoundingClientRect();return r.left<f.right&&r.right>f.left&&r.top<f.bottom&&r.bottom>f.top;})
+   .map(e=>e.id||e.textContent.trim());
+ });
+}
+
 test('Point + talk sidebar footer clearance', {timeout:100_000},()=>withStudio('desktop',async h=>{
  const {page}=h;
  await open(h);
+ const failures=[];
  for(const [width,height] of [[1440,900],[1280,800]]){
   await page.setViewportSize({width,height});
-  await page.locator('#finish').evaluate(e=>e.scrollIntoView({block:'end',behavior:'instant'}));
-  const boxes=await page.evaluate(()=>{
-   const rect=id=>document.getElementById(id).getBoundingClientRect();
-   const f=rect('finish'),s=rect('status');
-   return {clear:f.bottom+12<=s.top,footer:s.bottom<=innerHeight,hit:document.elementFromPoint(f.x+f.width/2,f.y+f.height/2)?.id};
+  await page.locator('.panels').evaluate(e=>e.scrollTop=0);
+  failures.push(...await footerCollisions(page));
+  // Reproduce the reviewed scroll position: the placed-object dropdown is
+  // visible with the top of Rotate/Delete at the lower edge of the scrollport.
+  await page.locator('.panels').evaluate(p=>{
+   p.scrollTop+=document.getElementById('rotate').getBoundingClientRect().top-p.getBoundingClientRect().bottom+8;
   });
-  assert.deepEqual(boxes,{clear:true,footer:true,hit:'finish'},`${width}×${height} Finish needs clearance above the footer`);
+  failures.push(...await footerCollisions(page));
+  await page.locator('#status').evaluate(e=>e.scrollIntoView({block:'end',behavior:'instant'}));
+  failures.push(...await footerCollisions(page));
+  assert(await page.locator('#status').evaluate(e=>{const r=e.getBoundingClientRect();return r.height>0&&r.top>=0&&r.bottom<=innerHeight+1;}),'Footer must be reachable');
  }
+ assert.deepEqual(failures,[],'Sidebar controls must not extend behind the visible footer');
 }));
 
 for (const device of ['desktop','ipad','phone']) {
@@ -298,6 +315,8 @@ for (const device of ['desktop','ipad','phone']) {
   await shot('point-selected');
   const pose=await page.evaluate(()=>qaCamera());
   const model=await page.evaluate(()=>qaDesign());
+  const material=()=>page.evaluate(()=>qaScene.getObjectByName('Island counter').material.name);
+  const originalMaterial=await material();
   await page.locator('#pt-input').fill('make this walnut'); await press('#pt-preview');
   await waitText(page,'#pt-summary','Walnut');
   assert.deepEqual(await page.evaluate(()=>qaDesign()),model,'Preview changed committed model');
@@ -326,10 +345,36 @@ for (const device of ['desktop','ipad','phone']) {
   if(!/price unknown/i.test(review.cost)||review.cost.includes('$0.00')) failures.push('Unpriced edit must not read as $0.00');
   if(review.visibleEntries!==1) failures.push('Only one enabled Tell Ace entry');
   if(review.overlap) failures.push('Fallback toolbar must clear the canvas and therefore the projected selection');
+  failures.push(...await page.evaluate(()=>{
+   const $=id=>document.getElementById(id), r=id=>$(id).getBoundingClientRect(), errors=[];
+   const badge=r('pt-view-state'), panel=r('point-talk');
+   if(!$('point-talk').contains($('pt-view-state'))||!badge.width||badge.left<panel.left||badge.right>Math.min(panel.right,innerWidth)||badge.top<Math.max(0,panel.top)||badge.bottom>Math.min(panel.bottom,innerHeight))errors.push('Preview status must be fully visible inside the review panel');
+   const [discard,cost,apply]=['pt-cancel','pt-cost','pt-apply'].map(r);
+   if(Math.max(discard.top,cost.top,apply.top)-Math.min(discard.top,cost.top,apply.top)>4||discard.right>cost.left||cost.right>apply.left)errors.push('Discard, cost and Apply must share one decision row');
+   return errors;
+  }));
+  if(await material()===originalMaterial||await material()!=='Walnut')failures.push('Preview must change the island counter material to Walnut before Apply');
+  if(device==='phone'){
+   const visibleCounter=await page.evaluate(()=>{
+    const c=document.querySelector('#viewport canvas').getBoundingClientRect();
+    const w=document.querySelector('.workspace').getBoundingClientRect();
+    const bottom=Math.min(c.bottom,w.bottom,innerHeight);
+    let count=0;
+    for(let y=Math.max(c.top,w.top,0)+4;y<bottom;y+=8)for(let x=c.left+4;x<c.right;x+=8){
+     if(document.elementFromPoint(x,y)?.tagName==='CANVAS'&&qaHit(x,y)?.name==='Island counter')count++;
+    }
+    return count;
+   });
+   if(visibleCounter<8)failures.push(`Walnut counter needs visible, unobstructed surface area on phone (got ${visibleCounter} samples)`);
+  }
   assert.deepEqual(failures,[]);
-  await checkLayout(page,['#pt-input','#pt-apply','#pt-cancel','#pt-targets']);
+  await checkLayout(page,['#pt-input','#pt-view-state','#pt-cost','#pt-apply','#pt-cancel','#pt-targets']);
+  assert.equal(await page.locator('#selection-tools').isVisible(),false,'Pending preview must leave room for the canvas');
+  assert.equal(await page.locator('#pt-preview').isVisible(),false,'Do not show a disabled Update preview action');
+  await waitText(page,'#pt-update-hint','Edit the request to update');
   await shot('point-preview');
   await page.locator('#pt-input').fill('make this sage');
+  assert(await page.locator('#pt-preview').isVisible()&&await page.locator('#pt-preview').isEnabled());
   assert(await page.locator('#pt-apply').isDisabled(),'Editing the request must prevent applying the old preview');
    await press('#pt-preview');await waitText(page,'#pt-summary','Sage');
    await press('#pt-compare');await waitText(page,'#pt-view-state','Before — current design');
@@ -346,7 +391,6 @@ for (const device of ['desktop','ipad','phone']) {
   await press('#pt-preview'); await press('#pt-apply');
   await waitText(page,'#pt-status','Applied'); await waitText(page,'#budget-unpriced','1 item');
   assert.deepEqual(await page.evaluate(()=>qaCamera()),pose,'Edit moved camera');
-  const material=()=>page.evaluate(()=>qaScene.getObjectByName('Island counter').material.name);
   assert.equal(await material(),'Walnut'); await shot('point-applied');
   await press('#pt-undo'); await waitText(page,'#pt-status','Undid');
   assert.notEqual(await material(),'Walnut'); assert.deepEqual(await page.evaluate(()=>qaDesign()),model);

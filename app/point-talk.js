@@ -71,6 +71,8 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   badge.textContent=pending?(showingBefore?'Before — current design':'Preview — not applied'):'';
   previewButton.textContent=pending?'Update preview':'Preview';
   previewButton.disabled=!subject.length||pending&&(!dirty||!input.value.trim());
+  previewButton.hidden=pending&&previewButton.disabled;
+  $('pt-update-hint').hidden=!previewButton.hidden;
   apply.disabled=!!dirty;
   $('pt-close').hidden=pending;
   $('pt-clear').hidden=pending||bloomMode||subject.length<2;

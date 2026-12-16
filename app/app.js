@@ -696,7 +696,15 @@ function framePointSelection(){
  const right=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,0), up=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,1);
  const v=Math.tan(T.MathUtils.degToRad(camera.fov/2)), h=v*camera.aspect;
  const distance=Math.max(orbit.minDistance,...points.map(point=>{const p=point.clone().sub(center);return p.dot(back)+Math.max(.25,Math.abs(p.dot(right))/(h*limit('x')),Math.abs(p.dot(up))/(v*limit('y')));}));
- focusView(center.clone().addScaledVector(back,Math.min(distance,orbit.maxDistance)).toArray(),center.toArray());
+ let eye=center.clone().addScaledVector(back,Math.min(distance,orbit.maxDistance));
+ // Fitting a tall/narrow canvas can back the camera outside the room.
+ // Keep the current eye when the fitted sightline crosses intervening geometry.
+ if(distance>camera.position.distanceTo(center)){
+  const sight=new T.Raycaster(eye,center.clone().sub(eye).normalize());
+  const entry=sight.ray.intersectBox(box,new T.Vector3());
+  if(entry&&sight.intersectObject(root,true).some(hit=>hit.distance<eye.distanceTo(entry)-.05&&isVisible(hit.object)))eye=camera.position.clone();
+ }
+ focusView(eye.toArray(),center.toArray());
 }
 
 pointTalk=wirePointTalk({$,palette,selection:direct.selectedSubjects,removeSubject:direct.removeSubject,clearSelection:()=>direct.select(null),highlight:direct.highlight,highlightPoint:direct.highlightPoint,frameSelection:framePointSelection,plan:planPointTalk,
