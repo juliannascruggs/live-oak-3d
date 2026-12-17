@@ -145,8 +145,7 @@ export function wireWallStudio({$, scene, root, camera, orbit, canvas, ray, visi
   function clearPreview() { fx.clear(); cur = -1; }
   function run(q) {
     lastQ = q; const s = sel(); options = recommend(data, q, s); cur = -1; renderStrip();
-    if (!options.length) { say(`I don’t have products for that in my list yet. I’ve sent it to Ace to research: “${esc(q.raw)}”.`); queue?.(`Wall finishes: ${q.raw} (${Math.round(s.area)} sq ft)`, 'Wall finish research'); return; }
-    if (!q.ids.length && q.raw.trim()) queue?.(`Wall finishes (look for more options): ${q.raw} (${Math.round(s.area)} sq ft)`, 'Wall finish research');
+    if (!options.length) { say(`No catalog matches for “${esc(q.raw)}”. Try another finish, or choose Find more to save a research request.`); return; }
     const cap = q.budget == null ? null : q.perSqFt ? q.budget * s.area : q.budget, fits = options.filter(o => o.fit === 'fits').length;
     say(`${options.length} options for ${Math.round(s.area)} sq ft${cap != null ? `, budget ${money(cap)}${q.diy ? ' in materials' : ' installed'}` : ''}. ${cap != null ? (fits ? `${fits} fit${fits > 1 ? '' : 's'} the budget.` : 'None clearly fits; the closest are first.') : ''} Tap one to see it on the wall.`);
     show(0);
@@ -189,6 +188,6 @@ export function wireWallStudio({$, scene, root, camera, orbit, canvas, ray, visi
   $('wf-add').onclick = () => { addMode = !addMode; $('wf-add').setAttribute('aria-pressed', String(addMode)); say(addMode ? 'Double-tap more walls to add them. Tap “Add walls” again when done.' : 'Done adding walls.'); };
   $('wf-close').onclick = () => { faces = []; addMode = false; $('wf-add').setAttribute('aria-pressed', 'false'); chat.hidden = true; hl.clear(); clearPreview(); };
   $('wf-more').onclick = () => { if (!lastQ) return; queue?.(`Wall finishes: find more options for “${lastQ.raw}” (${Math.round(sel().area)} sq ft)`, 'Wall finish research'); say('Asked Ace to research more options for this. They’ll show up in this list once added.'); };
-  addEventListener('keydown', e => { if (e.key === 'Escape' && !chat.hidden && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) $('wf-close').click(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !chat.hidden) $('wf-close').click(); });
   return {ready, start: async picked=>{await ready;if(!data||!picked.length)return;tap=null;faces=picked.map(f=>({...f,m:measure(f)}));open();}, toggleFx: v => { fx.visible = v; }, open: () => !chat.hidden, qa: () => ({faces: faces.map(f => ({name: f.name, area: f.m.area, w: f.m.w, h: f.m.h})), options: options.map(o => ({id: o.p.id, cat: o.c.id, fit: o.fit, qty: o.t.qty, material: o.t.material, low: o.t.low, high: o.t.high})), cur, preview: fx.children.length, log: [...log.children].map(p => p.textContent)})};
 }

@@ -2,7 +2,7 @@ import {wireFloorStudio} from './floor-studio.js';
 import {floorPattern,floorRepeat,floorWaste} from './floor-pattern.js';
 import {shopProduct} from './shop-catalog.js';
 import {wireShop,shopIntent} from './shop-ui.js';
-import {fitShopRanges,rangeSlot,grainURL,plankTexture,shopRangeMesh,shopLines,polygonArea} from './shop-scene.js';
+import {fitShopRanges,rangeSlot,grainURL,legacyGrainURL,plankTexture,shopRangeMesh,shopLines,polygonArea} from './shop-scene.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {Line2} from 'three/addons/lines/Line2.js';
@@ -111,8 +111,9 @@ const grade=G?.dem?(x,z)=>terrainHeight(G.dem,x,-z)??-2:G?()=>G.site?.grade??-2:
 if(G?.site?.terrain)document.querySelector('.edition').textContent=G.site.placement.label;
 const yardObjects=()=>design.objects.filter(o=>o.level==='yard');
 function updateTreeDistance(){
- const item=design.objects.find(o=>o.id===selected),p=item&&nodes.get(item.id)?.position;
- const o=p?{...item,x:p.x,z:p.z}:item;
+ const item=design.objects.find(o=>o.id===selected),node=item&&nodes.get(item.id);
+ const o=node?{...item,x:node.position.x,z:node.position.z,
+  yaw:Math.atan2(-node.matrix.elements[2],node.matrix.elements[0])}:item;
  $('tree-distance').textContent=!treeReference?'No existing tree is recorded on this lot.':
  o&&['plant','tree','fence'].includes(o.type)?`${distanceToTree(o,treeReference).toFixed(1)} ft from ${treeReference.label||'the largest existing tree'}${o.type==='fence'?' to the closest point on the fence':''}.`:
  `Select a plant, tree, or fence to measure from ${treeReference.label||'the largest existing tree'}.`;
@@ -262,10 +263,10 @@ function showDirectory(open){
 }
 function tab(id){if(id!=='plan-panel')planUI?.hide();shopThis?.close();pointTalk?.close();direct.cancelDrag();showDirectory(false);active=id;
  $('tool-close').hidden=!id;
- document.querySelector('.panels').scrollTop=0;aceSelectionLabel();if(id!=='measure-panel'){measuring=false;showFront(false);clearPoints();}
+ document.querySelector('.panels').scrollTop=0;if(id!=='measure-panel'){measuring=false;showFront(false);clearPoints();}
  for(const p of document.querySelectorAll('.panel'))p.hidden=p.id!==id;
  for(const b of document.querySelectorAll('nav [data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===id));
- $('measure').setAttribute('aria-pressed',String(measuring));surfaceUI.mode();if(id==='floor-studio')direct.select(null,false);if(id==='estimate')renderEstimate();if(id==='shop')shop.refresh();bloom?.tabShown();cabStudio?.tabShown();island?.tabShown();floorStudio.render();
+ $('measure').setAttribute('aria-pressed',String(measuring));surfaceUI.mode();if(id==='floor-studio'||id==='edit-surfaces')direct.select(null,false);aceSelectionLabel();if(id==='estimate')renderEstimate();if(id==='shop')shop.refresh();bloom?.tabShown();cabStudio?.tabShown();island?.tabShown();floorStudio.render();
 }
 function orbitMode(reset=false){island?.closeIfBusy();renderer.shadowMap.autoUpdate=true;mode='orbit';resetWalkInput();orbit.enabled=true;keys.clear();joy.set(0,0);$('joystick').hidden=true;$('walk-look').hidden=true;$('orbit').setAttribute('aria-pressed','true');$('walk').setAttribute('aria-pressed','false');$('view-hint').textContent='Drag to orbit · Scroll or pinch to zoom';if(reset)focusView(...home);floorStudio.render();}
 const feet=new T.Vector3(), velocity=new T.Vector2();
@@ -508,7 +509,7 @@ function validate(d){
   if(!s||!Object.hasOwn(palette,s.key)||![s.w,s.l].every(n=>numeric(n,1,240))||(s.key==='custom'&&!webURL(s.url)))throw Error('Invalid material settings.');
   const p=shopProduct(s.shopId),pattern=p?.kind==='floor'&&s.pattern?floorPattern(p,s.pattern):undefined;
   if(catalogFloor(p)&&s.key==='custom'&&s.url===catalogFloorURL(p)){const {price,coverage,minCases,checked}=s.offer??{};if(!numeric(price,0,1e6)||!numeric(coverage,.01,1e5)||!numeric(minCases,0,1e5)||!Number.isInteger(minCases)||!/^\d{4}-\d{2}-\d{2}$/.test(checked))throw Error('Invalid floor catalog price.');return {key:'custom',w:p.w,l:p.l,url:s.url,productUrl:p.url,shopId:p.id,offer:{price,coverage,minCases,checked}};}
-  if(p?.kind==='floor'&&s.key==='custom'&&s.url===grainURL(p,pattern))return {key:s.key,w:p.w,l:p.l,url:s.url,productUrl:p.url,shopId:p.id,...(pattern?{pattern}:{})};
+  if(p?.kind==='floor'&&s.key==='custom'&&[grainURL(p,pattern),legacyGrainURL(p,pattern)].includes(s.url))return {key:s.key,w:p.w,l:p.l,url:s.url,productUrl:p.url,shopId:p.id,...(pattern?{pattern}:{})};
   return {key:s.key,w:s.w,l:s.l,...(s.key==='custom'?{url:webURL(s.url),productUrl:webURL(s.productUrl)||webURL(s.url)}:{})};
  };
  const finishes=Object.fromEntries(Object.keys(finishDefaults).map(g=>[g,cleanFinish(d.finishes?.[g])]));
@@ -618,6 +619,18 @@ function ownerContext(request){
   const c=rows.get(r.id),w=c?.wall;return {...r,...(w?{wall:[w.length*12,w.height*12,w.depth*12]}:{})};
  });
  return {...request.payload,selection:unique(request.payload.selection),axes:{right:[-v.z,v.x],forward:[v.x,v.z],east:[Math.sin(a),Math.cos(a)],north:[Math.cos(a),-Math.sin(a)]}};
+}
+function planOwnerContext(text,level,ink,rooms){
+ const data=planData[level], walls=data.walls.filter(w=>w.active()&&w.cuttable&&touchedWall(ink,w));
+ const points=ink.strokes.flatMap(s=>s.points.flatMap(([x,z])=>[[x-s.radius,z-s.radius],[x+s.radius,z+s.radius]])).concat(ink.rooms.flatMap(r=>r.poly));
+ const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]), x=Math.min(...xs),z=Math.min(...zs),X=Math.max(...xs),Z=Math.max(...zs);
+ const polygon=ink.rooms.length===1&&!ink.strokes.length?ink.rooms[0].poly:[[x,z],[X,z],[X,Z],[x,Z]];
+ const ground=floorY(level), rows=instantRows();
+ const wallBox=w=>[Math.min(w.a[0],w.b[0])-w.depth/2,Math.min(w.a[1],w.b[1])-w.depth/2,Math.max(w.a[0],w.b[0])+w.depth/2,Math.max(w.a[1],w.b[1])+w.depth/2,0,w.height];
+ const local=b=>b[0]<X&&b[2]>x&&b[1]<Z&&b[3]>z;
+ const obstacles=[...data.walls.filter(w=>w.active()).map(wallBox),...data.features.filter(f=>f.active()&&!f.opening).map(f=>[...f.bounds,0,8]),...rows.filter(r=>r.id.startsWith('object:')&&r.level===level).map(({bbox:b})=>[b[0],b[2],b[3],b[5],b[1]-ground,b[4]-ground])].filter(local);
+ const selection=walls.slice(0,12).map(w=>({id:w.id,name:'Editable interior wall',kind:'wall',bbox:[Math.min(w.a[0],w.b[0]),ground,Math.min(w.a[1],w.b[1]),Math.max(w.a[0],w.b[0]),ground+w.height,Math.max(w.a[1],w.b[1])],wall:[w.length*12,w.height*12,w.depth*12]}));
+ return {payload:{text,selection,nearby:[],area:{level,polygon,anchor:ink.anchor,rooms,obstacles:obstacles.slice(0,40).map(b=>b.slice(0,4))}},token:history.token(),paint:{level,ink,walls,obstacles}};
 }
 const ownerTypes={box:'furniture',chair:'lounge'};
 function stageOwner(plan,request,initial){
@@ -813,7 +826,7 @@ $('fit-cabinet-wall').onclick=()=>{const r=applyCabinetFit(direct.selection()?.i
 function aceSelectionLabel(){
  const el=$('ace-selection'), subject=$('edit-surfaces').hidden&&direct.subject();
  $('fit-cabinet-wall').hidden=!subject||subject.hasSurfaces||!fitLayout(subject.id)||subject.subjects.length!==1;
- $('wall-finishes-open').hidden=!subject?.subjects.some(s=>s.face);
+ $('wall-finishes-open').hidden=!subject||!direct.wallFaces().length;
  $('material-selected').hidden=!subject;
  el.hidden=!subject;el.textContent=subject?`Selected: ${subject.name}`:'';
 }
@@ -943,6 +956,7 @@ const direct=directSelection({root,levels,roof,rooms,roomContains:inPoly,floorRo
  if(h.object.userData.surface!=='floors'&&!h.object.parent?.userData.surfaceId?.startsWith('floor:'))return null;
  return [...roomFloors.values()].find(r=>(r.m===h.object||h.object.userData.roomScope===roomKey(r.room)||h.object.parent?.userData.surfaceId===r.id)&&inPoly(h.point.x,h.point.z,r.room.poly))?.id;
 },placed,canvas,camera,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!island?.busy()&&!baked.enabled,canRotate:r=>r.name==='Kitchen island'||r.name.includes(' · Module ')||(r.owner.parent===placed&&!fixedToRoof(design.objects.find(o=>nodes.get(o.id)===r.owner)))||r.owner.userData.editObject===true,canLift:r=>!!r&&!r.room&&!r.owner.userData.sculptedIsland&&(r.owner.parent===placed&&!fixedToRoof(design.objects.find(o=>nodes.get(o.id)===r.owner))||r.owner.userData.editObject===true&&!r.owner.userData.renderWall&&!r.owner.userData.openingId),draggable:id=>!roomFloors.has(id)&&mode==='orbit'&&!fixedToRoof(design.objects.find(o=>`object:${o.id}`===id)),design:()=>design,nodes:()=>nodes,surface:()=>surfaceModel,persist,status,legacy:()=>!$('edit-surfaces').hidden,shopOwnsSelection:()=>!$('shop-this').hidden&&$('shop-this').dataset.kind==='countertop',
+  wallPicked:faces=>wallStudio.start(faces),
  changed:label=>{selected=direct.placed();list();if(label)persist(label);pointTalk?.refresh();shopThis?.refresh();},
  redraw,
  removePlaced:id=>{const removed=design.objects.find(o=>o.id===id);const ids=new Set(design.objects.filter(o=>o.id===id||(removed?.type==='deck'&&o.level==='roof')).map(o=>o.id));design.objects=design.objects.filter(o=>!ids.has(o.id));design.directEdits=design.directEdits.filter(op=>!op.target.startsWith('object:')||!ids.has(op.target.slice(7)));},
@@ -1035,7 +1049,7 @@ async function applyFloor(p,targets,layout){
  return `Applied ${p.name} · ${title} · ${Math.round(100*floorWaste(pattern))}% waste included.${saved?'':' Browser save unavailable; download a design copy.'}`;
 }
 
-if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('legacy-surfaces'))document.querySelector('[data-tab=edit-surfaces]').hidden=false;
+
 function selectedIsland(){const o=design.objects.find(o=>o.id===direct.placed()&&o.sculpt),n=o&&nodes.get(o.id);return n?{...o,x:n.position.x,z:n.position.z}:null;}
 function islandFocus(level){const room=rooms.find(r=>r.level===level&&/kitchen/i.test(r.name));const b=islandBounds(room?.poly??P.floors[level].outline);return {x:b.x,z:b.z,span:Math.min(52,Math.max(20,b.w+5,b.d+5))};}
 function islandContext(o){
@@ -1097,7 +1111,7 @@ function framePointSelection(){
  focusView(eye.toArray(),center.toArray());
 }
 
-pointTalk=wirePointTalk({$,palette,selection:direct.selectedSubjects,removeSubject:direct.removeSubject,clearSelection:()=>direct.select(null),highlight:direct.highlight,highlightPoint:direct.highlightPoint,frameSelection:framePointSelection,plan:planPointTalk,
+pointTalk=wirePointTalk({$,palette,selection:direct.selectedSubjects,removeSubject:direct.removeSubject,clearSelection:()=>direct.select(null),highlight:direct.highlight,highlightPoint:direct.highlightPoint,frameSelection:framePointSelection,planVoice:()=>planUI?.dictate(),plan:planPointTalk,
  shopText:text=>openShopText(text),revision:()=>history.token(),estimate:estimateData,bloom:{subject:bloom.talkSubject,setReview:bloom.setTalkReview},
  preview:staged=>{
   if(staged?.bloom){bloom.previewTalk(staged);return;}
@@ -1385,8 +1399,18 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
  window.qaTop=(f,cx,cz,h)=>{floor=f;visibility();roof.visible=false;levels[0].visible=f!=='upper';camera.fov=40;camera.updateProjectionMatrix();camera.position.set(cx,h,cz+.01);camera.up.set(0,0,-1);camera.lookAt(cx,0,cz);orbit.enabled=false;mode='photo';renderer.render(scene,camera);};
 }
 planData=planGeometry(levels,floorY,m=>direct.hidden(m)||design.surfaceOps.some(o=>o.target===m.userData.surfaceId&&o.kind==='delete'));
-planUI=wirePlan({$,outlines:P.floors.map(f=>f.outline),rooms,geometry:planData,prepareOwner:prepareOwnerAce,makeRequest:planOwnerContext,ops:()=>design.surfaceOps,openTab:tab,canEdit:()=>!loadBusy&&!baked.enabled,
- commit(op,label){const before=history.json().cursor,id=uuid();design.surfaceOps=cleanOps([...design.surfaceOps,{...op,id}]);redraw();const saved=persist(label),token=history.token();return {message:saved?label:`${label} · Could not save`,undo:()=>undoAce(before,token)};}});
+planUI=wirePlan({$,outlines:P.floors.map(f=>f.outline),rooms,geometry:planData,ops:()=>design.surfaceOps,openTab:tab,canEdit:()=>!loadBusy&&!baked.enabled,
+ prepareOwner:prepareOwnerAce,makeRequest:planOwnerContext,
+ showWork(level,area){
+  const group=new T.Group(), material=new T.MeshBasicMaterial({color:0x317961,transparent:true,opacity:.48,depthWrite:false,depthTest:false,side:T.DoubleSide});
+  const add=g=>{const mesh=new T.Mesh(g,material);mesh.rotation.x=-Math.PI/2;mesh.position.y=floorY(level)+.06;mesh.renderOrder=99;group.add(mesh);return mesh;};
+  for(const {poly} of area.rooms)add(new T.ShapeGeometry(new T.Shape(poly.map(([x,z])=>new T.Vector2(x,-z)))));
+  for(const {points,radius} of area.strokes)for(let i=0;i<points.length;i+=Math.max(1,Math.ceil(points.length/36))){const [x,z]=points[i];const m=add(new T.CircleGeometry(radius,24));m.position.x=x;m.position.z=z;}
+  scene.add(group);$('viewport').dataset.planWorkArea='true';
+  return ()=>{group.removeFromParent();group.children.forEach(m=>m.geometry.dispose());material.dispose();delete $('viewport').dataset.planWorkArea;};
+ },
+ commit(op,label){const before=history.json().cursor,id=uuid();design.surfaceOps=cleanOps([...design.surfaceOps,{...op,id}]);redraw();const saved=persist(label),token=history.token();return {saved,message:saved?label:`${label} · Could not save`,undo:()=>undoAce(before,token)};}});
+
 scopes();redraw();materialForm();objectForm();queueView();history.start();
 try{const saved=localStorage.getItem(key);if(saved)await restore(saved);}catch{/* Storage can be disabled. */}
 renderEstimate();frame(performance.now());$('startup').hidden=true;document.body.dataset.ready='true';
