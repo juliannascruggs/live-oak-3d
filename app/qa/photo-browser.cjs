@@ -36,6 +36,7 @@ for(const [name, engine, viewport] of [['desktop',chromium,{viewport:{width:1440
   await get('compare-link').click();const table=p.getByRole('table',{name:'House concepts'});assert.ok(await table.isVisible());
   const t=Date.now();await get('photo-compare').click();await get('photo-image').waitFor({timeout:135000});
   assert.match(await get('photo-message').innerText(),/Concept rendering — illustrative/);
+  assert.match(await get('photo-disclosure').innerText(),/AI concept rendering · Not a photo of the property/);
   const photo=await get('photo-image').evaluate(e=>({w:e.naturalWidth,h:e.naturalHeight,rect:e.getBoundingClientRect().toJSON()}));
   assert.ok(photo.w>=600&&photo.h>=400);assert.ok(photo.rect.width<=await p.evaluate(()=>innerWidth));
   if(process.env.QA_FIXTURE){assert.ok(sent>=2);assert.match(await get('photo-message').innerText(),/Shape may differ/);}
