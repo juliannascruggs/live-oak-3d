@@ -432,7 +432,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   // A separate stage means neither walls nor foreground objects can obscure the idea.
   // Display locally in the same renderer, keeping the editor camera and model intact.
   const talkStage=new T.Scene(), talkCamera=new T.OrthographicCamera(-1,1,1,-1,.01,1000);
-  talkStage.background=new T.Color('#eef0f4');
+  talkStage.background=new T.Color('#393842');
   const talkMaterials=new Map();
   function renderTalk(){
     const model=talkPreview?.display??piece;
@@ -461,9 +461,12 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
       const radius=Math.max(.1,bounds.getSize(new T.Vector3()).length()*.5);
       talkCamera.position.copy(center).add(new T.Vector3(.24,.12,1).normalize().multiplyScalar(radius*3));
       talkCamera.lookAt(center);
-      const perPixel=Math.max(2.15*radius/Math.max(w-24,1),2.15*radius/(lower-upper));
-      const dy=((upper+lower)/2-h/2)*perPixel;
-      talkCamera.left=-w*perPixel/2;talkCamera.right=w*perPixel/2;
+      talkCamera.updateMatrixWorld(true);
+      const cameraBounds=bounds.clone().applyMatrix4(talkCamera.matrixWorldInverse);
+      const size=cameraBounds.getSize(new T.Vector3()), midpoint=cameraBounds.getCenter(new T.Vector3());
+      const perPixel=Math.max(1.06*size.x/Math.max(w-24,1),1.06*size.y/(lower-upper));
+      const dy=midpoint.y+((upper+lower)/2-h/2)*perPixel;
+      talkCamera.left=midpoint.x-w*perPixel/2;talkCamera.right=midpoint.x+w*perPixel/2;
       talkCamera.top=h*perPixel/2+dy;talkCamera.bottom=-h*perPixel/2+dy;
       talkCamera.updateProjectionMatrix();
       renderer.render(talkStage,talkCamera);
