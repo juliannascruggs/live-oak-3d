@@ -36,7 +36,10 @@ export function showScenes($, notice=''){
  document.querySelector('main').hidden=true;$('scene-selector').hidden=false;
  document.querySelector('h1').textContent='Scenes';document.title='Scenes · Design Studio';
  document.querySelector('.edition').textContent='AUSTIN, TX';status.textContent=notice;
- if(publicSite){$('lot-intro').hidden=false;form.querySelector('button').textContent='See lot in 3D';}
+ if(publicSite){$('scene-form-heading').textContent='Preview an Austin lot';$('lot-intro').hidden=false;form.querySelector('button').textContent='See lot in 3D';}
+ const invalid=$('scene-address-error'), submit=form.querySelector('button'), cancel=$('lot-cancel');
+ const addressError=message=>{invalid.textContent=message;invalid.hidden=!message;if(message)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');if(publicSite)submit.disabled=!!message;};
+ if(publicSite)submit.disabled=!input.value.trim();
  const tag=(type,text)=>{const el=document.createElement(type);el.textContent=text;return el;};
  function render(){
   const rows=[...new Set([...defaults.map(s=>s.id),...Object.keys(read())])].map(findScene).filter(Boolean);
@@ -70,6 +73,7 @@ export function showScenes($, notice=''){
  const suggestions=$('scene-addresses');let timer, query;
  function options(values){suggestions.replaceChildren(...[...new Set(values)].map(s=>new Option(s,s)));}
  input.addEventListener('input',()=>{
+  if(publicSite){addressError('');submit.disabled=!input.value.trim();}
   clearTimeout(timer);query?.abort();const value=input.value.trim(), id=addressId(value);
   const matches=defaults.filter(s=>s.id.startsWith(id)).map(s=>s.address);options(matches);
   const parsed=id.match(/^(\d+)-([a-z][a-z0-9-]{1,})$/);if(!parsed)return;
@@ -101,10 +105,12 @@ export function showScenes($, notice=''){
  async function publicTerrain(address){
   if(form.querySelector('button').disabled)return;
   if(address.length>120||!/^[A-Za-z0-9 ,.\-'#]+$/.test(address)||/,\s*(?!Austin\b|#|Apt\b|Unit\b|Bldg\b|TX\b|Texas\b|[0-9]{5}\b)[A-Za-z]/i.test(address)){
-   status.textContent='Enter an Austin street number and name, such as 1504 Princeton Ave.';return;
+   status.textContent='';addressError('Enter an Austin street number and name, not an address in another city.');input.focus();return;
   }
   clearTimeout(timer);query?.abort();busy(true);status.textContent='Finding the lot…';
-  const signal=AbortSignal.timeout(68000);
+  const current=new AbortController(), timeout=AbortSignal.timeout(68000);
+  const signal=AbortSignal.any([current.signal,timeout]);
+  cancel.hidden=false;cancel.onclick=()=>current.abort();submit.textContent='Opening lot…';
   const offline='Lot data is temporarily unavailable. Try again in a minute.';
   try{
    let response=await fetch(terrainAPI,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',signal,body:JSON.stringify({address})});
@@ -128,8 +134,8 @@ export function showScenes($, notice=''){
     await new Promise(resolve=>setTimeout(resolve,1300));
    }
    status.textContent='The lot took too long to load. Try again in a minute.';
-  }catch{status.textContent=signal.aborted?'The lot took too long to load. Try again in a minute.':offline;}
-  finally{busy(false);}
+  }catch{status.textContent=current.signal.aborted?'Search canceled. Change the address or try again.':timeout.aborted?'The lot took too long to load. Try again in a minute.':offline;}
+  finally{busy(false);cancel.hidden=true;submit.textContent='See lot in 3D';if(current.signal.aborted)input.focus();}
  }
  form.addEventListener('submit',async e=>{
   e.preventDefault();const address=input.value.trim(), id=addressId(address);

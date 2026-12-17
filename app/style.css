@@ -321,3 +321,7 @@ main:has(#shop-this:not([hidden])) #selected-panel{display:none}
 #lot-preview strong{color:var(--ink)}
 #scene-address,#scene-selector #lot-intro{font-size:16px}
 @media(max-width:480px){.lot-heading{align-items:flex-start;flex-direction:column}#lot-viewport{height:clamp(255px,39svh,360px)}}
+
+#scene-address-error{color:#852e26;margin:0;font-size:1rem}
+#scene-address[aria-invalid=true]{border-color:#852e26}
+#scene-form button:disabled{opacity:.55;cursor:default}

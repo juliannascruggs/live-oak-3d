@@ -8,7 +8,7 @@ export function showLot({house,site},back){
  const panel=el('lot-preview'), viewport=el('lot-viewport');
  const scene=new T.Scene();scene.background=new T.Color('#e9eee6');
  const group=new T.Group();group.rotation.x=-Math.PI/2;scene.add(group);
- const line=addMeasuredSite(T,group,site,site.terrain);line.visible=true;
+ const line=addMeasuredSite(T,group,site,site.terrain);line.visible=true;line.material.color.set('#412c14');
  // Size the view to the mapped lot plus surrounding terrain, preserving 1:1 height.
  const bounds=new T.Box3().setFromObject(group),size=bounds.getSize(new T.Vector3()), center=bounds.getCenter(new T.Vector3());
  const span=Math.max(size.x,size.y,size.z),camera=new T.PerspectiveCamera(37,1,span*.001,span*30);
@@ -24,7 +24,7 @@ export function showLot({house,site},back){
  el('lot-area').textContent=`${site.lot_area_sqft.toLocaleString('en-US')} sq ft`;
  el('lot-relief').textContent=`${site.relief_ft.toLocaleString('en-US')} ft`;
  el('lot-year').textContent=site.year?` (${site.year})`:'';
- const outline=el('lot-outline');outline.setAttribute('aria-pressed','true');
+ const outline=el('lot-outline');outline.setAttribute('aria-pressed','true');outline.textContent='Lot outline: On';
  let lost=false;
  const close=()=>{
   observer.disconnect();controls.dispose();group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});renderer.dispose();
@@ -32,7 +32,7 @@ export function showLot({house,site},back){
  };
  const canvas=renderer.domElement;canvas.setAttribute('aria-label','3D terrain and mapped lot boundary');canvas.setAttribute('role','img');
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;close();},{once:true});
- controls.addEventListener('change',render);outline.onclick=()=>{line.visible=!line.visible;outline.setAttribute('aria-pressed',String(line.visible));render();};
+ controls.addEventListener('change',render);outline.onclick=()=>{line.visible=!line.visible;outline.setAttribute('aria-pressed',String(line.visible));outline.textContent=`Lot outline: ${line.visible?'On':'Off'}`;render();};
  el('lot-reset').onclick=reset;el('lot-back').onclick=close;
  el('scene-selector').hidden=true;panel.hidden=false;viewport.append(canvas);resize();reset();observer.observe(viewport);
  panel.dataset.ready='true';title.focus();
