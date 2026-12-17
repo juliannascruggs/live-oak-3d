@@ -57,7 +57,8 @@
 
 ## Live (or live for the stated scope)
 
-- **Photo view — LIVE (Pages `6050aa5`, editor `5347b93`).** Real Kinney lookup → propose → Compare → server-side image → Model/Photo → download → Keep/Undo passed in desktop Chromium and phone WebKit. Render comparison is an approximate edge check, not CAD validation. 29/29 editor regressions passed on the exact source; independent live visual review found no blockers. Existing proposal navigation/cost-copy notes are outside this release.
+- **Signature architecture — LIVE (Pages `edcf368`, editor `662bcb5`; merges `f5362a0`).** Cold public Chromium and iPhone 13 WebKit sessions loaded Kinney, compared the three updated house-only estimates, completed the live AI rendering / Model / JPEG download / Keep / Undo journey, and verified Bloom and Shop this Apply / Undo without a password. The exact source passed 29 editor regressions, including unchanged approved Live Oak exterior. Renderings are illustrations, not geometry or buildability evidence.
+- **Photo view — LIVE (original release: Pages `6050aa5`, editor `5347b93`; now labeled AI rendering).** Real Kinney lookup → propose → Compare → server-side image → Model/Photo → download → Keep/Undo passed in desktop Chromium and phone WebKit. Render comparison is an approximate edge check, not CAD validation. 29/29 editor regressions passed on the exact source; independent live visual review found no blockers. Existing proposal navigation/cost-copy notes are outside this release.
 
 | Date / Julianna's words | Feature | Evidence |
 |---|---|---|
