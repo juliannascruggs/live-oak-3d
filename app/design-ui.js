@@ -107,19 +107,29 @@ export function wireDesignTools(ctx){
   const choices=$('ace-choices'),undo=$('ace-undo');choices.hidden=true;choices.replaceChildren();undo.hidden=true;
   const beforeIsland=ctx.historyIndex(), island=ctx.islandCommand?.(text);
   if(island){const token=ctx.historyToken();undo.hidden=ctx.historyIndex()===beforeIsland;undo.onclick=()=>{undo.hidden=true;result(ctx.undoAce(beforeIsland,token)?'Undid island change.':'Use History to undo an earlier edit.');};result(island);return true;}
+  const showEdit=(before,label)=>{
+   const after=ctx.historyIndex();choices.hidden=true;choices.replaceChildren();undo.hidden=after===before;const token=ctx.historyToken();
+   undo.onclick=()=>{undo.hidden=true;result(ctx.undoAce(before,token)?`Undid: ${label}`:'Use History to undo an earlier edit.');};
+   result(`${label}.`);return true;
+  };
+  const selected=ctx.selectedAce(text);
   const c=parseRequest(text,palette);
+  if(selected?.command&&!selected.named){
+   const before=ctx.historyIndex(), label=selected.apply();
+   if(label)return showEdit(before,label);
+   const tip=selected.command.kind==='duplicate'||selected.command.kind==='resize'?'Try this on a placed object.':selected.command.kind==='delete'?'Select the whole object to remove it.':'Try a smaller move, or tell me what color to use.';
+   result(`That change can’t be applied to ${selected.name}. ${tip}`);return false;
+  }
   if(!c&&ctx.shopText?.(text)){result('Choose a product in Shop.');return true;}
   const local=c?false:await ctx.surfaceCommand(text);if(local!==false){result($('surface-result').textContent);return local===true;}
   if(!c){
    const edit=ctx.aceTargets(text);
-   if(!edit){result('Try naming one object and what to do with it, for example “remove the cabinet in the primary bedroom.”');return false;}
+   if(!edit){result(selected?`Selected: ${selected.name}. Try “paint it sage” or “move it 6 inches right”.`:'Try naming one object and what to do with it, for example “remove the cabinet in the primary bedroom.”');return false;}
    const finish=o=>{
     if(edit.command.kind==='describe'){result(`That matches ${o.name}.`);choices.hidden=true;choices.replaceChildren();return true;}
     const before=ctx.historyIndex(), label=ctx.aceApply(edit.command,o);
     if(!label){result('That change did not apply. Try a different size or select the object again.');return false;}
-    const after=ctx.historyIndex();choices.hidden=true;choices.replaceChildren();undo.hidden=after===before;const token=ctx.historyToken();
-    undo.onclick=()=>{undo.hidden=true;result(ctx.undoAce(before,token)?`Undid: ${label}`:'Use History to undo an earlier edit.');};
-    result(`${label}.`);return true;
+    return showEdit(before,label);
    };
    if(edit.options.length===1)return finish(edit.options[0]);
    if(edit.options.length>1&&edit.options.length<=4){
@@ -141,7 +151,25 @@ export function wireDesignTools(ctx){
   try{updateCabinets(cabinetIds(),{...(c.d?{d:c.d}:{}),...(c.h?{h:c.h}:{}),...(c.color?{color:c.color}:{}),...(finish?{finish}:{})});return true;}
   catch(e){return queue(text,e.message);}
  }
- $('ace-form').onsubmit=async e=>{e.preventDefault();const input=$('ace-request'),text=input.value.trim();if(await applyRequest(text)&&input.value.trim()===text)input.value='';};
+ let sending=false, lastDraft=null;
+ $('ace-form').onsubmit=async e=>{
+  e.preventDefault();const input=$('ace-request'),text=input.value.trim();if(!text||sending||busy||pending)return;
+  const local=ctx.contextShop?.(text);if(local){if(local===true){input.value='';$('ace-delivery').textContent='';result('');}else result(local);return;}
+  const selection=$('ace-selection').textContent.replace(/^Selected: /,'').slice(0,240);
+  const payload=lastDraft?.text===text&&lastDraft.selected===selection?lastDraft:{id:crypto.randomUUID(),text,selected:selection,scene:'900-w-live-oak-st'};
+  lastDraft=payload;sending=true;$('ace-submit').disabled=true;
+  const receipt=$('ace-delivery');receipt.textContent='Sending to Ace…';
+  try{
+   const base=document.querySelector('meta[name="unreal-render-api"]')?.content??'/house3d-api';
+   const response=await fetch(base+'/requests',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error',body:JSON.stringify(payload),signal:AbortSignal.timeout(18000)});
+   if(!response.ok||!Number.isSafeInteger((await response.json()).receipt))throw Error('Not delivered');
+   lastDraft=null;receipt.textContent='Sent to Ace.';
+   const applied=await applyRequest(text);
+   if(input.value.trim()===text&&!pending&&$('ace-choices').hidden)input.value='';
+   if(!applied&&!pending&&$('ace-choices').hidden)result('No automatic edit was made.');
+  }catch{receipt.textContent=lastDraft?'Could not reach Ace. Your message is still here; try again.':'Sent to Ace. No automatic edit was made.';}
+  finally{sending=false;$('ace-submit').disabled=!!pending;}
+ };
  function stripHiddenSources(src,clone){
   for(let i=src.children.length-1;i>=0;i--){const original=src.children[i],copy=clone.children[i];if(ctx.pruneSurface(original)||built.appliances.some(a=>a.m===original&&!a.m.visible))copy.removeFromParent();else stripHiddenSources(original,copy);}
  }

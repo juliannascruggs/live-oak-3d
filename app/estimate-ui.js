@@ -41,7 +41,7 @@ export function exportXLSX(grid){
  return zipSync(Object.fromEntries(Object.entries(files).map(([k,v])=>[k,strToU8(declaration+v)])));
 }
 
-export function wireEstimate({$,design,collect,persist,download}){
+export function wireEstimate({$,design,collect,previousTotal,persist,download}){
  const panel=$('estimate'),table=$('estimate-table'),tax=$('estimate-tax'), tbody=table.tBodies[0];
  const cols=['Item','Qty','Waste %','Box coverage','Buy qty','Unit price','Materials','Labor rate','Labor','Tax','Known total','Status'];
  function el(tag,text){const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;}
@@ -57,8 +57,19 @@ export function wireEstimate({$,design,collect,persist,download}){
   persist(id?'Updated estimate pricing':'Updated materials tax');render();
  }
  function render(){
+  const rows=collect(),sum=totals(rows);
+  const set=(id,value)=>{const node=$(id);if(node.textContent!==value)node.textContent=value;node.hidden=!value;};
+  // This is the priced subtotal, not a quote for the items still missing prices.
+  const hasSubtotal=sum.total!==0||!sum.incomplete;
+  set('budget-label',hasSubtotal?'Priced subtotal:':'');
+  $('budget-summary').classList.toggle('zero-subtotal',sum.total===0&&!sum.incomplete);
+  set('budget-total',hasSubtotal?(sum.total===0?'$0':fmt(sum.total)):'');
+  set('budget-unpriced',sum.incomplete?`${sum.incomplete} ${sum.incomplete===1?'item':'items'} not priced yet`:'');
+  const before=previousTotal();
+  const delta=before==null?0:Math.round((sum.total-before)*100)/100;
+  set('budget-delta',delta?`${delta>0?'+':'−'}${fmt(Math.abs(delta))} last edit`:'');
   if(panel.hidden)return;
-  const settings=design().estimate??cleanEstimate(),rows=collect(),sum=totals(rows);
+  const settings=design().estimate??cleanEstimate();
   tax.value=settings.tax;
   $('estimate-totals').textContent=rows.length?`Materials ${fmt(sum.material)} · Labor ${fmt(sum.labor)} · Tax ${fmt(sum.salesTax)}. Known subtotal ${fmt(sum.total)}${sum.low!==sum.high?` (${fmt(sum.low)}–${fmt(sum.high)} labor range applied)` :''}.${sum.incomplete?` ${sum.incomplete} ${sum.incomplete===1?'line needs':'lines need'} pricing.`:''}`:'No changes to price yet.';
   tbody.replaceChildren();let group='';

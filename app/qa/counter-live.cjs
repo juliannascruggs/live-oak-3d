@@ -1,0 +1,12 @@
+const a=require('node:assert/strict'); const {webkit}=require(process.env.QA_PLAYWRIGHT||'playwright');
+(async()=>{const b=await webkit.launch();try{const p=await b.newPage({viewport:{width:1180,height:820}});
+await p.goto(process.argv[2]); await p.waitForFunction(()=>window.qaEditView);
+await p.click('#ground'); await p.evaluate(()=>qaEditView([19,7,-10],[20,2.1,-20]));
+const meshes=()=>p.evaluate(()=>{const entries=[];qaScene.traverse(m=>{if(m.visible&&m.userData.cabinet?.id==='Kitchen/Back base cabinets'&&!m.userData.withdrawn){m.geometry.computeBoundingBox();const bb=m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);entries.push([m.userData.cabinet.role,bb.min.z,bb.max.z]);}});return entries;});
+const before=await meshes(); a.ok(before.length>=2);
+const points=await p.evaluate(()=>[18,17,23,24].map(x=>qaProject(x,1.9,-19.199))); const hit=[];for(const pt of points)hit.push(await p.evaluate(pt=>qaHit(...pt)?.name,pt));const i=hit.findIndex(n=>n?.includes('Back base cabinets')); a.ok(i>=0,JSON.stringify(hit)); await p.mouse.click(...points[i]);
+await p.click('#selected-ace');await p.fill('#ace-request','make it 4 inches shallower');await p.click('#ace-submit');
+const after=await meshes(); a.equal(after.length,before.length);after.forEach((r,i)=>{a.equal(r[0],before[i][0]);a.ok(Math.abs(r[1]-before[i][1])<1e-5,'wall moved');a.ok(Math.abs(r[2]-before[i][2]+4/12)<1e-5,'front did not move by four inches');});
+const state=await p.evaluate(()=>localStorage.getItem('live-oak-design-v1'));await p.reload();await p.waitForFunction(()=>window.qaEditView); const restored=await meshes();a.deepEqual(restored,after);a.deepEqual(JSON.parse(await p.evaluate(()=>localStorage.getItem('live-oak-design-v1'))),JSON.parse(state));
+await p.click('#ground');await p.evaluate(()=>qaEditView([19,7,-10],[20,2.1,-20]));if(process.env.QA_SHOT)await p.screenshot({path:process.env.QA_SHOT});console.log('PASS Tell Ace: back-run cabinets and counters both moved back four inches at the front only, including after reload');
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -60,15 +60,15 @@ export function estimateRows(design,{modules,rooms,floorArea,finishDefaults,fini
  const same=(a,b)=>a&&b&&a.key===b.key&&a.w===b.w&&a.l===b.l&&a.productUrl===b.productUrl;
  const floors=new Map();
  for(const r of rooms){
-  if(/^stairs?$/i.test(r.name)||deleted.has(`floor:room:${r.level}:${r.id}`)||design.surfaceOps?.some(o=>o.kind==="delete"&&o.target===`floor:room:${r.level}:${r.id}`))continue;
+  if(/^stairs?\b/i.test(r.name)||deleted.has(`floor:room:${r.level}:${r.id}`)||design.surfaceOps?.some(o=>o.kind==="delete"&&o.target===`floor:room:${r.level}:${r.id}`))continue;
   const local=`floors/room:${r.level}:${r.id}`,story=`floors/floor:${r.level}`,key=design.scoped[local]?local:design.scoped[story]?story:'floors';
   const f=design.scoped[key]??design.finishes.floors;
-  if(!same(f,finishDefaults.floors)){const k=f.shopId?`product:${f.shopId}${floorWaste(f.pattern)===.15?':15':''}`:key;const old=floors.get(k);floors.set(k,{f,qty:(old?.qty??0)+floorArea(r),suffix:key===local?` · ${r.name}`:key===story?` · Floor ${r.level+1}`:''});}
+  if(!same(f,finishDefaults.floors)){const receipt=f.offer?`${f.offer.price}:${f.offer.coverage}:${f.offer.minCases}:${f.offer.checked}`:'';const k=f.shopId?`product:${f.shopId}${floorWaste(f.pattern)===.15?':15':''}${receipt?':'+receipt:''}`:key;const old=floors.get(k);floors.set(k,{f,qty:(old?.qty??0)+floorArea(r),suffix:key===local?` · ${r.name}`:key===story?` · Floor ${r.level+1}`:''});}
  }
  for(const [id,{f,qty,suffix}] of floors){
-  const product=shopProduct(f.shopId);
+  const product=shopProduct(f.shopId), offer=f.offer;
   const wood=/hardwood|wood plank|oak|walnut|herringbone/i.test(`${f.key} ${design.productDetails?.[f.productUrl]?.title??''} ${f.productUrl??''}`);
-  push(`finish:${id}`,{category:'Flooring',item:product?`${product.brand} ${product.name}`:`${design.productDetails?.[f.productUrl]?.title??finishLabel(f)}${suffix}`,qty,unit:'sq ft',url:f.productUrl??'',...(product?{price:product.casePrice,coverage:product.coverage,minCases:product.minCases,source:product.url,date:product.checked_at}:{}),waste:product?100*floorWaste(f.pattern):wood&&/herringbone/i.test(`${f.key} ${f.productUrl}`)?15:10,benchmark:product?.tile?undefined:product||wood?'floor':undefined});
+  push(`finish:${id}`,{category:'Flooring',item:product?`${product.brand} ${product.name}`:`${design.productDetails?.[f.productUrl]?.title??finishLabel(f)}${suffix}`,qty,unit:'sq ft',url:f.productUrl??'',...(product?{price:offer?.price??product.casePrice,coverage:offer?.coverage??product.coverage,minCases:offer?.minCases??product.minCases,source:product.url,date:offer?.checked??product.checked_at}:{}),waste:product?100*floorWaste(f.pattern):wood&&/herringbone/i.test(`${f.key} ${f.productUrl}`)?15:10,benchmark:product?.tile?undefined:product||wood?'floor':undefined});
  }
  for(const [g,f] of [...Object.entries(design.finishes),...Object.entries(design.scoped)]){
   if(!g.startsWith('floors')&&!same(f,finishDefaults[g]))push(`finish:${g}`,{category:'Finishes',item:`${finishLabel(f)} · ${g}`,url:f.productUrl??'',qty:1,unit:'ea'});

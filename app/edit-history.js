@@ -16,10 +16,12 @@ export function editHistory({list,capture,apply,save}){
  function start(saved){
   entries=saved?.entries??[{label:'Starting design',state:capture()}];cursor=saved?.cursor??0;render();
  }
- function record(label){
+ function record(label,write){
   if(!entries.length)return;
   const state=capture();if(JSON.stringify(state)===JSON.stringify(entries[cursor].state))return;
-  entries.splice(cursor+1,Infinity,{label,state});cursor++;render();
+  const future=entries.splice(cursor+1,Infinity,{label,state});cursor++;
+  if(write&&!write()){entries.splice(cursor--,1,...future);return false;}
+  render();return true;
  }
  window.addEventListener('keydown',e=>{
   if(!(e.metaKey||e.ctrlKey)||e.altKey||e.key.toLowerCase()!=='z'||e.target.closest?.('input,textarea,select,[contenteditable]'))return;

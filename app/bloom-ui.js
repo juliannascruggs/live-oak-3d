@@ -19,8 +19,9 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   const handle = new T.Mesh(new T.SphereGeometry(.24, 20, 14), new T.MeshBasicMaterial({color: PURPLE, depthTest: false, transparent: true, opacity: .95}));
   handle.renderOrder = 31; handle.name = 'Bloom height handle';
   const brush = document.createElement('div'); brush.className = 'bl-brush'; brush.hidden = true; canvas.parentElement.append(brush);
-  const active = () => document.querySelector('[data-tab=bloom]')?.getAttribute('aria-pressed') === 'true';
-  const say = t => { $('bl-step').textContent = t; status(t); };
+  const active = () => !$('bloom').hidden;
+  const growingNotice = 'Ideas are growing one at a time. Tap a thumbnail to see it in the room.';
+  const say = t => { const tip = $('bl-step'); tip.textContent = t; tip.hidden = false; status(t); };
   const worldNormal = h => h.face.normal.clone().transformDirection(h.object.matrixWorld).normalize();
   const hitRoot = e => ray(e).intersectObject(root, true).find(h => visible(h.object) && h.face);
   const idea = () => ideas[cur];
@@ -77,7 +78,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     if (it.state !== 'done') { swap(null); preview(it.s); renderStrip(); syncDialog(); return; }
     fuzz.visible = false; swap(build(box, it.s, isBacked())); renderStrip(); syncDialog();
   }
-  function swap(p) { if (piece) { piece.traverse(o => o.geometry?.dispose()); piece.removeFromParent(); } piece = p; if (p) { p.getObjectByName('Light positions').visible = $('bl-show-lights').checked; frame.add(p); } }
+  function swap(p) { if (piece) { piece.traverse(o => o.geometry?.dispose()); piece.removeFromParent(); } piece = p; if (p) { p.getObjectByName('Light positions').visible = $('bl-show-lights').checked; frame.add(p);  } }
   function thumbnail(it) { // render the idea alone, then the room again
     const p = build(box, it.s, isBacked()), sc = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, .05, 200);
     sc.background = new T.Color('#1d1b26'); sc.add(new T.HemisphereLight('#ffffff', '#3a3550', 1.4)); const d = new T.DirectionalLight('#ffffff', 1.6); d.position.set(3, 6, 8); sc.add(d, p);
@@ -92,22 +93,34 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     cx.putImageData(im, 0, 0); return cv.toDataURL('image/jpeg', .82);
   }
   function pump() { // Genmoji-style: one idea at a time, staying a few ahead of the selection
-    clearTimeout(genTimer); if (step !== 'studio' || building) return;
+    clearTimeout(genTimer); if (step !== 'studio' || building || talkReview) return;
     const next = ideas.findIndex(x => x.state !== 'done');
     if (next < 0) { if (ideas.length < Math.min(MAX_IDEAS, cur + 1 + AHEAD)) { ideas.push(newIdea(ideas.length)); renderStrip(); genTimer = setTimeout(pump, 30); } return; }
     const it = ideas[next]; it.state = 'working'; renderStrip(); if (next === cur) preview(it.s);
     building = setTimeout(() => {
       building = null; if (step !== 'studio' || !ideas.includes(it)) return;
       it.thumb = thumbnail(it); it.state = 'done';
+      if ($('bl-step').textContent === growingNotice) $('bl-step').hidden = true;
       if (ideas.indexOf(it) === cur) show(cur); else renderStrip();
       save(); genTimer = setTimeout(pump, 120);
     }, 650);
   }
   function regenerate(it) { it.state = 'queued'; it.thumb = null; if (ideas.indexOf(it) === cur) { swap(null); preview(it.s); } renderStrip(); if (!building) pump(); }
+  const pendingThumbs=new Set();
+  function queueThumb(it){
+    clearTimeout(it.thumbTimer);pendingThumbs.add(it);
+    if(talkReview)return;
+    it.thumbTimer=setTimeout(()=>{
+      if(talkReview)return;
+      pendingThumbs.delete(it);
+      if(!ideas.includes(it))return;
+      it.thumb=thumbnail(it);renderStrip();save();
+    },400);
+  }
   function refreshCurrent() { // settings changed on the selected idea: rebuild now, re-thumb in the background
     const it = idea(); if (!it || it.state !== 'done') return;
     const keep = new Set(sel); swap(build(box, it.s, isBacked())); sel = new Set([...keep].filter(i => i < piece.userData.bloom.plan.blooms.length)); drawSel();
-    clearTimeout(it.thumbTimer); it.thumbTimer = setTimeout(() => { it.thumb = thumbnail(it); renderStrip(); save(); }, 400); syncDialog(); save();
+    queueThumb(it); syncDialog(); return save();
   }
   function renderStrip() {
     $('bl-strip').replaceChildren(...ideas.map((it, i) => {
@@ -115,7 +128,11 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
       b.setAttribute('aria-label', `Idea ${i + 1}, ${STYLES[it.s.style].label}${it.state === 'done' ? '' : ', generating'}`);
       if (it.thumb) { const im = new Image(); im.src = it.thumb; im.alt = ''; b.append(im); } else b.append(Object.assign(document.createElement('span'), {className: 'bl-fuzz'}));
       const n = document.createElement('small'); n.textContent = i + 1; b.append(n);
-      b.onclick = () => { show(i); pump(); b.scrollIntoView({block: 'nearest', inline: 'center'}); };
+      b.onclick = () => {
+        show(i); pump();
+        if (matchMedia('(max-width:740px)').matches) $('bl-see-room').click();
+        else $('bl-strip').children[i]?.focus({preventScroll:true});
+      };
       return b;
     }));
     $('bl-strip-count').textContent = `${ideas.filter(x => x.state === 'done').length} of ${ideas.length} ready`;
@@ -219,16 +236,21 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   $('bl-go').onclick = () => {
     if (!box) return; step = 'studio'; box.touch = contacts(); drawGuide(); frameBox();
     if (!ideas.length) ideas.push(newIdea(0)); ui(); show(Math.max(cur, 0)); pump();
-    say('Ideas are growing one at a time. Tap a thumbnail to see it in the room.');
+    say(growingNotice);
   };
   $('bl-frame').onclick = () => box && frameBox();
+  $('bl-see-room').onclick = () => {
+    if (!box) return;
+    frameBox();
+    $('view').scrollIntoView({block:'start'});
+  };
   $('bl-clear').onclick = () => { reset(); ui(); save(); say('Cleared. Tap Draw bloom box to start again.'); };
   $('bl-generate').onclick = () => generate();
   function reset() { clearTimeout(genTimer); clearTimeout(building); building = null; box = null; ideas = []; cur = -1; sel.clear(); swap(null); fuzz.clear(); drawSel(); drawGuide(); step = 'idle'; $('bl-made').hidden = true; }
   function ui() {
     $('bl-start').hidden = step === 'studio'; $('bl-go').hidden = step !== 'ready'; $('bl-size').hidden = !box;
     $('bl-draw').setAttribute('aria-pressed', String(step === 'draw' || step === 'height'));
-    $('bl-studio').hidden = step !== 'studio'; orbit.enabled = !drag;
+    $('bl-studio').hidden = step !== 'studio'; $('budget-preview').hidden = step !== 'studio'; orbit.enabled = !drag;
     $('bl-tray').hidden = !(step === 'studio' && active()); drawGuide();
   }
 
@@ -380,7 +402,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
 
   // ---- persistence ----
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify({box: box && {...box, u: box.u.toArray(), n: box.n.toArray()}, step: step === 'studio' ? 'studio' : box ? 'ready' : 'idle', cur, ideas: ideas.map(x => ({s: x.s, thumb: x.state === 'done' ? x.thumb : null}))})); } catch { /* storage full or off */ }
+    try { localStorage.setItem(KEY, JSON.stringify({box: box && {...box, u: box.u.toArray(), n: box.n.toArray()}, step: step === 'studio' ? 'studio' : box ? 'ready' : 'idle', cur, ideas: ideas.map(x => ({s: x.s, thumb: x.state === 'done' ? x.thumb : null}))})); return true; } catch { return false; }
   }
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -390,12 +412,99 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
       step = s.step === 'studio' && ideas.length ? 'studio' : 'ready';
     }
   } catch { /* fresh start */ }
-  ui(); renderStrip(); if (step === 'studio') show(Math.max(cur, 0));
+  let talkReview=false,talkPreview=null;
+  // A separate stage means neither walls nor foreground objects can obscure the idea.
+  // Display locally in the same renderer, keeping the editor camera and model intact.
+  const talkStage=new T.Scene(), talkCamera=new T.OrthographicCamera(-1,1,1,-1,.01,1000);
+  talkStage.background=new T.Color('#393842');
+  const talkMaterials=new Map();
+  function renderTalk(){
+    const model=talkPreview?.display??piece;
+    if(!talkReview||!model)return false;
+    const label=$('pt-bloom-unplaced'), rect=canvas.getBoundingClientRect();
+    const w=rect.width,h=rect.height;
+    const top=8,bottom=h-8;
+    label.style.top=`${top}px`;
+    const upper=top+label.offsetHeight+6, lower=Math.max(upper+1,bottom);
+    if(talkMaterials.size&&!talkMaterials.has(model.getObjectByName('Planter'))){
+      talkStage.clear();
+      for(const material of talkMaterials.values())material.dispose();
+      talkMaterials.clear();
+    }
+    // Review the palette without the studio's translucent plastic and room lighting.
+    const parent=model.parent;
+    talkStage.add(model);
+    try{
+      model.traverse(o=>{if(!o.isMesh||!o.userData.bloom)return;
+        const original=o.material;
+        if(!talkMaterials.has(o))talkMaterials.set(o,new T.MeshBasicMaterial({color:original.color,side:original.side,toneMapped:false}));
+        talkMaterials.get(o).userData.original=original;o.material=talkMaterials.get(o);
+      });
+      const bounds=new T.Box3().setFromObject(model), center=bounds.getCenter(new T.Vector3());
+      const radius=Math.max(.1,bounds.getSize(new T.Vector3()).length()*.5);
+      talkCamera.position.copy(center).add(new T.Vector3(.24,.12,1).normalize().multiplyScalar(radius*3));
+      talkCamera.lookAt(center);
+      talkCamera.updateMatrixWorld(true);
+      const cameraBounds=bounds.clone().applyMatrix4(talkCamera.matrixWorldInverse);
+      const size=cameraBounds.getSize(new T.Vector3()), midpoint=cameraBounds.getCenter(new T.Vector3());
+      const perPixel=Math.max(1.06*size.x/Math.max(w-24,1),1.06*size.y/(lower-upper));
+      const dy=midpoint.y+((upper+lower)/2-h/2)*perPixel;
+      talkCamera.left=midpoint.x-w*perPixel/2;talkCamera.right=midpoint.x+w*perPixel/2;
+      talkCamera.top=h*perPixel/2+dy;talkCamera.bottom=-h*perPixel/2+dy;
+      talkCamera.updateProjectionMatrix();
+      renderer.render(talkStage,talkCamera);
+    }finally{
+      for(const [mesh,mat] of talkMaterials)mesh.material=mat.userData.original;
+      parent.add(model);
+    }
+    return true;
+  }
+  function setTalkReview(on){
+    if(talkReview===on)return;
+    talkReview=on;guide.visible=selFx.visible=!on;
+    if(!on){for(const material of talkMaterials.values())material.dispose();talkMaterials.clear();}
+    // Thumbnail readbacks flush the same GPU queue as the live preview. Keep
+    // them out of the decision flow; resume the strip when it is visible again.
+    if(on){
+      clearTimeout(genTimer);clearTimeout(building);building=null;
+      for(const it of ideas)if(it.state==='working')it.state='queued';
+    }else{
+      for(const it of pendingThumbs)queueThumb(it);
+      pump();
+    }
+  }
+  ui(); renderStrip();
+  if (step === 'studio') {
+    $('bl-step').hidden = true; // A restored preview no longer needs the initial drawing tip.
+    show(Math.max(cur, 0));
+  }
 
+  const talkToken=()=>JSON.stringify([cur,box,idea()?.s,[...sel]]);
+  function talkSubject(){return active()&&step==='studio'&&idea()?.state==='done'?[{id:`bloom:${cur}`,name:`Floral arrangement${sel.size?` · ${sel.size} flowers selected`:''}`,revision:talkToken()}]:[];}
+  function stageTalk(request){
+    const it=idea();if(!talkSubject().length||!piece)throw Error('Wait for this idea to finish generating.');
+    const state=structuredClone(it.s), ids=sel.size?[...sel]:piece.userData.bloom.plan.blooms.map((_,i)=>i);
+    ids.forEach((i,k)=>(state.flowers[i]??={}).color=request.colors[k%request.colors.length]);
+    return {bloom:true,token:talkToken(),state,summary:`${talkSubject()[0].name} · Colors → ${request.names.join(' and ')}`,label:`Bloom idea ${cur+1} · ${request.names.join(' and ')}`};
+  }
+  function previewTalk(p){
+    if(p.token!==talkToken())throw Error('The Bloom idea changed. Preview it again.');
+    const display=build(box,p.state,isBacked());talkPreview={original:piece,display};piece.visible=false;frame.add(display);
+    display.getObjectByName('Light positions').visible=$('bl-show-lights').checked;
+  }
+  function cancelTalk(){if(!talkPreview)return;const {original,display}=talkPreview;talkPreview=null;
+    original.visible=true;display.removeFromParent();display.traverse(o=>o.geometry?.dispose());
+  }
+  function commitTalk(p){
+    if(p.token!==talkToken())throw Error('The Bloom idea changed. Preview it again.');
+    const before=idea().s;idea().s=p.state;const saved=refreshCurrent();return {bloom:true,token:talkToken(),before,saved};
+  }
+  function undoTalk(r){if(r.token!==talkToken())return false;idea().s=r.before;refreshCurrent();return true;}
   return {
+    talkSubject,stageTalk,previewTalk,cancelTalk,commitTalk,undoTalk,setTalkReview,renderTalk,
     busy: () => active() && ['draw', 'height', 'ready', 'studio'].includes(step),
     tabShown: () => { if (active() && step === 'idle') startDraw(); ui(); if (active() && step === 'studio' && !piece) { show(Math.max(cur, 0)); pump(); } },
-    frame: () => { if (selFx.children.length) billboard(); },
+    frame: () => { if (selFx.visible && selFx.children.length) billboard();  },
     qa: () => ({step, box: box && {...box, u: box.u.toArray(), n: box.n.toArray()}, cur, ideas: ideas.map(x => ({state: x.state, s: structuredClone(x.s), thumb: !!x.thumb})), sel: [...sel],
       handle: handle.parent ? handle.getWorldPosition(new T.Vector3()).toArray() : null, frameInverse: frame.matrixWorld.clone().invert().toArray(), frameMatrix: frame.matrixWorld.toArray(),
       lit: piece?.userData.bloom.lit.length ?? null, flowers: piece?.userData.bloom.plan.blooms.length ?? null, made: lastMade && {count: lastMade.rows.length, rows: lastMade.rows, shop: {lights: lastMade.shop.lights, total: lastMade.shop.total, rows: lastMade.shop.rows.map(r => ({name: r.part.name, qty: r.qty, url: r.part.url}))}, files: lastMade.files}}),
