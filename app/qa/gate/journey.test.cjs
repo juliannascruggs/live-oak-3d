@@ -715,6 +715,7 @@ for(const issue of ['outline','cost','phone controls']) test(`Shop review: ${iss
  }
  if(issue==='cost'){
   assert.match(await text(page,'#shop-this-review'),/If applied \$6,994\.52.*\+\$6,994\.52/s,'Show projected total and delta at Apply');
+  assert.match(await text(page,'#budget-shop-preview'),/If applied \$6,994\.52 · \+\$6,994\.52 · now \$[\d,]+\.\d\d, not applied/,'Preview shows the new total next to the current one');
   assert.match(await text(page,'#shop-this-breakdown'),/\$3,527\.20 materials.*labor.*tax/s);
   assert.equal(await page.locator('.budget-bar #budget-shop-preview').count(),0,'Do not repeat preview quote in the budget strip');
   await checkLayout(page,['#shop-this-apply','#budget-shop-preview','#shop-this-breakdown']);

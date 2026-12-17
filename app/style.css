@@ -491,3 +491,13 @@ main:has(#point-talk[data-mode=bloom]:not([hidden])) #pt-sidebar :is(p,li){font-
 #bloom .bl-fade-bar span{color:var(--ink);background:var(--panel);padding-inline:4px;border-radius:4px}
 .pt-result{font-weight:700}
 #point-talk[data-mode=bloom] #pt-summary ul{margin:3px 0 0;padding-inline-start:1.15em;font-size:.9375rem;line-height:1.35;font-weight:600}
+
+#lot-shop-panel{margin-block:8px 12px;padding:12px;border:1px solid var(--line);border-radius:10px}
+#lot-shop-panel p{margin:.25rem 0 .5rem;font-size:.93rem}
+#lot-shop-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#lot-shop-list li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+#lot-shop-list li:first-child{border-top:0}
+#lot-shop-list .shop-this-chip{width:28px;height:28px;border-radius:6px;border:1px solid var(--line)}
+#lot-shop-list small{display:block;color:var(--muted);font-size:.875rem}
+#lot-shop-list button{min-height:44px}
+#lot-shop-list li[aria-current=true] strong::after{content:' · applied';font-weight:400;color:var(--green)}

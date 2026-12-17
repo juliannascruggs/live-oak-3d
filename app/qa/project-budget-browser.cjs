@@ -70,6 +70,32 @@ const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
    if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${process.env.QA_SHOTS}/budget-${name}-${address.slice(0,4)}-applied.png`});}
    await tap('#lot-refine-undo');
    assert.deepEqual(await committed(),base,'undo must restore the whole-project total, panel and Compare row exactly');
+   // Shop this: a floor pick previews as its own line, Apply adds exactly that line, Undo restores to the cent.
+   await tap('#lot-shop-open');await p.locator('#lot-shop-panel').waitFor();
+   const pick=p.locator('#lot-shop-list li',{hasText:'Lyon Valley'});const quoted=money(await pick.locator('small').innerText());assert.equal(quoted.length,2,'shop row shows a low–high');
+   await pick.getByRole('button',{name:/^Preview/}).click();
+   const sprev=await p.locator('#lot-refine-status').innerText();assert.match(sprev,/Estimate preview: floor MSI XL Lyon Valley White Oak adds \$[\d,]+–\$[\d,]+ on top of the standard finishes\. Whole project: now \$[\d,]+–\$[\d,]+ → with it \$[\d,]+–\$[\d,]+\. Not applied/);
+   const [,,cl,ch2,nl,nh]=money(sprev);
+   assert.deepEqual(await committed(),base,'shop preview must not change the committed total');
+   assert.match(await p.locator('#lot-project-preview').innerText(),/^Preview, not applied: whole project \$/);
+   const baseTotal=money(base[1]);assert.deepEqual([cl,ch2],baseTotal);assert.deepEqual([nl-cl,nh-ch2],quoted,'preview total moves by exactly the shop line');
+   if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/shop-budget-${name}-${address.slice(0,4)}-preview.png`});
+   assert.equal(await p.locator('#lot-refine-apply').innerText(),'Add to estimate');
+   await tap('#lot-refine-apply');
+   const shopped=await committed();assert.deepEqual(money(shopped[1]),[nl,nh],'apply moves the whole-project total to the previewed total');
+   const chRow=await p.locator('#lot-project-table tr[data-line=changes]').innerText();assert.doesNotMatch(chRow,/None applied yet/);assert.match(chRow,/Applied from Shop this: MSI XL Lyon Valley White Oak/);
+   const sl=await p.locator('#lot-project-table tr[data-line="shop:floor"]').innerText();assert.match(sl,/Floor from Shop this: MSI XL Lyon Valley White Oak · added to estimate/);assert.equal(await p.locator('#lot-refine-undo').innerText(),'Undo MSI XL Lyon Valley White Oak');assert.match(await p.locator('#lot-refine-status').innerText(),/^Added to estimate: floor MSI XL Lyon Valley White Oak, \$[\d,]+–\$[\d,]+\. Whole project \$/);assert.deepEqual(money(sl).slice(-2),quoted);
+   const order=await p.locator('#lot-project-table tbody tr[data-line]').evaluateAll(rs=>rs.map(r=>r.dataset.line));assert.equal(order[order.indexOf('changes')+1],'shop:floor');
+   const adj=(arr)=>arr.some((v,i)=>v===nl&&arr[i+1]===nh);
+   assert.ok(adj(money(shopped[2])),'Compare Whole project row reflects the pick: '+shopped[2]);
+   assert.ok(adj(money(shopped[0])),'pinned whole-project total includes the pick: '+shopped[0]);
+   if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${process.env.QA_SHOTS}/shop-budget-${name}-${address.slice(0,4)}-applied-top.png`});
+    await p.evaluate(()=>{const s=document.getElementById('lot-refine');scrollBy(0,s.getBoundingClientRect().top-document.getElementById('lot-budget-bar').getBoundingClientRect().bottom-8);});
+    await p.screenshot({path:`${process.env.QA_SHOTS}/shop-budget-${name}-${address.slice(0,4)}-applied.png`});
+    await p.locator('#lot-project-table tr[data-line="shop:floor"]').scrollIntoViewIfNeeded();await p.screenshot({path:`${process.env.QA_SHOTS}/shop-budget-${name}-${address.slice(0,4)}-applied-line.png`});}
+   await tap('#lot-refine-undo');
+   assert.deepEqual(await committed(),base,'undo after Shop this restores the whole-project total, panel and Compare row exactly');
+   console.log(`SHOP ${name} ${address}: before ${base[1]} · preview ${nl}-${nh} · applied ${shopped[1]} · undo ${(await committed())[1]} · line ${quoted.join('-')}`);
    // Sticky bar never covers the decision buttons or the canvas top on this viewport.
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'sideways scroll');
    assert.deepEqual(errors,[]);ran++;

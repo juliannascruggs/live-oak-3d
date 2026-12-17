@@ -59,7 +59,7 @@ export function wireShopThis({$,target,stage,preview,commit,undo,revision,tax,bo
    proposal={...next,token:revision(),p};preview(proposal);shown=true;
    $('shop-this-name').textContent=p.name;
    $('shop-this-cost').textContent=`${order.buyQty} ${order.buyQty===1?'case':'cases'} × ${usd(order.price)} = ${usd(order.material)} materials · ${p.coverage} sq ft/case · 10% waste`;
-   $('budget-shop-preview').textContent=`If applied ${usd(s.after)} · ${signed(s.delta)}${s.unknown?' priced only':''}`;
+   $('budget-shop-preview').textContent=`If applied ${usd(s.after)} · ${signed(s.delta)}${s.unknown?' priced only':''} · now ${usd(s.before)}, not applied`;
    $('shop-this-breakdown').textContent=`Change: ${signed(next.changes[0])} materials · ${p.tile?'labor not priced':`${signed(next.changes[1])} labor`} · ${signed(next.changes[2])} tax`;
    $('shop-this-assumptions').textContent=`${p.tile?'Installation not priced':`Installation benchmark ${usd(RATES.floor[3])}/sq ft`} · ${tax()}% materials tax. Room area shown rounded. Estimate accounts for shared cases and existing settings. Delivery and removal excluded. Representative finish. Applies to design only; no purchase.`;
    const link=$('shop-this-source');link.href=p.url;link.textContent=`${p.retailer} ↗ · Checked ${p.checked_at}`;
