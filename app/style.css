@@ -240,7 +240,7 @@ main:has(#point-talk:not([hidden])) :is(#bl-tell-ace,#bl-tray){display:none}
 #pt-targets .pt-chip>span{padding:4px 8px}
 .pt-receipt{padding-block:5px}
 #selection-guide{display:flex;gap:8px;align-items:center;padding:6px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
-#selection-guide[hidden],#lift-handle[hidden]{display:none}
+#selection-guide[hidden],#lift-handle[hidden],#face-handle[hidden]{display:none}
 #selection-help,#lift-hint,#lift-readout{margin:0;color:var(--muted);font-size:.85rem;line-height:1.35}
 #selection-help{flex:1}.selection-touch{display:none}
 @media (any-pointer:coarse){.selection-mouse{display:none}.selection-touch{display:inline-block}}
@@ -248,11 +248,14 @@ main:has(#point-talk:not([hidden])) :is(#bl-tell-ace,#bl-tray){display:none}
 #selection-names{display:flex;flex-wrap:wrap;gap:4px;max-height:145px;overflow:auto}
 #selection-names:empty,#lift-readout:empty{display:none}
 #selection-names button{max-width:100%;white-space:normal;text-align:left}
-#lift-handle{position:absolute;z-index:2;transform:translate(-50%,-50%);width:44px;height:44px;border:0;padding:0;background:transparent;color:white;font-size:1.18rem;touch-action:none;cursor:ns-resize;text-shadow:0 1px 2px #182f25}
-#lift-handle::before{content:'';position:absolute;inset:7px;border-radius:8px;background:var(--green);border:2px solid var(--panel);z-index:-1;box-shadow:0 1px 3px #0004}
+#face-handle,#lift-handle{position:absolute;z-index:2;transform:translate(-50%,-50%);width:44px;height:44px;border:0;padding:0;background:transparent;color:white;font-size:1.18rem;touch-action:none;cursor:ns-resize;text-shadow:0 1px 2px #182f25}
+#face-handle{cursor:ew-resize}
+#face-handle::before,#lift-handle::before{content:'';position:absolute;inset:7px;border-radius:8px;background:var(--green);border:2px solid var(--panel);z-index:-1;box-shadow:0 1px 3px #0004}
 #selected-panel{flex:none;padding:10px 14px 8px;border-bottom:1px solid var(--line);background:var(--panel);overflow-wrap:anywhere}
 #selected-panel strong{display:block;margin-top:3px}
 #selected-panel .add-row{margin:6px 0 0}
+#selected-panel :is(#face-hint,#selection-action-hint,#selection-action-result){font-size:.82rem;margin:4px 0}
+#selection-action-result:not(:empty){display:block}
 #selected-panel:not([data-face=true]) .face-arrows{display:none}
 
 /* Task groups stay in the sidebar, not over the model. */

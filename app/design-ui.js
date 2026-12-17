@@ -118,7 +118,7 @@ export function wireDesignTools(ctx){
   if(selected?.command&&!selected.named){
    const before=ctx.historyIndex(), label=selected.apply();
    if(label)return showEdit(before,label);
-   const tip=selected.command.kind==='duplicate'||selected.command.kind==='resize'?'Try this on a placed object.':selected.command.kind==='delete'?'Select the whole object to remove it.':'Try a smaller move, or tell me what color to use.';
+   const tip=selected.command.kind==='duplicate'||selected.command.kind==='resize'?'Try this on a placed object.':selected.command.kind==='delete'?'Select the whole object to remove it.':selected.command.kind==='rotate'?'Select only whole objects that can rotate.':selected.command.kind==='move'?'Select only movable objects (or use Pull in / Push out on faces).':'Choose a finish or select an editable face.';
    result(`That change can’t be applied to ${selected.name}. ${tip}`);return false;
   }
   if(!c&&ctx.shopText?.(text)){result('Choose a product in Shop.');return true;}
@@ -183,7 +183,7 @@ export function wireDesignTools(ctx){
      if(ctx.historyIndex()!==before)result(`Done: ${$('ace-result').textContent}`);
      if(input.value.trim()===text)input.value='';return;
     }
-    if(pending||!$('ace-choices').hidden)return;
+    if(pending||!$('ace-choices').hidden||(()=>{const s=ctx.selectedAce(text);return s?.command&&!s.named;})())return;
    }
    const request=ctx.instantContext(text);
    const fallback=()=>{void runOwnerAce({...request,baseline:ctx.ownerBaseline(),payload:ctx.ownerContext(request)},input,crypto.randomUUID(),ctx.ownerWorkArea(request));};

@@ -302,12 +302,12 @@ function walkDestination(hit){
  const trial=feet.clone();walkWorld.advance(trial,x-feet.x,z-feet.z);
  return Math.hypot(trial.x-x,trial.y-y,trial.z-z)<.15?hit.point:null;
 }
-const resetWalkGesture=walkInput(canvas,{enabled:()=>mode==='walk'&&!measuring&&!bloom?.busy()&&!cabStudio?.busy(),look:steerLook,step:stepWalk,tap:e=>{
+const resetWalkGesture=walkInput(canvas,{enabled:()=>mode==='walk'&&!measuring&&!bloom?.busy()&&!cabStudio?.busy(),look:steerLook,step:stepWalk,ignore:e=>direct.hitsRotateHandle(e),tap:e=>{
  const hit=walkHit(e);
- if(e.pointerType!=='touch'&&hit&&(walkSupports.has(hit.object)||hit.object.parent===built.patches)){
+ if(e.pointerType!=='touch'&&!e.shiftKey&&!direct.adding()&&hit&&(walkSupports.has(hit.object)||hit.object.parent===built.patches)){
   const point=walkDestination(hit);walkTarget=point;velocity.set(0,0);
   if(!point)status('Choose a clear floor spot you can walk to.');
- }else if(!baked.enabled&&!loadBusy&&$('edit-surfaces').hidden){walkTarget=null;direct.selectAt(e);}
+ }else{walkTarget=null;velocity.set(0,0);direct.selectAt(e);}
 }});
 function tickWalk(now=performance.now()){
  const elapsed=Math.min(1.5,Math.max(0,(now-walkClock)/1000));walkClock=now;
@@ -893,7 +893,7 @@ function selectedAce(text){
  const item=s.id.startsWith('object:')&&design.objects.find(o=>o.id===s.id.slice(7));
  const categories=new Set(`${s.objectName} ${item?.type??''} ${s.parts.map(m=>`${m.userData.fixture??''} ${m.userData.kind??''}`).join(' ')}`.toLowerCase().match(/\b(?:desk|cabinet|island|vanity|wall|floor|door|window|sofa|chair|table|rug|furniture|counter|appliance|shelf|bench|toilet|tub|box|tree|deck|stairs)\b/g)||[]);
  if(s.parts.some(m=>m.userData.cabinet))categories.add('cabinet');
- if(s.face)categories.add('face');
+ if(s.hasSurfaces)for(const word of ['face','faces','surface','surfaces'])categories.add(word);
  const command=selectedRequest(text,palette,{names:[s.name,s.objectName,...s.subjects.map(s=>s.name)],categories:[...categories]});
  if(command?.target==='named')return {name:s.name,named:true,command};
  const fail=()=>({name:s.name,command,apply:()=>null});
@@ -902,7 +902,9 @@ function selectedAce(text){
   const moveable=!fixedToRoof(item);
   let label;
   const targetName=s.subjects.length>1?s.name:s.objectName;
+  if(command.kind==='face')return direct.adjustFaces(command.amount);
   if(command.kind==='height')return direct.heightTo(command.dir,command.size);
+  if(s.hasSurfaces&&command.kind!=='finish')throw Error('Select only whole objects for this edit. To reshape a face, use Pull in or Push out.');
   if(command.kind==='rotate')return direct.rotate(s.id,command.degrees);
   if(command.kind==='move'&&moveable){
    const forward=camera.getWorldDirection(new T.Vector3());forward.y=0;
@@ -925,26 +927,30 @@ function selectedAce(text){
    const props=command.finish?{finish:command.finish}:{color:command.color};
    return direct.finishSelected(props,label)?label:null;
   }
-  if(s.subjects.length>1||s.hasSurfaces)return null;
-  if(command.kind==='resize'&&command.dim==='d'&&!item&&!s.face){
+
+  if(command.kind==='resize'&&s.subjects.length===1&&command.dim==='d'&&!item){
    const m=s.parts.find(p=>p.userData.cabinet), id=m&&`${m.userData.designLevel}:${m.userData.cabinet.id}`, run=built.cabinets.get(id);
    if(run){const depth=design.cabinets[id]?.d??run.d,size=command.relative?depth+command.sign*command.size:command.size;
     if(size<1||size>600)return null;
     (design.cabinets[id]??={}).d=size;redraw();label=`Set ${run.label} depth to ${+size.toFixed(2)} in`;persist(label);return label;}
   }
-  if(command.kind==='resize'&&item&&moveable&&!item.replaces&&!item.sculpt){
-   const size=command.relative?item[command.dim]+command.size*command.sign:command.size;
-   if(size<1||size>600)return null;
-   if(item[command.dim]===size)return `No change: ${s.objectName} is already ${size} in`;
-   item[command.dim]=size;redraw();label=`Resized ${s.objectName} to ${size} in ${ {w:'wide',d:'deep',h:'tall'}[command.dim]}`;persist(label);return label;
+  if(command.kind==='resize'){
+   const batch=s.subjects.map(({id})=>design.objects.find(o=>id===`object:${o.id}`));
+   if(batch.some(o=>!o||fixedToRoof(o)||o.replaces||o.sculpt||o.module))throw Error('Resize works on placed objects. Remove any fixed or built-in part from this selection first.');
+   const dim=command.dim, sizes=batch.map(o=>command.relative?o[dim]+command.size*command.sign:command.size);
+   if(sizes.some(n=>n<1||n>600))throw Error('One of these objects would be outside the 1–600 in size range. Nothing changed.');
+   if(batch.every((o,i)=>o[dim]===sizes[i]))return 'No change: the selected objects are already that size';
+   batch.forEach((o,i)=>o[dim]=sizes[i]);redraw();label=`Resized ${targetName}`;persist(label);return label;
   }
-  if(command.kind==='duplicate'&&item&&moveable&&!item.replaces&&design.objects.length<250){
-   const copy={...structuredClone(item),id:uuid(),label:`${item.label.slice(0,55)} copy`};
-   const edits=design.directEdits.filter(op=>op.target===s.id&&(op.kind==='move'||op.kind==='finish'||op.kind==='face')).map(op=>({...structuredClone(op),target:`object:${copy.id}`}));
-   const distance=(item.turn%2?item.d:item.w)+6;
-   copy.x+=distance/12;
-   design.objects.push(copy);design.directEdits.push(...edits);redraw();direct.select({id:`object:${copy.id}`},false);
-   label=`Duplicated ${s.objectName}`;persist(label);return label;
+  if(command.kind==='duplicate'){
+   const batch=s.subjects.map(({id})=>design.objects.find(o=>id===`object:${o.id}`));
+   if(batch.some(o=>!o||fixedToRoof(o)||o.replaces||o.module))throw Error('Duplicate works on placed objects. Remove any fixed or built-in part first.');
+   if(design.objects.length+batch.length>250)throw Error('There isn’t room for that many copies. Nothing changed.');
+   const distance=direct.selectionBox().getSize(new T.Vector3()).x+.5;
+   const copies=batch.map(o=>({...structuredClone(o),id:uuid(),label:`${o.label.slice(0,55)} copy`,x:o.x+distance}));
+   const edits=batch.flatMap((o,i)=>design.directEdits.filter(op=>op.target===`object:${o.id}`).map(op=>({...structuredClone(op),target:`object:${copies[i].id}`,...(op.pivot?{pivot:[op.pivot[0]+distance,...op.pivot.slice(1)]}:{})})));
+   design.objects.push(...copies);design.directEdits.push(...edits);redraw();direct.restoreSubjects(copies.map(o=>({id:`object:${o.id}`})));
+   label=`Duplicated ${targetName}`;persist(label);return label;
   }
   return null;
  }};
@@ -1012,7 +1018,7 @@ const direct=directSelection({root,levels,roof,rooms,roomContains:inPoly,floorRo
  if(h.face.normal.clone().transformDirection(h.object.matrixWorld).y<.6)return null;
  if(h.object.userData.surface!=='floors'&&!h.object.parent?.userData.surfaceId?.startsWith('floor:'))return null;
  return [...roomFloors.values()].find(r=>(r.m===h.object||h.object.userData.roomScope===roomKey(r.room)||h.object.parent?.userData.surfaceId===r.id)&&inPoly(h.point.x,h.point.z,r.room.poly))?.id;
-},placed,canvas,camera,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!island?.busy()&&!baked.enabled,canRotate:r=>r.name==='Kitchen island'||r.name.includes(' · Module ')||(r.owner.parent===placed&&!fixedToRoof(design.objects.find(o=>nodes.get(o.id)===r.owner)))||r.owner.userData.editObject===true,canLift:r=>!!r&&!r.room&&!r.owner.userData.sculptedIsland&&(r.owner.parent===placed&&!fixedToRoof(design.objects.find(o=>nodes.get(o.id)===r.owner))||r.owner.userData.editObject===true&&!r.owner.userData.renderWall&&!r.owner.userData.openingId),draggable:id=>!roomFloors.has(id)&&mode==='orbit'&&!fixedToRoof(design.objects.find(o=>`object:${o.id}`===id)),design:()=>design,nodes:()=>nodes,surface:()=>surfaceModel,persist,status,legacy:()=>!$('edit-surfaces').hidden,shopOwnsSelection:()=>!$('shop-this').hidden&&$('shop-this').dataset.kind==='countertop',
+},placed,canvas,camera,ray:eventRay,visible:isVisible,walking:()=>mode==='walk',enabled:()=>active!=='plan-panel'&&active!=='floor-studio'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!island?.busy()&&!baked.enabled,canRotate:r=>r.name==='Kitchen island'||r.name.includes(' · Module ')||(r.owner.parent===placed&&!fixedToRoof(design.objects.find(o=>nodes.get(o.id)===r.owner)))||r.owner.userData.editObject===true,canLift:r=>!!r&&!r.room&&!r.owner.userData.sculptedIsland&&(r.owner.parent===placed&&!fixedToRoof(design.objects.find(o=>nodes.get(o.id)===r.owner))||r.owner.userData.editObject===true&&!r.owner.userData.renderWall&&!r.owner.userData.openingId),draggable:id=>!roomFloors.has(id)&&!fixedToRoof(design.objects.find(o=>`object:${o.id}`===id)),design:()=>design,nodes:()=>nodes,surface:()=>surfaceModel,persist,status,legacy:()=>!$('edit-surfaces').hidden,shopOwnsSelection:()=>!$('shop-this').hidden&&$('shop-this').dataset.kind==='countertop',
   wallPicked:faces=>wallStudio.start(faces),
  changed:label=>{selected=direct.placed();list();if(label)persist(label);pointTalk?.refresh();shopThis?.refresh();},
  redraw,

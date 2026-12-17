@@ -9,7 +9,7 @@ const targetKey=s=>JSON.stringify([s.id,faceKey(s.face)]);
 
 // Stable source identities: placed objects have UUIDs; modeled parts use their
 // source hierarchy and construction order, not runtime Three.js IDs.
-export function directSelection({root,levels,roof,rooms,roomContains,floorHit,floorRows,placed,canvas,camera,ray,visible,enabled,canRotate,draggable,canLift,design,nodes,surface,persist,status,changed,legacy,shopOwnsSelection,redraw,wallPicked,applied,removePlaced}){
+export function directSelection({root,levels,roof,rooms,roomContains,floorHit,floorRows,placed,canvas,camera,ray,visible,enabled,walking,canRotate,draggable,canLift,design,nodes,surface,persist,status,changed,legacy,shopOwnsSelection,redraw,wallPicked,applied,removePlaced}){
  const paintOriginal=new Map(), floorPaint=new Map();
  const sources=new Map(), sourceByMesh=new WeakMap(), dynamic=new Map(), original=new Map(), hidden=new Set();
  const toolbar=document.getElementById('selected-panel'), label=document.getElementById('selection-label');
@@ -23,7 +23,10 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
  const extraVisuals=[];
  const addButton=document.getElementById('pt-add');
  const liftButton=document.getElementById('lift-handle'), liftHint=document.getElementById('lift-hint'), liftReadout=document.getElementById('lift-readout');
- const guide=document.getElementById('selection-guide');
+ const guide=document.getElementById('selection-guide'),faceHandle=document.getElementById('face-handle'),faceHint=document.getElementById('face-hint'),actionHint=document.getElementById('selection-action-hint'),receipt=document.getElementById('selection-action-result');
+ let faceDrag;
+ const report=text=>{receipt.textContent=text;status(text);};
+ const unavailable=()=>!enabled()||legacy()||shopOwnsSelection()||!!document.querySelector('#pt-review:not([hidden])');
  const adding=()=>addButton.getAttribute('aria-pressed')==='true';
  const closeWalls=()=>{if(!document.getElementById('wf-chat').hidden)document.getElementById('wf-close').click();};
  addButton.onclick=()=>{flushPending();tap=null;if(!adding())closeWalls();addButton.setAttribute('aria-pressed',String(!adding()));};
@@ -226,9 +229,9 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   return null;
  }
  function select(s,record=true){
-  if(gesture?.grab||lift)cancelDrag();
+  if(gesture?.grab||lift||faceDrag)cancelDrag();
   if(JSON.stringify(s)===JSON.stringify(selection))return;
-  selection=s;liftMessage='';view();changed(record?(s?`Selected ${summary()}`:'Cleared selection'):null);
+  selection=s;liftMessage='';receipt.textContent='';view();changed(record?(s?`Selected ${summary()}`:'Cleared selection'):null);
  }
  function activeTargets(){return targetsOf(selection).filter(s=>{const r=row(s.id);if(!r)return false;if(!s.face)return !boxFor(r).isEmpty();const m=r.parts.get(s.face.part);return m&&visible(m)&&validFace(m,s.face);});}
  function ids(){return [...new Set(activeTargets().map(s=>s.id))];}
@@ -243,10 +246,9 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
  }
  function flushPending(){if(!pending)return;const {hit,timer}=pending;pending=null;clearTimeout(timer);toggle(hit);}
  function cancelPending(){if(pending)clearTimeout(pending.timer);pending=null;}
- function sharedFaces(list=activeTargets()){
-  if(!list.length||list.some(s=>!s.face))return false;
-  const normal=({id,face})=>new T.Vector3().fromArray(face.normal).applyNormalMatrix(new T.Matrix3().getNormalMatrix(row(id).parts.get(face.part).matrixWorld));
-  const n=normal(list[0]);return list.every(s=>normal(s).dot(n)>.999);
+ const facesOf=(list=activeTargets())=>list.filter(s=>s.face);
+ function faceAnchor(s){const m=row(s.id).parts.get(s.face.part),p=m.geometry.attributes.position,v=new T.Vector3(),avg=new T.Vector3();
+  for(const i of s.face.vertices)avg.add(v.fromBufferAttribute(p,i));return m.localToWorld(avg.multiplyScalar(1/s.face.vertices.length));
  }
  function boxFor(r){const b=new T.Box3();for(const m of members(r).values())if(visible(m)){m.geometry.computeBoundingBox();b.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld));}return b;}
  function name(s=selection){const r=row(s?.id);if(!r)return '';
@@ -267,9 +269,13 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
    label.title=r?.tooltip||'';
   toolbar.hidden=!b||b.isEmpty();if(toolbar.hidden)return;
   const objects=list.filter(s=>!isSurface(s));
-  document.getElementById('delete').disabled=!objects.length;
-  document.getElementById('rotate').disabled=!onlyObjects()||!objects.every(s=>canRotate(row(s.id)));
-  toolbar.dataset.face=String(sharedFaces(list));
+  const faces=facesOf(list), rotateButton=document.getElementById('rotate'), deleteButton=document.getElementById('delete');
+  deleteButton.disabled=!objects.length||!onlyObjects();
+  rotateButton.disabled=!onlyObjects()||!objects.every(s=>canRotate(row(s.id)));
+  toolbar.dataset.face=String(!!faces.length);
+  actionHint.textContent=!onlyObjects()?`Select only whole objects to move, lift, rotate, resize, duplicate or delete.${faces.length&&list.length>faces.length?' Pull in / Push out changes only the selected faces.':''}`:rotateButton.disabled?'One or more selected objects can’t rotate.':'';
+  actionHint.hidden=!actionHint.textContent;
+  faceHint.hidden=!faces.length;
   list.forEach((s,i)=>{const mark=s.face?faceMark(s):outline(row(s.id));mark.userData.target=targetKey(s);mark.renderOrder=30;overlay.add(mark);if(i)extraVisuals.push(mark);else visual=mark;});
   if(onlyObjects())anchor=b;
   label.textContent=summary(list);
@@ -318,11 +324,16 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
  function removeSubject(s){toggle(typeof s==='string'?{id:s}:s);}
  function selectionBox(){const box=new T.Box3();for(const id of ids())box.union(boxFor(row(id)));return box;}
  function frame(){
-  const shopping=shopOwnsSelection(), available=enabled()&&!legacy()&&!shopping&&!document.querySelector('#pt-review:not([hidden])');
+  const shopping=shopOwnsSelection(), available=!unavailable();
   for(const [id,m] of floorPaint)m.visible=visible(row(id).owner);
   guide.hidden=!available;if(!available&&adding())addButton.setAttribute('aria-pressed','false');
   for(const mark of [visual,...extraVisuals])if(mark)mark.visible=!shopping;
   const liftableNow=available&&!adding()&&anchor&&ids().every(id=>canLift(row(id)));
+  const face=available&&!adding()&&facesOf()[0];
+  if(face){const world=faceAnchor(face),p=world.clone().project(camera),[x,y]=pixel(world),cv=canvas.getBoundingClientRect(),v=document.getElementById('view').getBoundingClientRect();
+   faceHandle.hidden=!(p.z>=-1&&p.z<=1&&x>=cv.left+22&&x<cv.right-22&&y>=cv.top+22&&y<cv.bottom-22);
+   faceHandle.style.left=`${x-v.left+Math.min(24,cv.right-22-x)}px`;faceHandle.style.top=`${y-v.top-Math.min(26,y-cv.top-22)}px`;
+  }else faceHandle.hidden=true;
   const lb=liftableNow?(lift?lift.top:topCenter()):null;
   let inside=false;
   if(lb){const world=lb.clone().add(new T.Vector3(0,(lift?.amount??0)/12+.24,0));const p=world.clone().project(camera),cv=canvas.getBoundingClientRect(),view=document.getElementById('view').getBoundingClientRect();
@@ -369,8 +380,9 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
  function topCenter(){const b=anchor;const c=b.getCenter(new T.Vector3());c.y=b.max.y;return c;}
  function handleOffset(c){const right=new T.Vector3(1,0,0).applyQuaternion(camera.quaternion);return 45/Math.max(.01,Math.abs(pixel(c.clone().add(right))[0]-pixel(c)[0]));}
  function heightTo(dir,offset=0){
-  if(!liftable()||ids().length!==1)throw Error('Select one movable object to set its height.');
-  const r=row(selection.id),b=boxFor(r),c=b.getCenter(new T.Vector3()),excluded=new Set(members(r).values());
+  if(!liftable())throw Error('Select only whole objects that can be lifted.');
+  const targets=ids(),excluded=new Set(targets.flatMap(id=>[...members(row(id)).values()]));
+  const ops=targets.map(target=>{const r=row(target),b=boxFor(r),c=b.getCenter(new T.Vector3());
   const below=new T.Raycaster(new T.Vector3(c.x,Math.max(b.max.y,b.min.y+(dir==='counter'?8:.02)),c.z),new T.Vector3(0,-1,0));
   // For floor queries cast from the current base, not through the story above.
   if(dir==='floor')below.ray.origin.y=b.min.y+.05;
@@ -378,8 +390,10 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   if(!hit)throw Error(dir==='counter'?'Place the object over a counter first.':'No floor is directly below the object.');
   const amount=+((hit.point.y-b.min.y)*12+offset).toFixed(4);
   if(Math.abs(amount)>600)throw Error('That height is out of range.');
-  const label=dir==='counter'?`Placed ${r.name} on the counter`:`Set ${r.name} ${offset} in off the floor`;
-  return Math.abs(amount)<.001?`No change: ${r.name} is already at that height`:commitTarget(selection.id,'move',[0,amount,0],label)?label:null;
+  return {kind:'move',target,delta:[0,amount,0]};}).filter(op=>Math.abs(op.delta[1])>=.001);
+  const label=dir==='counter'?`Placed ${summary()} on the counter`:`Set ${summary()} ${offset} in off the floor`;
+  if(!ops.length)return 'No change: selection is already at that height';
+  applyBatch(ops,label);return label;
  }
  function liftResult(amount){return amount?`${amount>0?'Lifted':'Lowered'} ${Math.abs(amount)} in`:'';}
  function liftBy(amount){
@@ -436,7 +450,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   canvas.style.cursor='';root.updateMatrixWorld(true);view();
  }
  function cancelDrag(){
-  cancelLift();cancelPending();restoreSpin();
+  cancelLift();cancelFaceDrag();cancelPending();restoreSpin();
   const g=gesture;gesture=null;tap=null;
   restoreDrag(g);
   if((g?.grab||g?.edge)&&canvas.hasPointerCapture(g.id))canvas.releasePointerCapture(g.id);
@@ -463,20 +477,19 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   if(commit&&enabled()){const label=rotate(target,degrees);if(label)status(label);}
   return true;
  }
+ function hitsRotateHandle(e){if(!e.isPrimary||adding()||e.shiftKey||!handle.visible)return false;const [x,y]=pixel(handle.position);return Math.hypot(e.clientX-x,e.clientY-y)<=22;}
  canvas.addEventListener('pointerdown',e=>{
   if(!enabled()||legacy()||document.querySelector('#pt-review:not([hidden])')||e.button!==0||e.altKey||e.ctrlKey||e.metaKey)return;
   if(lift){e.stopImmediatePropagation();return;}
   if(!document.getElementById('wf-chat').hidden&&document.getElementById('wf-add').getAttribute('aria-pressed')==='true')return;
-  if(twistDown(e)){e.stopImmediatePropagation();return;}
-  if(e.isPrimary&&!adding()&&!e.shiftKey&&handle.visible){
-   const [x,y]=pixel(handle.position);
-   if(Math.hypot(e.clientX-x,e.clientY-y)<=22){
+  if(!walking()&&twistDown(e)){e.stopImmediatePropagation();return;}
+  if(hitsRotateHandle(e)){
     const r=row(selection.id),pivot=boxFor(r).getCenter(new T.Vector3()),center=pixel(pivot),targets=[...new Set(ids().flatMap(id=>movingTargets(row(id))))];
-    spin={id:e.pointerId,target:selection.id,pivot,center,start:angle(e,center),targets,initial:targets.map(n=>[n.position.clone(),n.quaternion.clone()]),degrees:0};
+    spin={id:e.pointerId,target:selection.id,center,start:angle(e,center),targets,pivots:targets.map(n=>boxFor(row(ids().find(id=>movingTargets(row(id)).includes(n)))).getCenter(new T.Vector3())),initial:targets.map(n=>[n.position.clone(),n.quaternion.clone()]),degrees:0};
     if(e.isTrusted)canvas.setPointerCapture(e.pointerId);
     e.stopImmediatePropagation();return;
-   }
   }
+  if(walking())return; // Walk owns canvas tap/drag; only explicit handles claim gestures.
   if(!e.isPrimary){const held=gesture?.grab;cancelDrag();if(held)e.stopImmediatePropagation();return;}
   const g=gesture={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,drag:false};
   if(activeTargets().length===1&&selection?.face&&!adding()&&!e.shiftKey){
@@ -528,7 +541,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
    e.stopImmediatePropagation();if(!enabled()||legacy()){restoreSpin();return;}
    const step=e.shiftKey?1:15, d=angle(e,spin.center)-spin.start;
    spin.degrees=Math.round(Math.atan2(Math.sin(d),Math.cos(d))*180/Math.PI/step)*step;
-   if(ids().length===1)turnNodes(spin.targets,spin.pivot,spin.degrees,spin.initial);view();return;
+   spin.targets.forEach((node,i)=>turnNodes([node],spin.pivots[i],spin.degrees,[spin.initial[i]]));view();return;
   }
   const g=gesture;if(g?.id!==e.pointerId)return;
   if(g.edge){e.stopImmediatePropagation();if(!enabled()||legacy()){cancelDrag();return;}if(g.drag||Math.hypot(e.clientX-g.x,e.clientY-g.y)>6){g.drag=true;dragEdge(g,e);}return;}
@@ -540,6 +553,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
  for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(gesture?.id===e.pointerId||spin?.id===e.pointerId)cancelDrag();},true);
  window.addEventListener('blur',cancelDrag);
  function selectAt(e){
+  if(unavailable()||e.altKey||e.ctrlKey||e.metaKey)return;
   const rect=canvas.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>=rect.right||e.clientY<rect.top||e.clientY>=rect.bottom)return;
   const now=e.timeStamp,point=[e.clientX,e.clientY];
   const twice=tap&&tap.type===e.pointerType&&now-tap.time<450&&Math.hypot(point[0]-tap.x,point[1]-tap.y)<9;
@@ -553,7 +567,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
    pending={hit,timer:setTimeout(flushPending,450)};return;
   }
   flushPending();tap=twice?null:{type:e.pointerType,time:now,x:point[0],y:point[1]};select(pick(e,twice));
-   if(twice){const faces=wallFaces();if(faces.length)wallPicked(faces);}
+   if(twice&&!walking()){const faces=wallFaces();if(faces.length)wallPicked(faces);}
  }
  canvas.addEventListener('pointerup',e=>{
   if(twistEnd(e,true)){e.stopImmediatePropagation();return;}
@@ -582,25 +596,26 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   if(!enabled()||legacy()||g.drag||Math.hypot(e.clientX-g.x,e.clientY-g.y)>6||e.timeStamp-g.time>300){tap=null;return;}
   selectAt(e);
  },true);
- function edit(key,step){
-  const r=row(selection?.id);if(!enabled()||legacy()||!r||toolbar.hidden)return false;
+ function surfaceEdit(amount){try{report(adjustFaces(amount));}catch(e){report(e.message);}return true;}
+ function edit(key,step,button=false){
+  if(!button&&walking()&&key.startsWith('Arrow'))return false;
+  const r=row(selection?.id);if(unavailable()||!r||toolbar.hidden){if(button)report('Switch back to the editable 3D model to make this change.');return false;}
+  if(key==='['||key===']'||button&&key.startsWith('Arrow'))return surfaceEdit(key==='['||key==='ArrowDown'?-step:step);
   const list=activeTargets();
   const target=selection.id,f=selection.face,title=name(),size=`${step} in`;
   let op,message;
   const placedId=target.startsWith('object:')?target.slice(7):null;
   if(key==='Delete'||key==='Backspace'){
-   const objects=list.filter(s=>!isSurface(s));if(!objects.length)return false;
+   const objects=list.filter(s=>!isSurface(s));if(!onlyObjects()){report('Select only whole objects to delete them. Nothing changed.');return true;}
    if(list.length>1){message=`Deleted ${objects.length} selected object${objects.length===1?'':'s'}`;if(!commitTarget(target,'delete',null,message))return false;status(message);return true;}
    message=`Deleted ${r.name}`;selection=null;
    if(placedId){reset();removePlaced(placedId);redraw();changed(null);persist(message);status(message);return true;}
    op={kind:'delete',target};
   }
   else if(list.some(isSurface)){
-   if(!key.startsWith('Arrow')||!sharedFaces(list))return false;
-   if(list.length>1)return pushFaces(list,['ArrowRight','ArrowUp'].includes(key)?step:-step);
-   const amount=['ArrowRight','ArrowUp'].includes(key)?step:-step,m=r.parts.get(f.part);
-   if(!m||!validFace(m,f)||!displace(m,f,amount,false)){status('This face cannot move farther in.');return true;}
-   op={kind:'face',target,face:f,amount};message=`${amount>0?'Pushed':'Pulled'} ${title} ${size}`;
+   if(key.startsWith('Arrow'))return surfaceEdit(['ArrowRight','ArrowUp'].includes(key)?step:-step);
+   if(key.startsWith('Page')){report('Select only whole objects to raise or lower them.');return true;}
+   return false;
   }else{
    const forward=camera.getWorldDirection(new T.Vector3());forward.y=0;
    if(forward.lengthSq()<1e-8)forward.set(0,0,-1);else forward.normalize();
@@ -615,10 +630,10 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
  window.addEventListener('keydown',e=>{
    if(document.getElementById('point-talk').contains(e.target)||document.querySelector('#pt-review:not([hidden])'))return;
   if(!enabled()||legacy()||!selection&&!pending||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input, textarea, select, button, [contenteditable]'))return;
-  if(e.key==='Escape'){if(gesture?.grab)cancelDrag();else if(lift)cancelLift();else{cancelPending();tap=null;if(adding())addButton.setAttribute('aria-pressed','false');select(selection?.face&&!selection.extra?.length?{id:selection.id}:null);}e.preventDefault();}
+  if(e.key==='Escape'){if(faceDrag)cancelFaceDrag();else if(gesture?.grab)cancelDrag();else if(lift)cancelLift();else{cancelPending();tap=null;if(adding())addButton.setAttribute('aria-pressed','false');select(selection?.face&&!selection.extra?.length?{id:selection.id}:null);}e.preventDefault();}
   else if(edit(e.key,e.shiftKey?12:1)){e.preventDefault();e.stopImmediatePropagation();}
  },true);
- toolbar.addEventListener('click',e=>{const key=e.target.closest('[data-key]')?.dataset.key;if(key)edit(key,1);});
+ toolbar.addEventListener('click',e=>{const key=e.target.closest('[data-key]')?.dataset.key;if(key)edit(key,1,true);});
  function subject(){
   if(toolbar.hidden)return null;
   const r=row(selection?.id);if(!r)return null;
@@ -639,7 +654,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   const r=row(id);if(!r)return false;
   const selected=id===selection?.id, list=selected?activeTargets():[{id}],
    targets=action==='delete'?list.filter(s=>!isSurface(s)):list;
-  if(!targets.length||action!=='finish'&&action!=='face'&&targets.some(isSurface)||delta?.[1]&&targets.some(s=>!canLift(row(s.id))))return false;
+  if(!targets.length||action==='move'&&targets.some(s=>!draggable(s.id))||action!=='finish'&&action!=='face'&&targets.some(isSurface)||delta?.[1]&&targets.some(s=>!canLift(row(s.id))))return false;
   const group=targets.map(s=>s.id);
   const operations=targets.map(({id:target,face})=>({kind:action,target,...props,...(action==='finish'&&face?{face}:{}),...(delta?{delta}:{}),...(action==='rotate'?{pivot:boxFor(row(target)).getCenter(new T.Vector3()).toArray()}:{})}));
   reset();if(action==='delete')selection=selected?pack(list.filter(s=>isSurface(s)&&!group.includes(s.id))):null;
@@ -655,13 +670,34 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   return false;
  }
  function selectedSubjects(){return activeTargets().map(s=>({...s,key:targetKey(s),name:name(s),...(row(s.id).tooltip?{tooltip:row(s.id).tooltip}:{})}));}
- function pushFaces(list,amount){
-  // Validate every plane before changing the design. Face edits replay before finishes.
-  const planes=list.map(({id,face})=>({m:row(id).parts.get(face.part),face}));
-  if(planes.some(({m,face})=>!displace(m,face,amount,false))){status('One of these faces cannot move that far.');return true;}
-  const label=`${amount>0?'Pushed':'Pulled'} ${list.length} surfaces ${Math.abs(amount)} in`;
-  reset();design().directEdits.push(...list.map(({id:target,face})=>({kind:'face',target,face,amount})));sync();applied();changed(null);persist(label);status(label);return true;
+ function applyBatch(operations,label){reset();design().directEdits.push(...operations);sync();applied();changed(null);persist(label);}
+ function adjustFaces(amount){
+  if(unavailable())throw Error('Switch back to the editable 3D model to reshape surfaces.');
+  const list=activeTargets(),faces=facesOf(list);
+  if(!faces.length)throw Error('Double-click or double-tap an editable face first.');
+  if(!Number.isFinite(amount)||!amount||Math.abs(amount)>12)throw Error('Choose a distance from more than 0 to 12 in.');
+  const trial=new Map();
+  try{
+   // Test in replay order, on scratch geometry. Two faces can share vertices;
+   // preflighting them independently would allow a partially replayed batch.
+   for(const s of faces){const m=row(s.id).parts.get(s.face.part),original=paintOriginal.get(m)?.geometry??m.geometry;
+    if(!trial.has(m)){const proxy=new T.Mesh(original);proxy.userData=m.userData;proxy.matrixAutoUpdate=false;proxy.matrix.copy(m.matrixWorld);trial.set(m,proxy);}
+    const proxy=trial.get(m),g=proxy.geometry;
+    if(!validFace(proxy,s.face)||!displace(proxy,s.face,amount,true,true))throw Error(`${name(s)} can’t move that far. Nothing changed.`);
+    if(g!==original)g.dispose();
+   }
+  }finally{for(const [m,proxy] of trial)if(proxy.geometry!==(paintOriginal.get(m)?.geometry??m.geometry))proxy.geometry.dispose();}
+  const label=`${amount>0?'Pushed':'Pulled'} ${faces.length===1?name(faces[0]):`${faces.length} surfaces`} ${Math.abs(amount)} in`;
+  applyBatch(faces.map(({id:target,face})=>({kind:'face',target,face,amount})),label);
+  return label+(faces.length===list.length?'':' · Other selected items unchanged');
  }
+ function cancelFaceDrag(){if(!faceDrag)return;const {id}=faceDrag;faceDrag=null;if(faceHandle.hasPointerCapture(id))faceHandle.releasePointerCapture(id);}
+ faceHandle.addEventListener('pointerdown',e=>{if(e.button!==0||unavailable()||!facesOf().length)return;
+  e.preventDefault();faceDrag={id:e.pointerId,x:e.clientX};faceHandle.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});});
+ const faceDragAmount=e=>T.MathUtils.clamp(Math.round((e.clientX-faceDrag.x)/14),-12,12);
+ faceHandle.addEventListener('pointermove',e=>{if(faceDrag?.id!==e.pointerId)return;const n=faceDragAmount(e);receipt.textContent=n?`${n>0?'Push out':'Pull in'} ${Math.abs(n)} in — release to apply`:'';});
+ faceHandle.addEventListener('pointerup',e=>{if(faceDrag?.id!==e.pointerId)return;const n=faceDragAmount(e);cancelFaceDrag();if(n)surfaceEdit(n);else receipt.textContent='Drag left to pull in, or right to push out.';});
+ for(const type of ['pointercancel','lostpointercapture'])faceHandle.addEventListener(type,()=>{if(faceDrag){cancelFaceDrag();receipt.textContent='Face drag canceled. Nothing changed.';}});
  function stage(request,subject){
   const forward=camera.getWorldDirection(new T.Vector3()).setY(0).normalize();if(!forward.lengthSq())forward.set(0,0,-1);
   const right=new T.Vector3(-forward.z,0,forward.x);
@@ -674,7 +710,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
    return {target:id,kind:'delete'};
   });
  }
- return {ids,subject,adding,finishSelected,heightTo,wallFaces,box: id=>row(id)&&boxFor(row(id)),counterParts,highlight,removeSubject,restoreSubjects,finishName,selectionBox,selectedSubjects,stage,editableRows,rotate,commitTarget,reset,cancelDrag,sync,view,frame,select,selectAt,edit,command,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
+ return {ids,subject,adding,finishSelected,heightTo,wallFaces,box: id=>row(id)&&boxFor(row(id)),counterParts,highlight,removeSubject,restoreSubjects,finishName,selectionBox,selectedSubjects,adjustFaces,hitsRotateHandle,stage,editableRows,rotate,commitTarget,reset,cancelDrag,sync,view,frame,select,selectAt,edit,command,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
 }
 
 export function cleanDirectEdits(ops=[]){

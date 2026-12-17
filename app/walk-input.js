@@ -1,5 +1,5 @@
 // Browsers expose two-finger trackpad scroll as wheel, and pinch as ctrl+wheel.
-export function walkInput(canvas,{enabled,look,step,tap}){
+export function walkInput(canvas,{enabled,look,step,tap,ignore=()=>false}){
  let pointer=null;
  const reset=()=>{pointer=null;};
  canvas.addEventListener('wheel',e=>{
@@ -9,7 +9,7 @@ export function walkInput(canvas,{enabled,look,step,tap}){
   else look(e.deltaX*unit,e.deltaY*unit);
  },{passive:false});
  canvas.addEventListener('pointerdown',e=>{
-  if(!enabled()||e.button!==0)return;
+  if(!enabled()||e.button!==0||ignore(e))return;
   if(pointer){pointer.drag=true;return;}
   if(!e.isPrimary)return;
   pointer={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,drag:false};

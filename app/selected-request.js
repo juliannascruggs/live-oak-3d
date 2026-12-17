@@ -12,6 +12,9 @@ export function selectedRequest(raw,palette,subject){
  const refers=s=>reference.test(s)||!s||subject.names.some(name=>named(s)===name.toLowerCase())||subject.categories.includes(named(s));
  const targetMatch=s=>refers(s)?'selected':'named';
  let m;
+ const faceEdit=text.match(/^(pull|push)\s+(?:(.*?)\s+)?(in|out)(?:\s+(?:by\s+)?(\d+(?:\.\d+)?)\s*(inches?|in|["″])?)?$/);
+ if(faceEdit){const [,verb,noun,dir,num]=faceEdit;if(verb==='pull'&&dir==='in'||verb==='push'&&dir==='out')return {kind:'face',target:targetMatch(noun),amount:(dir==='in'?-1:1)*Number(num??1)};}
+
  const vertical=text.match(/^(?:(raise|lift|lower) (.+?) (?:by )?|(move) (.+?) (up|down) (?:by )?)(\d+(?:\.\d+)?)\s*(inches?|in\.?|feet|ft|foot|["″'′])?$/);
  if(vertical){const [,verb,noun,,moveNoun,dir,num,unit]=vertical,size=inches(num,unit==='foot'?'ft':unit||'in');
   if(size>=1&&size<=600)return {target:targetMatch(noun??moveNoun),kind:'move',dir:dir??(verb==='lower'?'down':'up'),size};}

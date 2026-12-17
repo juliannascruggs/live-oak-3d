@@ -1,0 +1,52 @@
+const assert=require('node:assert/strict');
+const {createHash}=require('node:crypto');
+const {chromium,webkit}=require(process.env.QA_PLAYWRIGHT||'playwright');
+const {studioLogin,studioRequest}=require('./studio-login.cjs');
+const sha=b=>createHash('sha256').update(b).digest('hex');
+const key='live-oak-design-v1';
+const url=process.argv[2]||'https://designease.org/';
+const close=(a,b,eps=1e-5)=>assert.ok(Math.hypot(...a.map((n,i)=>n-b[i]))<eps,`${a} vs ${b}`);
+async function run(touch){
+ const browser=await (touch?webkit:chromium).launch(touch?{}:{channel:'chromium'});
+ try{
+ const ctx=await browser.newContext({viewport:{width:touch?1180:1440,height:touch?820:960},isMobile:touch,hasTouch:touch,serviceWorkers:'block'});
+ const denied=[],errors=[];
+ await ctx.route('**/*',r=>{const q=r.request();if(['GET','HEAD','OPTIONS'].includes(q.method())||studioRequest(q))return r.continue();denied.push(new URL(q.url()).pathname);return r.abort();});
+ const p=await ctx.newPage();p.setDefaultTimeout(5500);p.on('pageerror',e=>errors.push(e.message));
+ const l=s=>p.locator(s), click=s=>touch?l(s).tap():l(s).click();
+ const enter=async response=>{assert(response.ok());const root=sha(await response.body()), editor=await studioLogin(p); console.log(touch?'WebKit iPad emulation':'Chromium desktop',root,editor||'staged'); if(process.env.EXPECT_EDITOR)assert.equal(editor,process.env.EXPECT_EDITOR);};
+ await enter(await p.goto(url,{waitUntil:'domcontentloaded'}));
+ const link=l('#scene-list a[href*="900-w-live-oak"]');await link.waitFor();
+ const [response]=await Promise.all([p.waitForNavigation({waitUntil:'domcontentloaded'}),touch?link.tap():link.click()]);await enter(response);
+ const canvas=l('body[data-ready=true] #viewport canvas');await canvas.waitFor();
+ const state=()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+ const view=()=>p.evaluate(()=>designView().camera);
+ const tab=async (group,id)=>{if(!await l('#tool-directory').isVisible())await click('#tool-toggle');if(!await l('#group-'+group).isVisible())await click(`[data-tools=${group}]`);await click(`[data-tab=${id}]`);};
+ await click('#walk');
+ await tab('project','files');await click('#files details summary');
+ await l('#view-bookmark-name').fill('QA spawn');await click('#view-bookmark-form button');
+ const pose=(await p.evaluate(k=>JSON.parse(localStorage.getItem(k+':views')),key)).find(v=>v.name==='QA spawn').view;
+ const spawned=await view();close(spawned,pose.eye);console.log('Walk spawn',JSON.stringify(pose));
+ const f=pose.target.map((n,i)=>(n-pose.eye[i])/4),r=[-f[2],0,f[0]], horiz=Math.hypot(r[0],r[2]);r[0]/=horiz;r[2]/=horiz;
+ const points=[[-.48,2.25],[.48,2.25],[0,3.55]];
+ const boxes=points.map(([x,z],i)=>({id:'qa-box-'+i,label:`QA block ${i+1}`,type:'box',color:'#c08354',w:9,d:8,h:14,level:0,liftIn:56,turn:0,x:pose.eye[0]+x*r[0]+z*f[0]/horiz,z:pose.eye[2]+x*r[2]+z*f[2]/horiz}));
+ await click('#save');
+ const fixture=await state(); assert(fixture); await p.evaluate(([k,fixture,boxes])=>{delete fixture.history;fixture.objects.push(...boxes);localStorage.setItem(k,JSON.stringify(fixture));},[key,fixture,boxes]);
+ await enter(await p.reload({waitUntil:'domcontentloaded'}));await canvas.waitFor();await click('#walk');await canvas.scrollIntoViewIfNeeded();
+ const up=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];
+ const project=async world=>{const b=await canvas.boundingBox(),rel=world.map((v,i)=>v-pose.eye[i]),dot=(a,b)=>a.reduce((n,x,i)=>n+x*b[i],0),m=b.height*.5/Math.tan(42*Math.PI/360)/dot(rel,f);return [b.x+b.width*.5+dot(rel,r)*m,b.y+b.height*.5-dot(rel,up)*m];};
+ const center=o=>[o.x,pose.eye[1]-(66-63)/12,o.z];
+ const pick=async (xyz,n=1,add=false)=>{await canvas.scrollIntoViewIfNeeded();const xy=await project(xyz);assert(await p.evaluate(([x,y])=>document.elementFromPoint(x,y)?.tagName==='CANVAS',xy),`Unreachable target ${xy}`);if(touch){for(let i=0;i<n;i++)await p.touchscreen.tap(...xy);}else{if(add)await p.keyboard.down('Shift');try{await (n===2?p.mouse.dblclick(...xy):p.mouse.click(...xy));}finally{if(add)await p.keyboard.up('Shift');}}};
+ await pick(center(boxes[0]),2);await l('#selected-panel').waitFor();
+ if(touch)await click('#pt-add');await pick(center(boxes[1]),2,true);if(touch)await click('#pt-add');
+ assert.equal(await l('#selection-label').textContent(),'2 surfaces','Walk must select both distinct box faces');
+ const before=await state(),camera=await view();
+ await click('.face-arrows [data-key=ArrowUp]');
+ const after=await state();assert.equal(after.directEdits.length-before.directEdits.length,2,'Walk Push out must move both selected faces');
+ assert.equal(after.history.cursor,before.history.cursor+1);close(camera,await view());
+ assert.deepEqual(after.directEdits.slice(-2).map(o=>[o.kind,o.amount]),[['face',1],['face',1]]);
+ assert.deepEqual(errors,[]);assert.deepEqual(denied,[]);
+ console.log('PASS Walk / 2 parallel faces / Push out');
+ }finally{await browser.close();}
+}
+(async()=>{for(const touch of process.env.DEVICE==='ipad'?[true]:process.env.DEVICE==='desktop'?[false]:[false,true])await run(touch);})().catch(e=>{console.error(e);process.exitCode=1;});

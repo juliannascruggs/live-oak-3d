@@ -32,7 +32,7 @@ async function studioLogin(page){
  }
  const result=await response;assert(result.ok(),`Studio editor returned HTTP ${result.status()}`);
  const {html}=await result.json();assert(typeof html==='string'&&html.startsWith('<!doctype html>'),'Invalid studio payload');
- await page.locator('#scene-address, body[data-ready=true] #viewport canvas').first().waitFor({state:'visible',timeout:45000});
+ await page.locator('#scene-address:visible, body[data-ready=true] #viewport canvas:visible').first().waitFor({state:'visible',timeout:45000});
  session=await page.evaluate(key=>localStorage.getItem(key),key);
  return sha(html);
 }
