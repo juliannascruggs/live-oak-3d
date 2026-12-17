@@ -329,7 +329,7 @@ main:has(#shop-this:not([hidden])) #selected-panel{display:none}
 #lot-budget-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 12px;margin-bottom:8px;line-height:1.35;color:var(--muted)}
 #lot-use{min-height:44px;flex:none}
 #lot-budget strong{margin-right:8px}
-#lot-house-actions{margin-top:8px}#lot-house-actions button,#lot-house-review button,#lot-house-kept button{min-height:44px}
+#lot-house-actions{margin-bottom:8px}#lot-house-actions button,#lot-house-review button,#lot-house-kept button{min-height:44px}
 #lot-choices:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 #lot-choices button{padding:6px;font-size:.9rem;line-height:1.16}
 #lot-choices button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
