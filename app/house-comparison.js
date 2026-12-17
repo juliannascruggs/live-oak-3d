@@ -1,3 +1,4 @@
+import {lookAllowance} from './match-look.js';
 // Scenario allowances within the published Austin builder bands, not quotes.
 // Roof and covered entry premiums are allowances, not measured subcontractor bids.
 const scenarios={
@@ -10,7 +11,8 @@ export function houseCost(h){
  const s=scenarios[h.kind];
  const covered=h.kind==='porch'?h.w*h.sx*(h.porchDepth??9*h.sy):h.kind==='kinney-split'?h.w*(h.landing.end-h.landing.start):0;
  const roofAllowance=h.flatRoof?s.roof.map(v=>Math.round(v*.55)):s.roof;
- const at=i=>h.sqft*s.rate[i]+covered*(s.porch?.[i]??0)+roofAllowance[i]+(h.garage?[24000,35000][i]:0);
+ const look=lookAllowance(h);
+ const at=i=>look[i]+h.sqft*s.rate[i]+covered*(s.porch?.[i]??0)+roofAllowance[i]+(h.garage?[24000,35000][i]:0);
  return {range:[Math.floor(at(0)/5000)*5000,Math.ceil(at(1)/5000)*5000],rate:s.rate,covered,...(h.flatRoof?{roofAllowance}:{})};
 }
 const outdoor={stack:'Two stories put more living space on a smaller footprint.',court:'Two wings shelter a garden court.',porch:'Covered porch faces the street.','kinney-split':'Sheltered entry porch; outdoor space follows the slope.'};

@@ -22,6 +22,7 @@ export function batchFinishMeshes(group, allowed=new Set()){
 }
 
 export const finishProfiles={
+ brick:{roughness:.86,detail:.22,scale:10},siding:{roughness:.75,detail:.14,scale:13},shingle:{roughness:.92,detail:.26,scale:15},tile:{roughness:.76,detail:.24,scale:8},
  limestone:{roughness:.88,detail:.24,scale:5.5},wood:{roughness:.66,detail:.33,scale:4.5},
  stucco:{roughness:.91,detail:.135,scale:18},roof:{roughness:.48,metalness:.29,detail:.105,scale:8},
  glass:{roughness:.26,metalness:.38,envMapIntensity:1.7,emissive:new T.Color('#28383a'),emissiveIntensity:.34},paving:{roughness:.87,detail:.25,scale:8},
@@ -42,7 +43,7 @@ export function finish(material,kind){
   shader.vertexShader='varying vec3 vLook;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvLook=(modelMatrix*vec4(transformed,1.)).xyz;');
   const grain=kind==='wood'?'vec3(vLook.x*6.,vLook.y*.22,vLook.z*6.)':'vLook';
   const color=kind==='ground'?'diffuseColor.rgb *= mix(vec3(.74,.83,.68),vec3(1.22,1.20,.94),lookNoise(vLook*.15));':'';
-  const stone=kind==='limestone'?`float row=floor(vLook.y/.83);vec2 along=vec2(vLook.x+vLook.z,vLook.x-vLook.z);
+  const stone=kind==='brick'?`float r=floor(vLook.y/.28);float u=vLook.x+vLook.z;float a=fract(vLook.y/.28), b=fract(u/.68+r*.5);float seam=1.-smoothstep(.015,.055,min(min(a,1.-a),min(b,1.-b)));diffuseColor.rgb=mix(diffuseColor.rgb*(.83+.27*lookHash(vec3(r,floor(u/.68+r*.5),0.))),vec3(.42,.38,.33),seam*.72);`:kind==='siding'?`diffuseColor.rgb*=.85+.15*smoothstep(0.,.14,fract(vLook.y/.55));`:kind==='limestone'?`float row=floor(vLook.y/.83);vec2 along=vec2(vLook.x+vLook.z,vLook.x-vLook.z);
    float joint=1.-smoothstep(.018,.045,min(fract(vLook.y/.83),1.-fract(vLook.y/.83)));
    float block=lookHash(vec3(floor((along.x+row*.61)/2.35),row,2.));
    diffuseColor.rgb*=.83+block*.27-joint*.16;`:'';

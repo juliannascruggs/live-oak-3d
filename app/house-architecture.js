@@ -10,6 +10,19 @@ export function houseMassing(h,dem){
  const mat=(color,extra={},kind)=>{const m=new T.MeshStandardMaterial({color,roughness:.86,...extra});return kind?finish(m,kind):m;};
  const stone=mat('#d1c1a6',{},'limestone'),joint=mat('#ae9d86'),stucco=mat('#e6ddcc',{},'stucco'),wood=mat('#956448',{},'wood'),batten=mat('#79533a');
  const metal=mat('#353a3a',{},'roof'),seam=mat('#4a5051',{},'roof'),trim=mat('#262928');
+ if(h.look){
+  const l=h.look,wall=l.palette[0]?.hex,accent=l.palette[1]?.hex,edge=l.palette[2]?.hex;
+  const cladding={limestone:['#cabb9e','limestone'],brick:['#aa5f49','brick'],cedar:['#a8754f','wood'],stucco:['#e6ddcc','stucco'],'fiber cement':['#808181','siding']}[l.cladding];
+  const recolor=(m,c,k)=>{if(c)m.color.set(c);if(k)finish(m,k);};
+  if(cladding){recolor(stone,wall||cladding[0],cladding[1]);recolor(stucco,wall||cladding[0],cladding[1]);recolor(joint,wall||cladding[0]);joint.color.multiplyScalar(.82);}
+  else if(wall){stone.color.set(wall);stucco.color.set(wall);}
+  const trimStyle={cedar:['#a8754f','wood'],painted:['#e3dbce','stucco'],metal:['#626465','roof']}[l.trim];
+  if(trimStyle||accent){recolor(wood,accent||trimStyle[0],trimStyle?.[1]);batten.color.copy(wood.color).multiplyScalar(.8);}
+  const roofStyle={metal:['#353a3a','roof'],shingle:['#53524e','shingle'],tile:['#9d5f4b','tile']}[l.roof];
+  if(roofStyle){recolor(metal,roofStyle[0],roofStyle[1]);seam.color.copy(metal.color).multiplyScalar(1.16);finish(seam,roofStyle[1]);}
+  recolor(trim,{black:'#202426',bronze:'#6d5442',white:'#eeeae0'}[l.frames]||edge);
+  if(edge&&l.frames){joint.color.set(edge).lerp(stone.color,.7);batten.color.set(edge).lerp(wood.color,.72);}
+ }
  const glass=mat('#435862',{},'glass'),glass2=mat('#34474d',{},'glass');
  const paving=mat('#ac9e87',{},'paving'),gravel=mat('#9b8e79',{},'paving');
  const plants=[];
@@ -17,7 +30,7 @@ export function houseMassing(h,dem){
  function box(x,y,z,w,d,k,m,role){if(Math.min(w,d,k)<=.002)return;const o=mesh(new T.BoxGeometry(w,d,k),m,role);o.position.set(x+w/2,y+d/2,z+k/2);return o;}
  function skin(verts,m,role){const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts.flat(),3));geo.setIndex([0,1,2,...(verts.length===4?[0,2,3]:[])]);geo.computeVertexNormals();return mesh(geo,m,role);}
  // Planes are double-sided so a sloping panel and its soffit shade correctly.
- const sheet=finish(metal.clone(),'roof');sheet.side=T.DoubleSide;
+ const sheet=finish(metal.clone(),{shingle:'shingle',tile:'tile'}[h.look?.roof]||'roof');sheet.side=T.DoubleSide;
  const doubled=new Map();
  const infill=(vertices,m)=>{if(!doubled.has(m)){const copy=m.clone();copy.side=T.DoubleSide;copy.onBeforeCompile=m.onBeforeCompile;copy.customProgramCacheKey=m.customProgramCacheKey;doubled.set(m,copy);}return skin(vertices,doubled.get(m));};
  function panel(x0,y0,x1,y1,zAt,axis,gesture){
@@ -25,7 +38,7 @@ export function houseMassing(h,dem){
   const o=skin(top,sheet,'roof');o.userData.gesture=gesture;o.userData.overhang=.85;o.userData.eave=Math.min(...top.map(p=>p[2]))-.24;
   skin(top.map(([x,y,z])=>[x,y,z-.20]).reverse(),sheet);
   for(let i=0;i<4;i++){const a=top[i],b=top[(i+1)%4];skin([a,b,[b[0],b[1],b[2]-.21],[a[0],a[1],a[2]-.21]],sheet);}
-  if(axis==='flat')return;
+  if(axis==='flat'||h.look?.roof==='shingle'||h.look?.roof==='tile')return;
   const alongX=axis==='x',a=alongX?y0:x0,b=alongX?y1:x1;
   for(let s=a+.4;s<b-.17;s+=1.45){
    const [p,q]=alongX?[[x0,s],[x1,s]]:[[s,y0],[s,y1]];

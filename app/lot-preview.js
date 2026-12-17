@@ -1,6 +1,7 @@
+import {matchLook,lookNote} from "./match-look.js";
 import {lotPhoto} from './lot-photo.js';
 import {batchFinishMeshes,conceptGrasses,finish,frameHero,lookQuality,makeConceptSky} from './concept-look.js';
-import {houseTradeoffs} from './house-comparison.js';
+import {houseCost,houseTradeoffs} from './house-comparison.js';
 import {siteContext,nearest} from './lot-context.js';
 import {makeContext,placeStudySun} from './lot-context-scene.js';
 import * as T from 'three';
@@ -259,7 +260,7 @@ export function showLot({house,site},back){
    const b=document.createElement('button');b.type='button';b.textContent=h.name;b.onclick=()=>selectConcept(i);th.append(img,b);choiceButtons.push(b);
    let windows=false;models[i].traverse(o=>{windows ||= o.userData.role==='privacy-window';});
    rows[0].insertCell().textContent=h.range.map(v=>currency.format(v)).join('–');
-   const rate=document.createElement('small');rate.textContent=`$${h.rate.join('–$')}/sq ft · ${number.format(h.sqft)} sq ft; roof/porch included`;rows[0].lastElementChild.append(rate);
+   const rate=document.createElement('small');rate.textContent=`$${h.rate.join('–$')}/sq ft · ${number.format(h.sqft)} sq ft; roof/porch included`+(h.look?`; ${lookNote(h)}`:'');rows[0].lastElementChild.append(rate);
    houseTradeoffs(h,site,windows).forEach((copy,j)=>rows[j+1].insertCell().textContent=copy);
   });}finally{renderer.setRenderTarget(null);preview.dispose();context.group.visible=true;line.visible=outline.getAttribute('aria-pressed')==='true';}
  }
@@ -302,6 +303,7 @@ export function showLot({house,site},back){
  undo.onclick=()=>{clearRefinement();chosen=false;active=-1;showCut=false;photoView.invalidate();sync();reset();lotOnly.focus({preventScroll:true});};
  const form=el('lot-refine-form'), text=el('lot-refine-text'), trigger=el('lot-refine-open'), target=el('lot-refine-target');
  const status=el('lot-refine-status'), decision=el('lot-refine-decision'), undoEdit=el('lot-refine-undo'), apply=el('lot-refine-apply');
+ const lookEditor=matchLook(()=>{open=false;spot=null;selected='';syncRefinement();},look=>{const h=houses[active];if(!h||draft||showCut)return;const next={...h,look};Object.assign(next,houseCost(next));createDraft(h,{house:next,label:'Matched look'});});
  const history=[];let draft=null,spot=null,selected='',press=null,open=false,pointers=new Set();
  const marker=new T.Mesh(new T.RingGeometry(.68,1,32),new T.MeshBasicMaterial({color:0x176b50,side:T.DoubleSide,depthTest:false}));
  marker.visible=false;marker.renderOrder=9;group.add(marker);
@@ -310,9 +312,9 @@ export function showLot({house,site},back){
  const partName=role=>({'roof':'Roof','street-entry':'Entry','entry-landing':'Porch','upper-floor':'Upper floor','garage':'Garage','court-soffit':'Courtyard terrace'})[role];
  function syncRefinement(){
   const h=houses[active];el('lot-refine').hidden=!h||showCut||canvas.hidden;
-  form.hidden=!open||!h||!!draft;trigger.hidden=!!draft;trigger.setAttribute('aria-expanded',String(open));
+  form.hidden=!open||!h||!!draft;trigger.hidden=el('lot-look-open').hidden=!!draft;trigger.setAttribute('aria-expanded',String(open));
   target.textContent=open&&h?`${h.name}${selected?' · '+selected:''}`:'';
-  decision.hidden=!draft;el('lot-refine-preview').disabled=!!draft;
+  decision.hidden=!draft;apply.textContent=draft?.label==='Matched look'?'Apply look':'Apply change';el('lot-refine-preview').disabled=!!draft;
   undoEdit.hidden=!!draft||!history[active]?.length;
   marker.visible=!!spot&&!draft;use.disabled=!!draft;
  }
@@ -321,8 +323,8 @@ export function showLot({house,site},back){
   free(draft.model);draft=null;if(models[active])models[active].visible=true;
   sun.shadow.needsUpdate=true;photoView.sync();render();
  }
- function clearRefinement(){dropDraft();open=false;text.value='';selected='';spot=null;status.textContent='';syncRefinement();render();}
- function openRefinement(){open=true;syncRefinement();}
+ function clearRefinement(){lookEditor.hide(true);dropDraft();open=false;text.value='';selected='';spot=null;status.textContent='';syncRefinement();render();}
+ function openRefinement(){lookEditor.hide(false);open=true;syncRefinement();}
  trigger.onclick=()=>{
   if(open){clearRefinement();return;}
   openRefinement();text.focus();
@@ -359,18 +361,21 @@ export function showLot({house,site},back){
   e.preventDefault();if(draft||active<0||showCut)return;
   const h=houses[active],result=refineHouse(site,h,text.value,spot,selected);
   if(!result.house){status.textContent=result.error;return;}
+  createDraft(h,result);
+ };
+ function createDraft(h,result){
   const model=makeModel(result.house);models[active].visible=false;
   draft={...result,model,index:active,before:h};
   marker.visible=false;photoView.invalidate();
   const delta=result.house.range.map((v,i)=>v-h.range[i]);
   const change=delta.every(v=>v===0)?'No change in the rounded estimate':delta[0]===delta[1]?`${currency.format(Math.abs(delta[0]))} ${delta[0]<0?'less':'more'} at both ends`:`Low end ${signed(delta[0])} · High end ${signed(delta[1])}`;
-  status.textContent=`Preview: ${result.label} · ${showRange(result.house)} house only. ${change}. Not applied.`;
+  status.textContent=`Preview: ${result.label} · ${showRange(result.house)} house only. ${change}. Not applied.`+ (result.label==='Matched look'?` ${lookNote(result.house)}`:'');;
   syncRefinement();marker.visible=false;sun.shadow.needsUpdate=true;render();
   // Keep the live preview and its decision adjacent rather than placing a toolbar over the canvas.
   viewport.scrollIntoView({block:'start',behavior:'instant'});apply.focus({preventScroll:true});
- };
+ }
  function signed(v){return v===0?'unchanged':`${v<0?'−':'+'}${currency.format(Math.abs(v))}`;}
- el('lot-refine-discard').onclick=()=>{dropDraft();status.textContent='Preview discarded. Your design is unchanged.';syncRefinement();text.focus({preventScroll:true});};
+ el('lot-refine-discard').onclick=()=>{const matched=draft?.label==='Matched look';dropDraft();status.textContent='Preview discarded. Your design is unchanged.';syncRefinement();(matched?el('lot-look-open'):text).focus({preventScroll:true});};
  function refreshComparison(){
   const scroller=el('lot-compare-scroll'),left=scroller.scrollLeft;
   buildComparison();scroller.scrollLeft=left;
