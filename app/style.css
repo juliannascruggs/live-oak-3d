@@ -668,7 +668,7 @@ main:has(#shop-applied-label:not([hidden])) .zero-subtotal #budget-no-priced{dis
 .plan-toolbar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--paper);border-bottom:1px solid var(--line)}
 .plan-toolbar select,.plan-tools select{height:44px;padding:0 8px}.plan-toolbar button{margin-left:auto}
 #plan-map{width:100%;height:100%;min-height:0;touch-action:none;cursor:crosshair}
-.plan-floor{fill:#fcfaf5}.plan-room{fill:#fbf7ea;stroke:#ddd5c6;stroke-width:.08}.plan-wall{stroke:#3b4942}.plan-fixture{fill:#cdc4b2;stroke:#fffdf6;stroke-width:.05}.plan-existing-opening{fill:#a6c0c4}
+.plan-floor{fill:#fcfaf5}.plan-room{fill:#fbf7ea;stroke:#ddd5c6;stroke-width:.08}.plan-room-open{fill:none;stroke:none}.plan-wall{stroke:#3b4942}.plan-fixture{fill:#cdc4b2;stroke:#fffdf6;stroke-width:.05}.plan-existing-opening{fill:#a6c0c4}
 .plan-label{fill:#263830;text-anchor:middle;dominant-baseline:middle;font-size:1.16px;font-weight:700;paint-order:stroke;stroke:#fdf9ef;stroke-width:.2;stroke-linejoin:round;pointer-events:none}
 #plan-ink polygon,#plan-ink circle{fill:#eda852;fill-opacity:.37}#plan-ink polyline{stroke:#eda852;stroke-opacity:.37;stroke-linecap:round;stroke-linejoin:round}
 .plan-opening{stroke:#258874}.plan-opening[data-plan-opening="window"]{stroke:#438395}.plan-swing{fill:none;stroke:#258874;stroke-width:.13}
