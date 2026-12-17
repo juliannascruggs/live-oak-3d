@@ -42,6 +42,7 @@ const api='https://api.designease.org/house3d-api/scene';
   await page.getByRole('button',{name:'Propose houses',exact:true}).click({timeout:6000});
   const names=process.env.QA_KINNEY?['Kinney Split House','Courtyard L','Stack House']:['Stack House','Courtyard L','Porch House'];
   await page.getByRole('button',{name:names[0],exact:true}).waitFor({timeout:6000});
+  if(!process.env.QA_OLD){const header=await page.locator('header').boundingBox();assert.ok(header.y>=-1,'Masthead clipped on initial concept view');}
   if(process.env.QA_KINNEY){
    await shot('kinney-hero');
    const section=page.getByRole('button',{name:'Section',exact:true}), street=page.getByRole('button',{name:'Street view',exact:true});
@@ -54,7 +55,6 @@ const api='https://api.designease.org/house3d-api/scene';
    await street.click();assert.equal(await street.getAttribute('aria-pressed'),'true');assert.deepEqual(await canvas.screenshot(),hero);
   }
   assert.equal(await page.locator('#lot-choices button').count(),4);
-   if(!process.env.QA_OLD){const header=await page.locator('header').boundingBox();assert.ok(header.y>=-1,'Masthead clipped on initial concept view');}
   const rendered=[],ranges=[];
   for(const [i,concept] of names.entries()){
    const choice=page.getByRole('button',{name:concept,exact:true});await choice.click();
