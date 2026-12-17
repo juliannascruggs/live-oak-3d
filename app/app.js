@@ -173,7 +173,7 @@ function pickSpec(g,m,scope=m.userData.roomScope){
 function refreshDesignFinishes(){
  direct.reset();surfaceModel.reset();
  clearPatches(built.patches);for(const mat of activeTextures.values()){mat.map?.dispose();mat.dispose();}activeTextures.clear();
- for(const run of built.cabinets.values())cabinetGeometry(run,design.cabinets[run.id]);
+ for(const run of built.cabinets.values())cabinetGeometry(run,design.cabinets[run.id],moduleRuns.get(run.id));
  fitShopRanges(built,design.objects);
  root.updateMatrixWorld(true);
  for(const room of rooms){const f=design.scoped[`floors/${roomKey(room)}`];
@@ -526,7 +526,7 @@ function validate(d){
   const [g,scope,...rest]=k.split('/');if(rest.length)throw Error('Invalid surface scope.');if(!['floors','interior'].includes(g)||![...rooms.map(roomKey),...levels.map((_,i)=>`floor:${i}`)].includes(scope))throw Error('Unknown room or floor.');return [k,cleanFinish(v)];}));
  const cabinets=Object.fromEntries(Object.entries(d.cabinets||{}).map(([k,v])=>{
   if(!built.cabinets.has(k)||!v||!['d','h'].every(a=>v[a]===undefined||numeric(v[a],1,600))||(v.color&&!/^#[\da-f]{6}$/i.test(v.color)))throw Error('Invalid cabinet settings.');
-  return [k,{...(v.d!==undefined?{d:v.d}:{}),...(v.h!==undefined?{h:v.h}:{}),...(v.color?{color:v.color}:{}),...(v.finish?{finish:cleanFinish(v.finish)}:{})}];}));
+  return [k,{...(v.d!==undefined?{d:v.d}:{}),...(v.h!==undefined?{h:v.h}:{}),...(v.color?{color:v.color}:{}),...(v.finish?{finish:cleanFinish(v.finish)}:{}),...(moduleRuns.has(k)&&Array.isArray(v.wallSpan)&&v.wallSpan.length===2&&v.wallSpan.every(n=>numeric(n,-10000,10000))&&v.wallSpan[1]-v.wallSpan[0]>.5&&v.wallSpan[1]-v.wallSpan[0]<=50?{wallSpan:v.wallSpan}:{}),...(moduleRuns.has(k)&&numeric(v.overhangIn,0,6)?{overhangIn:v.overhangIn}:{})}];}));
  if(!Array.isArray(d.removed??[]))throw Error('Invalid removed objects.');
  const removed=(d.removed||[]).filter(id=>built.appliances.some(o=>o.id===id));
  if(!Array.isArray(d.requests??[])||(d.requests?.length??0)>200||d.requests?.some(r=>typeof r?.text!=='string'||r.text.length>4000||typeof r.reason!=='string'||r.reason.length>300))throw Error('Invalid request queue.');
@@ -580,9 +580,60 @@ $('glb').onclick=async()=>{
  try{const bytes=await exportGLB(root,design,stripHiddenSources);download(new Blob([bytes],{type:'model/gltf-binary'}),G?'house-design.glb':'900-w-live-oak.glb');status('Model downloaded.');}
  catch(error){console.error(error);status('Could not export the model. Try again after product images finish loading.');}finally{$('glb').disabled=false;}
 };
-const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,islandCommand:text=>islandWords(text),selectedAce,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),contextShop:text=>openShopText(text),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
+const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,islandCommand:text=>islandWords(text),selectedAce,localCabinetFit,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),contextShop:text=>openShopText(text),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
+// Resolve a selected body or countertop to its wall-backed run, never to the island.
+function fitLayout(id){
+ return [...moduleRuns.values()].find(r=>r.kind==='base'&&r.run.backAnchored&&r.modules.some(m=>m.parts.some(p=>p.role==='top')&&[moduleTarget(m.id),r.id,r.id.replace(/^(\d+):/,'$1:cabinet:')].includes(id)));
+}
+function clearWallSpan(r){
+ const {axis:a,side:d,body:{pos,size}}=r, sign=d==='x'?1:-1, rear=pos[d]+sign*size[d]/2, front=rear-sign*(design.cabinets[r.id]?.d??r.run.d)/12;
+ const depthLo=Math.min(rear,front), depthHi=Math.max(rear,front), walls=[],blocks=[];
+ levels[r.level].updateWorldMatrix(true,true);
+ levels[r.level].traverse(m=>{
+  if(!m.isMesh||!m.visible||m.userData.withdrawn||direct.hidden(m)||surfaceModel.prunes(m)||m.userData.cabinet?.id===r.body.m.userData.cabinet.id)return;
+  const u=m.userData;if(!u.wallSolid&&!u.doorLeaf&&!u.appliance&&!u.cabinet)return;
+  const b=new T.Box3().setFromObject(m,true);
+  if(b.min.y>=pos.y+size.y/2+.14||b.max.y<=pos.y-size.y/2+.08)return;
+  const near=sign>0?b.min[d]:b.max[d];
+  if(u.wallSolid&&Math.abs(near-rear)<.035&&b.max[a]-b.min[a]>.3)walls.push([b.min[a],b.max[a]]);
+  else if(b.max[d]>depthLo+.012&&b.min[d]<depthHi-.012)blocks.push([b.min[a],b.max[a]]);
+ });
+ const spans=[];for(const w of walls.sort((x,y)=>x[0]-y[0])){const last=spans.at(-1);if(last&&w[0]-last[1]<.035)last[1]=Math.max(last[1],w[1]);else spans.push(w);}
+ const span=spans.find(([l,h])=>r.start>=l-.035&&r.end<=h+.035);if(!span)return null;
+ let [lo,hi]=span;for(const [l,h] of blocks){if(h<=r.start+.035)lo=Math.max(lo,h);else if(l>=r.end-.035)hi=Math.min(hi,l);else if(h>r.start+.035&&l<r.end-.035)return null;}
+ return hi-lo>.5&&hi-lo<=50?[lo,hi]:null;
+}
+function applyCabinetFit(selectionId,{fitWall=false,overhangIn}={}){
+ const start=performance.now(),r=fitLayout(selectionId),before=history.json().cursor;
+ if(loadBusy||baked.enabled||!r)return {ok:false,message:'Select a wall-backed base cabinet or its counter first.'};
+ if(overhangIn!==undefined&&(!Number.isFinite(overhangIn)||overhangIn<0||overhangIn>6))return {ok:false,message:'Enter an overhang from 0 to 6 inches.'};
+ const targets=new Set([r.id.replace(/^(\d+):/,'$1:cabinet:'),...r.modules.map(m=>moduleTarget(m.id))]);
+ const old=design.cabinets[r.id],next={...old};
+ if(fitWall){
+  if(design.objects.some(o=>o.module?.run===r.id)||design.directEdits.some(o=>targets.has(o.target)&&['move','rotate','delete'].includes(o.kind)))return {ok:false,message:'This run has moved, missing, or replacement modules. Restore the continuous run before fitting it.'};
+  next.wallSpan=r.wallSpan??clearWallSpan(r);
+  if(!next.wallSpan)return {ok:false,message:'Could not identify a clear wall span without crossing an opening or appliance.'};
+ }
+ if(overhangIn!==undefined)next.overhangIn=overhangIn;
+ const label=`${r.run.label}: ${fitWall?'fit wall to wall':''}${fitWall&&overhangIn!==undefined?'; ':''}${overhangIn===undefined?'':overhangIn===0?'counter flush':`counter with ${overhangIn} in overhang`}`;
+ if(JSON.stringify(old)===JSON.stringify(next))return {ok:true,message:label+' (already fitted)',changed:false};
+ design.cabinets[r.id]=next;refreshDesignFinishes();const saved=persist(label),token=history.token();
+ return {ok:true,changed:true,message:label,saved,elapsedMs:performance.now()-start,undo:()=>undoAce(before,token)};
+}
+const fitRunToWall=selectionId=>applyCabinetFit(selectionId,{fitWall:true});
+const counterFlush=(selectionId,overhangIn=0)=>applyCabinetFit(selectionId,{overhangIn});
+window.designEditAPI=Object.freeze({fitRunToWall,counterFlush,applyCabinetFit,selectionId:()=>direct.selection()?.id??null});
+function localCabinetFit(text){
+ const words=text.trim().toLowerCase().replace(/[.!?]+$/,'');
+ const match=words.match(/^(?:(?:fit|extend) (?:the |these |this )?(?:kitchen )?(?:base )?cabinets?(?: to span (?:the )?(?:whole |entire )?wall| to (?:the )?wall| wall to wall)|make (?:the |these )?(?:kitchen )?cabinets span (?:the )?(?:whole |entire )?wall)(?: and (?:fit (?:the )?counter(?:top)? to (?:the )?cabinets|make (?:the )?counter(?:top)? flush))?$/);
+ const top=/^(?:fit (?:the )?counter(?:top)? to (?:the )?cabinets|make (?:the )?counter(?:top)? flush|line (?:the )?counter(?:top)? up with (?:the )?cabinets)$/.test(words);
+ if(!match&&!top)return null;
+ return applyCabinetFit(direct.selection()?.id,{fitWall:!!match,overhangIn:top||words.includes(' and ')?0:undefined});
+}
+$('fit-cabinet-wall').onclick=()=>{const r=applyCabinetFit(direct.selection()?.id,{fitWall:true,overhangIn:0});status(r.message+(r.saved===false?' · Browser save unavailable':''));};
 function aceSelectionLabel(){
  const el=$('ace-selection'), subject=$('edit-surfaces').hidden&&direct.subject();
+ $('fit-cabinet-wall').hidden=!subject||!fitLayout(subject.id)||direct.ids().length!==1;
  el.hidden=!subject;el.textContent=subject?`Selected: ${subject.name}`:'';
 }
 function selectedAce(text){

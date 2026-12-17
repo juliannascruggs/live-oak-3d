@@ -155,6 +155,14 @@ export function wireDesignTools(ctx){
  $('ace-form').onsubmit=async e=>{
   e.preventDefault();const input=$('ace-request'),text=input.value.trim();if(!text||sending||busy||pending)return;
   const local=ctx.contextShop?.(text);if(local){if(local===true){input.value='';$('ace-delivery').textContent='';result('');}else result(local);return;}
+  const fit=ctx.localCabinetFit?.(text);
+  if(fit){
+   $('ace-delivery').textContent='';$('ace-choices').hidden=true;
+   const undo=$('ace-undo');undo.hidden=!fit.changed;
+   undo.onclick=()=>{undo.hidden=true;result(fit.undo?.()?'Undid cabinet fit.':'Use History to undo an earlier edit.');};
+   result(fit.message+(fit.saved===false?' · Browser save unavailable':''));
+   if(fit.ok)input.value='';return;
+  }
   const selection=$('ace-selection').textContent.replace(/^Selected: /,'').slice(0,240);
   const payload=lastDraft?.text===text&&lastDraft.selected===selection?lastDraft:{id:crypto.randomUUID(),text,selected:selection,scene:'900-w-live-oak-st'};
   lastDraft=payload;sending=true;$('ace-submit').disabled=true;

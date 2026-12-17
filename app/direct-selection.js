@@ -90,7 +90,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
  }
  function movingTargets(r){return r.owner.isMesh?[...members(r).values()]:r.owner.userData.editObject||dynamicHasOwner(r.owner)?[r.owner]:[...members(r).values()];}
  function dynamicHasOwner(n){return [...dynamic.values()].some(r=>r.owner===n);}
- function baseline(n){if(!original.has(n))original.set(n,{position:n.position.clone(),rotation:n.quaternion.clone(),geometry:n.geometry});return original.get(n);}
+ function baseline(n){if(!original.has(n))original.set(n,{position:n.position.clone(),rotation:n.quaternion.clone(),scale:n.scale.clone(),geometry:n.geometry});return original.get(n);}
  function clearPaint(){
   for(const [m,b] of paintOriginal){if(m.geometry!==b.geometry)m.geometry.dispose();m.geometry=b.geometry;m.material=b.material;for(const mat of b.owned){mat.map?.dispose();mat.dispose();}}
   paintOriginal.clear();
@@ -126,7 +126,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
  function reset(){
   cancelDrag();
   clearPaint();
-  for(const [m,s] of original){m.position.copy(s.position);m.quaternion.copy(s.rotation);if(m.geometry!==s.geometry){m.geometry.dispose();m.geometry=s.geometry;}}
+  for(const [m,s] of original){m.position.copy(s.position);m.quaternion.copy(s.rotation);m.scale.copy(s.scale);if(m.geometry!==s.geometry){m.geometry.dispose();m.geometry=s.geometry;}}
   original.clear();for(const m of hidden)m.visible=true;hidden.clear();
  }
  function translate(n,delta){baseline(n);n.parent.updateWorldMatrix(true,false);const inv=n.parent.matrixWorld.clone().invert(),v=new T.Vector3().fromArray(delta).divideScalar(12);v.applyMatrix4(inv).sub(new T.Vector3().applyMatrix4(inv));n.position.add(v);}
@@ -155,6 +155,25 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
    if(op.kind==='move')for(const n of movingTargets(r))translate(n,op.delta);
    if(op.kind==='rotate'&&canRotate(r))turnNodes(movingTargets(r),new T.Vector3().fromArray(op.pivot),op.degrees);
    if(op.kind==='face'&&!r.owner.userData.sculptedIsland){const m=r.parts.get(op.face.part);if(m&&validFace(m,op.face))displace(m,op.face,op.amount,true);}
+  }
+  for(const r of sources.values()){
+   if(r.alias)continue;
+   const parts=[...r.parts.values()].filter(m=>m.visible&&!m.userData.withdrawn&&m.userData.cabinet?.module);
+   const body=parts.find(m=>(m.userData.cabinet.role??'body')==='body'),top=parts.find(m=>m.userData.cabinet.role==='top');
+   if(!body||!top||body.parent!==top.parent||!body.quaternion.equals(top.quaternion))continue;
+   const cab=body.userData.cabinet,overhang=design().cabinets[`${body.userData.designLevel}:${cab.id}`]?.overhangIn??(cab.flushTop?0:null);
+   if(overhang===null)continue;
+   baseline(top);
+   const axis=cab.axis,along=axis==='x'?'z':'x',front=axis==='x'?-1:1;
+   const frame=body.quaternion.clone().invert(), b=body.position.clone().applyQuaternion(frame), t=top.position.clone().applyQuaternion(frame);
+   body.geometry.computeBoundingBox();top.geometry.computeBoundingBox();
+   const bb=body.geometry.boundingBox,tb=top.geometry.boundingBox;
+   for(const k of [axis,along]){
+    const lo=b[k]+bb.min[k]*body.scale[k]+(k===axis&&front<0?-overhang/12:0);
+    const hi=b[k]+bb.max[k]*body.scale[k]+(k===axis&&front>0?overhang/12:0);
+    top.scale[k]=(hi-lo)/(tb.max[k]-tb.min[k]);t[k]=lo-tb.min[k]*top.scale[k];
+   }
+   top.position.copy(t.applyQuaternion(top.quaternion));
   }
   root.updateMatrixWorld(true);for(const op of ops)if(op.kind==='finish'){const r=row(op.target);if(r)paint(r,op);}view();
  }

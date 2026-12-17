@@ -52,7 +52,8 @@ export function catalog(root,levels,rooms){
  return {cabinets,appliances,patches};
 }
 
-export function cabinetGeometry(run,spec){
+export function cabinetGeometry(run,spec,layout){
+ const wall=spec?.wallSpan??(layout?.flushTop?layout.wallSpan:null), span=wall?(wall[1]-wall[0])/(layout.end-layout.start):1;
  const dr=(spec?.d??run.d)/run.d,hr=(spec?.h??run.h)/run.h;
  const primary=run.origin||run.parts.find(p=>p.role==='body')||run.parts[0];
  const vertical=primary.vertical,base=primary.pos[vertical]-primary.size[vertical]/2;
@@ -66,6 +67,7 @@ export function cabinetGeometry(run,spec){
    m.position[axis]=pos[axis]+front*change/2;
    m.scale[axis]=scale[axis]*(size[axis]+change)/size[axis];
   }
+  if(wall){const along=layout.axis;m.position[along]=wall[0]+(pos[along]-layout.start)*span;m.scale[along]*=span;}
   if(role==='top'||role==='linkedTop')m.position[vertical]=base+(pos[vertical]-base-size[vertical]/2)*hr+size[vertical]/2;
   else {m.position[vertical]=base+(pos[vertical]-base)*hr;m.scale[vertical]*=hr;}
  }

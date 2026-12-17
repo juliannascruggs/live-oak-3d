@@ -117,8 +117,13 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2,uppe
  // Owner-requested lighting preview; exact can positions are not surveyed.
  const island=K.children.find(m=>m.userData.cabinet?.id==='island'&&m.userData.cabinet.role==='top');
  island.userData.renderFixture={kind:'ceilingLights',ceiling:10};
- modules(cabinetSide(K,'Counter return',26.6,2.9,9.4,1.45,14.5,MAT.cabinet,'fpg:481 line = cabinet face x26.6-29.2','cabinets'),'base','x',3);
- cabinetSide(K,'Counter return top',26.525,.15,9.5,2.97,14.5,MAT.counter,'fpg:counter return','counters').userData.cabinet={id:'Kitchen/Counter return',axis:'x',role:'top'};
+ // The aligned facade and Partition 4C make one continuous cabinet wall.
+ // Stop against the inside faces of the back facade and Partition 50.
+ const stop=plan.floors[0].interior.find(w=>w.handle==='50');
+ const near=-stop.ends[0][1]+stop.thickness/2;
+ const returnBody=cabinetSide(K,'Counter return',26.6,2.9,9.4,1.45,14.5,MAT.cabinet,'fpg:481 line = cabinet face x26.6-29.2','cabinets');
+ Object.assign(modules(returnBody,'base','x',3),{wallSpan:[-back,-near],flushTop:true});
+ cabinetSide(K,'Counter return top',26.6,.15,9.4,2.97,14.5,MAT.counter,'owner:flush to counter return','counters').userData.cabinet={id:'Kitchen/Counter return',axis:'x',role:'top'};
  // Desk alcove + skylight: photos 006/018 show a built-in desk right of the slider, opposite the fireplace, under a skylight.
  const D=group(G0,'Desk alcove');
  cabinetBack(D,'Built-in desk top',7.6,.18,19.7,4.6,2.45,MAT.oak,'photo:006/018 + owner:BRIEF-v4#17','counters').userData.cabinet={id:'Desk alcove/Desk drawer pedestal',axis:'x',role:'linkedTop'};
