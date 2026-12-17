@@ -114,3 +114,4 @@ Julianna's own words, kept and added to and never rewritten away. Newest clarifi
 
 - Bloom polish ancestry: Pages `e523023` packaged source `3b57942` on main, descended from `a3ca5fb` (prior live Pages `b1c18d7`). Verified live SHA-256 `aa1345333a9bc2d4da34b546daf65a9ad66ef63b8cf1a9bfae2ffde5087f9631`.
 - Whole-project budget ancestry: Pages `43641fc` packaged source `fbf5433` on main, descended from `3b57942` (prior live Pages `e523023`). Verified live SHA-256 `207383ac1672a46c6172a2016ddd508b4b318cb24e020c479f8bf08748069809`.
+- Shop-budget ancestry: Pages `4dcbb46` packaged source `d37abc7` (descended from `fbf5433`, prior live `43641fc`), live SHA-256 `563a6441…`; then phone flow merged it (`def0f01`) and published Pages `f822a22` (live `2ba538a1…`), re-verified live with Shop this budget journeys.
