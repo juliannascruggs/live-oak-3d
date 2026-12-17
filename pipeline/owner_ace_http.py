@@ -12,6 +12,9 @@ import urllib.request
 
 from owner_ace import FIELDS, NEEDS, Queue, validate_plan
 from area_feedback import feedback
+from studio_design import MAX_REQUEST, StudioDesign
+
+DESIGN_ACTIONS = ('design_load', 'design_save')
 
 ROUTE = '/house3d-api/owner-ace'
 ORIGIN = 'https://designease.org'
@@ -88,15 +91,20 @@ class Handler(BaseHTTPRequestHandler):
         if not self.valid():
             return self.response(403)
         lengths = self.headers.get_all('Content-Length') or []
-        if (len(lengths)!=1 or not re.fullmatch(r'[0-9]{1,5}',lengths[0]) or not 0<int(lengths[0])<=24000 or
+        if (len(lengths)!=1 or not re.fullmatch(r'[0-9]{1,8}',lengths[0]) or not 0<int(lengths[0])<=MAX_REQUEST or
                 self.headers.get('Transfer-Encoding') or self.headers.get_content_type()!='application/json'):
             return self.response(400)
+        size = int(lengths[0]); large = size > 24000
+        if large and not self.server.design_uploads.acquire(blocking=False):
+            return self.response(429)
         q = None
         try:
-            body = json.loads(self.rfile.read(int(lengths[0])))
+            body = json.loads(self.rfile.read(size))
             if not isinstance(body,dict):
                 raise ValueError
             action = body.pop('action', None)
+            if large and action != 'design_save':
+                raise ValueError
             q = self.server.queue()
             if action == 'unlock':
                 if set(body)!={'password'} or type(body['password']) is not str or len(body['password'])>512:
@@ -110,6 +118,17 @@ class Handler(BaseHTTPRequestHandler):
                 device = q.verify(token)
                 if action == 'editor' and not body:
                     result = {'html': self.server.editor.read_text()}
+                elif action in DESIGN_ACTIONS:
+                    slot = body.get('slot')
+                    if body.get('scene') != '900-w-live-oak-st' or slot not in ('owner', 'scratch'):
+                        raise ValueError
+                    store = StudioDesign(q.db)
+                    if action == 'design_load' and set(body) == {'scene','slot'}:
+                        result = store.load(slot)
+                    elif action == 'design_save' and set(body) == {'scene','slot','base_rev','design'}:
+                        result = store.save(slot, body['base_rev'], body['design'], device)
+                    else:
+                        raise ValueError
                 elif action in ('area-feedback-list', 'area-feedback-save'):
                     result = feedback(self.server.feedback_path, self.server.feedback_summary, action, body)
                 elif action == 'cancel' and set(body)=={'id'} and type(body['id']) is str:
@@ -140,6 +159,8 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             if q is not None:
                 q.db.close()
+            if large:
+                self.server.design_uploads.release()
         self.response(200,result)
 
 
@@ -163,6 +184,7 @@ def serve(path, signer, password, run=plan, port=3347, origin=ORIGIN, editor=Non
         with ThreadingHTTPServer(('127.0.0.1',port),Handler) as server:
             stop, wake = threading.Event(),threading.Event()
             server.queue, server.wake, server.origin, server.editor = queue,wake,origin,editor
+            server.design_uploads = threading.BoundedSemaphore(2)
             server.feedback_path = path.parent / 'area-feedback.jsonl'
             server.feedback_summary = feedback_summary or path.parent / 'AREA-FEEDBACK.md'
             q=queue();q.recover();q.db.close()

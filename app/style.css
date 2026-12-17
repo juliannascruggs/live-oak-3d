@@ -738,3 +738,5 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
  .workspace:has(#shop-this:not([hidden])) #view{display:block}
  .workspace:has(#shop-this:not([hidden])) #view-switch{display:none}
 }
+
+.studio-save-line:not(:has([hidden] + button[hidden])) {padding: .35rem 1rem; font-size: .8rem;}
