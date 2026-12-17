@@ -9,3 +9,7 @@ cp -R app/data build/public-work/
 node --check build/public-work/bundle.mjs
 python3 build/assemble_page.py build/public-work/bundle.mjs build/public-site/index.html
 python3 build/check_public_package.py build/public-site/index.html
+# Optional self-check for Ace; the normal human publish path is unchanged.
+if [[ -n "${ACE_RELEASE_REVIEW:-}" ]]; then
+  python3 build/check_ace_review.py build/public-site/index.html
+fi

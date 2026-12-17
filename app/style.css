@@ -536,7 +536,7 @@ main:has(#point-talk[data-mode=bloom]:not([hidden])) #pt-sidebar :is(p,li){font-
  #lot-preview[data-house] #lot-view-switch{flex:1;min-width:0}
  #lot-preview[data-house] #lot-photo-download:not([hidden]){flex:none;padding:0 4px;font-size:.9rem}
  #lot-preview[data-house] #lot-view-switch button{flex:1}
- #lot-preview[data-house] #lot-next:not([hidden]) + #lot-refine{margin-top:36px}
+ #lot-preview[data-house] #lot-next:not([hidden]) + #lot-refine{margin-top:64px}
  body:has(#lot-preview[data-house]:not([hidden])) header{min-height:44px}
  body:has(#lot-preview[data-house]:not([hidden])) header .mark{width:30px;height:30px;font-size:20px}
 }
@@ -628,4 +628,24 @@ main:has(#shop-applied-label:not([hidden])) .zero-subtotal #budget-no-priced{dis
  #lot-preview[data-house] :is(#lot-budget-scope,#lot-budget-decision):not([hidden]){padding:0 8px 5px}
  #lot-preview[data-house] #lot-budget-decision:not([hidden]){margin:0}
  #lot-preview[data-house][data-decision] #lot-viewport,#lot-preview[data-house][data-composing] #lot-viewport{height:clamp(160px,calc(100svh - 370px),430px);min-height:0}
+}
+
+/* Keep the price, model and both decisions in the same view. Leave other tools
+   in the page, but put them below the decision rather than through its fold. */
+#lot-address:focus-visible{outline-offset:-2px;outline-width:2px}
+#lot-preview[data-decision] #lot-viewport{height:var(--lot-decision-height,200px);min-height:0}
+#lot-preview[data-decision] #lot-refine{margin:4px 0 32px}
+#lot-preview[data-decision] #lot-refine-status{margin:6px 0}
+#lot-preview[data-decision] #lot-refine-decision{gap:8px;margin:6px 0 0}
+#lot-refine-decision button{white-space:normal;padding-block:4px}
+#lot-preview[data-decision] #lot-project{margin-top:24px}
+#lot-preview[data-decision] #lot-house-actions{visibility:hidden}
+#lot-preview[data-house]:has(#lot-keep:disabled) #lot-viewport{height:clamp(156px,calc(100svh - 480px),245px);min-height:0}
+@media(max-width:480px){
+ #lot-preview[data-house][data-decision] #lot-viewport{height:var(--lot-decision-height,200px)}
+ #lot-preview[data-house]:has(#lot-keep:disabled) #lot-next + #lot-refine{margin-top:4px}
+ #lot-preview[data-house]:has(#lot-keep:disabled) #lot-project{margin-top:30px}
+ #lot-preview[data-house]:has(#lot-keep:disabled) .lot-heading #lot-mode{display:block}
+ /* Show the gesture reminder after the part labels, not on top of them. */
+ #lot-preview[data-house]:has(#lot-keep:disabled) #lot-part-cues:not([hidden]) ~ #lot-gesture-hint{visibility:hidden}
 }

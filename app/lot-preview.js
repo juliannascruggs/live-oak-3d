@@ -213,15 +213,19 @@ export function showLot(bundle,back,kept){
  function syncKeep(){
   keepRow.hidden=active<0||!!draft;
   const saved=!!keptId&&savedSignature===signature();
-  keep.textContent=saved?'Keep this design':keptId?'Update kept design':'Keep this design';
+  keep.textContent=saved?'Keep this design':keptId?'Save changes to kept design':'Keep this design';
   keep.disabled=saved;
-  keepStatus.textContent=saved?'Saved on this browser':keptId?'Unsaved changes':'Not saved yet';
+  const discarded=receipt==='discarded';
+  keepStatus.hidden=discarded;
+  keepStatus.textContent=saved?'Saved on this browser':keptId?'Applied edits not saved to your kept design yet':'Not saved yet';
  }
  keep.onclick=()=>{
   if(active<0||draft)return;
   try{keptId=keepDesign(keptId,{bundle,active,houses,history,estimate:budgetFor(active).total});savedSignature=signature();}
-  catch{keepStatus.textContent='Couldn’t save in this browser. Your design is still open.';return;}
-  window.history.replaceState(null,'',keptURL(keptId));syncKeep();
+  catch{keepStatus.hidden=false;keepStatus.textContent='Couldn’t save in this browser. Your design is still open.';return;}
+  window.history.replaceState(null,'',keptURL(keptId));
+  if(receipt==='discarded'){receipt='';status.textContent='';}
+  syncKeep();
  };
  const photoView=lotPhoto(renderer,scene,camera,canvas,()=>showCut||draft?null:houses[active],showing=>{canvas.hidden=showing||!!(houses[active]?.kind==='kinney-split'&&showCut);if(!canvas.hidden)render();syncRefinement();});
  function selectView(value){clearRefinement();showCut=value;photoView.invalidate();sync();if(!value)reset();}
@@ -342,7 +346,7 @@ export function showLot(bundle,back,kept){
  const form=el('lot-refine-form'), text=el('lot-refine-text'), trigger=el('lot-refine-open'), target=el('lot-refine-target');
  const status=el('lot-refine-status'), decision=el('lot-refine-decision'), undoEdit=el('lot-refine-undo'), apply=el('lot-refine-apply');
  const lookEditor=matchLook(()=>{hideShop();open=false;spot=null;selected='';syncRefinement();},look=>{const h=houses[active];if(!h||draft||showCut)return;const next={...h,look};Object.assign(next,houseCost(next));createDraft(h,{house:next,label:'Matched look'});});
- const history=[];let draft=null,spot=null,selected='',press=null,open=false,pointers=new Set();
+ const history=[];let draft=null,receipt='',spot=null,selected='',press=null,open=false,pointers=new Set();
  const marker=new T.Mesh(new T.RingGeometry(.68,1,32),new T.MeshBasicMaterial({color:0x176b50,side:T.DoubleSide,depthTest:false}));
  marker.visible=false;marker.renderOrder=9;group.add(marker);
  const free=m=>{m.removeFromParent();const materials=new Set();m.traverse(o=>{o.geometry?.dispose();if(o.material)materials.add(o.material);});materials.forEach(m=>m.dispose());};
@@ -354,7 +358,7 @@ export function showLot(bundle,back,kept){
   const shopPick=l=>/^Shop this: /.test(l);
   return projectBudget(site,house,{base,changes:[...past.map(x=>x.label),...(extra?[extra]:[])].filter(l=>!shopPick(l))});
  }
- const barObserver=new ResizeObserver(()=>panel.style.setProperty('--lot-bar-h',`${Math.ceil(barBox.getBoundingClientRect().height)+8}px`));barObserver.observe(barBox);
+ const barObserver=new ResizeObserver(()=>{panel.style.setProperty('--lot-bar-h',`${Math.ceil(barBox.getBoundingClientRect().height)+8}px`);if(draft)sizeDecision();});barObserver.observe(barBox);
  const projectPanel=el('lot-project'),projectTable=el('lot-project-table'),projectPreview=el('lot-project-preview');
  projectPanel.addEventListener('toggle',()=>{const see=el('lot-budget-see');if(see){see.textContent=projectPanel.open?'Hide breakdown':'See breakdown';see.setAttribute('aria-expanded',String(projectPanel.open));}});
  function drawProject(){
@@ -460,12 +464,12 @@ export function showLot(bundle,back,kept){
   panel.toggleAttribute('data-composing',!form.hidden);
   panel.toggleAttribute('data-decision',!!draft);
   syncKeep();
-  decision.hidden=!draft;apply.textContent=draft?.label==='Matched look'?'Apply look':draft?.shop?'Add to estimate':'Apply change';el('lot-refine-preview').disabled=!!draft;
+  decision.hidden=!draft;apply.textContent=draft?.label==='Matched look'?'Apply look':draft?.shop?'Apply to estimate':'Apply change';el('lot-refine-preview').disabled=!!draft;
   undoEdit.hidden=!!draft||!history[active]?.length;
   const lastEdit=history[active]?.at(-1)?.label??'';undoEdit.textContent=/^Shop this: /.test(lastEdit)?`Undo ${lastEdit.replace(/^Shop this: /,'')}`:'Undo last change';
   marker.visible=!!spot&&!draft;
   next.hidden=!h||showCut||!!draft;trigger.hidden=open;trigger.setAttribute('aria-expanded',String(open));
-  canvas.setAttribute('aria-describedby',open?'lot-refine-hint':'lot-gesture-hint');
+  canvas.setAttribute('aria-describedby',draft?'lot-refine-status':open?'lot-refine-hint':'lot-gesture-hint');
   const picking=open&&!selected;gestureHint.textContent=picking?`${coarse?'Tap':'Click'} the part you want to change`:cues.hidden?'Drag to rotate · Edit this house to make changes':`Edit this house or ${coarse?'tap':'click'} a highlighted part`;
   if(!h||showCut||canvas.hidden||draft){hideCues();hover(null);}
   gestureHint.hidden=(hintSeen&&!picking)||!h||showCut||canvas.hidden||!!draft;
@@ -475,7 +479,7 @@ export function showLot(bundle,back,kept){
   free(draft.model);draft=null;if(models[active])models[active].visible=true;drawProject();
   sun.shadow.needsUpdate=true;photoView.sync();render();
  }
- function clearRefinement(){hideCues();hover(null);lookEditor.hide(true);hideShop();dropDraft();open=false;text.value='';selected='';spot=null;status.textContent='';syncRefinement();render();}
+ function clearRefinement(){hideCues();hover(null);lookEditor.hide(true);hideShop();dropDraft();open=false;text.value='';selected='';spot=null;receipt='';status.textContent='';syncRefinement();render();}
  function openRefinement(){lookEditor.hide(false);hideShop();open=true;if(!chosen){chosen=true;sync();}else syncRefinement();}
  // Open the editor and show the model, field and Preview at the same time.
   trigger.onclick=()=>{
@@ -511,9 +515,10 @@ export function showLot(bundle,back,kept){
   status.textContent='';openRefinement();render();
   fitDock();
  });
- text.oninput=()=>{if(draft)dropDraft();status.textContent='';syncRefinement();};
+ text.oninput=()=>{if(draft)dropDraft();receipt='';status.textContent='';syncRefinement();};
  form.onsubmit=e=>{
   e.preventDefault();if(draft||active<0||showCut)return;
+  receipt='';
   const h=houses[active],result=refineHouse(site,h,text.value,spot,selected);
   if(!result.house){status.textContent=result.error;return;}
   createDraft(h,result);
@@ -531,12 +536,19 @@ export function showLot(bundle,back,kept){
   if(!undo&&line?.partial)rows.push('Installation not priced');
   node.append(...rows.map(value=>Object.assign(document.createElement('span'),{className:'shop-price-line',textContent:value})));
  }
+ function sizeDecision(){
+  const available=Math.min(window.innerHeight,window.visualViewport?.height??window.innerHeight);
+  const other=decision.getBoundingClientRect().bottom-viewport.getBoundingClientRect().bottom;
+  panel.style.setProperty('--lot-decision-height',`${Math.max(140,Math.floor(available-barBox.offsetHeight-other-34))}px`);
+ }
  function fitDock(){
+  if(draft)sizeDecision();
   resize();
   panel.style.setProperty('--lot-bar-h',`${Math.ceil(barBox.getBoundingClientRect().height)+8}px`);
   viewport.scrollIntoView({block:'start',behavior:'instant'});
  }
  function createDraft(h,result){
+  receipt='';
   const model=makeModel(result.house);models[active].visible=false;
   draft={...result,model,index:active,before:h};
   marker.visible=false;photoView.invalidate();
@@ -575,7 +587,16 @@ export function showLot(bundle,back,kept){
  };
  function spread(a,b){return a===b?signed(a):`${signed(a)} to ${signed(b)}`;}
  function signed(v){return v===0?'unchanged':`${v<0?'−':'+'}${currency.format(Math.abs(v))}`;}
- el('lot-refine-discard').onclick=()=>{const matched=draft?.label==='Matched look',draftShop=!!draft?.shop;dropDraft();status.textContent='Preview discarded. Your design is unchanged.';syncRefinement();(matched?el('lot-look-open'):draftShop?shopOpen:text).focus({preventScroll:true});};
+ el('lot-refine-discard').onclick=()=>{
+  const matched=draft?.label==='Matched look',draftShop=!!draft?.shop;
+  dropDraft();
+  receipt='discarded';
+  status.textContent=keptId&&savedSignature!==signature()?'Preview discarded. Applied edits not saved to your kept design yet.':'Preview discarded. Nothing from this preview was applied.';
+  syncRefinement();
+  const focus=matched?el('lot-look-open'):draftShop?shopOpen:text;
+  if(!form.hidden)fitDock();else window.scrollTo(0,0);
+  focus.focus({preventScroll:true});
+ };
  function refreshComparison(){
   const scroller=el('lot-compare-scroll'),left=scroller.scrollLeft;
   buildComparison();scroller.scrollLeft=left;
@@ -589,14 +610,16 @@ export function showLot(bundle,back,kept){
   const next=budgetFor(active),line=next.lines.find(x=>x.id===`shop:${draftKind}`);
   if(draftKind)shopPrice(status,`Added to estimate: ${label.replace(/^Shop this: /,'')}`,budgetFor(active,before).total,next.total,{line});
   else status.textContent=`Applied: ${label}. ${showRange(house)} house-only estimate. Whole project ${totalText(next.total)}.`;
-  undoEdit.focus({preventScroll:true});
+  syncKeep();fitDock();undoEdit.focus({preventScroll:true});
  };
  undoEdit.onclick=()=>{
   if(draft||!history[active]?.length)return;
+  receipt='';
   const {before,label}=history[active].pop();free(models[active]);models[active]=makeModel(before);houses[active]=before;
   open=false;text.value='';spot=null;selected='';photoView.invalidate();refreshComparison();sync();const restored=budgetFor(active).total;
   if(label.startsWith('Shop this: '))shopPrice(status,`Undid: ${label.slice(11)}.`,restored,restored,{undo:true});
   else status.textContent=`Undid: ${label}. ${showRange(before)} house-only estimate. Whole project ${totalText(restored)}.`;
+  syncKeep();
   (undoEdit.hidden?trigger:undoEdit).focus({preventScroll:true});
  };
  el('lot-reset').onclick=reset;el('lot-back').onclick=close;
