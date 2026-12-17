@@ -26,3 +26,29 @@ class DesignFallback(unittest.TestCase):
         for bad in [dict(op='move',id='object:elsewhere',delta_in=[0,1,0]),dict(op='resize',id=ROW['id'],w=0,h=24,d=24),dict(op='move',id=ROW['id'],delta_in=[True,1,0]),dict(op='move',id=ROW['id'],delta_in=[0,1,0],command='not an editor field'),dict(op='reply',text='cannot do it')]:
             with self.subTest(bad=bad),self.assertRaises(ValueError):
                 validate_plan({'ops':[PLAN['ops'][0],bad]},CONTEXT)
+
+    def test_owner_can_skip_eval_backlog_and_run_while_eval_active(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            q=Queue(Path(tmp)/'test.db',b'x'*32,b'test')
+            device=q.verify(q.unlock('test','local'))
+            def submit(lane):
+                ident=str(uuid4())
+                q.submit(device,dict(id=ident,scene='900-w-live-oak-st',context=CONTEXT),lane=lane)
+                return ident
+            eval_id=submit('eval')
+            owner_id=submit('owner')
+            # Evaluation does not start while an owner request is waiting.
+            self.assertFalse(q.work(lambda _: PLAN,lane='eval'))
+            self.assertTrue(q.work(lambda _: PLAN,lane='owner'))
+            self.assertEqual(q.status(device,owner_id)['status'],'ready')
+            self.assertEqual(q.status(device,eval_id)['status'],'queued')
+            owner_id=submit('owner')
+            # Temporarily start the eval, then submit work while it is running.
+            q.cancel(device,owner_id)
+            def overlap(_):
+                new=submit('owner')
+                self.assertTrue(q.work(lambda _: PLAN,lane='owner'))
+                self.assertEqual(q.status(device,new)['status'],'ready')
+                return PLAN
+            self.assertTrue(q.work(overlap,lane='eval'))
+            q.db.close()

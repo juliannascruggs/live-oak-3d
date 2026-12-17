@@ -9,7 +9,8 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,s
  const view=$('plan-view'), map=$('plan-map'), levelPick=$('plan-level'), selection=$('plan-selection'), clear=$('plan-clear'), unpaint=$('plan-unpaint'), input=$('plan-request'), send=$('plan-send'), result=$('plan-result'), undo=$('plan-undo');
  const names=outlines.map((_,i)=>i===0?'Ground floor':i===1?'Upstairs':`Level ${i+1}`);
  const areas=names.map(()=>({strokes:[],rooms:[],anchor:null})), past=names.map(()=>[]);
- let level=0, stroke, prev, pending, voice;
+ let level=0, stroke, prev, voice;
+ const pending=new Set();
  const report=text=>{result.textContent=text;};
  const touchedRooms=(a,l)=>rooms.filter(r=>r.level===l&&(a.rooms.includes(r)||r.poly.some(p=>touches(a,p))||a.strokes.some(s=>s.points.some(p=>inside(p,r.poly)))));
  const runOwner=ownerAce({$,base:document.querySelector('meta[name="unreal-render-api"]')?.content??'/house3d-api',prepare:prepareOwner,result:report,prefix:'plan'});
@@ -31,10 +32,10 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,s
  mic.onclick=dictate;
  const area=()=>areas[level], data=()=>geometry[level], open=()=>!view.hidden;
  levelPick.replaceChildren(...names.map((n,i)=>new Option(n,String(i))));
- function drawInk(){ink($('plan-ink'),area(),stroke);if(pending?.level===level)ink($('plan-work'),pending.area);}
+ function drawInk(){ink($('plan-ink'),area(),stroke);const work=$('plan-work');if(work){work.replaceChildren();for(const job of pending){if(job.level!==level)continue;const layer=el('g');ink(layer,job.area);work.append(layer);}} }
  function scope(){const a=area(), usable=!!a.anchor;let text=usable?`Painted area · ${names[level]} · ~${areaSummary(a,outlines[level])} sq ft`:`Paint an area on the ${names[level].toLowerCase()}.`;
   if(usable){const near=[...new Set([...rooms.filter(r=>r.level===level&&(a.rooms.includes(r)||r.poly.some(p=>touches(a,p))||a.strokes.some(s=>s.points.some(p=>inside(p,r.poly))))).map(r=>title(r.name)),...data().features.filter(f=>f.active()&&touches(a,[(f.bounds[0]+f.bounds[2])/2,(f.bounds[1]+f.bounds[3])/2])).map(f=>f.name),...data().walls.filter(w=>w.cuttable&&w.active()&&touchedWall(a,w)).map(()=> 'Interior wall')])];if(near.length)text+=` · Touches ${near.slice(0,5).join(', ')}`;}
-  selection.textContent=text;clear.disabled=!usable;unpaint.disabled=!past[level].length;send.disabled=!usable||!!pending;
+  selection.textContent=text;clear.disabled=!usable;unpaint.disabled=!past[level].length;send.disabled=!usable;
  }
  function draw(){if(!open())return;const p=outlines[level], xs=p.map(q=>q[0]),ys=p.map(q=>q[1]), x=Math.min(...xs)-1.5,y=Math.min(...ys)-1.5, w=Math.max(...xs)-x+1.5,h=Math.max(...ys)-y+1.5;
   map.setAttribute('viewBox',`${x} ${y} ${w} ${h}`);map.dataset.level=level;
@@ -61,26 +62,25 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,s
  function stop(e){if(stroke?.id!==e.pointerId)return;const s=stroke;stroke=null;if(e.type==='pointerup'){
    const a=area(), p=s.points[0],r=!s.drag&&rooms.find(r=>r.level===level&&inside(p,r.poly));
    remember();if(r){if(!a.rooms.includes(r))a.rooms.push(r);}else {a.strokes.push({radius:s.radius,points:s.points});if(a.strokes.length>24)a.strokes.shift();}
-   a.anchor=s.points[Math.floor(s.points.length/2)];if(!pending)report('');
+   a.anchor=s.points[Math.floor(s.points.length/2)];if(!pending.size)report('');
   }drawInk();scope();}
  for(const e of ['pointerup','pointercancel','lostpointercapture'])map.addEventListener(e,stop);
  clear.onclick=()=>{remember();areas[level]={strokes:[],rooms:[],anchor:null};draw();input.focus({preventScroll:true});};
  unpaint.onclick=()=>{if(past[level].length){areas[level]=past[level].pop();draw();}};
- levelPick.onchange=()=>{stopVoice();stroke=null;level=+levelPick.value;if(!pending)report('');draw();};
+ levelPick.onchange=()=>{stopVoice();stroke=null;level=+levelPick.value;if(!pending.size)report('');draw();};
  $('plan-form').onsubmit=async e=>{e.preventDefault();const text=input.value.trim();
-  if(pending){report('Ace is already working on an area. Your new draft is still here.');return;}
   if(!text||!area().anchor){report('Paint an area and enter a request first.');return;}
   if(!canEdit()){report('Switch back to the editable model to make this change.');return;}
   const kind=openingIntent(text);
   if(kind){try{const op=openingFor(area(),data().walls.filter(w=>w.active()),kind,ops()),rev=commit(op,`Added ${kind==='opening'?'an':'a'} ${kind} · ${names[level]}`);if(rev.saved!==false)input.value='';draw();report(rev.message);receipt(rev);}catch(err){report(err.message);}return;}
   // Paint/room geometry stays in the original work area even if the user keeps editing.
   report('Sending this painted area to Ace…');
-  const a=structuredClone(area()), l=level;pending={area:a,level:l};draw();
+  const a=structuredClone(area()), l=level, job={area:a,level:l};pending.add(job);draw();
   try{
    const request=makeRequest(text,l,a,touchedRooms(a,l).map(r=>r.name).slice(0,12));
    await runOwner(request,input,crypto.randomUUID(),showWork(l,a));
   }catch(err){report((err.message||'Could not contact Ace.')+' Your request is still here.');}
-  finally{pending=null;draw();}
+  finally{pending.delete(job);draw();}
  };
  function hide(){if(!open())return false;view.hidden=true;delete document.body.dataset.editMode;stopVoice();stroke=null;return true;}
  $('plan-close').onclick=()=>{hide();openTab(null);$('plan-toggle').focus({preventScroll:true});};

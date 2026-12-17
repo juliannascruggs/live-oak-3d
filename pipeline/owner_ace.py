@@ -123,7 +123,8 @@ class Queue:
         self.db.executescript('''CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS attempts (at INTEGER, addr TEXT);
             CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, device TEXT NOT NULL, payload TEXT NOT NULL,
-                created INTEGER NOT NULL, status TEXT NOT NULL, plan TEXT);''')
+                created INTEGER NOT NULL, status TEXT NOT NULL, plan TEXT);
+            CREATE TABLE IF NOT EXISTS eval_jobs (id TEXT PRIMARY KEY);''')
 
     def unlock(self, password, addr):
         now = int(time.time())
@@ -158,7 +159,8 @@ class Queue:
             self.db.execute('DELETE FROM devices WHERE id=?',(device,))
             self.db.execute("UPDATE jobs SET status='failed', plan=NULL WHERE device=? AND status IN ('queued','running','ready')", (device,))
 
-    def submit(self, device, data):
+    def submit(self, device, data, lane="owner"):
+        if lane not in ("owner","eval"): raise ValueError("Invalid lane")
         if (type(data) is not dict or set(data) != {'id','scene','context'} or data['scene'] != SCENE or
                 type(data['id']) is not str or str(UUID(data['id'])) != data['id']):
             raise ValueError('Invalid request')
@@ -170,13 +172,14 @@ class Queue:
             self.db.execute('BEGIN IMMEDIATE')
             old = self.db.execute('SELECT device,payload FROM jobs WHERE id=?',(data['id'],)).fetchone()
             if old:
-                if old != (device,payload):
+                if old != (device,payload) or bool(self.db.execute("SELECT 1 FROM eval_jobs WHERE id=?",(data['id'],)).fetchone()) != (lane=="eval"):
                     raise LookupError
             else:
-                if (self.db.execute("SELECT count(*) FROM jobs WHERE status IN ('queued','running')").fetchone()[0]>=6 or
+                if (self.db.execute("SELECT count(*) FROM jobs WHERE status IN ('queued','running') AND (id IN (SELECT id FROM eval_jobs))=?",(lane=="eval",)).fetchone()[0]>=8 or
                     self.db.execute("SELECT count(*) FROM jobs WHERE device=? AND created>?",(device,time.time()-600)).fetchone()[0]>=36):
                     raise OverflowError
                 self.db.execute("INSERT INTO jobs VALUES (?,?,?,?,'queued',NULL)",(data['id'],device,payload,int(time.time())))
+                if lane=="eval": self.db.execute("INSERT INTO eval_jobs VALUES (?)",(data['id'],))
         return self.status(device,data['id'])
 
     def status(self, device, ident):
@@ -199,13 +202,14 @@ class Queue:
         with self.db:
             self.db.execute("UPDATE jobs SET status='failed' WHERE status='running'")
 
-    def work(self, run):
+    def work(self, run, lane='owner'):
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')
-            if self.db.execute("SELECT 1 FROM jobs WHERE status='running'").fetchone():
+            if lane=='eval' and self.db.execute("SELECT 1 FROM jobs WHERE status IN ('queued','running') AND id NOT IN (SELECT id FROM eval_jobs)").fetchone():
                 return False
             row = self.db.execute("""SELECT j.id,j.payload FROM jobs j JOIN devices d ON j.device=d.id
-                WHERE j.status='queued' AND d.expires>? ORDER BY j.created,j.rowid LIMIT 1""",(time.time(),)).fetchone()
+                WHERE j.status='queued' AND d.expires>? AND (j.id IN (SELECT id FROM eval_jobs))=?
+                ORDER BY j.created,j.rowid LIMIT 1""",(time.time(),lane=='eval')).fetchone()
             if not row:
                 return False
             self.db.execute("UPDATE jobs SET status='running' WHERE id=?",(row[0],))

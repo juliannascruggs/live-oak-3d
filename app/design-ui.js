@@ -179,17 +179,17 @@ export function wireDesignTools(ctx){
     if(pending||!$('ace-choices').hidden)return;
    }
    const request=ctx.instantContext(text);
-   const fallback=()=>runOwnerAce({...request,payload:ctx.ownerContext(request)},input,crypto.randomUUID(),ctx.ownerWorkArea(request));
-   if(fallbackFirst){await fallback();return;}
+   const fallback=()=>{void runOwnerAce({...request,baseline:ctx.ownerBaseline(),payload:ctx.ownerContext(request)},input,crypto.randomUUID(),ctx.ownerWorkArea(request));};
+   if(fallbackFirst){fallback();return;}
    result('Ace is checking the edit…');
    let answer;
    try{
     const response=await fetch(base+'/interpret',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error',body:JSON.stringify(request.payload),signal:AbortSignal.timeout(4500)});
     if(response.ok)answer=await response.json();
    }catch{/* Authenticated fallback is independent of the instant provider response. */}
-   if(!answer?.ops?.length||answer.ops[0]?.op==='reply'){await fallback();return;}
+   if(!answer?.ops?.length||answer.ops[0]?.op==='reply'){fallback();return;}
    const edit=ctx.applyInstant(answer.ops,request);
-   if(!edit.ok){await fallback();return;}
+   if(!edit.ok){fallback();return;}
    const undo=$('ace-undo');undo.hidden=!edit.changed;
    undo.onclick=()=>{undo.hidden=true;result(edit.undo?.()?'Undid the edit.':'Use History to undo an earlier edit.');};
    result((edit.changed?'Done: ':'')+edit.message+(edit.saved===false?' · Browser save unavailable':''));

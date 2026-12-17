@@ -106,7 +106,7 @@ class Handler(BaseHTTPRequestHandler):
                     q.cancel(device,body['id'])
                     result = {'status':'failed'}
                 elif action == 'submit':
-                    result = q.submit(device,body)
+                    result = q.submit(device,body,lane=body.pop("lane","owner"))
                     self.server.wake.set()
                 elif action == 'status' and set(body)=={'id'} and type(body['id']) is str:
                     result = q.status(device,body['id'])
@@ -139,13 +139,12 @@ def serve(path, signer, password, run=plan, port=3347, origin=ORIGIN, editor=Non
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         def queue():
             return Queue(path,signer,password)
-        def worker():
+        def worker(lane):
             q = queue()
-            q.recover()
             while not stop.is_set():
                 wake.clear()
                 try:
-                    if q.work(run):
+                    if q.work(run,lane):
                         continue
                 except Exception:
                     print('Owner Ace queue temporarily unavailable',flush=True)
@@ -154,8 +153,9 @@ def serve(path, signer, password, run=plan, port=3347, origin=ORIGIN, editor=Non
         with ThreadingHTTPServer(('127.0.0.1',port),Handler) as server:
             stop, wake = threading.Event(),threading.Event()
             server.queue, server.wake, server.origin, server.editor = queue,wake,origin,editor
-            thread = threading.Thread(target=worker,daemon=True)
-            thread.start()
+            q=queue();q.recover();q.db.close()
+            for lane in ("owner","owner","owner","eval"):
+                threading.Thread(target=worker,args=(lane,),daemon=True).start()
             try:
                 server.serve_forever()
             finally:

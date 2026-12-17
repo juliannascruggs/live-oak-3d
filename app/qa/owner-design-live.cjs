@@ -98,6 +98,7 @@ function outcome(expected,before,after,item,control){
   if(process.env.QA_SHA)assert.equal(editorSHA,process.env.QA_SHA);
   await p.locator('#scene-list a').filter({hasText:'Live Oak'}).click();await p.locator('[data-ready=true]').waitFor({timeout:45000});
   token=await p.evaluate(()=>localStorage.getItem('designease-owner-ace-v1'));
+  if(!process.env.QA_QUIET)await p.evaluate(()=>sessionStorage.setItem('designease-eval','1'));
   console.log(JSON.stringify({entrySHA,editorSHA,firstUsable:Date.now()-unlock,phone}));
   const chosen=(process.env.QA_CASES||'').split(',').filter(Boolean).map(Number);
   await fixture(p);const savedFixture=await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('live-oak-design-v1'));for(const d of [s,...s.history.entries.map(e=>e.state.design)])for(const o of d.objects)o.x-=4;return JSON.stringify(s);});const fixtureBase=JSON.parse(savedFixture).objects;

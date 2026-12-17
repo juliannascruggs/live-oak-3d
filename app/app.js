@@ -590,7 +590,7 @@ $('glb').onclick=async()=>{
  try{const bytes=await exportGLB(root,design,stripHiddenSources);download(new Blob([bytes],{type:'model/gltf-binary'}),G?'house-design.glb':'900-w-live-oak.glb');status('Model downloaded.');}
  catch(error){console.error(error);status('Could not export the model. Try again after product images finish loading.');}finally{$('glb').disabled=false;}
 };
-const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,islandCommand:text=>islandWords(text),selectedAce,localCabinetFit,instantContext,applyInstant,prepareOwnerAce,ownerContext,ownerWorkArea,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),contextShop:text=>openShopText(text),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
+const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,islandCommand:text=>islandWords(text),selectedAce,localCabinetFit,instantContext,applyInstant,prepareOwnerAce,ownerContext,ownerBaseline,ownerWorkArea,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),contextShop:text=>openShopText(text),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
 // Resolve a selected body or countertop to its wall-backed run, never to the island.
 function instantRows(){
  root.updateMatrixWorld(true);
@@ -601,6 +601,7 @@ function instantRows(){
  });
 }
 function instantContext(text){const subjects=direct.selectedSubjects();return {payload:editContext(text,instantRows(),subjects),token:history.token(),subjects};}
+let ownerWorkCount=0,planWorkCount=0;
 function ownerWorkArea(request){
  const rows=request.payload.selection;if(!rows.length)return null;
  const overlays=rows.map(({bbox})=>{
@@ -609,9 +610,10 @@ function ownerWorkArea(request){
   guide.material.depthTest=false;guide.material.transparent=true;guide.material.opacity=.8;guide.renderOrder=99;
   scene.add(guide);return guide;
  });
- $('viewport').dataset.aceWorkArea='true';
- return ()=>{for(const guide of overlays){guide.removeFromParent();guide.geometry.dispose();guide.material.dispose();}delete $('viewport').dataset.aceWorkArea;};
+ ownerWorkCount++;$('viewport').dataset.aceWorkArea='true';
+ return ()=>{for(const guide of overlays){guide.removeFromParent();guide.geometry.dispose();guide.material.dispose();}if(!--ownerWorkCount)delete $('viewport').dataset.aceWorkArea;};
 }
+function ownerBaseline(){return modelState(structuredClone(design));}
 function ownerContext(request){
  const v=camera.getWorldDirection(new T.Vector3());v.y=0;if(v.lengthSq()<1e-8)v.set(0,0,-1);v.normalize();
  const a=xBearingDeg*Math.PI/180, rows=new Map(instantRows().map(r=>[r.id,r]));
@@ -633,7 +635,7 @@ function planOwnerContext(text,level,ink,rooms){
  const local=b=>b[0]<X&&b[2]>x&&b[1]<Z&&b[3]>z;
  const obstacles=[...data.walls.filter(w=>w.active()).map(wallBox),...data.features.filter(f=>f.active()&&!f.opening).map(f=>[...f.bounds,0,8]),...rows.filter(r=>r.id.startsWith('object:')&&r.level===level).map(({bbox:b})=>[b[0],b[2],b[3],b[5],b[1]-ground,b[4]-ground])].filter(local);
  const selection=walls.slice(0,12).map(w=>({id:w.id,name:'Editable interior wall',kind:'wall',bbox:[Math.min(w.a[0],w.b[0]),ground,Math.min(w.a[1],w.b[1]),Math.max(w.a[0],w.b[0]),ground+w.height,Math.max(w.a[1],w.b[1])],wall:[w.length*12,w.height*12,w.depth*12]}));
- return {payload:{text,selection,nearby:[],area:{level,polygon,anchor:ink.anchor,rooms,obstacles:obstacles.slice(0,40).map(b=>b.slice(0,4).map(v=>+v.toFixed(2)))}},token:history.token(),paint:{level,ink,walls,obstacles}};
+ return {payload:{text,selection,nearby:[],area:{level,polygon,anchor:ink.anchor,rooms,obstacles:obstacles.slice(0,40).map(b=>b.slice(0,4).map(v=>+v.toFixed(2)))}},token:history.token(),baseline:ownerBaseline(),paint:{level,ink,walls,obstacles}};
 }
 const ownerTypes={box:'furniture',chair:'lounge'};
 function stageOwner(plan,request,initial){
@@ -748,10 +750,23 @@ function stageOwner(plan,request,initial){
  validate(next);return {next,label:labels.join('; '),planned};
 }
 function prepareOwnerAce(plan,request){
- const check=()=>{
-  if(loadBusy||baked.enabled||request.token!==history.token()||(!request.paint&&JSON.stringify(direct.selectedSubjects())!==JSON.stringify(request.subjects)))throw Error('The selection or design changed. Nothing was overwritten. Submit again to preview the current design.');
+ const ops=plan.ops??[plan], targets=new Set(ops.map(o=>o.id));
+ const baseline=request.baseline;
+ const relevant=(snapshot,current)=>{
+  const values=(s)=>{
+   const nearPaint=o=>request.paint&&o.level===request.paint.level&&touches(request.paint.ink,[o.x,o.z],Math.hypot(o.w,o.d)/24);
+   const touchedObjects=s.objects.filter(o=>targets.has(`object:${o.id}`)||nearPaint(o));
+   const physical=new Set([...targets,...touchedObjects.map(o=>`object:${o.id}`)]);
+   const cabin=new Set([...targets].map(id=>fitLayout(id)?.id).filter(Boolean));
+   const wall=new Set([...targets,...(request.paint?.walls??[]).map(w=>w.id)]);
+   return [s.house,touchedObjects,s.directEdits.filter(o=>physical.has(o.target)),s.surfaceOps.filter(o=>wall.has(o.target)),[...cabin].map(id=>s.cabinets[id])];
+  };
+  return JSON.stringify(values(snapshot))===JSON.stringify(values(current));
  };
- check();const old=design,{next,label,planned}=stageOwner(plan,request,old),before=history.json().cursor;
+ const check=()=>{
+  if(loadBusy||baked.enabled||!baseline||!relevant(baseline,design))throw Error('This part of the design changed. Nothing was overwritten. Submit again to preview the current design.');
+ };
+ check();const old=design,{next,label,planned}=stageOwner(plan,request,old);
  if(JSON.stringify(modelState(next))===JSON.stringify(modelState(old)))throw Error('That change is already in the design.');
  // Render on the real model, snapshot, and restore in the same JS turn. Nothing is saved until Keep.
  let image;
@@ -772,8 +787,10 @@ function prepareOwnerAce(plan,request){
   renderer.render(scene,previewCamera);image=canvas.toDataURL('image/jpeg',.77);
  }finally{design=old;direct.select(sel,false);redraw();renderer.render(scene,camera);}
  return {label,image,pieces:planned,commit(){
-  check();try{design=next;redraw();}catch(err){design=old;redraw();throw err;}
-  const saved=history.record(label,saveDesign);if(!saved){design=old;direct.select(sel,false);redraw();throw Error('This browser couldn’t save the edit. Nothing was changed.');}
+  check();const current=design,before=history.json().cursor,currentSelection=direct.selection();
+  const updated=current===old&&JSON.stringify(modelState(current))===JSON.stringify(baseline)?next:stageOwner(plan,request,current).next;
+  try{design=updated;redraw();}catch(err){design=current;redraw();throw err;}
+  const saved=history.record(label,saveDesign);if(!saved){design=current;direct.select(currentSelection,false);redraw();throw Error('This browser couldn’t save the edit. Nothing was changed.');}
   pointTalk?.cancel();shopThis?.invalidate();shopThis?.refresh();renderEstimate();
   const token=history.token();return {changed:true,saved:true,message:label,undo:()=>undoAce(before,token)};
  }};
@@ -1438,8 +1455,8 @@ planUI=wirePlan({$,outlines:P.floors.map(f=>f.outline),rooms,geometry:planData,o
   const add=g=>{const mesh=new T.Mesh(g,material);mesh.rotation.x=-Math.PI/2;mesh.position.y=floorY(level)+.06;mesh.renderOrder=99;group.add(mesh);return mesh;};
   for(const {poly} of area.rooms)add(new T.ShapeGeometry(new T.Shape(poly.map(([x,z])=>new T.Vector2(x,-z)))));
   for(const {points,radius} of area.strokes)for(let i=0;i<points.length;i+=Math.max(1,Math.ceil(points.length/36))){const [x,z]=points[i];const m=add(new T.CircleGeometry(radius,24));m.position.x=x;m.position.z=z;}
-  scene.add(group);$('viewport').dataset.planWorkArea='true';
-  return ()=>{group.removeFromParent();group.children.forEach(m=>m.geometry.dispose());material.dispose();delete $('viewport').dataset.planWorkArea;};
+  scene.add(group);planWorkCount++;$('viewport').dataset.planWorkArea='true';
+  return ()=>{group.removeFromParent();group.children.forEach(m=>m.geometry.dispose());material.dispose();if(!--planWorkCount)delete $('viewport').dataset.planWorkArea;};
  },
  commit(op,label){const before=history.json().cursor,id=uuid();design.surfaceOps=cleanOps([...design.surfaceOps,{...op,id}]);redraw();const saved=persist(label),token=history.token();return {saved,message:saved?label:`${label} · Could not save`,undo:()=>undoAce(before,token)};}});
 
