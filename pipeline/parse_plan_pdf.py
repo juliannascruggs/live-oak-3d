@@ -1284,6 +1284,28 @@ def parse_sheet(page, pno, ppf, level, garage_bays, *, unit=None):
                and lo-.1<=a and b<=hi+.1 for axis,center,lo,hi,t in candidates):
             rejected.append(w['id'])
     W = [w for w in W if w['id'] not in rejected]
+    if level == 0:
+        from permit_garage_bays import plan_garage_bays
+        for orient,c,a,b,t,src,head in plan_garage_bays(page,H,V,ppf,words):
+            # The wall pass may have merged light panel/dimension ink into a
+            # continuous carrier. Cut that carrier rather than overlaying it.
+            ax = 0 if orient=='h' else 1
+            pa,pb = (P(a,c),P(b,c)) if ax==0 else (P(c,a),P(c,b))
+            hosts = [w for w in W if w['exterior'] and
+                     max(abs(w[k][1-ax]-pa[1-ax]) for k in ('a','b')) < .04 and
+                     min(w['a'][ax], w['b'][ax]) <= min(pa[ax],pb[ax])+.001 and
+                     max(w['a'][ax], w['b'][ax]) >= max(pa[ax],pb[ax])-.001 and
+                     abs(w['t']-t/ppf)<.04]
+            if len(hosts)!=1:
+                continue
+            w, = hosts
+            # Offset along the carrier, excluding small normal registration error.
+            at = min(abs(w['a'][ax]-p[ax]) for p in (pa,pb))
+            width = (b-a)/ppf
+            if any(o['wall']==w['id'] and min(at+width,o['at']+o['width']) > max(at,o['at'])+.001 for o in ops):
+                continue
+            ops.append(dict(wall=w['id'],kind='garage',at=round(at,4),width=round(width,4),
+                            sill=0,head=head,src=f'pdf:p{pno+1}:{src}'))
     rooms = rooms_with_bypass(outline, W, bypass_room_barriers, lab, dims, pno, level)
     up_markers = [(x,y) for txt,x,y in words if txt.upper() == 'UP']
     stairs = find_stairs(TREAD, ppf, P, pno, level, outline, up_markers)
