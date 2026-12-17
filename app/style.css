@@ -262,7 +262,11 @@ main:has(#point-talk:not([hidden])) #point-talk-open{display:none}
 
 /* Selected-floor catalog, in the existing sidebar scrollport. */
 #shop-this:not([hidden])~:is(.panel,.wf-chat,#objects){display:none}
-.shop-this-head,.shop-this-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.shop-this-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.shop-this-decision{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin-block:8px 10px}
+.shop-this-breakdown{grid-column:1/-1}
+#shop-this .shop-this-breakdown p{margin:2px 0;font-size:.875rem}
+#shop-this .shop-this-breakdown p+p{color:var(--muted)}
 .shop-this-head h2{font-size:1.4rem}
 #shop-this p{margin:4px 0 12px;font-size:1rem}
 #shop-this-target{display:block;margin-top:4px}
@@ -276,11 +280,8 @@ main:has(#point-talk:not([hidden])) #point-talk-open{display:none}
 #shop-this-review .seg{width:max-content;margin-bottom:8px}
 #shop-this-source{min-height:44px}
 #shop-this-status:not(:empty){margin-block:8px;color:var(--green)}
-#budget-shop-preview{color:var(--green);font-weight:650;font-size:.875rem}
-@media(max-width:740px){
- #running-budget:has(#budget-shop-preview:not([hidden])) :is(.budget-link,.budget-arrow,#budget-delta,#budget-unpriced){display:none}
- #running-budget:has(#budget-shop-preview:not([hidden])) #budget-summary,#budget-shop-preview{flex-basis:100%}
-}
+#shop-view-controls{display:none}
+#budget-shop-preview{color:var(--green);font-weight:700;font-size:.9375rem}
 
 main:has(#shop-this:not([hidden])) #budget-delta{display:none}
 main:has(#shop-this:not([hidden])) #selected-panel{display:none}
@@ -289,8 +290,12 @@ main:has(#shop-this:not([hidden])) #selected-panel{display:none}
 #shop-this-view-state{color:var(--green);font-size:.875rem}
 #shop-this-review h3{margin-top:4px}
 @media(max-width:740px){
- .workspace:has(#shop-this:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(220px,38%) minmax(0,1fr);overflow:clip}
- .workspace:has(#shop-this:not([hidden])) #view{height:100%;min-height:0}
+ .workspace:has(#shop-this:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);overflow:clip}
+ .workspace:has(#shop-this:not([hidden])) #view{height:auto;min-height:0}
+ .workspace:has(#shop-this:not([hidden])) #viewport{height:clamp(220px,31dvh,295px)}
+ .workspace:has(#shop-this:not([hidden])) :is(.viewtop,.viewbottom){position:static;background:var(--paper);padding:4px 12px;justify-content:flex-start}
+ .workspace:has(#shop-this:not([hidden])) .viewtop:not(:has(~ .viewbottom #shop-view-controls[aria-expanded=true])){display:none}
+ .workspace:has(#shop-this:not([hidden])) #shop-view-controls{display:inline-block;pointer-events:auto}
  .workspace:has(#shop-this:not([hidden])) .panels{overflow:auto}
  .workspace:has(#shop-this:not([hidden])) aside footer{display:none}
  #shop-this p{margin-bottom:8px}

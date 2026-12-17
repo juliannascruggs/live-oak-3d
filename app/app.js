@@ -5,6 +5,9 @@ import {wireShop,shopIntent} from './shop-ui.js';
 import {fitShopRanges,rangeSlot,grainURL,plankTexture,shopRangeMesh,shopLines,polygonArea} from './shop-scene.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {Line2} from 'three/addons/lines/Line2.js';
+import {LineGeometry} from 'three/addons/lines/LineGeometry.js';
+import {LineMaterial} from 'three/addons/lines/LineMaterial.js';
 import {plan,FF2 as FF2m,GRADE,ROOF as ROOFm,palette,finishDefaults,swatch,productImage,applyFinish,group,facadeOpenings,createHouse,walkObstacles,renderObject,release,surfaces,worldY,tag} from './model.js';
 
 import {webURL} from './design-request.js';
@@ -846,7 +849,18 @@ function openShopText(text){
 function openShop(query='',opener){
  pointTalk.close();direct.cancelDrag();showDirectory(false);shopThis.open(query,opener);
 }
-shopThis=wireShopThis({$,target:selectedShopFloor,revision:()=>history.token(),tax:()=>design.estimate.tax,
+// The outline uses the same room polygon as the finish patch, not the shared
+// structural slab. Keep the helper out of the house tree (picking/export).
+const shopBoundary=new T.Group();shopBoundary.name='Shop floor boundary';scene.add(shopBoundary);
+const shopEdgeStyles=[{color:0x302718,linewidth:6},{color:0xffe34d,linewidth:3}].map(style=>new LineMaterial({...style,depthTest:false,depthWrite:false,toneMapped:false}));
+function showShopBoundary(target){
+ const geometry=shopBoundary.children[0]?.geometry;shopBoundary.clear();geometry?.dispose();
+ if(!target)return;
+ const {poly,y}=target.room;
+ const edge=new LineGeometry().setPositions([...poly,poly[0]].flatMap(([x,z])=>[x,y+.015,z]));
+ shopEdgeStyles.forEach((material,i)=>{const line=new Line2(edge,material);line.renderOrder=70+i;line.raycast=()=>{};shopBoundary.add(line);});
+}
+shopThis=wireShopThis({$,target:selectedShopFloor,revision:()=>history.token(),tax:()=>design.estimate.tax,boundary:showShopBoundary,
  stage(target,p){
   const key=`floors/${roomKey(target.room)}`, state=structuredClone(design),url=catalogFloorURL(p),offer=floorOffer(p);
   state.scoped[key]={key:'custom',w:p.w,l:p.l,url,productUrl:p.url,shopId:p.id,offer};

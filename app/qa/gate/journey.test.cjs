@@ -625,6 +625,46 @@ test('Approved exterior screenshot has not changed', {timeout:60_000},()=>withSt
   assert(current.data.equals(approved.data),'Default exterior pixels changed; inspect compared views, never silently re-baseline');
 }));
 
+for(const issue of ['outline','cost','phone controls']) test(`Shop review: ${issue}`,{timeout:100_000},()=>withStudio(issue==='phone controls'?'phone':'desktop',async h=>{
+ const {page,press,point}=h;
+ if(issue==='phone controls')await page.setViewportSize({width:375,height:667});
+ await open(h);await press('#ground');await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
+ await page.evaluate(()=>qaEditView([28,88,-10.9],[28,0,-11]));
+ const [hit]=await page.evaluate(()=>qaFloorPoints());assert(hit,'No floor to select');await point(hit.slice(1));
+ await press('#shop-this-open');await waitText(page,'#shop-this-target','floor');
+ const canvas=page.locator('#viewport canvas');
+ const outline=async()=>{
+  const image=PNG.sync.read(await canvas.screenshot());
+  let bright=0;
+  for(let i=0;i<image.data.length;i+=4){const [r,g,b]=image.data.subarray(i,i+3);if(r>245&&g>210&&g<240&&b<100)bright++;}
+  assert(bright>70,`Selected floor must have a visible outline in rendered pixels (${bright})`);
+ };
+ const controls=async()=>{
+  const overlap=await page.evaluate(()=>{
+   const c=document.querySelector('#viewport canvas').getBoundingClientRect();
+   return [...document.querySelectorAll('.viewtop button,.viewbottom button')].filter(e=>{
+    const b=e.getBoundingClientRect();return Math.min(c.right,b.right)>Math.max(c.left,b.left)&&Math.min(c.bottom,b.bottom)>Math.max(c.top,b.top);
+   }).map(e=>e.id);
+  });
+  assert.deepEqual(overlap,[],'Phone view controls must stay outside the canvas');
+  assert(await page.evaluate(()=>{const c=document.querySelector('#viewport canvas'),r=c.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===c;}),'Phone canvas center must be tappable');
+ };
+ if(issue==='outline')await outline();if(issue==='phone controls')await controls();
+ await press('#shop-this-results button >> nth=0');
+ if(issue==='outline'){
+  await outline();await press('#shop-this-apply');await waitText(page,'#shop-this-status','Applied');await outline();
+  await press('#shop-this-close');const image=PNG.sync.read(await canvas.screenshot());
+  let bright=0;for(let i=0;i<image.data.length;i+=4){const [r,g,b]=image.data.subarray(i,i+3);if(r>245&&g>210&&g<240&&b<100)bright++;}assert(bright<70,'Closing must remove the outline');
+ }
+ if(issue==='cost'){
+  assert.match(await text(page,'#shop-this-review'),/If applied \$6,994\.52.*\+\$6,994\.52/s,'Show projected total and delta at Apply');
+  assert.match(await text(page,'#shop-this-breakdown'),/\$3,527\.20 materials.*labor.*tax/s);
+  assert.equal(await page.locator('.budget-bar #budget-shop-preview').count(),0,'Do not repeat preview quote in the budget strip');
+  await checkLayout(page,['#shop-this-apply','#budget-shop-preview','#shop-this-breakdown']);
+ }
+ if(issue==='phone controls'){await controls();await press('#shop-view-controls');await controls();assert(await page.locator('#ground').isVisible());await press('#shop-view-controls');await press('#shop-this-apply');await waitText(page,'#shop-this-status','Applied');}
+}));
+
 for(const device of ['desktop','ipad','phone']) test(`Shop this single floor: ${device}`,{timeout:100_000},()=>withStudio(device,async h=>{
  const {page,press,point,shot}=h;
  await open(h);await press('#ground');await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
