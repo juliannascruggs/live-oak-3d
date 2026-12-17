@@ -57,6 +57,8 @@
 
 ## Live (or live for the stated scope)
 
+- **Photo view — LIVE (Pages `6050aa5`, editor `5347b93`).** Real Kinney lookup → propose → Compare → server-side image → Model/Photo → download → Keep/Undo passed in desktop Chromium and phone WebKit. Render comparison is an approximate edge check, not CAD validation. 29/29 editor regressions passed on the exact source; independent live visual review found no blockers. Existing proposal navigation/cost-copy notes are outside this release.
+
 | Date / Julianna's words | Feature | Evidence |
 |---|---|---|
 | Dec 6/14/15 — “a website is fine”; “nothing gets installed”; “I want the … tool to load there” | Browser editor on `designease.org` and `www.designease.org` redirect | **LIVE** at the apex; www reached apex, page still locked. No viewer install. Full render computation is a separate service. |
