@@ -20,6 +20,7 @@ for(const [name, engine, viewport] of [['desktop',chromium,{viewport:{width:1440
    });
   }
   p.on('response',async r=>{if(/\/photo\/[a-f0-9]{32}$/.test(r.url())){const data=await r.json().catch(()=>({}));if(data.status==='ready')score=data.score;}});
+  if(process.env.QA_STAGE)await p.route('https://designease.org/',r=>r.fulfill({path:process.env.QA_STAGE,contentType:'text/html'}));
   await p.goto(process.env.QA_URL,{waitUntil:'domcontentloaded'});assert.equal(await p.locator('#password').count(),0);
   await p.locator('#scene-address').fill('1208 Kinney Ave');await p.locator('#scene-form button[type=submit]').click();
   await p.locator('#lot-preview[data-ready=true]').waitFor({timeout:90000});
@@ -40,7 +41,7 @@ for(const [name, engine, viewport] of [['desktop',chromium,{viewport:{width:1440
   if(process.env.QA_FIXTURE){assert.ok(sent>=2);assert.match(await get('photo-message').innerText(),/Shape may differ/);}
   await get('photo-model').click();assert.ok(await p.locator('#lot-viewport canvas').isVisible());
   await get('photo-result').click();assert.ok(await get('photo-image').isVisible());
-  if(process.env.QA_SHOTS){await get('photo-start').evaluate(e=>e.scrollIntoView({block:'start'}));await p.screenshot({path:`${process.env.QA_SHOTS}/designease-photo-view-${name}.png`});}
+  if(process.env.QA_SHOTS){await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));await p.screenshot({path:`${process.env.QA_SHOTS}/designease-photo-view-${name}.png`});}
   const dl=p.waitForEvent('download');await get('photo-download').click();assert.equal((await dl).suggestedFilename(),'designease-concept.jpg');
   await get('reset').click();assert.match(await get('photo-message').innerText(),/Out of date/);
   assert.ok(await p.locator('#lot-viewport canvas').isVisible());
