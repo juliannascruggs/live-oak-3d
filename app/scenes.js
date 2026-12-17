@@ -1,3 +1,4 @@
+import {keptDesigns,keptURL,readKept} from './kept-designs.js';
 import defaults from './scene-index.js';
 
 const terrainAPI='https://api.designease.org/house3d-api/scene';
@@ -36,7 +37,7 @@ export function showScenes($, notice=''){
  document.querySelector('main').hidden=true;$('scene-selector').hidden=false;
  document.querySelector('h1').textContent='Scenes';document.title='Scenes · Design Studio';
  document.querySelector('.edition').textContent='AUSTIN, TX';status.textContent=notice;
- if(publicSite){$('scene-form-heading').textContent='Preview an Austin lot';$('lot-intro').hidden=false;form.querySelector('button').textContent='See lot in 3D';}
+ if(publicSite){$('scene-form-heading').textContent='Design on an Austin lot';$('lot-intro').hidden=false;form.querySelector('button').textContent='See lot in 3D';}
  const invalid=$('scene-address-error'), submit=form.querySelector('button'), cancel=$('lot-cancel');
  const addressError=message=>{invalid.textContent=message;invalid.hidden=!message;if(message)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');if(publicSite)submit.disabled=!!message;};
  if(publicSite)submit.disabled=!input.value.trim();
@@ -46,6 +47,7 @@ export function showScenes($, notice=''){
   list.replaceChildren(...rows.map(row=>{
    const li=tag('li',''), text=tag('div',''), open=tag('a',row.name||row.address);
    open.href=sceneURL(row.id);text.append(open);
+   if(publicSite&&row.id==='900-w-live-oak-st')text.append(tag('small','Example'));
    if(row.name)text.append(tag('small',row.address));
    if(row.generated)text.append(tag('small',publicSite?'Saved on this browser · preview requires the private scene service':'Permit-based preview'));
    if(publicSite&&row.job)open.removeAttribute('href');
@@ -55,7 +57,12 @@ export function showScenes($, notice=''){
    }
    li.append(text,actions);return li;
   }));
-  if(!rows.length)list.append(tag('li','No saved scenes yet.'));
+  const kept=publicSite?keptDesigns():[];
+  for(const {id,design} of kept){
+   const li=tag('li',''),detail=tag('div',''),link=tag('a',`${design.bundle.site.address} · ${design.houses[design.active].name}`);
+   link.href=keptURL(id);detail.append(link,tag('small','Saved on this browser'));li.append(detail);list.prepend(li);
+  }
+  if(!rows.length&&!kept.length)list.append(tag('li','No saved scenes yet.'));
  }
  function manage(row,action){
   const removing=action==='Delete', name=$('scene-name');
@@ -126,7 +133,7 @@ export function showScenes($, notice=''){
      status.textContent='Loading the 3D preview…';
      try{
       const {showLot}=await import('./lot-preview.js');
-      showLot(data.bundle,lost=>{$('scene-selector').hidden=false;status.textContent=lost?'The 3D view was interrupted. Try opening the lot again.':'';input.focus();});
+      showLot(data.bundle,backFromLot);
       status.textContent='';
      }catch{status.textContent='This browser couldn’t open the 3D view. Try again in another browser.';}
      return;
@@ -152,5 +159,13 @@ export function showScenes($, notice=''){
    session(job.id);await watch(job.id);
   }catch{status.textContent='New addresses need the scene service. You can still open saved scenes.';busy(false);}
  });
- render();const pending=session();if(pending&&!publicSite)watch(pending);
+ function backFromLot(lost){$('scene-selector').hidden=false;status.textContent=lost?'The 3D view was interrupted. Try opening the lot again.':'';if(new URL(location.href).searchParams.has('design'))history.replaceState(null,'',sceneURL());render();input.focus();}
+ render();
+ const keptId=new URL(location.href).searchParams.get('design');
+ if(publicSite&&keptId){
+  const design=readKept(keptId);
+  if(!design)status.textContent='That design is not saved in this browser.';
+  else import('./lot-preview.js').then(({showLot})=>showLot(design.bundle,backFromLot,{id:keptId,design})).catch(()=>{status.textContent='This browser couldn’t reopen the saved design.';});
+ }
+ const pending=session();if(pending&&!publicSite)watch(pending);
 }

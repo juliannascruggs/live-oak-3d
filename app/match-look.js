@@ -52,7 +52,7 @@ export function matchLook(open,preview){
  function add(files){if(request)return;const next=Array.from(files);if(next.length+items.length>3){status.textContent='Choose up to three reference photos.';return;}
  if(next.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>8_000_000)){status.textContent='Use JPEG, PNG or WebP files under 8 MB each.';return;}
  items.push(...next.map(file=>({file,name:file.name})));look=null;status.textContent='';draw();}
- toggle.onclick=()=>{if(panel.hidden){open();panel.hidden=false;toggle.setAttribute('aria-expanded','true');source.focus();}else hide(false);};
+ toggle.onclick=()=>{if(panel.hidden){open();panel.hidden=false;toggle.setAttribute('aria-expanded','true');panel.scrollIntoView({block:'start',behavior:'instant'});source.focus({preventScroll:true});}else hide(false);};
  source.onchange=()=>{add(source.files);source.value='';};
  panel.onpaste=e=>{const files=Array.from(e.clipboardData?.files||[]);if(files.length){e.preventDefault();add(files);}};
  drop.ondragover=e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault();};drop.ondrop=e=>{e.preventDefault();add(e.dataTransfer.files);};

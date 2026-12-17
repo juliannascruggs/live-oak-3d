@@ -48,10 +48,15 @@ for(const [n,name] of [['1208','Kinney'],['1805','Barbara']]){
   assert.equal(projectBudget(site,{...h,grade:[]}).lines.find(l=>l.id==='retaining').priced,false);
  });
 }
-test('demolition appears only when a recorded structure sits on the lot',async()=>{
+test('demolition is unknown without a mapped structure; mapped footprints retain their allowance',async()=>{
  const {projectBudget,site,h}=await setup('1805');const {existingStructures}=await import(url);
  const none=projectBudget({...site,context:{...site.context,buildings:{status:'ok',features:[]}}},h);
- assert.equal(none.lines.find(l=>l.id==='demolition'),undefined);assert.ok(none.excluded.some(e=>/^Demolition \(no building/.test(e)));
+ for(const budget of [none,projectBudget({...site,context:{}},h)]){
+  const unknown=budget.lines.find(l=>l.id==='demolition');
+  assert.equal(unknown.priced,false);assert.equal(unknown.low,null);assert.equal(unknown.high,null);
+  assert.match(unknown.label,/Existing structures.*unverified.*demolition not priced/);
+  assert.ok(budget.unpriced.includes(unknown.label));assert.ok(!budget.excluded.some(e=>/^Demolition/.test(e)));
+ }
  const c=site.lot.reduce((s,p)=>[s[0]+p[0]/site.lot.length,s[1]+p[1]/site.lot.length],[0,0]);
  const shed={rings:[[[c[0]-10,c[1]-10],[c[0]+10,c[1]-10],[c[0]+10,c[1]+10],[c[0]-10,c[1]+10],[c[0]-10,c[1]-10]]],capture_source:'Imagery 2021'};
  const withShed={...site,context:{...site.context,buildings:{status:'ok',features:[shed]}}};

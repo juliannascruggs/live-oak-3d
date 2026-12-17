@@ -18,7 +18,7 @@ for (const device of ['desktop','ipad','phone']) {
   test(`entry and tools: ${device}`, {timeout:150_000}, () => withStudio(device, async ({page,url,press,shown,ready,checkText,shot,simulated}) => {
     await page.goto(url());
     await shown('#scene-selector');
-    assert.match(await text(page,'#scene-selector'),/Preview an Austin lot[\s\S]*Saved scenes/);
+    assert.match(await text(page,'#scene-selector'),/Design on an Austin lot[\s\S]*Saved scenes[\s\S]*Example/);
     if(device==='desktop') {
       await page.locator('#scene-address').fill('No street number');
       await press('#scene-form button[type=submit]');

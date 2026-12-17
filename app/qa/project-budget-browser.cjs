@@ -33,7 +33,7 @@ const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
    // Phones show the estimate as one tappable line; open it to read the full card.
    const fold=p.locator('#lot-budget-toggle');await fold.waitFor({state:'attached'});if(await fold.isVisible()){assert.match(await fold.innerText(),/^House \$[\d.]+[KM]–\$[\d.]+[KM] · Project \$[\d.]+[KM]–\$[\d.]+[KM]$/);await fold.click();}
    await p.locator('#lot-budget-project').waitFor();
-   const firstBar=await bar.innerText();assert.match(firstBar,/House-only estimate \$[\d,]+–\$[\d,]+[\s\S]*Whole-project estimate \$[\d,]+–\$[\d,]+/);
+   const firstBar=await bar.innerText();assert.match(firstBar,/House-only estimate \$[\d,]+–\$[\d,]+[\s\S]*Priced project estimate \$[\d,]+–\$[\d,]+/);
    const tall=await p.evaluate(()=>innerHeight>700);assert.equal(await p.locator('#lot-budget-excludes').isVisible(),tall,'exclusion note shown unless the screen is short');if(tall)assert.match(firstBar,/Not counting land, power and gas hookups, survey · See breakdown/);
    const [hl,hh,pl,ph]=money(firstBar);assert.ok(pl>hl&&ph>hh,'whole project must exceed house only');
    // Compare: one Whole project cell per concept, each > its house-only cell.

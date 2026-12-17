@@ -1,3 +1,4 @@
+import {keepDesign,keptURL} from './kept-designs.js';
 import {matchLook,lookNote} from "./match-look.js";
 import {lotPhoto} from './lot-photo.js';
 import {batchFinishMeshes,conceptGrasses,finish,frameHero,lookQuality,makeConceptSky} from './concept-look.js';
@@ -19,7 +20,8 @@ const short=(a,b)=>`${compact.format(a)}–${compact.format(b)}`;
 const number=new Intl.NumberFormat('en-US');
 
 const el=id=>document.getElementById(id);
-export function showLot({house,site},back){
+export function showLot(bundle,back,kept){
+ const {house,site}=bundle;
  if(house!==null||!site?.terrain||!site.lot?.length||!Number.isFinite(site.relief_ft))throw Error('Incomplete terrain');
  const panel=el('lot-preview'), viewport=el('lot-viewport');
  const scene=new T.Scene();scene.background=new T.Color('#e9eee6');
@@ -166,7 +168,7 @@ export function showLot({house,site},back){
   clearRefinement();photoView.close();
   if(pending!==null)cancelAnimationFrame(pending);clearTimeout(restoreQuality);
   info.remove();sunButton.remove();siteButton.remove();
-  observer.disconnect();controls.dispose();group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});sky.dispose();sun.shadow.dispose();renderer.dispose();
+  observer.disconnect();barObserver?.disconnect();controls.dispose();group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});sky.dispose();sun.shadow.dispose();renderer.dispose();
   hideCues();highlightMaterial.dispose();canvas.remove();section.replaceChildren();panel.hidden=true;delete panel.dataset.ready;back(lost);
  };
  const canvas=renderer.domElement;
@@ -205,6 +207,22 @@ export function showLot({house,site},back){
  const barBox=el('lot-budget-bar'),next=el('lot-next'),tryAnother=el('lot-try'),budgetToggle=el('lot-budget-toggle'),gestureHint=el('lot-gesture-hint');let hintSeen=false;
  const section=el('lot-section'),views=el('lot-views'),street=el('lot-street-eye'),cut=el('lot-section-view');
  let houses=[],models=[],active=-1,chosen=false,overlay,setbackNote='',legend='',showCut=false;
+ let keptId=kept?.id,savedSignature=null;
+ const keepRow=el('lot-keep-row'),keep=el('lot-keep'),keepStatus=el('lot-keep-status');
+ const signature=()=>JSON.stringify({active,houses,history});
+ function syncKeep(){
+  keepRow.hidden=active<0||!!draft;
+  const saved=!!keptId&&savedSignature===signature();
+  keep.textContent=saved?'Keep this design':keptId?'Update kept design':'Keep this design';
+  keep.disabled=saved;
+  keepStatus.textContent=saved?'Saved on this browser':keptId?'Unsaved changes':'Not saved yet';
+ }
+ keep.onclick=()=>{
+  if(active<0||draft)return;
+  try{keptId=keepDesign(keptId,{bundle,active,houses,history,estimate:budgetFor(active).total});savedSignature=signature();}
+  catch{keepStatus.textContent='Couldn’t save in this browser. Your design is still open.';return;}
+  window.history.replaceState(null,'',keptURL(keptId));syncKeep();
+ };
  const photoView=lotPhoto(renderer,scene,camera,canvas,()=>showCut||draft?null:houses[active],showing=>{canvas.hidden=showing||!!(houses[active]?.kind==='kinney-split'&&showCut);if(!canvas.hidden)render();syncRefinement();});
  function selectView(value){clearRefinement();showCut=value;photoView.invalidate();sync();if(!value)reset();}
  street.onclick=()=>selectView(false);cut.onclick=()=>selectView(true);
@@ -220,10 +238,10 @@ export function showLot({house,site},back){
   budget.replaceChildren();
   const label=document.createElement('strong');label.textContent=h?`${h.name} · House-only estimate`:'Running budget';budget.append(label);
   budget.append(h?` ${h.range.map(v=>currency.format(v)).join('–')}`:' No design yet');
-  if(h){const p=budgetFor(active),total=document.createElement('span');total.id='lot-budget-project';const amt=document.createElement('span');amt.className='lot-money';amt.textContent=totalText(p.total);total.append('Whole-project estimate ',amt);const ex=document.createElement('small');ex.id='lot-budget-excludes';ex.textContent='Not counting land, power and gas hookups, survey · ';const see=document.createElement('a');see.href='#lot-project';see.id='lot-budget-see';see.textContent=projectPanel.open?'Hide breakdown':'See breakdown';see.setAttribute('aria-controls','lot-project');see.setAttribute('aria-expanded',String(projectPanel.open));const label=o=>{see.textContent=o?'Hide breakdown':'See breakdown';see.setAttribute('aria-expanded',String(o));};see.onclick=e=>{e.preventDefault();if(projectPanel.open){projectPanel.open=false;label(false);return;}projectPanel.open=true;label(true);projectPanel.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});projectPanel.querySelector('summary').focus({preventScroll:true});};ex.append(see);total.append(ex);budget.append(total);}
+  if(h){const p=budgetFor(active),total=document.createElement('span');total.id='lot-budget-project';const amt=document.createElement('span');amt.className='lot-money';amt.textContent=totalText(p.total);total.append('Priced project estimate ',amt);const ex=document.createElement('small');ex.id='lot-budget-excludes';ex.textContent='Not counting land, power and gas hookups, survey · ';const see=document.createElement('a');see.href='#lot-project';see.id='lot-budget-see';see.textContent=projectPanel.open?'Hide breakdown':'See breakdown';see.setAttribute('aria-controls','lot-project');see.setAttribute('aria-expanded',String(projectPanel.open));const label=o=>{see.textContent=o?'Hide breakdown':'See breakdown';see.setAttribute('aria-expanded',String(o));};see.onclick=e=>{e.preventDefault();if(projectPanel.open){projectPanel.open=false;label(false);return;}projectPanel.open=true;label(true);projectPanel.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});projectPanel.querySelector('summary').focus({preventScroll:true});};ex.append(see);total.append(ex);budget.append(total);}
   drawProject();
   budgetToggle.hidden=!h;
-  if(h){const p=budgetFor(active);budgetToggle.textContent=`House ${short(h.range[0],h.range[1])} · Project ${short(p.total.low,p.total.high)}`;budgetToggle.setAttribute('aria-label',`House-only estimate ${showRange(h)}. Whole-project estimate ${totalText(p.total)}. ${budgetToggle.getAttribute('aria-expanded')==='true'?'Hide':'Show'} details.`);}
+  if(h){const p=budgetFor(active);budgetToggle.textContent=`House ${short(h.range[0],h.range[1])} · Project ${short(p.total.low,p.total.high)}`;budgetToggle.setAttribute('aria-label',`House-only estimate ${showRange(h)}. Priced project estimate ${totalText(p.total)}. ${budgetToggle.getAttribute('aria-expanded')==='true'?'Hide':'Show'} details.`);}
   else{budgetToggle.setAttribute('aria-expanded','false');barBox.classList.remove('lot-open');}
   canvas.setAttribute('aria-label',h?`3D ${h.name} concept on the mapped terrain`:'3D terrain and mapped lot boundary');
   sun.shadow.needsUpdate=true;
@@ -272,12 +290,15 @@ export function showLot({house,site},back){
    rows[0].insertCell().textContent=h.range.map(v=>currency.format(v)).join('–');
    const rate=document.createElement('small');rate.textContent=`$${h.rate.join('–$')}/sq ft · ${number.format(h.sqft)} sq ft base + roof and covered entry allowances`+(h.look?`; ${lookNote(h)}`:'');rows[0].lastElementChild.append(rate);
    const p=budgetFor(i),cell=rows[1].insertCell();cell.textContent=totalText(p.total);
-   const why=document.createElement('small');why.textContent=`House, site work, permits, design and contingency${p.unpriced.length?`; not priced: ${p.unpriced.join(', ').toLowerCase()}`:''}`;cell.append(why);
+   const why=document.createElement('small');why.textContent=`House, site work, permits, design and contingency${p.unpriced.length?`; not priced: ${p.unpriced.map(label=>label.startsWith('Existing structures')?'demolition (structures unverified)':label.toLowerCase()).join(', ')}`:''}`;cell.append(why);
    houseTradeoffs(h,site,windows).forEach((copy,j)=>rows[j+2].insertCell().textContent=copy);
   });}finally{renderer.setRenderTarget(null);preview.dispose();context.group.visible=true;line.visible=outline.getAttribute('aria-pressed')==='true';}
  }
  thead.replaceChildren();tbody.replaceChildren();propose.hidden=false;message.hidden=true;assumptions.hidden=true;assumptions.querySelector('details').open=false;
  propose.onclick=()=>{
+  loadProposals();
+ };
+ function loadProposals(saved){
   let plan;
   try{plan=proposeHouses(site);}catch{plan={houses:[],cells:[],estimated:true};}
   propose.hidden=true;assumptions.hidden=false;
@@ -285,10 +306,13 @@ export function showLot({house,site},back){
   setbackNote=`Typical setback assumptions: 25 ft front, 5 ft sides, 10 ft rear${plan.estimated?' · street side estimated':''}. Not a zoning check. Mapped context is approximate. Verify easements, trees and other restrictions separately.`;
   if(plan.cells.length){overlay=buildableOverlay(plan.cells,site.terrain);group.add(overlay); }
   if(!plan.houses.length){message.hidden=false;message.textContent='No concept fit this lot under these assumptions. No house or cost was added.';message.tabIndex=-1;message.focus();sync();return;}
-  houses=plan.houses;
+  houses=saved?.houses??plan.houses;
+  if(saved)history.push(...saved.history);
   models=houses.map(makeModel);
-  buildComparison();active=0;sync();resize();reset();flashParts();compareLink.focus({preventScroll:true});window.scrollTo(0,0);
- };
+  active=saved?.active??0;chosen=!!saved;
+  if(saved)savedSignature=signature();
+  buildComparison();sync();resize();reset();flashParts();if(!saved)compareLink.focus({preventScroll:true});window.scrollTo(0,0);
+ }
  function makeModel(h){
    const m=houseMassing(h,site.terrain);batchFinishMeshes(m,new Set(["grade-walk","window","privacy-window","entry-step","interior-step","plinth","terrace","overhang"]));group.add(m);
    if(h.kind==='kinney-split'){
@@ -330,12 +354,21 @@ export function showLot({house,site},back){
   const shopPick=l=>/^Shop this: /.test(l);
   return projectBudget(site,house,{base,changes:[...past.map(x=>x.label),...(extra?[extra]:[])].filter(l=>!shopPick(l))});
  }
- if(window.ResizeObserver)new ResizeObserver(()=>el('lot-preview').style.setProperty('--lot-bar-h',`${Math.ceil(barBox.getBoundingClientRect().height)+12}px`)).observe(barBox);
+ const barObserver=new ResizeObserver(()=>panel.style.setProperty('--lot-bar-h',`${Math.ceil(barBox.getBoundingClientRect().height)+8}px`));barObserver.observe(barBox);
  const projectPanel=el('lot-project'),projectTable=el('lot-project-table'),projectPreview=el('lot-project-preview');
  projectPanel.addEventListener('toggle',()=>{const see=el('lot-budget-see');if(see){see.textContent=projectPanel.open?'Hide breakdown':'See breakdown';see.setAttribute('aria-expanded',String(projectPanel.open));}});
  function drawProject(){
-  const h=houses[active];projectPanel.hidden=!h;if(!h)return;
+  const h=houses[active],scope=el('lot-budget-scope'),pendingBudget=el('lot-budget-decision');
+  projectPanel.hidden=scope.hidden=!h;pendingBudget.hidden=!draft||!h;
+  if(!h)return;
   const p=budgetFor(active),body=projectTable.tBodies[0];body.replaceChildren();let group='';
+  const demo=p.lines.find(l=>l.id==='demolition');
+  scope.textContent=`${demo?.priced?'Mapped demolition allowance':'Demolition not priced'} · Not a zoning check`;
+  if(draft){
+   const next=budgetFor(active,draft.house,draft.label).total;
+   const lo=next.low-p.total.low,hi=next.high-p.total.high;
+   pendingBudget.textContent=`Preview ${totalText(next)} · ${lo===hi?(lo?signed(lo):'no change'):`${signed(lo)} low / ${signed(hi)} high`}`;
+  }else pendingBudget.textContent='';
   for(const l of p.lines){
    if(l.group!==group){group=l.group;const g=body.insertRow();g.className='lot-project-group';const th=document.createElement('th');th.colSpan=2;th.scope='rowgroup';th.textContent=group;g.append(th);}
    const row=body.insertRow();row.dataset.line=l.id;const th=document.createElement('th');th.scope='row';th.textContent=l.label;
@@ -423,14 +456,17 @@ export function showLot({house,site},back){
  function syncRefinement(){
   const h=houses[active];el('lot-refine').hidden=!h||showCut||canvas.hidden;
   form.hidden=!open||!h||!!draft;el('lot-look-open').hidden=shopOpen.hidden=!!draft;if(draft||!h)hideShop();
-  target.textContent=open&&h?`${h.name}${selected?' · '+selected:''}`:'';
+  target.textContent=open&&h?(selected||'Whole house'):'';
+  panel.toggleAttribute('data-composing',!form.hidden);
+  panel.toggleAttribute('data-decision',!!draft);
+  syncKeep();
   decision.hidden=!draft;apply.textContent=draft?.label==='Matched look'?'Apply look':draft?.shop?'Add to estimate':'Apply change';el('lot-refine-preview').disabled=!!draft;
   undoEdit.hidden=!!draft||!history[active]?.length;
   const lastEdit=history[active]?.at(-1)?.label??'';undoEdit.textContent=/^Shop this: /.test(lastEdit)?`Undo ${lastEdit.replace(/^Shop this: /,'')}`:'Undo last change';
   marker.visible=!!spot&&!draft;
   next.hidden=!h||showCut||!!draft;trigger.hidden=open;trigger.setAttribute('aria-expanded',String(open));
   canvas.setAttribute('aria-describedby',open?'lot-refine-hint':'lot-gesture-hint');
-  const picking=open&&!selected;gestureHint.textContent=picking?`${coarse?'Tap':'Click'} the part you want to change — or just type/say it`:cues.hidden?'Drag to rotate · Edit this house to make changes':`Edit this house or ${coarse?'tap':'click'} a highlighted part`;
+  const picking=open&&!selected;gestureHint.textContent=picking?`${coarse?'Tap':'Click'} the part you want to change`:cues.hidden?'Drag to rotate · Edit this house to make changes':`Edit this house or ${coarse?'tap':'click'} a highlighted part`;
   if(!h||showCut||canvas.hidden||draft){hideCues();hover(null);}
   gestureHint.hidden=(hintSeen&&!picking)||!h||showCut||canvas.hidden||!!draft;
  }
@@ -441,10 +477,10 @@ export function showLot({house,site},back){
  }
  function clearRefinement(){hideCues();hover(null);lookEditor.hide(true);hideShop();dropDraft();open=false;text.value='';selected='';spot=null;status.textContent='';syncRefinement();render();}
  function openRefinement(){lookEditor.hide(false);hideShop();open=true;if(!chosen){chosen=true;sync();}else syncRefinement();}
- // "Edit this house": stay on the 3D model, open tap-a-part + say-a-change, keep the model in view.
- // The model stays where it is; the hint on the model says what to do, and the text box comes up once a part is picked.
+ // Open the editor and show the model, field and Preview at the same time.
   trigger.onclick=()=>{
-  photoView.to3D();openRefinement();flashParts();
+  photoView.to3D();openRefinement();
+  fitDock();flashParts();
   if(coarse)el('lot-refine-hint').focus({preventScroll:true});else text.focus({preventScroll:true});
  };
  el('lot-refine-close').onclick=()=>{clearRefinement();trigger.focus({preventScroll:true});};
@@ -473,8 +509,7 @@ export function showLot({house,site},back){
   hintSeen=true;spot=hit.point??null;selected=hit.name;
   if(spot)marker.position.set(...spot,hit.z+.12);
   status.textContent='';openRefinement();render();
-  // Bring the change box into view only after the tap's own click has landed, so it can't hit a control that moved under the finger.
-  if(coarse)setTimeout(()=>{if(open&&!form.hidden)form.scrollIntoView({block:'nearest',behavior:'instant'});},450);
+  fitDock();
  });
  text.oninput=()=>{if(draft)dropDraft();status.textContent='';syncRefinement();};
  form.onsubmit=e=>{
@@ -496,6 +531,11 @@ export function showLot({house,site},back){
   if(!undo&&line?.partial)rows.push('Installation not priced');
   node.append(...rows.map(value=>Object.assign(document.createElement('span'),{className:'shop-price-line',textContent:value})));
  }
+ function fitDock(){
+  resize();
+  panel.style.setProperty('--lot-bar-h',`${Math.ceil(barBox.getBoundingClientRect().height)+8}px`);
+  viewport.scrollIntoView({block:'start',behavior:'instant'});
+ }
  function createDraft(h,result){
   const model=makeModel(result.house);models[active].visible=false;
   draft={...result,model,index:active,before:h};
@@ -508,7 +548,7 @@ export function showLot({house,site},back){
   drawProject();
   syncRefinement();marker.visible=false;sun.shadow.needsUpdate=true;render();
   // Keep the live preview and its decision adjacent rather than placing a toolbar over the canvas.
-  viewport.scrollIntoView({block:'start',behavior:'instant'});apply.focus({preventScroll:true});
+  fitDock();apply.focus({preventScroll:true});
  }
  const shopOpen=el('lot-shop-open'),shopPanel=el('lot-shop-panel'),shopList=el('lot-shop-list');
  const shopNoun={floor:'Floor',range:'Range'};
@@ -561,5 +601,5 @@ export function showLot({house,site},back){
  };
  el('lot-reset').onclick=reset;el('lot-back').onclick=close;
  el('scene-selector').hidden=true;panel.hidden=false;viewport.append(canvas);resize();reset();observer.observe(viewport);
- sync();panel.dataset.ready='true';title.focus({preventScroll:true});window.scrollTo(0,0);
+ if(kept)loadProposals(kept.design);else sync();panel.dataset.ready='true';title.focus({preventScroll:true});window.scrollTo(0,0);
 }
