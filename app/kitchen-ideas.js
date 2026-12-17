@@ -1,5 +1,7 @@
 import trends from './data/kitchen-trends.data.js';
-import products from './data/kitchen-fronts.data.js';
+import rawProducts from './data/kitchen-fronts.data.js';
+import {applyLivePrices} from './live-prices.js';
+const products = applyLivePrices(rawProducts);
 import {slug, frontsBuyable, rowsFor, rowFrame, validWidths, fillWidths} from './cabinet-catalog.js';
 
 const classics = [

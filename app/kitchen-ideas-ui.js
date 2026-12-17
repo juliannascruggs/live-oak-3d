@@ -80,7 +80,7 @@ export function wireKitchenIdeas({$,cat,target,apply,undo,canUndo,pickLine}) {
         for(const r of p.rows) {
           const item=el('li'), title=[r.size,r.sku,r.kind?.replaceAll('_',' ')].filter(Boolean).join(' · ');
           if(r.url)item.append(link(r.url,`${title||'Supplier listing'} ↗`)); else item.append(el('span',title));
-          item.append(el('small',`${r.usd==null?'Quote / price not listed':usd(r.usd)}${(r.piecesPerOrder??r.pieces)>1?` / pack of ${r.piecesPerOrder??r.pieces}`:''}${r.seen?` · Seen ${r.seen}`:''}`));
+          item.append(el('small',`${r.usd==null?'Quote / price not listed':usd(r.usd)}${(r.piecesPerOrder??r.pieces)>1?` / pack of ${r.piecesPerOrder??r.pieces}`:''}${r.seen?` · ${r.liveChecked?'Price checked':'Seen'} ${r.seen}`:''}${r.pageGone?' · Product page gone — pick another':''}`));
           if(r.fitStatus==='verify_custom_boring') item.append(el('small','Blank only — confirm drilling and fit.'));
           sizes.append(item);
         }
