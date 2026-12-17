@@ -539,6 +539,7 @@ main:has(#point-talk[data-mode=bloom]:not([hidden])) #pt-sidebar :is(p,li){font-
  #lot-preview[data-house] #lot-view-switch{flex:1;min-width:0}
  #lot-preview[data-house] #lot-photo-download:not([hidden]){flex:none;padding:0 4px;font-size:.9rem}
  #lot-preview[data-house] #lot-view-switch button{flex:1}
+ #lot-preview[data-house] #lot-next:not([hidden]) + #lot-refine{margin-top:36px}
  body:has(#lot-preview[data-house]:not([hidden])) header{min-height:44px}
  body:has(#lot-preview[data-house]:not([hidden])) header .mark{width:30px;height:30px;font-size:20px}
 }
