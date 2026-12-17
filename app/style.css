@@ -501,7 +501,15 @@ main:has(#point-talk[data-mode=bloom]:not([hidden])) #pt-sidebar :is(p,li){font-
 #lot-photo-message:empty{display:none}
 #lot-photo-bar:not([hidden]){margin:0 0 8px}
 #lot-gesture-hint:not([hidden]){position:absolute;left:50%;bottom:10px;transform:translateX(-50%);margin:0;padding:6px 12px;border-radius:999px;background:#24342dd9;color:#fff;font-size:.88rem;font-weight:600;white-space:nowrap;pointer-events:none}
-#lot-preview #lot-gesture-hint{color:#fff}
+#lot-preview #lot-gesture-hint{color:#fff;max-width:calc(100% - 16px);white-space:normal;width:max-content;text-align:center}
+#lot-part-cues{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#lot-part-cues span{position:absolute;display:flex;align-items:center;gap:5px;transform:translate(-50%,-50%);padding:2px 5px;border:1px solid #ffffffb3;border-radius:8px;background:#204738e6;color:white;font-size:.75rem;font-weight:650;white-space:nowrap}
+#lot-part-cues span::before{content:'';width:7px;height:7px;border-radius:50%;background:#a4e5b0;box-shadow:0 0 0 2px #a4e5b055}
+#lot-part-cues:not([hidden]) span{animation:lot-part-pulse 2s both}
+@keyframes lot-part-pulse{0%{opacity:.65}12%,80%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#lot-part-cues:not([hidden]) span{animation:none}}
+#lot-next #lot-refine-open:not([hidden]){flex:1 1 auto}
+#lot-next #lot-try{flex:0 1 auto}
 #lot-next:not([hidden]){display:flex;gap:8px;margin:8px 0 4px}
 #lot-next button{min-height:48px;font-size:1rem;flex:1 1 0;white-space:normal;line-height:1.15}
 #lot-refine-hint{font-size:.95rem;color:var(--ink)}

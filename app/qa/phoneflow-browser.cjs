@@ -9,7 +9,7 @@ const crypto=require('node:crypto');
 const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright');
 const url='https://designease.org/';
 (async()=>{
- const cases=[['phone',webkit,devices['iPhone 13']],['small-phone',webkit,{...devices['iPhone SE'],viewport:{width:375,height:667}}],['desktop',chromium,{viewport:{width:1440,height:900}}]];
+ const cases=[['phone',webkit,devices['iPhone 13']],['ipad',webkit,{...devices['iPad (gen 7) landscape'],viewport:{width:1180,height:820}}],['small-phone',webkit,{...devices['iPhone SE'],viewport:{width:375,height:667}}],['desktop',chromium,{viewport:{width:1440,height:900}}]];
  let ran=0;
  for(const [name,engine,opts] of cases){
   if(process.env.QA_ONLY&&!process.env.QA_ONLY.split(',').includes(name))continue;
@@ -40,7 +40,13 @@ const url='https://designease.org/';
    assert.equal(await modelBtn.getAttribute('aria-pressed'),'true','3D model is the default');
    assert.equal(await aiBtn.getAttribute('aria-pressed'),'false');
    assert.ok(await $('#lot-viewport canvas').isVisible(),'live 3D canvas shown by default');
-   assert.match(await $('#lot-gesture-hint').innerText(),/Drag to rotate · (tap|click) a part to change it/);
+   assert.match(await $('#lot-gesture-hint').innerText(),/Edit this house or (tap|click) a highlighted part/);
+   const roofCue=$('#lot-part-cues [data-part="Roof"]');
+   await roofCue.waitFor();assert.ok(await $('#lot-part-cues [data-part]').count()>=3,'several visible surfaces are labeled');
+   if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/phoneflow-${name}-parts.png`});
+   await roofCue.waitFor({state:'hidden'});
+   assert.match(await $('#lot-gesture-hint').innerText(),/Drag to rotate.*Edit this house/);
+   assert.match(await aiBtn.getAttribute('aria-description'),/photo-style picture of this design \(illustration\)/);
    assert.equal(await p.getByRole('button',{name:/^AI rendering$/}).count(),0,'no leftover "AI rendering" buttons');
    assert.equal(await p.getByRole('button',{name:/Keep .*for this visit/}).count(),0,'no vague "Keep for this visit"');
    // (1) Explicit next steps.
@@ -51,14 +57,14 @@ const url='https://designease.org/';
    const vp=await p.evaluate(()=>{const r=document.getElementById('lot-viewport').getBoundingClientRect(),e=document.getElementById('lot-budget-toggle');
     return {top:r.top,bottom:r.bottom,h:r.height,vh:innerHeight,vw:innerWidth,w:r.width,edit:document.getElementById('lot-refine-open').getBoundingClientRect().bottom,
      est:e&&getComputedStyle(e).display!=='none'?{h:e.getBoundingClientRect().height,lines:Math.round(e.getBoundingClientRect().height/parseFloat(getComputedStyle(e).lineHeight||'20')),text:e.innerText,sw:e.scrollWidth,cw:e.clientWidth}:null};});
-   if(name==='desktop')assert.ok(vp.edit<=vp.vh+1,`desktop: Edit this house above the fold (${vp.edit} vs ${vp.vh})`);
-   if(name!=='desktop'){
+   if(name==='desktop'||name==='ipad')assert.ok(vp.edit<=vp.vh+1,`desktop: Edit this house above the fold (${vp.edit} vs ${vp.vh})`);
+   if(name==='phone'||name==='small-phone'){
     assert.ok(vp.h/vp.vh>=0.55,`preview gets ${(100*vp.h/vp.vh).toFixed(1)}% of the phone viewport (need >=55%)`);
     assert.ok(vp.top>=0&&vp.bottom<=vp.vh,'preview fully on screen at first view');
     assert.ok(vp.edit<=vp.vh+1,`Edit this house visible without scrolling (${vp.edit} vs ${vp.vh})`);
     assert.ok(vp.est&&vp.est.h<=46&&vp.est.sw<=vp.est.cw+1,`estimate on one line: ${JSON.stringify(vp.est)}`);
    }
-   if(name!=='desktop'){// Worst case: a million-dollar house still fits on one line.
+   if(name==='phone'||name==='small-phone'){// Worst case: a million-dollar house still fits on one line.
     const fit=await p.evaluate(()=>{const e=document.getElementById('lot-budget-toggle'),o=e.textContent;e.textContent='House $1.15M–$1.58M · Project $1.35M–$1.85M';const r=[e.scrollWidth,e.clientWidth,document.documentElement.scrollWidth,innerWidth];e.textContent=o;return r;});
     assert.ok(fit[0]<=fit[1]+1&&fit[2]<=fit[3],`million-dollar estimate fits one line: ${fit}`);}
    if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/phoneflow-${name}-3d.png`});
@@ -72,13 +78,12 @@ const url='https://designease.org/';
    const pageY=await p.evaluate(()=>scrollY);assert.ok(Math.abs(box.y+pageY-vp.top)<2,`Edit this house must not move the model on the page (${vp.top} -> ${box.y+pageY})`);if(name!=='desktop')assert.equal(pageY,0,'phone: tapping Edit this house must not scroll the model away');
    if(name!=='desktop')assert.match(await $('#lot-gesture-hint').innerText(),/Tap the part you want to change/);
    const click=(x,y)=>name==='desktop'?p.mouse.click(x,y):p.touchscreen.tap(x,y);
-   let picked=false;
-   for(const v of [.31,.27,.35,.23,.39,.44,.19,.48,.52,.56,.60])for(const u of [.5,.55,.45,.6,.4,.65,.35]){
-    const x=box.x+box.width*u,y=box.y+box.height*v;
-    if(!await p.evaluate(([x,y])=>document.elementFromPoint(x,y)?.matches('#lot-viewport canvas'),[x,y]))continue;
-    await click(x,y);if(/(Roof|House|Upper floor|Entry|Porch|Garage)/.test(await $('#lot-refine-target').innerText())){picked=true;break;}
-   }
-   assert.ok(picked,'tapping the house picks a part: '+await $('#lot-refine-target').innerText());
+   await roofCue.waitFor();
+   const roof=await roofCue.boundingBox(),x=roof.x+roof.width/2,y=roof.y+roof.height/2;
+   assert.ok(await p.evaluate(([x,y])=>document.elementFromPoint(x,y)?.matches('#lot-viewport canvas'),[x,y]),'guide lets the pointer through to the model');
+   if(name==='desktop'){await p.mouse.move(x,y);assert.equal(await canvas.evaluate(e=>e.style.cursor),'pointer','hover confirms the surface is tappable');}
+   await click(x,y);
+   assert.match(await $('#lot-refine-target').innerText(),/ · Roof$/);
    const st=await p.evaluate(()=>({form:document.getElementById('lot-refine-form').hidden,refine:document.getElementById('lot-refine').hidden,next:document.getElementById('lot-next').hidden,target:document.getElementById('lot-refine-target').textContent,canvas:document.querySelector('#lot-viewport canvas')?.hidden,img:document.getElementById('lot-photo-image').hidden,y:scrollY}));
    assert.equal(st.form,false,'change form open after picking a part: '+JSON.stringify(st));
    assert.equal(await $('#lot-gesture-hint').isVisible(),false,'hint goes away after the first touch');
@@ -87,7 +92,7 @@ const url='https://designease.org/';
    await tap('#lot-refine-apply');
    assert.match(await $('#lot-refine-status').innerText(),/Applied: Flat roof/);
    assert.notEqual(await $('#lot-budget').textContent(),priceBefore,'applied change moves the estimate');
-   if(name!=='desktop')assert.equal(await $('#lot-budget-toggle').getAttribute('aria-expanded'),'false','price details stay closed unless tapped');
+   if(name==='phone'||name==='small-phone')assert.equal(await $('#lot-budget-toggle').getAttribute('aria-expanded'),'false','price details stay closed unless tapped');
    if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${process.env.QA_SHOTS}/phoneflow-${name}-applied.png`});}
    await tap('#lot-refine-undo');
    assert.match(await $('#lot-refine-status').innerText(),/Undid: Flat roof/);
@@ -111,7 +116,10 @@ const url='https://designease.org/';
    assert.match(await $('#lot-photo-disclosure').innerText(),/Not a photo of the property · Lot, slope and neighbors are approximate/);
    {await p.evaluate(()=>scrollTo(0,0));const n=await p.evaluate(()=>[document.getElementById('lot-refine-open').getBoundingClientRect().bottom,innerHeight,document.getElementById('lot-photo-bar').getBoundingClientRect().height,document.getElementById('lot-viewport').getBoundingClientRect().top]);assert.ok(n[0]<=n[1]+1,'Edit this house still visible with the AI preview showing '+n);}
    if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(300);await p.screenshot({path:`${process.env.QA_SHOTS}/phoneflow-${name}-ai.png`});}
-   await modelBtn.click();assert.ok(await canvas.isVisible());assert.equal(await modelBtn.getAttribute('aria-pressed'),'true');
+   await edit.click();assert.ok(await canvas.isVisible());assert.equal(await modelBtn.getAttribute('aria-pressed'),'true');
+   assert.ok(await $('#lot-refine-form').isVisible(),'Edit returns from AI illustration to the same edit flow');
+   await tap('#lot-refine-close');
+   if (process.env.QA_EXPECT_SHA)assert.equal(sha,process.env.QA_EXPECT_SHA,'verified bytes are the released build');
    // Existing features still reachable.
    for(const s of ['#lot-look-open','#lot-photo-compare','#lot-compare-link','#lot-only','#lot-back'])assert.equal(await $(s).count(),1,s);
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'sideways scroll');

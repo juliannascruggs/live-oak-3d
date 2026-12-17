@@ -54,7 +54,7 @@ export function showLot({house,site},back){
  const controls=new OrbitControls(camera,renderer.domElement);controls.enablePan=false;controls.minDistance=span*.5;controls.maxDistance=span*7;controls.maxPolarAngle=Math.PI*.48;
  let pending=null,frames=0,restoreQuality=null,interacting=false,userOrbit=false;
  controls.addEventListener("start",()=>{userOrbit=true;});controls.addEventListener("end",()=>{userOrbit=false;});
- const render=()=>{if(pending===null)pending=requestAnimationFrame(()=>{pending=null;renderer.render(scene,camera);frames++;});};
+ const render=()=>{if(pending===null)pending=requestAnimationFrame(()=>{pending=null;highlight.visible=!!hovered&&!canvas.hidden&&!draft;try{renderer.render(scene,camera);frames++;}finally{highlight.visible=false;}});};
  const interactiveRender=()=>{
   if(!interacting){interacting=true;renderer.setPixelRatio(Math.min(quality.dpr,.65));}
   clearTimeout(restoreQuality);
@@ -146,7 +146,7 @@ export function showLot({house,site},back){
   controls.update();render();
  };
  const resize=()=>{if(canvas.hidden)return;const {clientWidth:w,clientHeight:h}=viewport;if(!w||!h)return;const aspect=w/h,changed=Math.abs(camera.aspect-aspect)>.02;camera.aspect=aspect;camera.updateProjectionMatrix();renderer.setSize(w,h);if(changed&&active>=0){if(surroundings)siteView();else reset();}else render();};
- const observer=new ResizeObserver(resize);
+ const observer=new ResizeObserver(()=>{resize();if(!cues.hidden)flashParts();});
  const title=el('lot-address');title.textContent=site.address;
  el('lot-area').textContent=`${site.lot_area_sqft.toLocaleString('en-US')} sq ft`;
  el('lot-relief').textContent=`${site.relief_ft.toLocaleString('en-US')} ft`;
@@ -167,7 +167,7 @@ export function showLot({house,site},back){
   if(pending!==null)cancelAnimationFrame(pending);clearTimeout(restoreQuality);
   info.remove();sunButton.remove();siteButton.remove();
   observer.disconnect();controls.dispose();group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});sky.dispose();sun.shadow.dispose();renderer.dispose();
-  canvas.remove();section.replaceChildren();panel.hidden=true;delete panel.dataset.ready;back(lost);
+  hideCues();highlightMaterial.dispose();canvas.remove();section.replaceChildren();panel.hidden=true;delete panel.dataset.ready;back(lost);
  };
  const canvas=renderer.domElement;
  if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa-lot')){
@@ -197,7 +197,7 @@ export function showLot({house,site},back){
  }
  canvas.setAttribute('aria-label','3D terrain and mapped lot boundary');canvas.setAttribute('role','img');
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;close();},{once:true});
- controls.addEventListener('change',()=>{if(userOrbit){photoView.invalidate();interactiveRender();}else render();});outline.onclick=()=>{photoView.invalidate();line.visible=!line.visible;outline.setAttribute('aria-pressed',String(line.visible));outline.textContent=`Lot outline: ${line.visible?'On':'Off'}`;render();};
+ controls.addEventListener('change',()=>{if(userOrbit){hideCues();hover(null);photoView.invalidate();interactiveRender();}else render();});outline.onclick=()=>{photoView.invalidate();line.visible=!line.visible;outline.setAttribute('aria-pressed',String(line.visible));outline.textContent=`Lot outline: ${line.visible?'On':'Off'}`;render();};
  const propose=el('lot-propose'),choices=el('lot-choices'),budget=el('lot-budget'),review=el('lot-house-review'),message=el('lot-proposal-message'),assumptions=el('lot-assumptions');
  const lotOnly=el('lot-only'),compareLink=el('lot-compare-link');
  const table=choices.querySelector('table');let choiceButtons=[];
@@ -240,7 +240,7 @@ export function showLot({house,site},back){
   el('lot-setbacks').textContent=(h?'Illustrative placement. See the setback guide in Lot only. ':legend)+setbackNote;
   syncRefinement();render();
  }
- function selectConcept(i){if(active===i)return;clearRefinement();chosen=false;active=i;showCut=false;photoView.invalidate();sync();reset();}
+ function selectConcept(i){if(active===i)return;clearRefinement();chosen=false;active=i;showCut=false;photoView.invalidate();sync();reset();flashParts();}
  lotOnly.onclick=()=>selectConcept(-1);
  el('lot-return').onclick=()=>{compareLink.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});};
  compareLink.onclick=e=>{e.preventDefault();el('lot-compare-scroll').scrollLeft=0;el('lot-compare-title').focus();el('lot-compare-title').scrollIntoView({block:'start'});};
@@ -287,7 +287,7 @@ export function showLot({house,site},back){
   if(!plan.houses.length){message.hidden=false;message.textContent='No concept fit this lot under these assumptions. No house or cost was added.';message.tabIndex=-1;message.focus();sync();return;}
   houses=plan.houses;
   models=houses.map(makeModel);
-  buildComparison();active=0;sync();reset();compareLink.focus({preventScroll:true});window.scrollTo(0,0);
+  buildComparison();active=0;sync();resize();reset();flashParts();compareLink.focus({preventScroll:true});window.scrollTo(0,0);
  };
  function makeModel(h){
    const m=houseMassing(h,site.terrain);batchFinishMeshes(m,new Set(["grade-walk","window","privacy-window","entry-step","interior-step"]));group.add(m);
@@ -350,7 +350,75 @@ export function showLot({house,site},back){
   if(draft&&draft.index===active){const next=budgetFor(active,draft.house,draft.label);projectPreview.hidden=false;projectPreview.textContent=`Preview, not applied: whole project ${totalText(next.total)} (${spread(next.total.low-p.total.low,next.total.high-p.total.high)}).`;}
   else{projectPreview.hidden=true;projectPreview.textContent='';}
  }
- const partName=role=>({'roof':'Roof','street-entry':'Entry','entry-landing':'Porch','upper-floor':'Upper floor','garage':'Garage','court-soffit':'Courtyard terrace'})[role];
+ const cues=el('lot-part-cues');let cueTimer,hovered=null;
+ const highlightMaterial=new T.MeshBasicMaterial({color:0x77e5ab,transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+ const highlight=new T.Mesh(undefined,highlightMaterial);highlight.matrixAutoUpdate=false;highlight.visible=false;highlight.renderOrder=8;scene.add(highlight);
+ const hideCues=()=>{clearTimeout(cueTimer);cues.hidden=true;cues.replaceChildren();};
+ const hover=hit=>{
+  const mesh=hit?.point?null:hit?.mesh??null;
+  canvas.style.cursor=hit?'pointer':'';
+  if(mesh===hovered)return;
+  hovered=mesh;
+  if(mesh){highlight.geometry=mesh.geometry;highlight.matrix.copy(mesh.matrixWorld);highlight.matrixWorldNeedsUpdate=true;}
+  render();
+ };
+ const partName=role=>({'roof':'Roof','roof-skin':'Roof','street-entry':'Door','door-detail':'Door','entry-landing':'Porch','upper-floor':'Upper floor','garage':'Garage','court-soffit':'Courtyard terrace','window':'Windows','privacy-window':'Windows','wall':'Walls','porch':'Porch','concept-plant':'Landscaping'})[role];
+ const partRay=new T.Raycaster(),partNdc=new T.Vector2();
+ function pickPart(x,y){
+  partRay.setFromCamera(partNdc.set(x*2-1,1-y*2),camera);
+  const hit=partRay.intersectObject(models[active],true).find(hit=>hit.object.isMesh);
+  const ground=partRay.intersectObject(terrain)[0];
+  const neighbor=partRay.intersectObjects(context.group.children.filter(o=>o.userData.role==='mapped-building'))[0];
+  if(neighbor&&neighbor.distance<Math.min(hit?.distance??Infinity,ground?.distance??Infinity))return null;
+  if(hit&&(!ground||hit.distance<ground.distance+.04)){
+   const role=hit.object.userData.role,name=partName(role)||'House';
+   if(role==='concept-plant'){
+    const p=group.worldToLocal(hit.point.clone());return {name,point:[p.x,p.y],z:terrainHeight(site.terrain,p.x,p.y)??p.z};
+   }
+   return {name,mesh:hit.object};
+  }
+  if(!ground)return null;
+  const p=group.worldToLocal(ground.point.clone());
+  const inside=site.lot.reduce((ok,a,i)=>{const b=site.lot[(i+1)%site.lot.length];return ((a[1]>p.y)!==(b[1]>p.y)&&p.x<(b[0]-a[0])*(p.y-a[1])/(b[1]-a[1])+a[0])?!ok:ok;},false);
+  return inside?{name:'Lot spot',point:[p.x,p.y],z:p.z}:null;
+ }
+ function flashParts(){
+  hideCues();if(!models[active]||showCut||canvas.hidden||draft)return;
+  scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);
+  const byPart=new Map(),v=new T.Vector3();
+  const candidate=(name,projection)=>{
+   const x=(projection.x+1)/2,y=(1-projection.y)/2;
+   if(x<.10||x>.90||y<.06||y>.87||Math.abs(projection.z)>1||pickPart(x,y)?.name!==name)return;
+   if(!byPart.has(name))byPart.set(name,[]);byPart.get(name).push([x,y]);
+  };
+  models[active].traverse(mesh=>{
+   const name=partName(mesh.userData.role);if(!mesh.isMesh||!name||(byPart.get(name)?.length??0)>=16)return;
+   if(mesh.isInstancedMesh){
+    const matrix=new T.Matrix4();for(let i=0;i<mesh.count;i+=4){mesh.getMatrixAt(i,matrix);candidate(name,v.setFromMatrixPosition(matrix).applyMatrix4(mesh.matrixWorld).project(camera));}
+   }else{
+    // Triangle centroids lie on the surface, including sloped roofs and boxes around openings.
+    const geo=mesh.geometry,p=geo.attributes.position,idx=geo.index;
+    const a=new T.Vector3(),b=new T.Vector3();
+    for(let i=0;i<(idx?.count??p.count);i+=3){
+     const at=j=>idx?idx.getX(i+j):i+j;
+     candidate(name,v.fromBufferAttribute(p,at(0)).add(a.fromBufferAttribute(p,at(1))).add(b.fromBufferAttribute(p,at(2))).multiplyScalar(1/3).applyMatrix4(mesh.matrixWorld).project(camera));
+     if((byPart.get(name)?.length??0)>=16)break;
+    }
+   }
+  });
+  for(const y of [.69,.78,.57,.47])for(const x of [.48,.32,.62,.22,.76]){
+   if(pickPart(x,y)?.name==='Lot spot'){if(!byPart.has('Lot spot'))byPart.set('Lot spot',[]);byPart.get('Lot spot').push([x,y]);}
+  }
+  const placed=[];
+  for(const name of ['Roof','Door','Windows','Walls','Porch','Courtyard terrace','Garage','Landscaping','Lot spot']){
+   const point=byPart.get(name)?.sort((a,b)=>Math.abs(a[0]-.5)-Math.abs(b[0]-.5)).find(([x,y])=>placed.every(p=>Math.abs(x-p.x)*viewport.clientWidth>(name.length+p.name.length)*3.6+25||Math.abs(y-p.y)*viewport.clientHeight>25));
+   if(!point)continue;
+   const [x,y]=point,s=document.createElement('span');s.dataset.part=name;s.textContent=name;
+   s.style.left=`${x*100}%`;s.style.top=`${y*100}%`;cues.append(s);placed.push({x,y,name});
+  }
+  if(!placed.length){syncRefinement();return;}
+  cues.hidden=false;syncRefinement();cueTimer=setTimeout(()=>{hideCues();syncRefinement();},2000);
+ }
  function syncRefinement(){
   const h=houses[active];el('lot-refine').hidden=!h||showCut||canvas.hidden;
   form.hidden=!open||!h||!!draft;el('lot-look-open').hidden=shopOpen.hidden=!!draft;if(draft||!h)hideShop();
@@ -360,7 +428,9 @@ export function showLot({house,site},back){
   const lastEdit=history[active]?.at(-1)?.label??'';undoEdit.textContent=/^Shop this: /.test(lastEdit)?`Undo ${lastEdit.replace(/^Shop this: /,'')}`:'Undo last change';
   marker.visible=!!spot&&!draft;
   next.hidden=!h||showCut||!!draft;trigger.hidden=open;trigger.setAttribute('aria-expanded',String(open));
-  const picking=open&&!selected;gestureHint.textContent=picking?`${coarse?'Tap':'Click'} the part you want to change`:`Drag to rotate · ${coarse?'tap':'click'} a part to change it`;
+  canvas.setAttribute('aria-describedby',open?'lot-refine-hint':'lot-gesture-hint');
+  const picking=open&&!selected;gestureHint.textContent=picking?`${coarse?'Tap':'Click'} the part you want to change — or just type/say it`:cues.hidden?'Drag to rotate · Edit this house to make changes':`Edit this house or ${coarse?'tap':'click'} a highlighted part`;
+  if(!h||showCut||canvas.hidden||draft){hideCues();hover(null);}
   gestureHint.hidden=(hintSeen&&!picking)||!h||showCut||canvas.hidden||!!draft;
  }
  function dropDraft(){
@@ -368,41 +438,40 @@ export function showLot({house,site},back){
   free(draft.model);draft=null;if(models[active])models[active].visible=true;drawProject();
   sun.shadow.needsUpdate=true;photoView.sync();render();
  }
- function clearRefinement(){lookEditor.hide(true);hideShop();dropDraft();open=false;text.value='';selected='';spot=null;status.textContent='';syncRefinement();render();}
+ function clearRefinement(){hideCues();hover(null);lookEditor.hide(true);hideShop();dropDraft();open=false;text.value='';selected='';spot=null;status.textContent='';syncRefinement();render();}
  function openRefinement(){lookEditor.hide(false);hideShop();open=true;if(!chosen){chosen=true;sync();}else syncRefinement();}
  // "Edit this house": stay on the 3D model, open tap-a-part + say-a-change, keep the model in view.
  // The model stays where it is; the hint on the model says what to do, and the text box comes up once a part is picked.
   trigger.onclick=()=>{
-  photoView.to3D();openRefinement();
+  photoView.to3D();openRefinement();flashParts();
   if(coarse)el('lot-refine-hint').focus({preventScroll:true});else text.focus({preventScroll:true});
  };
  el('lot-refine-close').onclick=()=>{clearRefinement();trigger.focus({preventScroll:true});};
  canvas.addEventListener('pointerdown',e=>{
-  if(!hintSeen&&active>=0){hintSeen=true;gestureHint.hidden=true;}
-  pointers.add(e.pointerId);
+  hideCues();syncRefinement();pointers.add(e.pointerId);
   press=e.button===0&&pointers.size===1?[e.pointerId,e.clientX,e.clientY]:null;
+  hover(press?pickEvent(e):null);
  });
- canvas.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);press=null;});
+ function pickEvent(e){
+  if(active<0||showCut||canvas.hidden||draft)return null;
+  const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  if(x<0||x>1||y<0||y>1)return null;
+  scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);return pickPart(x,y);
+ }
+ canvas.addEventListener('pointermove',e=>{
+  if(pointers.size){if(!press||Math.hypot(e.clientX-press[1],e.clientY-press[2])>7){press=null;hover(null);}return;}
+  if(e.pointerType==='mouse')hover(pickEvent(e));
+ });
+ canvas.addEventListener('pointerleave',()=>hover(null));
+ canvas.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);press=null;hover(null);});
  canvas.addEventListener('pointerup',e=>{
   pointers.delete(e.pointerId);
-  const start=press;press=null;
-  if(active<0||showCut||!start||start[0]!==e.pointerId||Math.hypot(e.clientX-start[1],e.clientY-start[2])>7)return;
-  const r=canvas.getBoundingClientRect(),ray=new T.Raycaster();
-  scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);
-  ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
-  const m=draft?.model??models[active];const pick=ray.intersectObject(m,true).find(hit=>hit.object.isMesh);
-  const ground=ray.intersectObject(terrain)[0];
-  const neighbor=ray.intersectObjects(context.group.children.filter(o=>o.userData.role==='mapped-building'))[0];
-  if(neighbor&&neighbor.distance<Math.min(pick?.distance??Infinity,ground?.distance??Infinity))return;
-  let point=null,next='';
-  if(pick&&(!ground||pick.distance<ground.distance+.04))next=partName(pick.object.userData.role)||'House';
-  else if(ground){
-   const local=group.worldToLocal(ground.point.clone());
-   const inside=site.lot.reduce((ok,a,i)=>{const b=site.lot[(i+1)%site.lot.length];return ((a[1]>local.y)!==(b[1]>local.y)&&local.x<(b[0]-a[0])*(local.y-a[1])/(b[1]-a[1])+a[0])?!ok:ok;},false);
-   if(inside){point=[local.x,local.y];next='Lot spot';marker.position.set(local.x,local.y,local.z+.12);}
-  }
-  if(!next)return;
-  dropDraft();spot=point;selected=next;status.textContent='';openRefinement();render();
+  const start=press;press=null;hover(null);
+  if(!start||start[0]!==e.pointerId||Math.hypot(e.clientX-start[1],e.clientY-start[2])>7)return;
+  const hit=pickEvent(e);if(!hit)return;
+  hintSeen=true;spot=hit.point??null;selected=hit.name;
+  if(spot)marker.position.set(...spot,hit.z+.12);
+  status.textContent='';openRefinement();render();
   // Bring the change box into view only after the tap's own click has landed, so it can't hit a control that moved under the finger.
   if(coarse)setTimeout(()=>{if(open&&!form.hidden)form.scrollIntoView({block:'nearest',behavior:'instant'});},450);
  });

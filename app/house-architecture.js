@@ -36,13 +36,13 @@ export function houseMassing(h,dem){
  function panel(x0,y0,x1,y1,zAt,axis,gesture){
   const points=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]], top=points.map(([x,y])=>[x,y,zAt(x,y)]);
   const o=skin(top,sheet,'roof');o.userData.gesture=gesture;o.userData.overhang=.85;o.userData.eave=Math.min(...top.map(p=>p[2]))-.24;
-  skin(top.map(([x,y,z])=>[x,y,z-.20]).reverse(),sheet);
-  for(let i=0;i<4;i++){const a=top[i],b=top[(i+1)%4];skin([a,b,[b[0],b[1],b[2]-.21],[a[0],a[1],a[2]-.21]],sheet);}
+  skin(top.map(([x,y,z])=>[x,y,z-.20]).reverse(),sheet,'roof-skin');
+  for(let i=0;i<4;i++){const a=top[i],b=top[(i+1)%4];skin([a,b,[b[0],b[1],b[2]-.21],[a[0],a[1],a[2]-.21]],sheet,'roof-skin');}
   if(axis==='flat'||h.look?.roof==='shingle'||h.look?.roof==='tile')return;
   const alongX=axis==='x',a=alongX?y0:x0,b=alongX?y1:x1;
   for(let s=a+.4;s<b-.17;s+=1.45){
    const [p,q]=alongX?[[x0,s],[x1,s]]:[[s,y0],[s,y1]];
-   skin([p,q,[q[0]+(alongX?0:.045),q[1]+(alongX?.045:0)],[p[0]+(alongX?0:.045),p[1]+(alongX?.045:0)]].map(([x,y])=>[x,y,zAt(x,y)+.062]),seam);
+   skin([p,q,[q[0]+(alongX?0:.045),q[1]+(alongX?.045:0)],[p[0]+(alongX?0:.045),p[1]+(alongX?.045:0)]].map(([x,y])=>[x,y,zAt(x,y)+.062]),seam,'roof-skin');
   }
  }
  function wall(x,y,length,z,height,dir,m,openings=[]){
@@ -59,7 +59,7 @@ export function houseMassing(h,dem){
   }).sort((a,b)=>a.a-b.a);
   function cladding(a,b,w,k){
    if(w<=.01||k<=.01)return;
-   prism(a,b,w,k,-.17,.34,m);
+   prism(a,b,w,k,-.17,.34,m,'wall');
    if(m===wood||m===stucco&&h.kind==='porch'){
     for(let t=Math.ceil((a+.12)/.82)*.82;t<a+w-.1;t+=.82)prism(t,b,.07,k,.018,.04,m===wood?batten:stone);
    }else if(m===stone){
@@ -74,8 +74,9 @@ export function houseMassing(h,dem){
    cladding(head,0,a-head,height);cladding(a,0,w,sill);cladding(a,sill+high,w,height-sill-high);head=a+w;
    if(kind==='passage')continue;
    const door=kind==='door',frame=.11, leaf=door?wood:glass;
-   const plate=prism(a,sill,w,high,-.29,.08,leaf,door?'street-entry':privacy?'privacy-window':'window');if(door)plate.userData.facing=dir;
-   if(!door)prism(a+w*.58,sill,w*.42,high,-.235,.024,glass2);
+   const role=door?'street-entry':privacy?'privacy-window':'window';
+   const plate=prism(a,sill,w,high,-.29,.08,leaf,role);if(door)plate.userData.facing=dir;
+   if(!door)prism(a+w*.58,sill,w*.42,high,-.235,.024,glass2,role);
    for(const u of [a,a+w-frame])prism(u,sill,frame,high,-.083,.27,trim);
    for(const v of [sill,sill+high-frame])prism(a,v,w,frame,-.083,.27,trim);
    if(!door){if(w>3.1)for(const f of w>6?[.33,.66]:[.58])prism(a+w*f,sill,.08,high,-.10,.17,trim);
@@ -86,7 +87,7 @@ export function houseMassing(h,dem){
      for(let i=0;i<Math.ceil(w/.85);i++)prism(a+w*(i+.5)/Math.ceil(w/.85),sill,.11,high,.29,.54,wood,'solar-screen');
     }
    }else{
-    prism(a+w*.72,sill+.16,w*.18,high-.33,-.23,.048,glass2);
+    prism(a+w*.72,sill+.16,w*.18,high-.33,-.23,.048,glass2,'door-detail');
     prism(a+w*.56,sill+3.12,.07,.7,-.195,.06,trim);
    }
   }
@@ -278,7 +279,7 @@ export function houseMassing(h,dem){
    infill([[0,y,10],[ridge,y,10],[ridge,y,roof(ridge)-.17],[0,y,roof(0)-.17]],wood);
    infill([[ridge,y,10],[W,y,10],[W,y,roof(W)-.17],[ridge,y,roof(ridge)-.17]],wood);
   }
-  box(0,0,0,W,D,.15,paving);
+  box(0,0,0,W,p,.15,paving,'porch');box(0,p,0,W,D-p,.15,paving);
   arrivalEdge(0,0,0,.58,p,10.24,stucco,'plaster');
   box(W-.68,0,0,.68,p,10.24,stucco);
   box(.57,0,9.59,W-1.25,p,.35,wood);
