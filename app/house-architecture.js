@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {finish,conceptGrasses} from './concept-look.js';
 import {terrainHeight} from './site-terrain.js';
 
 // Dimensions below are local feet, Z up, street at negative Y.
@@ -6,17 +7,19 @@ export function houseMassing(h,dem){
  const g=new T.Group();g.name=h.name;
  g.position.set(...h.origin,h.base);g.rotation.z=Math.atan2(h.u[1],h.u[0]);
  const W=h.w*h.sx,D=h.d*h.sy;
- const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.86,...extra});
- const stone=mat('#c2b198'),joint=mat('#a59782'),stucco=mat('#e6dfcc'),wood=mat('#9d6845'),batten=mat('#795034');
- const metal=mat('#394442',{metalness:.25}),seam=mat('#505c59',{metalness:.25}),trim=mat('#282f2d');
- const glass=mat('#51666a',{roughness:.29,metalness:.26}),glass2=mat('#34474d',{roughness:.33,metalness:.21});
- const paving=mat('#b9ae9a'),gravel=mat('#a99d87'),green=mat('#757f48'),greenDark=mat('#505c36');
+ const mat=(color,extra={},kind)=>{const m=new T.MeshStandardMaterial({color,roughness:.86,...extra});return kind?finish(m,kind):m;};
+ const stone=mat('#c6b198',{},'limestone'),joint=mat('#ae9d86'),stucco=mat('#e6ddcc',{},'stucco'),wood=mat('#956448',{},'wood'),batten=mat('#79533a');
+ const metal=mat('#353a3a',{},'roof'),seam=mat('#4a5051',{},'roof'),trim=mat('#262928');
+ const glass=mat('#435862',{},'glass'),glass2=mat('#34474d',{},'glass');
+ const paving=mat('#ac9e87',{},'paving'),gravel=mat('#9b8e79',{},'paving');
+ const plants=[];
  function mesh(geo,m,role){const o=new T.Mesh(geo,m);if(role)o.userData.role=role;o.castShadow=true;o.receiveShadow=true;g.add(o);return o;}
  function box(x,y,z,w,d,k,m,role){if(Math.min(w,d,k)<=.002)return;const o=mesh(new T.BoxGeometry(w,d,k),m,role);o.position.set(x+w/2,y+d/2,z+k/2);return o;}
  function skin(verts,m,role){const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts.flat(),3));geo.setIndex([0,1,2,...(verts.length===4?[0,2,3]:[])]);geo.computeVertexNormals();return mesh(geo,m,role);}
  // Planes are double-sided so a sloping panel and its soffit shade correctly.
- const sheet=metal.clone();sheet.side=T.DoubleSide;
- const infill=(vertices,m)=>{const double=m.clone();double.side=T.DoubleSide;return skin(vertices,double);};
+ const sheet=finish(metal.clone(),'roof');sheet.side=T.DoubleSide;
+ const doubled=new Map();
+ const infill=(vertices,m)=>{if(!doubled.has(m)){const copy=m.clone();copy.side=T.DoubleSide;copy.onBeforeCompile=m.onBeforeCompile;copy.customProgramCacheKey=m.customProgramCacheKey;doubled.set(m,copy);}return skin(vertices,doubled.get(m));};
  function panel(x0,y0,x1,y1,zAt,axis){
   const points=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]], top=points.map(([x,y])=>[x,y,zAt(x,y)]);
   const o=skin(top,sheet,'roof');o.userData.overhang=.85;o.userData.eave=Math.min(...top.map(p=>p[2]))-.24;
@@ -87,7 +90,7 @@ export function houseMassing(h,dem){
  if(h.kind==='kinney-split'){
   const roof=x=>h.wallHeight+.27+h.pitch*(1-Math.abs(x-W/2)/(W/2+.85));
   const parts=[{...h.front,a:h.landing.start,m:stone},{...h.rear,m:wood}];
-  const paver=mat('#cbb995'), lintel=mat('#654831');
+  const paver=mat('#b9a68d',{},'paving'), lintel=mat('#654831',{},'wood');
   for(const [i,{a,b,floor,grade,m}] of parts.entries()){
    const z=floor-h.base;
    for(const x of [0,W])wall(x,x===W?a:b,b-a,z,h.wallHeight,x===W?'right':'left',m,[win(.30,.25,1.0,6.9),win(.75,.27,1.0,6.9)]);
@@ -143,10 +146,7 @@ export function houseMassing(h,dem){
  }
  function plant(x,y,r,seed){
   const at=ground(x,y);if(at===null)return;
-  for(let i=0;i<8;i++){const theta=i*2.399+seed,a=r*.63*(i%3)/2;
-   const o=mesh(new T.IcosahedronGeometry(r*(.32+.10*(i%3)),1),i%3===0?greenDark:green);
-   o.position.set(x+Math.cos(theta)*a,y+Math.sin(theta)*a,at+r*(.23+.10*(i%4)));o.scale.set(1,.74,.87);o.rotation.z=theta;
-  }
+  for(let i=0;i<4;i++){const angle=i*2.399+seed,a=r*.52*(i%2);const px=x+Math.cos(angle)*a,py=y+Math.sin(angle)*a,z=ground(px,py);if(z!==null)plants.push([px,py,z,r*(.68+i*.15)]);}
  }
  if(h.kind==='stack'){
   volume(0,0,W,D,0,stone,[door(.27,.14),wide(.70)],[win(.22,.22,1.48,5.95),win(.66,.16,4.8,2.55)],[wide(.25),wide(.73)],[win(.25,.17),win(.76,.18)]);
@@ -215,5 +215,6 @@ export function houseMassing(h,dem){
   steps(W*.34,0,W*.28,.20);
   for(let i=0;i<6;i++)plant(W*[.10,.17,.24,.75,.82,.89][i],-.42,.54+(i%2)*.21,i);
  }
+ const planting=conceptGrasses(plants);if(planting)g.add(planting);
  return g;
 }

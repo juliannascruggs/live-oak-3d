@@ -8,7 +8,7 @@ export function makeContext(c,site){
  const z=p=>terrainHeight(dem,...p);
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:1,...extra});
  const neighbor=mat('#c0b8ad'),unknown=mat('#d0c4ae'),road=mat('#414953',{side:T.DoubleSide}),walk=mat('#dbceb5',{side:T.DoubleSide}),edgeMark=mat('#aca18c',{side:T.DoubleSide});
- const tree=mat('#47755b',{transparent:true,opacity:.83}),trunk=mat('#475746');
+ const tree=mat('#47755b',{roughness:1}),trunk=mat('#475746');
  const add=(geometry,material,role)=>{const m=new T.Mesh(geometry,material);m.userData.role=role;group.add(m);return m;};
  const counts={buildings:0,trees:0,street:0,pavement:0};
  for(const {ring,height} of c.buildings){
@@ -20,7 +20,16 @@ export function makeContext(c,site){
  for(const p of c.trees){
   const ground=z(p);if(ground===null)continue;
   const post=add(new T.CylinderGeometry(.28,.38,6,8),trunk,'recorded-tree');post.rotation.x=Math.PI/2;post.position.set(...p,ground+3);
-  const crown=add(new T.IcosahedronGeometry(3.6,1),tree,'tree-symbol');crown.position.set(...p,ground+7);crown.scale.set(1,1,.72);counts.trees++;
+  // All crown lobes remain at the mapped public-tree location; no inferred private trees.
+  const crown=new T.InstancedMesh(new T.IcosahedronGeometry(1,2),tree,7);
+  const lobe=new T.Object3D(), shade=new T.Color();crown.userData.role='tree-symbol';
+  for(let i=0;i<7;i++){
+   const a=i*2.39996+p[0]*.13, r=i===0?0:2.05+(i%3)*.24;
+   lobe.position.set(p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r,ground+(i===0?9.25:7.2+(i%3)*.52));
+   lobe.scale.set(2.68+(i%3)*.20,2.39,1.45+(i%4)*.17);lobe.rotation.z=a;lobe.updateMatrix();
+   crown.setMatrixAt(i,lobe.matrix);crown.setColorAt(i,shade.set(i%2?'#b8ae86':'#d7ddae'));
+  }
+  crown.computeBoundingSphere();group.add(crown);counts.trees++;
  }
  function ribbon(a,b,material,role){
   let prior=null;const verts=[];

@@ -1,3 +1,4 @@
+import {conceptGrasses,finish,frameHero,lookQuality,makeConceptSky} from './concept-look.js';
 import {houseTradeoffs} from './house-comparison.js';
 import {siteContext,nearest} from './lot-context.js';
 import {makeContext,placeStudySun} from './lot-context-scene.js';
@@ -21,29 +22,43 @@ export function showLot({house,site},back){
  // Size the view to the mapped lot plus surrounding terrain, preserving 1:1 height.
  const bounds=new T.Box3().setFromObject(group),size=bounds.getSize(new T.Vector3()), center=bounds.getCenter(new T.Vector3());
  const c=siteContext(site), context=makeContext(c,site);group.add(context.group);
- group.children.find(o=>o.isMesh)?.material.color.set('#9a9e81');
+ const terrain=group.children.find(o=>o.userData.kind==='terrain');
+ terrain.material.color.set('#919672');
+ finish(terrain.material,'ground');
+ const styled=new Set();context.group.traverse(o=>{if(styled.has(o.material)||!o.isMesh)return;
+  if(o.userData.role==='mapped-pavement'){styled.add(o.material);finish(o.material,'asphalt');}
+  if(o.userData.role==='mapped-street-edge'){styled.add(o.material);finish(o.material,'paving');}
+ });
  const span=Math.max(size.x,size.y,size.z),camera=new T.PerspectiveCamera(37,1,span*.001,span*30);
- scene.add(new T.HemisphereLight('#f4f8ff','#817052',2));
+ scene.add(new T.HemisphereLight('#e0ecff','#8b7758',1.25));
  const sun=new T.DirectionalLight('#fff2dc',2.25);sun.position.copy(center).add(new T.Vector3(-.5,.95,-.4).multiplyScalar(span));sun.target.position.copy(center);scene.add(sun,sun.target);
  Object.assign(sun.shadow.camera,{left:-span*.43,right:span*.43,top:span*.43,bottom:-span*.43,near:.1,far:span*3});sun.shadow.camera.updateProjectionMatrix();
  let season='summer';
- const solar=()=>placeStudySun(sun,center,span,c,season);solar();
- sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.075;sun.shadow.bias=-.0002;sun.shadow.radius=2.5;
- const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ const solar=()=>{placeStudySun(sun,center,span,c,season);sun.shadow.needsUpdate=true;};solar();
+ sun.castShadow=true;sun.shadow.autoUpdate=false;sun.shadow.normalBias=.075;sun.shadow.bias=-.0002;sun.shadow.radius=2.5;
+ const renderer=new T.WebGLRenderer({antialias:true});
+ const quality=lookQuality(matchMedia('(pointer:coarse)').matches||innerWidth<640,devicePixelRatio);
+ renderer.setPixelRatio(quality.dpr);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;renderer.outputColorSpace=T.SRGBColorSpace;
+ sun.shadow.mapSize.set(quality.shadow,quality.shadow);
+ const sky=makeConceptSky(renderer,span);sky.mesh.position.copy(center);scene.add(sky.mesh);
+ scene.environment=sky.reflection.texture;scene.environmentIntensity=.39;
+ scene.fog=new T.Fog('#c7d6dc',span*.55,span*1.8);
  const controls=new OrbitControls(camera,renderer.domElement);controls.enablePan=false;controls.minDistance=span*.5;controls.maxDistance=span*7;controls.maxPolarAngle=Math.PI*.48;
- const render=()=>renderer.render(scene,camera);
+ let pending=null,frames=0;
+ const render=()=>{if(pending===null)pending=requestAnimationFrame(()=>{pending=null;renderer.render(scene,camera);frames++;});};
  let surroundings=false;
  const siteView=()=>{
   surroundings=true;siteButton.setAttribute('aria-pressed','true');street.setAttribute('aria-pressed','false');
   controls.target.copy(center);controls.minDistance=span*.3;
   const lotSpan=Math.max(...site.lot.map(p=>Math.hypot(p[0]-center.x,p[1]+center.z)))*2;
-  camera.fov=37;camera.updateProjectionMatrix();
+  camera.clearViewOffset();camera.fov=37;camera.updateProjectionMatrix();
   camera.position.copy(center).addScaledVector(new T.Vector3(.12,1.75,.65),lotSpan*Math.max(1,1/camera.aspect));
   controls.update();render();
  };
  const reset=()=>{
   surroundings=false;siteButton.setAttribute('aria-pressed','false');street.setAttribute('aria-pressed',String(!showCut));
-  camera.fov=37;camera.updateProjectionMatrix();
+  camera.clearViewOffset();camera.fov=37;camera.updateProjectionMatrix();
   const h=houses[active], m=models[active];
   controls.maxPolarAngle=h?.kind==='kinney-split'?Math.PI*.5:Math.PI*.48;
   if(!m){controls.minDistance=span*.5;controls.target.copy(center);camera.position.copy(center).addScaledVector(new T.Vector3(1.05,1.05,1.55),span*Math.max(1,1/camera.aspect));}
@@ -70,7 +85,7 @@ export function showLot({house,site},back){
    const eyeY=y+9;
    const ground=terrainHeight(site.terrain,...h.origin.map((v,i)=>v+h.u[i]*eyeX+h.n[i]*eyeY));
    const eye=(ground??z)+5.35;
-   controls.target.copy(pos(h.w*.52,0,eye));
+   controls.target.copy(pos(h.w*.52,0,eye+.32));
    camera.position.copy(pos(eyeX,eyeY,eye));
    camera.fov=camera.aspect<1?52:31;camera.updateProjectionMatrix();
    // Back up along the street-eye sightline until the entire house and walk fit.
@@ -91,22 +106,9 @@ export function showLot({house,site},back){
    controls.minDistance=10;
   }
   else{
-   group.updateMatrixWorld(true);
-   const b=new T.Box3().setFromObject(m),focus=b.getCenter(new T.Vector3());
-   // Show the enclosed outdoor room for the L, street entry for the others.
-   const dir=new T.Vector3(h.kind==='court'?1:.68,h.kind==='court'?1.03:-1,h.kind==='court'?.31:.20).transformDirection(m.matrixWorld);
-   camera.position.copy(focus).add(dir);camera.lookAt(focus);camera.updateMatrix();
-   const r=new T.Vector3(), up=new T.Vector3();camera.matrix.extractBasis(r,up,new T.Vector3());
-   const tan=Math.tan(T.MathUtils.degToRad(camera.fov/2));let distance=0;
-   const p=new T.Vector3();
-   m.traverse(o=>{if(!o.isMesh)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
-    const {min,max}=o.geometry.boundingBox;
-    for(const x of [min.x,max.x])for(const y of [min.y,max.y])for(const z of [min.z,max.z]){
-     p.set(x,y,z).applyMatrix4(o.matrixWorld).sub(focus);
-     distance=Math.max(distance,p.dot(dir)+Math.max(Math.abs(p.dot(r))/(tan*camera.aspect*.90),Math.abs(p.dot(up))/(tan*.86)));
-    }
-   });
-   controls.minDistance=Math.max(7,distance*.36);controls.target.copy(focus);camera.position.copy(focus).addScaledVector(dir,distance);
+   camera.fov=camera.aspect<1?48:36;
+   const {target,distance}=frameHero(camera,m,h);
+   controls.minDistance=Math.max(7,distance*.36);controls.target.copy(target);
   }
   controls.update();render();
  };
@@ -121,20 +123,22 @@ export function showLot({house,site},back){
  const info=document.createElement('details'), summary=document.createElement('summary'), copy=document.createElement('p'), sunButton=document.createElement('button'), siteButton=document.createElement('button');
  info.id='lot-site-context';summary.textContent='Site context & sources';info.append(summary,copy);
  const streetName=c.street.name?` (${c.street.name})`:'';
- copy.textContent=['Brown line: mapped lot, not a survey.',context.counts.street&&c.street.mode==='edge'?`Dark strip: City mapped street edge${streetName}, ${c.street.date??'date not supplied'}, to the mapped centerline; light strip marks a schematic verge at the mapped edge. Sidewalk and access unverified.`:context.counts.street&&c.street.mode==='centerline'?`Dark dashes: City street centerline${streetName}; pavement edge unverified.`:'Street edge not shown; frontage is approximate.',context.counts.buildings?'Pale masses: City historic footprints (2021 layer); heights are mapped estimates or a 12 ft placeholder. Not current buildings or views.':'Neighbor footprints not shown; surroundings unverified.',context.counts.trees?'Green symbols: City public tree records (March 2020). Symbol size is illustrative; private trees unverified.':c.treesStatus==='missing'?'No nearby City public tree records returned. Private trees unverified.':'City tree records not shown. Private trees unverified.',c.sun?'Sun modeled for 4 pm Austin time near each solstice. House shadows only; no energy or tree-shade prediction.':'Sun data unavailable; lighting is illustrative.',c.partial?'Some mapped records were omitted by the source.':''].filter(Boolean).join(' ');
+ copy.textContent=['Brown line: mapped lot, not a survey.',context.counts.street&&c.street.mode==='edge'?`Dark strip: City mapped street edge${streetName}, ${c.street.date??'date not supplied'}, to the mapped centerline; light strip marks a schematic verge at the mapped edge. Sidewalk and access unverified.`:context.counts.street&&c.street.mode==='centerline'?`Dark dashes: City street centerline${streetName}; pavement edge unverified.`:'Street edge not shown; frontage is approximate.',context.counts.buildings?'Pale masses: City historic footprints (2021 layer); heights are mapped estimates or a 12 ft placeholder. Not current buildings or views.':'Neighbor footprints not shown; surroundings unverified.',context.counts.trees?'Tree locations: City public tree records (March 2020). Size and species are illustrative; private trees unverified.':c.treesStatus==='missing'?'No nearby City public tree records returned. Private trees unverified.':'City tree records not shown. Private trees unverified.',c.sun?'Sun modeled for 4 pm Austin time near each solstice. House shadows only; no energy or tree-shade prediction.':'Sun data unavailable; lighting is illustrative.','Concept planting is illustrative, not an inventory or a landscape plan.',c.partial?'Some mapped records were omitted by the source.':''].filter(Boolean).join(' ');
  sunButton.type='button';sunButton.id='lot-sun';
  function sunLabel(){sunButton.textContent=`Sun: ${season} afternoon`;sunButton.setAttribute('aria-label',`Sun: ${season} afternoon. Switch to ${season==='summer'?'winter':'summer'}.`);}
  siteButton.type='button';siteButton.id='lot-context-view';siteButton.textContent='View surroundings';siteButton.onclick=siteView;
  sunLabel();sunButton.onclick=()=>{season=season==='summer'?'winter':'summer';solar();sunLabel();render();};
  viewport.nextElementSibling.after(info);if(c.sun)el('lot-reset').after(sunButton);if(c.street.paths.length||context.counts.buildings||context.counts.trees)el('lot-reset').after(siteButton);
  const close=()=>{
+  if(pending!==null)cancelAnimationFrame(pending);
   info.remove();sunButton.remove();siteButton.remove();
-  observer.disconnect();controls.dispose();group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});sun.shadow.dispose();renderer.dispose();
+  observer.disconnect();controls.dispose();group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});sky.dispose();sun.shadow.dispose();renderer.dispose();
   canvas.remove();section.replaceChildren();panel.hidden=true;delete panel.dataset.ready;back(lost);
  };
  const canvas=renderer.domElement;
  if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa-lot'))canvas.qaStreetFrame=()=>{
-  const model=models[active],p=new T.Vector3(),result={roof:[],approach:[]};
+  const model=models[active],p=new T.Vector3(),result={roof:[],approach:[],frames,camera:[camera.position.toArray(),controls.target.toArray(),camera.fov]};
+  if(!model)return result;
   camera.updateMatrixWorld();model.updateWorldMatrix(true,true);
   model.traverse(o=>{
    const points=result[o.userData.role==='roof'?'roof':o.userData.role==='grade-walk'?'approach':''];
@@ -168,6 +172,7 @@ export function showLot({house,site},back){
   use.setAttribute('aria-label',h?`Keep ${h.name} for this visit`:'Keep for this visit');
   budget.append(h?` ${h.range.map(v=>currency.format(v)).join('–')}`:' No design yet');
   canvas.setAttribute('aria-label',h?`3D ${h.name} concept on the mapped terrain`:'3D terrain and mapped lot boundary');
+  sun.shadow.needsUpdate=true;
   models.forEach((m,i)=>{m.visible=i===active;choiceButtons[i]?.setAttribute('aria-pressed',String(i===active));});
   lotOnly.hidden=compareLink.hidden=choices.hidden;lotOnly.setAttribute('aria-pressed',String(active<0));
   for(const row of table.rows)Array.from(row.cells).slice(1).forEach((cell,i)=>cell.classList.toggle('lot-active',i===active));
@@ -198,12 +203,12 @@ export function showLot({house,site},back){
   const target=focus.getCenter(new T.Vector3()), range=focus.getSize(new T.Vector3()).length();
   thumbCamera.position.copy(target).addScaledVector(new T.Vector3(.5,.62,.78).normalize(),range*1.58);thumbCamera.lookAt(target);
   context.group.visible=false;line.visible=false;if(overlay)overlay.visible=false;
-  const preview=new T.WebGLRenderTarget(288,120), buffer=new Uint8Array(288*120*4), thumb=document.createElement('canvas');
+  const preview=new T.WebGLRenderTarget(288,120,{colorSpace:T.SRGBColorSpace}), buffer=new Uint8Array(288*120*4), thumb=document.createElement('canvas');
   thumb.width=288;thumb.height=120;const ctx=thumb.getContext('2d'),pixels=ctx.createImageData(288,120);
   try{houses.forEach((h,i)=>{
    const th=header(head,'','col'),img=document.createElement('img');img.alt='';img.width=288;img.height=120;
    models.forEach((m,j)=>m.visible=i===j);
-   renderer.setRenderTarget(preview);renderer.render(scene,thumbCamera);renderer.readRenderTargetPixels(preview,0,0,288,120,buffer);
+   sun.shadow.needsUpdate=true;renderer.setRenderTarget(preview);renderer.render(scene,thumbCamera);renderer.readRenderTargetPixels(preview,0,0,288,120,buffer);
    for(let y=0;y<120;y++)pixels.data.set(buffer.subarray((119-y)*1152,(120-y)*1152),y*1152);
    ctx.putImageData(pixels,0,0);img.src=thumb.toDataURL();
    const b=document.createElement('button');b.type='button';b.textContent=h.name;b.onclick=()=>selectConcept(i);th.append(img,b);choiceButtons.push(b);
@@ -223,7 +228,28 @@ export function showLot({house,site},back){
   if(plan.cells.length){overlay=buildableOverlay(plan.cells,site.terrain);group.add(overlay); }
   if(!plan.houses.length){message.hidden=false;message.textContent='No concept fit this lot under these assumptions. No house or cost was added.';message.tabIndex=-1;message.focus();sync();return;}
   houses=plan.houses;
-  models=houses.map(h=>{const m=houseMassing(h,site.terrain);group.add(m);return m;});
+  models=houses.map(h=>{
+   const m=houseMassing(h,site.terrain);group.add(m);
+   if(h.kind==='kinney-split'){
+    // Small proposed tufts flank the modeled approach, not the mapped street/verge.
+    const plants=[];
+    for(let j=1;j<h.walkRows.length-1;j+=2){
+     const row=h.walkRows[j];
+     for(const [edge,sign] of [[row[0],-1],[row[2],1]]){
+      const [x,y]=edge;const xx=x+sign*(.72+(j%3)*.18);
+      const xy=h.origin.map((q,i)=>q+h.u[i]*xx+h.n[i]*y);
+      const z=terrainHeight(site.terrain,...xy);
+      if(z!==null){
+       // Ray parity against the parcel; allow a small margin for the mature grass tuft.
+       const inside=(e,n)=>site.lot.reduce((ok,a,i)=>{const b=site.lot[(i+1)%site.lot.length];return ((a[1]>n)!==(b[1]>n)&&e<(b[0]-a[0])*(n-a[1])/(b[1]-a[1])+a[0])?!ok:ok;},false);
+       if([[.55,0],[-.55,0],[0,.55],[0,-.55]].every(([a,b])=>inside(xy[0]+a,xy[1]+b)))plants.push([xx,y,z-h.base,.47+(j%5)*.085]);
+      }
+     }
+    }
+    const planting=conceptGrasses(plants);if(planting)m.add(planting);
+   }
+   return m;
+  });
   buildComparison();active=0;sync();reset();compareLink.focus({preventScroll:true});window.scrollTo(0,0);
  };
  use.onclick=()=>{chosen=true;sync();undo.focus({preventScroll:true});};
