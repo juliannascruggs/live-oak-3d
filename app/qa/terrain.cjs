@@ -21,8 +21,8 @@ const api='https://api.designease.org/house3d-api/scene';
  return r.fulfill({headers,json:[{state:'finding'},{state:'elevation'},mock][Math.min(count++,2)]});
  });
  }
- await page.goto(base);await page.locator('#scene-form button').waitFor();await shot('entry');
- const input=page.locator('#scene-address'), submit=page.locator('#scene-form button');
+ await page.goto(base);await page.locator('#scene-form button[type=submit]').waitFor();await shot('entry');
+ const input=page.locator('#scene-address'), submit=page.locator('#scene-form button[type=submit]');
  const start=Date.now();
  await input.fill(process.env.QA_LIVE&&name==='phone'?'1805 Barbara St':'1504 Princeton Ave');await submit.click();
  if(!process.env.QA_LIVE){await page.getByText('Finding the lot…',{exact:true}).waitFor();await shot('progress');await page.getByText('Pulling ground elevation…',{exact:true}).waitFor();}

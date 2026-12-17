@@ -21,10 +21,10 @@ for (const device of ['desktop','ipad','phone']) {
     assert.match(await text(page,'#scene-selector'),/Preview an Austin lot[\s\S]*Saved scenes/);
     if(device==='desktop') {
       await page.locator('#scene-address').fill('No street number');
-      await press('#scene-form button');
+      await press('#scene-form button[type=submit]');
       await waitText(page,'#scene-status','Enter an Austin street number');
       await page.locator('#scene-address').fill('999999 Gate Fixture Way');
-      await press('#scene-form button');
+      await press('#scene-form button[type=submit]');
       await waitText(page,'#scene-status','Lot data is temporarily unavailable.');
       assert.equal(await page.locator('#scene-address').inputValue(),'999999 Gate Fixture Way');
       assert.equal(simulated.filter(x=>x==='scene service offline').length,1);
