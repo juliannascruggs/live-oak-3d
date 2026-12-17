@@ -15,7 +15,10 @@ test('three different, priced houses fit the setback envelope and meet the DEM',
   assert.ok(h.outline.every(([x,y])=>x>=5-1e-6&&x<=75+1e-6&&y>=25-1e-6&&y<=70+1e-6));
   assert.ok(h.grade.length>=h.outline.length);
   for(const [x,y,z] of h.grade){assert.ok(Math.abs(terrainHeight(terrain,x,y)-z)<.001);assert.ok(h.base>=z);}
-  assert.deepEqual(h.range,[Math.floor(h.sqft*300/5000)*5000,Math.ceil(h.sqft*500/5000)*5000]);
+  const [lo,hi]=h.range;assert.ok(lo>0&&hi>lo&&(hi-lo)/((hi+lo)/2)<=.30);
+  assert.equal(lo%5000,0);assert.equal(hi%5000,0);
+  assert.ok(lo<=h.sqft*h.rate[0]+(h.covered||0)*55+8000);
+  assert.ok(hi>=h.sqft*h.rate[1]);
  }
  assert.deepEqual(proposeHouses(site),p);
 });

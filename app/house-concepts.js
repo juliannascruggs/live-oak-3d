@@ -4,7 +4,7 @@ import {foundationStations} from './graded-terrain.js';
 
 import {kinneySplit} from './kinney-split.js';
 
-export const HOUSE_RATE=[300,500];
+import {houseCost} from './house-comparison.js';
 const families=[
  {kind:'stack',name:'Stack House',note:'A compact two-story home: warm timber above limestone, with a broad shed roof and a sheltered entry.',w:29,d:34,stories:2,roofHeight:22,levels:[[0,0,29,34,0,10],[2,3,25,27,10,10]]},
  {kind:'court',name:'Courtyard L',note:'Low limestone and stucco wings open through tall windows onto a sheltered garden court.',w:43,d:39,stories:1,roofHeight:13.7,levels:[[0,0,43,18,0,10],[0,18,18,21,0,10]]},
@@ -85,8 +85,7 @@ export function proposeHouses(site){
     const base=top+.12,height=base-bottom+def.roofHeight;
     if(height>32)continue;
     const sqft=Math.round(def.levels.reduce((sum,[,,a,b])=>sum+a*b,0)*sx*sy);
-    const range=[Math.floor(sqft*HOUSE_RATE[0]/5000)*5000,Math.ceil(sqft*HOUSE_RATE[1]/5000)*5000];
-    found={...def,sx,sy,base,grade,height,outline,u,n,origin:world(x,y),range,sqft,footprint:Math.round(area),coverage};score=distance;
+    found={...def,sx,sy,base,grade,height,outline,u,n,origin:world(x,y),sqft,footprint:Math.round(area),coverage};score=distance;
    }
    if(found)break;
   }
@@ -96,5 +95,5 @@ export function proposeHouses(site){
  if(!estimated){try{split=kinneySplit({site:{lot,terrain,streetPoint,address},front,u,n,world,fits,inside,area:Math.abs(area2)/2});}catch{/* Keep ordinary concepts if pilot data is incomplete. */}}
  if(split&&treeDistance(split.outline,context.trees)<8)split=null;
  const options=split?[split,...houses.filter(h=>h.kind!=='porch').reverse()]:context.trees.length||context.street.paths.length?houses:houses.length===3?houses:[];
- return {houses:options.map(h=>({...h,response:responseFor(h,context)})),cells,estimated};
+ return {houses:options.map(h=>({...h,...houseCost(h),response:responseFor(h,context)})),cells,estimated};
 }
