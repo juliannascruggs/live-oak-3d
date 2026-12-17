@@ -160,7 +160,7 @@ export function wireDesignTools(ctx){
    $('ace-delivery').textContent='';$('ace-choices').hidden=true;
    const undo=$('ace-undo');undo.hidden=!fit.changed;
    undo.onclick=()=>{undo.hidden=true;result(fit.undo?.()?'Undid cabinet fit.':'Use History to undo an earlier edit.');};
-   result(fit.message+(fit.saved===false?' · Browser save unavailable':''));
+   result((fit.changed?'Done: ':'')+fit.message+(fit.saved===false?' · Browser save unavailable':''));
    if(fit.ok)input.value='';return;
   }
   const selection=$('ace-selection').textContent.replace(/^Selected: /,'').slice(0,240);
@@ -169,13 +169,36 @@ export function wireDesignTools(ctx){
   const receipt=$('ace-delivery');receipt.textContent='Sending to Ace…';
   try{
    const base=document.querySelector('meta[name="unreal-render-api"]')?.content??'/house3d-api';
-   const response=await fetch(base+'/requests',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error',body:JSON.stringify(payload),signal:AbortSignal.timeout(18000)});
-   if(!response.ok||!Number.isSafeInteger((await response.json()).receipt))throw Error('Not delivered');
-   lastDraft=null;receipt.textContent='Sent to Ace.';
-   const applied=await applyRequest(text);
-   if(input.value.trim()===text&&!pending&&$('ace-choices').hidden)input.value='';
-   if(!applied&&!pending&&$('ace-choices').hidden)result('No automatic edit was made.');
-  }catch{receipt.textContent=lastDraft?'Could not reach Ace. Your message is still here; try again.':'Sent to Ace. No automatic edit was made.';}
+   receipt.textContent='';
+   const before=ctx.historyIndex();
+   if(ctx.selectedAce(text)?.command||/https?:\/\//.test(text)){
+    if(await applyRequest(text)){
+     if(ctx.historyIndex()!==before)result(`Done: ${$('ace-result').textContent}`);
+     lastDraft=null;if(input.value.trim()===text)input.value='';return;
+    }
+    if(pending||!$('ace-choices').hidden)return;
+   }
+   const request=ctx.instantContext(text);
+   result('Applying your edit…');
+   const response=await fetch(base+'/interpret',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error',body:JSON.stringify(request.payload),signal:AbortSignal.timeout(9500)});
+   if(!response.ok)throw Error('DesignEase could not interpret this right now. Your request is still here.');
+   const answer=await response.json();
+   if(answer.ops?.length===1&&answer.ops[0].op==='reply'){
+    result(answer.ops[0].text);return;
+   }
+   if(answer.fallback===true&&answer.ops?.length===0){
+    const forwarded=await fetch(base+'/requests',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error',body:JSON.stringify(payload),signal:AbortSignal.timeout(18000)});
+    if(!forwarded.ok||!Number.isSafeInteger((await forwarded.json()).receipt))throw Error('Could not send this to Ace. Your request is still here.');
+    result('This needs a model change. Sent to Ace for follow-up.');
+   }else{
+    const edit=ctx.applyInstant(answer.ops,request);
+    if(!edit.ok){result(edit.message);return;}
+    const undo=$('ace-undo');undo.hidden=!edit.changed;
+    undo.onclick=()=>{undo.hidden=true;result(edit.undo?.()?'Undid the edit.':'Use History to undo an earlier edit.');};
+    result((edit.changed?'Done: ':'')+edit.message+(edit.saved===false?' · Browser save unavailable':''));
+   }
+   lastDraft=null;if(input.value.trim()===text)input.value='';
+   }catch(error){result(error.name==='TimeoutError'?'The edit timed out. Your request is still here.':error.message||'Could not apply the edit.');}
   finally{sending=false;$('ace-submit').disabled=!!pending;}
  };
  function stripHiddenSources(src,clone){

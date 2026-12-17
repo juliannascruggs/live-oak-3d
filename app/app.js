@@ -47,6 +47,7 @@ import {wireCabinetStudio} from './cabinet-studio.js';
 import {wireWallStudio} from './wall-studio.js';
 import {findScene,sceneKey,sceneParts,sceneURL,showScenes} from './scenes.js';
 import {wireDesignTools} from './design-ui.js';
+import {editContext,stageSceneEdits} from './instant-edits.js';
 import {viewBookmarks} from './view-bookmarks.js';
 import {addMeasuredSite,measuredTerrain,terrainHeight} from './site-terrain.js';
 import {applyPhotoFinishes,generatedFinishTargets,legacyFinishTargets,fetchPhotoFinishes} from './photo-finish.js';
@@ -526,7 +527,7 @@ function validate(d){
   const [g,scope,...rest]=k.split('/');if(rest.length)throw Error('Invalid surface scope.');if(!['floors','interior'].includes(g)||![...rooms.map(roomKey),...levels.map((_,i)=>`floor:${i}`)].includes(scope))throw Error('Unknown room or floor.');return [k,cleanFinish(v)];}));
  const cabinets=Object.fromEntries(Object.entries(d.cabinets||{}).map(([k,v])=>{
   if(!built.cabinets.has(k)||!v||!['d','h'].every(a=>v[a]===undefined||numeric(v[a],1,600))||(v.color&&!/^#[\da-f]{6}$/i.test(v.color)))throw Error('Invalid cabinet settings.');
-  return [k,{...(v.d!==undefined?{d:v.d}:{}),...(v.h!==undefined?{h:v.h}:{}),...(v.color?{color:v.color}:{}),...(v.finish?{finish:cleanFinish(v.finish)}:{}),...(moduleRuns.has(k)&&Array.isArray(v.wallSpan)&&v.wallSpan.length===2&&v.wallSpan.every(n=>numeric(n,-10000,10000))&&v.wallSpan[1]-v.wallSpan[0]>.5&&v.wallSpan[1]-v.wallSpan[0]<=50?{wallSpan:v.wallSpan}:{}),...(moduleRuns.has(k)&&numeric(v.overhangIn,0,6)?{overhangIn:v.overhangIn}:{})}];}));
+  return [k,{...(k==='0:island'&&numeric(v.w,1,600)?{w:v.w}:{}),...(v.d!==undefined?{d:v.d}:{}),...(v.h!==undefined?{h:v.h}:{}),...(v.color?{color:v.color}:{}),...(v.finish?{finish:cleanFinish(v.finish)}:{}),...(moduleRuns.has(k)&&Array.isArray(v.wallSpan)&&v.wallSpan.length===2&&v.wallSpan.every(n=>numeric(n,-10000,10000))&&v.wallSpan[1]-v.wallSpan[0]>.5&&v.wallSpan[1]-v.wallSpan[0]<=50?{wallSpan:v.wallSpan}:{}),...(moduleRuns.has(k)&&numeric(v.overhangIn,0,6)?{overhangIn:v.overhangIn}:{})}];}));
  if(!Array.isArray(d.removed??[]))throw Error('Invalid removed objects.');
  const removed=(d.removed||[]).filter(id=>built.appliances.some(o=>o.id===id));
  if(!Array.isArray(d.requests??[])||(d.requests?.length??0)>200||d.requests?.some(r=>typeof r?.text!=='string'||r.text.length>4000||typeof r.reason!=='string'||r.reason.length>300))throw Error('Invalid request queue.');
@@ -580,8 +581,43 @@ $('glb').onclick=async()=>{
  try{const bytes=await exportGLB(root,design,stripHiddenSources);download(new Blob([bytes],{type:'model/gltf-binary'}),G?'house-design.glb':'900-w-live-oak.glb');status('Model downloaded.');}
  catch(error){console.error(error);status('Could not export the model. Try again after product images finish loading.');}finally{$('glb').disabled=false;}
 };
-const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,islandCommand:text=>islandWords(text),selectedAce,localCabinetFit,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),contextShop:text=>openShopText(text),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
+const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,islandCommand:text=>islandWords(text),selectedAce,localCabinetFit,instantContext,applyInstant,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),contextShop:text=>openShopText(text),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
 // Resolve a selected body or countertop to its wall-backed run, never to the island.
+function instantRows(){
+ root.updateMatrixWorld(true);
+ return direct.editableRows().filter(r=>/^[A-Za-z0-9_:.@/ \-]+$/.test(r.id)&&r.id.length<=120).map(r=>{
+  const u=r.parts[0]?.userData??{}, item=design.objects.find(o=>`object:${o.id}`===r.id), box=r.box;
+  return {id:r.id,name:r.name,kind:item?.type??(u.wallSolid?'wall':u.cabinet?'cabinet':u.kind??r.name.split(' ')[0]),bbox:[...box.min.toArray(),...box.max.toArray()],dims:item?[item.w,item.d,item.h]:[(box.max.x-box.min.x)*12,(box.max.z-box.min.z)*12,(box.max.y-box.min.y)*12],finish:item?.finish?.key??item?.color??direct.finishName(r.id)??'original',level:u.designLevel,movable:!roomFloors.has(r.id)&&!u.wallSolid&&!u.openingId&&!fixedToRoof(item)};
+ });
+}
+function instantContext(text){const subjects=direct.selectedSubjects();return {payload:editContext(text,instantRows(),subjects),token:history.token(),subjects};}
+function applyInstant(ops, request){
+ if(loadBusy||baked.enabled||request.token!==history.token()||JSON.stringify(direct.selectedSubjects())!==JSON.stringify(request.subjects))throw Error('The selection or design changed. Try again.');
+ const before=historyIndexForInstant(),rows=instantRows();
+ const admitted=new Set([...request.payload.selection,...request.payload.nearby].map(r=>r.id));
+ if(!Array.isArray(ops)||!ops.length||ops.some(op=>!admitted.has(op.id??op.near_id)))throw Error('Could not identify that target.');
+ const cabinet=ops.every(op=>['fit_run_to_wall','counter_flush'].includes(op.op))&&ops.every(op=>op.id===ops[0].id);
+ if(cabinet)return applyCabinetFit(ops[0].id,{fitWall:ops.some(op=>op.op==='fit_run_to_wall'),overhangIn:ops.find(op=>op.op==='counter_flush')?.overhang_in});
+ const face=new Map(request.subjects.map(x=>[x.id,x.face]));
+ const island=ops.length===1&&ops[0].op==='resize'&&rows.find(r=>r.id===ops[0].id&&r.name==='Kitchen island');
+ if(island&&!island.id.startsWith('object:')&&!face.get(island.id)){
+  const run=built.cabinets.get('0:island'),top=run?.parts.find(p=>p.role==='top');
+  const w=ops[0].w;
+  if(!top||!Number.isFinite(w)||Math.abs(w-top.size.x*12)>36||Math.abs(ops[0].d-island.dims[1])>0.5||Math.abs(ops[0].h-island.dims[2])>0.5)throw Error('This island supports a length edit of up to 36 inches.');
+  design.cabinets[run.id]={...design.cabinets[run.id],w};refreshDesignFinishes();
+  const label=`Kitchen island length: ${Math.round(w*10)/10} in`,saved=persist(label),token=history.token();
+  return {ok:true,changed:true,message:label,saved,undo:()=>undoAce(before,token)};
+ }
+ const faces=face;
+ const {next,label}=stageSceneEdits(ops,{state:design,rows,palette,definition:(type,x,z,level)=>{const resolved={chair:'lounge',box:'furniture'}[type]??type;return Object.hasOwn(library,resolved)?definition(resolved,x,z,Number.isInteger(level)?level:0):null;},uuid,faces});
+ next.directEdits=cleanDirectEdits(next.directEdits);
+ const old=design;
+ if(JSON.stringify(next)===JSON.stringify(old))return {ok:true,changed:false,message:'Already set'};
+ try{design=next;redraw();}catch(e){design=old;redraw();throw e;}
+ const saved=persist(label),token=history.token();
+ return {ok:true,changed:true,message:label,saved,undo:()=>undoAce(before,token)};
+}
+function historyIndexForInstant(){return history.json().cursor;}
 function fitLayout(id){
  return [...moduleRuns.values()].find(r=>r.kind==='base'&&r.run.backAnchored&&r.modules.some(m=>m.parts.some(p=>p.role==='top')&&[moduleTarget(m.id),r.id,r.id.replace(/^(\d+):/,'$1:cabinet:')].includes(id)));
 }

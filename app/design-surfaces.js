@@ -57,6 +57,8 @@ export function cabinetGeometry(run,spec,layout){
  const dr=(spec?.d??run.d)/run.d,hr=(spec?.h??run.h)/run.h;
  const primary=run.origin||run.parts.find(p=>p.role==='body')||run.parts[0];
  const vertical=primary.vertical,base=primary.pos[vertical]-primary.size[vertical]/2;
+ const islandTop=run.id==='0:island'&&run.parts.find(p=>p.role==='top');
+ const islandWidth=islandTop&&spec?.w ? spec.w/(islandTop.size.x*12) : 1;
  for(const {m,axis,role,size,pos,scale} of run.parts){
   m.position.copy(pos);m.scale.copy(scale);
   m.position[axis]=primary.pos[axis]+(pos[axis]-primary.pos[axis])*dr;
@@ -67,6 +69,7 @@ export function cabinetGeometry(run,spec,layout){
    m.position[axis]=pos[axis]+front*change/2;
    m.scale[axis]=scale[axis]*(size[axis]+change)/size[axis];
   }
+  if(islandWidth!==1){m.position.x=islandTop.pos.x+(pos.x-islandTop.pos.x)*islandWidth;m.scale.x*=islandWidth;}
   if(wall){const along=layout.axis;m.position[along]=wall[0]+(pos[along]-layout.start)*span;m.scale[along]*=span;}
   if(role==='top'||role==='linkedTop')m.position[vertical]=base+(pos[vertical]-base-size[vertical]/2)*hr+size[vertical]/2;
   else {m.position[vertical]=base+(pos[vertical]-base)*hr;m.scale[vertical]*=hr;}
