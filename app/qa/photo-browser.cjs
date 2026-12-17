@@ -26,7 +26,7 @@ for(const [name, engine, viewport] of [['desktop',chromium,{viewport:{width:1440
   await p.locator('#lot-preview[data-ready=true]').waitFor({timeout:90000});
   assert.equal(await get('photo-start').isVisible(),false);
   await get('propose').click();await get('photo-start').waitFor({timeout:5000});
-  assert.match(await get('photo-start').innerText(),/AI rendering/);
+  assert.match(await get('photo-start').innerText(),/AI preview/);
   if(process.env.QA_FIXTURE){
    behavior='wait';await get('photo-start').click();assert.match(await get('photo-message').innerText(),/about 40 seconds/);
    await get('photo-cancel').click();assert.match(await get('photo-message').innerText(),/canceled/);
@@ -46,13 +46,13 @@ for(const [name, engine, viewport] of [['desktop',chromium,{viewport:{width:1440
   }
   if(process.env.QA_FIXTURE){assert.ok(sent>=2);assert.match(await get('photo-message').innerText(),/Shape may differ/);}
   await get('photo-model').click();assert.ok(await p.locator('#lot-viewport canvas').isVisible());
-  await get('photo-result').click();assert.ok(await get('photo-image').isVisible());
+  await get('photo-start').click();assert.ok(await get('photo-image').isVisible());
   if(process.env.QA_SHOTS){await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));await p.screenshot({path:`${process.env.QA_SHOTS}/designease-photo-view-${name}.png`});}
   const dl=p.waitForEvent('download');await get('photo-download').click();assert.equal((await dl).suggestedFilename(),'designease-concept.jpg');
   await get('reset').click();assert.match(await get('photo-message').innerText(),/Out of date/);
   assert.ok(await p.locator('#lot-viewport canvas').isVisible());
   if(process.env.QA_FIXTURE){await get('section-view').click();assert.equal(await get('photo-start').isVisible(),false);await get('street-eye').click();}
-  await get('use').click();assert.ok(await get('house-kept').isVisible());await get('undo').click();assert.match(await get('budget').innerText(),/No design yet/);
+  await get('refine-open').click();assert.ok(await get('refine-form').isVisible());await get('refine-close').click();await get('compare-link').click();await get('only').click();assert.match(await get('budget').innerText(),/No design yet/);
   assert.equal(await get('photo-start').isVisible(),false);
   assert.deepEqual(errors,[]);console.log(`PASS ${name} ${photo.w}x${photo.h}, score ${score}, ${Math.round((Date.now()-t)/1000)}s, ${process.env.QA_FIXTURE?'fixture':'live'}`);
  }finally{await b.close();}

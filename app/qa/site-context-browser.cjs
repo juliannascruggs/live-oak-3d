@@ -42,7 +42,7 @@ const url=process.env.QA_URL,out=process.env.QA_SHOTS,fixtures=process.env.QA_FI
   await click('#lot-sun');assert.match(await page.locator('#lot-sun').innerText(),/winter/);assert.notDeepEqual(await canvas.screenshot(),a);
   await click('#lot-sun');assert.match(await page.locator('#lot-sun').innerText(),/summer/);
  }
- await click('#lot-use');assert.ok(!/preview/.test(await page.locator('#lot-budget').innerText()));await click('#lot-undo');assert.match(await page.locator('#lot-budget').innerText(),/No design yet/);
+ await click('#lot-refine-open');assert.ok(!/preview/.test(await page.locator('#lot-budget').innerText()));await click('#lot-refine-close');await click('#lot-compare-link');await click('#lot-only');assert.match(await page.locator('#lot-budget').innerText(),/No design yet/);
  assert.deepEqual(errors,[]);console.log(`PASS ${name}: ${address}; sources, captions, seasonal light, keep/undo`);
  }finally{await browser.close();}
  }

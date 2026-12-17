@@ -32,11 +32,11 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT || 'playwright
     const jpeg=Buffer.from(src.split(',')[1],'base64');assert.equal(jpeg.readUInt16BE(0),0xffd8);
     if(name==='desktop') await fs.writeFile(`${process.env.QA_OUT}/arch-${index}.jpg`,jpeg);
     await lot('photo-model').click();assert.ok(await $('#lot-viewport canvas').isVisible());
-    await lot('photo-result').click();assert.ok(await lot('photo-image').isVisible());
+    await lot('photo-start').click();assert.ok(await lot('photo-image').isVisible());
     if(index===0){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${process.env.QA_OUT}/designease-arch-live-${name}.png`});}
     const dl=p.waitForEvent('download');await lot('photo-download').click();assert.deepEqual(await fs.readFile(await(await dl).path()),jpeg);
    }
-   await lot('use').click();assert.ok(await lot('house-kept').isVisible());await lot('undo').click();assert.match(await lot('budget').innerText(),/No design yet/);
+   await lot('refine-open').click();assert.ok(await lot('refine-form').isVisible());await lot('refine-close').click();await lot('compare-link').click();await lot('only').click();assert.match(await lot('budget').innerText(),/No design yet/);
    await lot('back').click();let link=$('#scene-list a').first();await link.click();await $('body[data-ready=true] #viewport canvas').waitFor({timeout:90000});
    await $('#tool-toggle').click();if(!await $('[data-tab=bloom]').isVisible())await $('[data-tools=bloom]').click();if(await $('[data-tab=bloom]').isVisible())await $('[data-tab=bloom]').click();
    await $('#bloom').waitFor();assert.match(await $('#bl-style').textContent(),/Orchid plume/);assert.match(await $('#bl-planter-h').locator('..').textContent(),/Base height \(inches\)/);

@@ -82,15 +82,15 @@ const api='https://api.designease.org/house3d-api/scene';
    const choice=page.getByRole('button',{name:concept,exact:true});await choice.click();
    assert.equal(await choice.getAttribute('aria-pressed'),'true');
    assert.match(await canvas.getAttribute('aria-label'),new RegExp(concept));
-   const useBox=await page.locator('#lot-use').boundingBox();assert.ok(useBox.y>=0&&useBox.y+useBox.height<=params.viewport.height);
+   const useBox=await page.locator('#lot-refine-open').boundingBox();assert.ok(useBox.y>=0&&useBox.y+useBox.height<=params.viewport.height);
    const text=await budget.innerText();assert.match(text,/House-only estimate \$[\d,]+–\$[\d,]+/);ranges.push(text);
    const dims=await choice.boundingBox();assert.ok(dims.height>=44);
    rendered.push((await canvas.screenshot()).toString('base64'));await page.evaluate(()=>scrollTo(0,0));await shot(`concept-${i+1}`);
   }
   assert.equal(new Set(rendered).size,3);assert.equal(new Set(ranges).size,3);
-  await page.locator('#lot-use').click();assert.ok(!(await budget.innerText()).includes('preview'));
-  if(!process.env.QA_OLD)assert.match(await page.locator('#lot-house-kept').innerText(),/not saved after you leave this lot/);
-  await shot('kept');await page.getByRole('button',{name:'Undo',exact:true}).click();assert.match(await budget.innerText(),/No design yet/);
+  await page.locator('#lot-refine-open').click();assert.ok(!(await budget.innerText()).includes('preview'));
+  if(!process.env.QA_OLD)assert.ok(await page.locator('#lot-refine-form').isVisible());
+  await shot('kept');await page.locator('#lot-refine-close').click();await page.locator('#lot-compare-link').click();await page.getByRole('button',{name:'Lot only',exact:true}).click();assert.match(await budget.innerText(),/No design yet/);
   assert.equal(await page.getByRole('button',{name:'Lot only',exact:true}).getAttribute('aria-pressed'),'true');
   await shot('undo');
  }

@@ -14,18 +14,18 @@
 <section id="lot-preview" aria-labelledby="lot-address" hidden>
  <div class="lot-heading"><div><div class="eyebrow" id="lot-mode">TERRAIN ONLY</div><h2 id="lot-address" tabindex="-1"></h2></div><button id="lot-back" type="button">Back to scenes</button></div>
  <div id="lot-facts"><span><strong id="lot-area"></strong> mapped lot</span><span><strong id="lot-relief"></strong> from lowest to highest on this lot</span></div>
- <div id="lot-budget-bar"><div id="lot-budget" role="status"></div><button type="button" class="primary" id="lot-use" hidden>Keep for this visit</button></div>
- <div id="lot-house-actions"><button class="primary" id="lot-propose" type="button">Propose houses</button><button id="lot-only" type="button" aria-pressed="true" hidden>Lot only</button><a id="lot-compare-link" href="#lot-compare-title" hidden>Compare houses ↓</a><button id="lot-photo-start" type="button" hidden>AI rendering</button></div>
+ <div id="lot-budget-bar"><button type="button" id="lot-budget-toggle" aria-expanded="false" aria-controls="lot-budget" hidden></button><div id="lot-budget" role="status"></div></div>
+ <div id="lot-house-actions"><button class="primary" id="lot-propose" type="button">Propose houses</button><button id="lot-only" type="button" aria-pressed="true" hidden>Lot only</button><a id="lot-compare-link" href="#lot-compare-title" hidden>Compare houses ↓</a></div>
  <div id="lot-views" class="lot-controls" role="group" aria-label="Kinney study views" hidden><button id="lot-street-eye" type="button" aria-pressed="true">Street perspective</button><button id="lot-section-view" type="button" aria-pressed="false">Section</button></div>
- <div id="lot-photo-bar" hidden><span id="lot-photo-message" role="status"></span><div class="lot-controls"><button id="lot-photo-model" type="button" hidden>Model</button><button id="lot-photo-result" type="button" hidden>AI rendering</button><a id="lot-photo-download" download="designease-concept.jpg" hidden>Download rendering</a><button id="lot-photo-cancel" type="button" hidden>Cancel</button></div></div>
- <p id="lot-photo-disclosure" hidden>AI concept rendering · Not a photo of the property</p>
- <div id="lot-viewport"><div id="lot-section" hidden></div><img id="lot-photo-image" alt="AI concept rendering of the selected house" hidden></div>
+ <div id="lot-photo-bar" hidden><div class="lot-switch-row"><div class="seg" id="lot-view-switch" role="group" aria-label="How to view this house"><button id="lot-photo-model" type="button" aria-pressed="true">3D model</button><button id="lot-photo-start" type="button" aria-pressed="false">AI preview</button></div><a id="lot-photo-download" download="designease-concept.jpg" hidden>Download rendering</a><button id="lot-photo-cancel" type="button" hidden>Cancel</button></div><span id="lot-photo-message" role="status"></span></div>
+ <div id="lot-viewport"><div id="lot-section" hidden></div><img id="lot-photo-image" alt="AI concept rendering of the selected house" hidden><p id="lot-photo-disclosure" hidden>AI concept rendering · Not a photo of the property</p><p id="lot-gesture-hint" aria-hidden="true" hidden>Drag to rotate · tap a part to change it</p></div>
+ <div id="lot-next" class="lot-controls" hidden><button class="primary" id="lot-refine-open" type="button" aria-expanded="false" aria-controls="lot-refine-form">Edit this house</button><button id="lot-try" type="button">Try another design</button></div>
  <section id="lot-refine" aria-label="Tell it what to change" hidden>
-  <div class="lot-controls"><button id="lot-refine-open" type="button" aria-expanded="false">Tell it what to change</button><button id="lot-look-open" type="button" aria-expanded="false" aria-controls="lot-look-panel">Match a look</button><span id="lot-refine-target" aria-live="polite"></span></div>
+  <div class="lot-controls"><button id="lot-look-open" type="button" aria-expanded="false" aria-controls="lot-look-panel">Match a look</button><span id="lot-refine-target" aria-live="polite"></span></div>
   <form id="lot-refine-form" hidden>
    <label for="lot-refine-text">What should change?</label>
    <textarea id="lot-refine-text" rows="2" maxlength="180" aria-describedby="lot-refine-hint" placeholder="Make it a flat roof"></textarea>
-   <small id="lot-refine-hint">Tap the house or a spot on the lot. Try “make it two stories” or “move the house here.” You can use your keyboard’s dictation.</small>
+   <small id="lot-refine-hint" tabindex="-1">Tap a part of the house or a spot on the lot, then say the change, like “flat roof.”</small>
    <div class="lot-controls"><button class="primary" id="lot-refine-preview" type="submit">Preview change</button><button id="lot-refine-close" type="button">Close</button></div>
   </form>
   <section id="lot-look-panel" aria-label="Match a look" hidden>
@@ -40,13 +40,12 @@
  </section>
  <details id="lot-project" hidden><summary><span id="lot-project-summary">Whole-project breakdown</span></summary><div id="lot-project-body"><p id="lot-project-preview" role="status" hidden></p><table id="lot-project-table" aria-label="Whole project budget"><thead><tr><th scope="col">Line</th><th scope="col">Range</th></tr></thead><tbody></tbody><tfoot><tr><th scope="row">Total</th><td id="lot-project-total"></td></tr></tfoot></table><p id="lot-project-excluded"></p><p id="lot-project-note">Planning ranges from public Austin fee schedules and published cost guides, not bids. Each line links its source.</p></div></details>
  <section id="lot-choices" hidden aria-labelledby="lot-compare-title">
-  <div class="lot-heading"><h3 id="lot-compare-title" tabindex="-1">Compare houses</h3><div class="lot-controls"><button id="lot-photo-compare" type="button" hidden>AI rendering</button><button id="lot-return" type="button">Back to lot</button></div></div>
+  <div class="lot-heading"><h3 id="lot-compare-title" tabindex="-1">Compare houses</h3><div class="lot-controls"><button id="lot-photo-compare" type="button" hidden>AI preview</button><button id="lot-return" type="button">Back to lot</button></div></div>
   <p id="lot-cost-scope">House only. Excludes site work, utilities, permits, design fees, land and contingency. Whole project adds site work, water and sewer lines, permits, design fees and contingency; it still excludes land, electric and gas service, survey and tree work.</p>
   <p id="lot-compare-hint">Swipe or scroll across. Select a house to see it on the lot.</p>
   <div id="lot-compare-scroll" tabindex="0" role="region" aria-label="Scrollable house comparison"><table aria-label="House concepts" aria-describedby="lot-cost-scope"><thead></thead><tbody></tbody></table></div>
  </section>
  <div id="lot-house-review" hidden><div><p id="lot-house-description"></p><p id="lot-context-response" hidden></p><p id="lot-house-size"></p></div></div>
- <div id="lot-house-kept" hidden><span>Preview kept · not saved after you leave this lot</span><button type="button" id="lot-undo">Undo</button></div>
  <p id="lot-proposal-message" role="status" hidden></p>
  <div id="lot-assumptions" hidden><p id="lot-setbacks"></p><details><summary>What the estimate includes</summary><p>Conditioned area × a rate for each concept, plus allowances for its roof and any covered entry or porch, rounded outward to $5,000. Assumes standard modern custom finishes, not luxury. These concept bands are planning assumptions informed by published Austin custom-builder ranges (<a href="https://www.missionhomebuilders.com/cost-to-build-custom-home-austin">Mission Home Builders</a> and <a href="https://www.levesqueco.com/blog/cost-for-custom-home-building-austin">Levesque &amp; Co.</a>, 2025–26). Covers the house structure, systems and finishes. Land, demolition, site work, special foundations, utility connections, design, permits and contingency are excluded. Not a bid; actual costs can fall outside this range.</p></details></div>
  <div class="lot-controls"><button id="lot-outline" type="button" aria-pressed="true">Lot outline: On</button><button id="lot-reset" type="button">Reset view</button><span>Drag to orbit · Scroll or pinch to zoom</span></div>

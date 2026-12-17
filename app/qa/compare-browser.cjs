@@ -53,7 +53,7 @@ const {PNG}=require('pngjs');
  const left=await compare.getByRole('button').first().boundingBox();const rowHeader=await compare.getByRole('rowheader').first().boundingBox();assert.ok(left.x>=rowHeader.x+rowHeader.width,'Opening compare must show the first concept unobscured');
  assert.match(await p.locator('#lot-budget').innerText(),new RegExp(await buttons.last().innerText()));
  if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/${name}-compare.png`,fullPage:name==='desktop'});
- await click('#lot-use');assert.ok(await p.locator('#lot-house-kept').isVisible());await click('#lot-undo');
+ await click('#lot-refine-open');assert.ok(await p.locator('#lot-refine-form').isVisible());await click('#lot-refine-close');await click('#lot-compare-link');await click('#lot-only');
  assert.match(await p.locator('#lot-budget').innerText(),/No design yet/);
  assert.equal(await p.locator('#lot-only').getAttribute('aria-pressed'),'true');
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
