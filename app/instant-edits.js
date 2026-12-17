@@ -1,8 +1,12 @@
 export const ORIGINAL_ISLAND='0:cabinet:island';
 export function originalPositionIntent(input){
- const text=input.toLowerCase().trim().replace(/[.!?]+$/,'').replace(/^please\s+/,'');
+ const text=input.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim().replace(/[.!?]+$/,'').replace(/^please\s+/,'');
  const match=text.match(/^(?:put|move|restore|return|reset) (it|this|(?:the |this )?(?:kitchen )?island)(?: back(?: (?:to (?:its |the )?original (?:position|location|floor ?plan)|where it was(?: (?:in|on) the original floor ?plan)?))?| to (?:its |the )?original (?:position|location|floor ?plan))$/);
- return match?{named:/island/.test(match[1])}:/^undo (?:the |last )move$/.test(text)?{named:false}:null;
+ if(match)return {named:/island/.test(match[1])};
+ if(/^undo (?:the |last )move$/.test(text))return {named:false};
+ // Natural phrasings: "put the kitchen island in it's original position from the original floorplan".
+ if(/\bisland\b/.test(text)&&/^(?:can you |could you )?(?:put|move|restore|return|reset|bring|place|set)\b/.test(text)&&/\b(?:original|back|where it was|used to be)\b/.test(text)&&!/\b(?:finish|color|colour|paint|material|counter ?top (?:finish|material))\b/.test(text))return {named:true};
+ return null;
 }
 export function stageOriginalPosition(state,id){
  if(id!==ORIGINAL_ISLAND)throw Error('I don’t have an original floor-plan position for that selection. Select the built-in kitchen island or give me a new position.');

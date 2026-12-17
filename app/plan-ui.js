@@ -7,7 +7,7 @@ const el=(type,attrs={})=>{const e=document.createElementNS(ns,type);for(const [
 const line=(a,b,attrs)=>el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],...attrs});
 const polygon=p=>p.map(v=>v.join(',')).join(' ');
 const title=s=>s[0].toUpperCase()+s.slice(1);
-export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,nameOf,reviewed,showWork,makeRequest,prepareOwner,feedbackKey,placedBounds,commitConcept,showConcept,removeBloom}){
+export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,nameOf,reviewed,showWork,makeRequest,prepareOwner,feedbackKey,placedBounds,commitConcept,showConcept,removeBloom,restorePosition}){
  const view=$('plan-view'), map=$('plan-map'), levelPick=$('plan-level'), selection=$('plan-selection'), clear=$('plan-clear'), unpaint=$('plan-unpaint'), input=$('plan-request'), send=$('plan-send'), result=$('plan-result'), undo=$('plan-undo');
  const names=outlines.map((_,i)=>i===0?'Ground floor':i===1?'Upstairs':`Level ${i+1}`);
  const areas=names.map(()=>({strokes:[],rooms:[],anchor:null})), past=names.map(()=>[]);
@@ -139,6 +139,8 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,n
  $('plan-form').onsubmit=async e=>{e.preventDefault();const text=input.value.trim();
   if(!text||!area().anchor){report('Paint an area and enter a request first.');return;}
   if(!canEdit()){report('Switch back to the editable model to make this change.');return;}
+  const restored=restorePosition?.(text);
+  if(restored){if(restored.saved)input.value='';report(restored.message);receipt(restored);return;}
   const correction=roomCorrectionIntent(text);
   if(correction){
    try{

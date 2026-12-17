@@ -1631,7 +1631,7 @@ planUI=wirePlan({$,nameOf:roomName,reviewed:reviewedRoomCorrections,outlines:P.f
   if(!design.bloom||loadBusy||baked.enabled)return false;
   if(direct.bloomSelected())direct.select(null,false);
   design.bloom=null;bloom.restore(null);redraw();const saved=persist('Deleted Bloom');showBloomUndo('Deleted Bloom',saved);return true;
- },commit:commitPlanEdit});
+ },commit:commitPlanEdit,restorePosition:text=>{const intent=originalPositionIntent(text);if(!intent)return null;try{const next=stageOriginalPosition(design,ORIGINAL_ISLAND);if(next.directEdits.length===design.directEdits.length)return {saved:true,message:'The kitchen island is already in its original position.'};return commitCorrection(next,'Restored the kitchen island to its original position');}catch(err){return {message:err.message};}}});
 
 let initialSave;try{initialSave=localStorage.getItem(key);}catch{}
 if(!initialSave){design.bloom=legacyBloom();bloom.restore(design.bloom);}

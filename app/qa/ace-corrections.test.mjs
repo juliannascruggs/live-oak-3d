@@ -18,7 +18,7 @@ test('does not mistake an opening or a compound redesign for a room correction',
 });
 test('restore the selected built-in island only, retaining finishes and other edits',()=>{
  const id='0:cabinet:island', other={target:'object:other',kind:'move'}, finish={target:id,kind:'finish'}, face={target:id,kind:'face'};
- for(const text of ['put the island back where it was in the original floorplan.','put it back','undo the move','reset this to its original position'])assert.ok(restore.originalPositionIntent?.(text));
+ for(const text of ['put the island back where it was in the original floorplan.','put it back','undo the move','reset this to its original position',"Put the kitchen island in it's original position from the original floorplan",'move the island back to where it was'])assert.ok(restore.originalPositionIntent?.(text));
  assert.ok(!restore.originalPositionIntent?.('reset the island finish'));
  const state={directEdits:[other,finish,{target:id,kind:'move'},{target:id,kind:'rotate'},face],cabinets:{'0:island':{w:88}}};
  const after=restore.stageOriginalPosition(state,id);
