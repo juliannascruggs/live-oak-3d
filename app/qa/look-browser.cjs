@@ -25,6 +25,7 @@ const {PNG}=require('pngjs');
     for(let j=0;j<image.data.length;j+=4){const [r,g,b]=image.data.subarray(j,j+3);if(r+g+b<30)black++;colors.add((r>>3)*1024+(g>>3)*32+(b>>3));}
     assert.ok(colors.size>96&&black/(image.width*image.height)<.10,`blank frame ${i} ${colors.size}`);
     const file=`${process.env.QA_SHOTS}/${name}-hero-${i+1}.png`;fs.writeFileSync(file,shot);files.push(file);
+    await p.evaluate(()=>scrollTo({top:0,behavior:"instant"}));
     await p.screenshot({path:`${process.env.QA_SHOTS}/${name}-ui-${i+1}.png`});
    }
    await buttons[0].click();await p.waitForTimeout(200);

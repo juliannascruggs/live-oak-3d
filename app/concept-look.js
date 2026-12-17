@@ -79,12 +79,12 @@ export function makeConceptSky(renderer,span){
 
 // Level optical axis + vertical lens shift: roof/wall verticals remain parallel.
 // Fit actual architectural bounds, not the decorative landscape, at each aspect ratio.
-export function frameHero(camera,model,h){
+export function frameHero(camera,model,h,lateral=h.kind==='court'?.72:.42,side=h.kind==='court'?1:-1){
  model.updateWorldMatrix(true,true);
  const bounds=new T.Box3();model.traverse(o=>{if(!o.isMesh||o.userData.role==='concept-plant')return;
   o.geometry.computeBoundingBox();bounds.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));});
  const center=bounds.getCenter(new T.Vector3()), size=bounds.getSize(new T.Vector3());
- const dir=new T.Vector3(h.kind==='court'?.72:.42,h.kind==='court'?1:-1,0).transformDirection(model.matrixWorld);dir.y=0;dir.normalize();
+ const dir=new T.Vector3(lateral,side,0).transformDirection(model.matrixWorld);dir.y=0;dir.normalize();
  const eye=bounds.min.y+Math.max(5.5,size.y*.37), target=new T.Vector3(center.x,eye,center.z);
  const right=new T.Vector3(0,1,0).cross(dir),tan=Math.tan(T.MathUtils.degToRad(camera.fov/2));
  const p=new T.Vector3();let distance=0;

@@ -115,7 +115,24 @@ export function showLot({house,site},back){
   }
   else{
    camera.fov=camera.aspect<1?48:36;
-   const {target,distance}=frameHero(camera,m,h);
+   group.updateMatrixWorld(true);
+   const occluders=context.group.children.filter(o=>o.userData.role==='mapped-building');
+   const rays=new T.Raycaster();
+   const candidates=h.kind==='court'?[[.72,1],[1,.2],[-.35,-1],[.35,-1],[-.75,.45]]:[[.42,-1],[-.42,-1],[.7,.5],[-.7,.5]];
+   let best;
+   for(const [lateral,side] of candidates){
+    const {target,distance}=frameHero(camera,m,h,lateral,side);
+    const sight=target.clone().sub(camera.position).normalize();
+    const horizontal=new T.Vector3().crossVectors(sight,camera.up).normalize();
+    const obscured=[-6,0,6].filter(x=>{
+     const point=target.clone().addScaledVector(horizontal,x),ray=point.sub(camera.position);
+     rays.set(camera.position,ray.clone().normalize());rays.far=ray.length()*.94;
+     return rays.intersectObjects(occluders,false).length>0;
+    }).length;
+    if(!best||obscured<best.obscured)best={lateral,side,obscured};
+    if(!obscured)break;
+   }
+   const {target,distance}=frameHero(camera,m,h,best.lateral,best.side);
    controls.minDistance=Math.max(7,distance*.36);controls.target.copy(target);
   }
   controls.update();render();
