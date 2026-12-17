@@ -13,8 +13,10 @@ export function houseCost(h){
  const covered=h.kind==='hill'?h.courtWidth*h.courtDepth+h.w*h.sx*.26*h.courtDepth*.33:h.kind==='porch'?h.w*h.sx*(h.porchDepth??9*h.sy):h.kind==='kinney-split'?(h.w-h.streetRoomWidth)*(h.landing.end-h.landing.start):0;
  const roofAllowance=h.flatRoof?s.roof.map(v=>Math.round(v*.55)):s.roof;
  const look=lookAllowance(h);
- const at=i=>look[i]+h.sqft*s.rate[i]+covered*(s.porch?.[i]??0)+roofAllowance[i]+(h.garage?[24000,35000][i]:0);
- return {range:[Math.floor(at(0)/5000)*5000,Math.ceil(at(1)/5000)*5000],rate:s.rate,covered,...(h.flatRoof?{roofAllowance}:{})};
+ const finish=h.finish==='premium'?1.18:h.finish==='simple'?.94:1;
+ const rate=s.rate.map(v=>Math.round(v*finish));
+ const at=i=>look[i]+h.sqft*rate[i]+covered*(s.porch?.[i]??0)+roofAllowance[i]+(h.garage?[24000,35000][i]:0);
+ return {range:[Math.floor(at(0)/5000)*5000,Math.ceil(at(1)/5000)*5000],rate,covered,...(h.flatRoof?{roofAllowance}:{})};
 }
 const outdoor={hill:'Two offset wings frame a shaded arrival court.',stack:'Two stories put more living space on a smaller footprint.',court:'Two wings shelter a garden court.',porch:'Covered porch faces the street.','kinney-split':'Sheltered entry porch; outdoor space follows the slope.'};
 export function houseTradeoffs(h,site,hasPrivacyWindows){

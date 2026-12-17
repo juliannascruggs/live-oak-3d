@@ -679,3 +679,18 @@ main:has(#shop-applied-label:not([hidden])) .zero-subtotal #budget-no-priced{dis
 .plan-toolbar button{flex:none;white-space:nowrap}.plan-tools select{min-width:110px;width:auto}.plan-tools label{width:auto}.plan-label{font-size:.95px}
 
 #plan-panel .plan-tools{display:grid;grid-template-columns:auto minmax(0,1fr)}#plan-panel .plan-tools select{width:100%;min-width:0}#plan-panel .plan-tools button{grid-row:2;white-space:nowrap}
+
+/* Address-mode buyer brief, scoped away from the existing house editor. */
+#lot-program-open{min-height:44px;margin-bottom:8px}
+#lot-program,#lot-zoning-card{border:1px solid #d5dacf;border-radius:12px;background:#f9faf7;padding:16px;margin:0 0 12px;color:#27372e}
+#lot-program{max-width:650px}#lot-program h3{margin:0 0 12px}
+#lot-program label{display:block;font-weight:600;font-size:16px;margin-bottom:8px}
+#lot-program small{display:block;font-weight:400;color:#45564a}
+#lot-program :is(input:not([type=checkbox]),select,textarea){width:100%;min-width:0;min-height:44px;font-size:16px;padding:8px;border:1px solid #9da99f;border-radius:8px;background:white;color:#223429;margin-top:4px}
+#lot-program button,#lot-zoning-card summary{min-height:44px}
+#lot-program .lot-brief-row,#lot-program .lot-program-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+#lot-program .lot-brief-row{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+#lot-program .lot-check{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+#lot-brief-status:empty{display:none}#lot-brief-status{margin:8px 0}
+#lot-zoning-card{font-size:16px}#lot-zoning-card summary{cursor:pointer;padding:10px 0}
+#lot-choices td .lot-fit-line{font-weight:600;color:#334f42}

@@ -2,6 +2,9 @@ import {siteContext,treeDistance,responseFor} from "./lot-context.js";
 import {terrainHeight} from './site-terrain.js';
 import {foundationStations} from './graded-terrain.js';
 
+import {programArea,roomAllowance} from './buyer-program.js';
+import {projectBudget,streetReference,arrival} from './project-budget.js';
+import {nearest} from './lot-context.js';
 import {siteLed} from './site-led.js';
 
 function finishConcept(h,{terrain,fits,lot,context}){
@@ -36,7 +39,7 @@ function segmentDist(a,b,c,d){
  return Math.min(dist(a,c,d),dist(b,c,d),dist(c,a,b),dist(d,a,b));
 }
 const rect=(w,d)=>[[0,0],[w,0],[w,d],[0,d]];
-function placement(site){
+function placement(site,rules){
  const {lot,terrain,address}=site;
  const empty=null;
  if(!Array.isArray(lot)||lot.length<3||lot.length>500||!terrain?.vertices?.length)return empty;
@@ -56,7 +59,12 @@ function placement(site){
  const depth=Math.max(...lot.map(p=>dot(sub(p,front.a),front.n)));
  for(const e of edges){
   const similar=dot(e.n,front.n),along=dot(sub(e.a,front.a),front.n);
-  e.setback=e===front||(similar>.85&&Math.abs(along)<6)?25:similar<-.7&&along>depth*.55?10:5;
+  const midpoint=e.a.map((v,i)=>(v+e.b[i])/2);
+  const sideStreet=(rules?.streetPaths??[]).some(path=>{
+   const crossLot=nearest(midpoint,[path]);
+   return crossLot.distance<45&&crossLot.point&&dot(sub(crossLot.point,midpoint),e.n)<-5&&[.2,.8].every(t=>nearest(e.a.map((v,i)=>v+t*(e.b[i]-v)),[path]).distance<48);
+  });
+  e.setback=e===front||(similar>.85&&Math.abs(along)<6)?(rules?.front??25):sideStreet?rules.street:similar<-.7&&along>depth*.55?(rules?.rear??10):(rules?.side??5);
  }
  const u=[front.n[1],-front.n[0]],n=front.n;
  const ax=lot.map(p=>dot(p,u)),ay=lot.map(p=>dot(p,n));
@@ -67,8 +75,8 @@ function placement(site){
  const fits=poly=>poly.every(p=>inside(p,lot))&&edges.every(e=>poly.every((a,i)=>segmentDist(a,poly[(i+1)%poly.length],e.a,e.b)>=e.setback+.4));
  return {terrain,lot,address,front,u,n,world,fits,context,estimated,bounds,span,area2};
 }
-export function proposeHouses(site){
- const layout=placement(site);
+export function proposeHouses(site,{rules,program}={}){
+ const layout=placement(site,rules);
  if(!layout)return {houses:[],cells:[],estimated:true};
  const {terrain,lot,u,n,world,fits,context,estimated,bounds,span,area2}=layout;
  const [xmin,xmax,ymin,ymax]=bounds,step=Math.max(2,span/44),cells=[];
@@ -77,19 +85,25 @@ export function proposeHouses(site){
   if(fits(ring))cells.push(ring);
  }
  const houses=[];
- for(const def of [...families,hill]){
-  let found;
-  for(const [sx,sy] of [[1,1],[.9,.9],[.8,.8],[.7,.7],[.62,.62],[.8,.5],[.7,.43],[.62,.38],[.58,.33],[.54,.29]]){
+ const sizes=[[1,1],[.9,.9],[.8,.8],[.7,.7],[.62,.62],[.8,.5],[.7,.43],[.62,.38],[.58,.33],[.54,.29]];
+ const defs=[...families,hill];
+ if(program){
+  defs.push({...families[0],name:'Single-level Stack',stories:1,roofHeight:10.24,levels:families[0].levels.slice(0,1)});
+  for(const def of [families[1],families[2]])defs.push({...def,name:`Two-story ${def.name}`,stories:2,roofHeight:19.5});
+ }
+ for(const def of defs){
+  let found,best=null;
+  for(const [sx,sy] of (program?[[1.3,1.3],[1.15,1.15],[1,1.15],[1.15,1],...sizes,[.85,.72],[.7,.88],[.75,.62],[.65,.76]]:sizes)){
    const w=def.w*sx,d=def.d*sy;
    const shape=def.kind==='court'?[[0,0],[w,0],[w,18*sy],[18*sx,18*sy],[18*sx,d],[0,d]]:rect(w,d);
-   if(w<17||d<16)continue; // Keep a credible door, landing, and habitable window bays.
+   if(w<17||d<16||(program&&def.kind==='court'&&18*sy<9))continue; // Keep a credible door, landing, and habitable window bays.
    const recess=Math.min(w*.40,def.kind==='stack'?10:8.6),entryDepth=def.kind==='stack'?5.75:4.65;
    const courtShade=def.kind==='court'?Math.min(5,18*sy*.28):0;
    const plan=def.kind==='hill'?hillPlan(w,d):null;
    if(plan&&(plan.courtWidth<9||plan.courtDepth<9))continue;
    const area=def.kind==='court'?sx*sy*(43*18+18*21):w*d;
-   const coverage=area/(Math.abs(area2)/2);if(coverage>.4)continue;
-   let score=Infinity;
+   const coverage=area/(Math.abs(area2)/2);if(coverage>(rules?.coverage??.4))continue;
+   found=null;let score=Infinity;
    for(let x=xmin;x+w<=xmax;x+=step/2)for(let y=ymin;y+d<=ymax;y+=step/2){
     const distance=Math.hypot(x+w/2-(xmin+xmax)/2,y+d/2-(ymin+ymax)/2);
     if(distance>=score)continue;
@@ -102,14 +116,35 @@ export function proposeHouses(site){
     let grade;try{grade=foundationStations(terrain,outline,terrainHeight);}catch{continue;}
     const top=Math.max(...grade.map(p=>p[2])),bottom=Math.min(...grade.map(p=>p[2]));
     const base=top+.12,height=base-bottom+def.roofHeight;
-    if(height>32)continue;
-    const sqft=Math.round(def.levels.reduce((sum,[,,a,b])=>sum+a*b,0)*sx*sy-(def.kind==='porch'?0:recess*entryDepth)-(w-18*sx)*courtShade);
-    found={...def,...plan,sx,sy,recess,entryDepth,courtShade,base,grade,height,outline,u,n,origin:world(x,y),sqft:plan?Math.round(area-plan.courtWidth*plan.courtDepth-(w-plan.courtX-plan.courtWidth)*plan.courtDepth*.33):sqft,footprint:Math.round(area),coverage};score=distance;
+    if(height+.15>(rules?.height??32))continue;
+    const upper=def.stories===2&&def.kind!=='stack'?(w-5)*(Math.min(d,def.kind==='court'?18*sy:d)-4):0;
+    const sqft=Math.round(def.levels.reduce((sum,[,,a,b])=>sum+a*b,0)*sx*sy-(def.kind==='porch'?0:recess*entryDepth)-(w-18*sx)*courtShade+upper);
+    const raw={...def,...plan,sx,sy,recess,entryDepth,courtShade,base,grade,height,outline,roofOutline,u,n,origin:world(x,y),sqft:plan?Math.round(area-plan.courtWidth*plan.courtDepth-(w-plan.courtX-plan.courtWidth)*plan.courtDepth*.33):sqft,footprint:Math.round(area),coverage,...(program?{finish:program.finish}:{})};
+    if(rules&&!screenSite(site,raw,rules))continue;
+    found=raw;score=distance;
    }
-   if(found)break;
+   if(!found)continue;
+   if(!program)break;
+   let h=finishConcept(found,layout);
+   if(rules&&program.garage){const trial=refineHouse(site,h,'add a garage',null,{rules,program});if(trial.house)h=trial.house;}
+   if(rules){
+    let metrics=screenSite(site,h,rules);
+    if(!metrics){h={...h,shadeCanopy:null,terrace:[]};metrics=screenSite(site,h,rules);}
+    if(!metrics)continue;
+    h.metrics=metrics;
+   }
+   h.rooms=roomAllowance(program,h.sqft);
+   const total=projectBudget(site,h,{program}).total;
+   const delta=program.cap!==null&&program.land!==null?Math.max(0,total.likely-program.cap):0;
+   const styleFit=program.style==='any'||program.style===def.kind||program.style==='modern'&&['stack','hill'].includes(def.kind);
+   const fit=Math.abs(h.sqft-programArea(program))*1.45+delta/540
+      +(program.stories&&h.stories!==program.stories?620:0)+(program.garage&&!h.garage?700:0)+(styleFit?0:240)
+      +(program.beds-h.rooms.beds)*550+(program.baths-h.rooms.baths)*270;
+   if(!best||fit<best.fit)best={h,fit};
   }
-  if(found)houses.push(found);
+  if(program){if(best)houses.push(best);}else if(found)houses.push(found);
  }
+ if(program)return {houses:houses.sort((a,b)=>a.fit-b.fit).slice(0,3).map(o=>o.h),cells,estimated};
  const candidate=houses.find(h=>h.kind==='hill');
  const standard=houses.filter(h=>h.kind!=='hill');
  const options=candidate&&!estimated?[candidate,...standard.filter(h=>h.kind!=='porch').reverse()]:context.trees.length||context.street.paths.length||standard.length===3?standard:[];
@@ -117,11 +152,26 @@ export function proposeHouses(site){
 }
 
 // Bounded local commands. Never interpret an unmatched fragment as permission to edit.
-export function refineHouse(site,h,text,point){
+// Conservative early screen: include the entire roof projection, access paving and terraces;
+// count the full first-floor mass, upper floor and garage without FAR exemptions.
+function ringArea(r){return Math.abs(r.reduce((s,p,i)=>s+cross(p,r[(i+1)%r.length]),0))/2;}
+function screenSite(site,h,r){
+ const area=site.lot_area_sqft;
+ const roof=ringArea(h.roofOutline??h.outline)+(h.garage?14*24:0)+(h.shadeCanopy?h.shadeCanopy.w*h.shadeCanopy.d:0);
+ const street=streetReference(site),reach=street?nearest(arrival(h).point,street.paths).distance:null;
+ if(!Number.isFinite(reach))return null;
+ const paving=12*reach+(h.terrace??[]).reduce((s,t)=>s+t.w*t.d,0);
+ const W=h.w*h.sx,D=h.d*h.sy;
+ const upper=h.stories===2?(h.kind==='stack'?31*43*h.sx*h.sy:(W-5)*(Math.min(D,h.kind==='court'?18*h.sy:D)-4)):0;
+ const gross=ringArea(h.outline)+upper+(h.garage?264:0);
+ if(h.height+.15>r.height||roof>area*r.coverage||(roof+paving)>area*r.impervious||(r.gross!==null&&gross>r.gross))return null;
+ return {roof,impervious:roof+paving,gross};
+}
+export function refineHouse(site,h,text,point,{rules,program}={}){
  const say=String(text).trim().toLowerCase().replace(/[.!?]+$/,'');
  const no=error=>({error});
  const help='I can change the roof, number of stories, width, entry, porch, garage, or house position. Try one change at a time.';
- const layout=placement(site);if(!layout||!h)return no('Choose a proposed house first.');
+ const layout=placement(site,rules);if(!layout||!h)return no('Choose a proposed house first.');
  const {fits,terrain,context,area2}=layout;
  let next={...h},label,match,move=false,resize=false;
  if(/^(?:(?:make (?:this|it|the roof)|give (?:it|this house)) (?:a )?(?:flat(?: roof)?|flat-roofed)|(?:use|add) a flat roof|flat roof)$/.test(say)){
@@ -193,8 +243,10 @@ export function refineHouse(site,h,text,point){
   const zs=grade.map(p=>p[2]);if(Math.max(...zs)-Math.min(...zs)>3)return no('This spot is too steep for the garage concept.');
   next.garageGrade=grade;next.garageBase=Math.max(...zs)+.12;next.footprint+=264;next.coverage=next.footprint/(Math.abs(area2)/2);
  }else{delete next.garageBase;delete next.garageGrade;}
- if(next.coverage>.4||next.height>32)return no('That change exceeds the concept’s 40% lot coverage or 32 ft height assumption.');
+ if(!rules&&(next.coverage>.4||next.height>32))return no('That change exceeds the concept’s 40% lot coverage or 32 ft height assumption.');
  const house=finishConcept(next,layout);
  if(label==='Deeper overhang'&&!(house.shadeCanopy?.depth>h.shadeCanopy.depth))return no('A deeper overhang does not fit within the estimated setbacks and mapped tree clearance.');
+ if(rules){const metrics=screenSite(site,house,rules);if(!metrics)return no('That change exceeds this lot’s early height, floor area, building cover or impervious cover screen.');house.metrics=metrics;}
+ if(program)house.rooms=roomAllowance(program,house.sqft);
  return {label,house};
 }

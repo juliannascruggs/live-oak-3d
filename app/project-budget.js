@@ -113,7 +113,7 @@ export function shopItemLine(kind,item,h,tax=TAX){
 }
 const line=(id,label,range,basis,{source=id,...extra}={})=>({id,label,low:range?range[0]:null,high:range?range[1]:null,priced:!!range,basis,source:SOURCES[source]?.url??'',...extra});
 // base: the concept as first proposed; changes: labels of applied edits, oldest first.
-export function projectBudget(site,h,{base=h,changes=[]}={}){
+export function projectBudget(site,h,{base=h,changes=[],program}={}){
  const lines=[];
  lines.push(line('house','House construction',base.range,`${base.name} as proposed: ${fmt(base.sqft)} conditioned sq ft × $${base.rate.join('–$')}/sq ft plus ${money(base.range.map((v,i)=>v-base.sqft*base.rate[i])).map(v=>'$'+fmt(Math.max(0,v))).join('–')} for roof, porch, garage and finishes, rounded out to $5,000.`,{group:'Construction'}));
  // Additional outdoor construction stays out of conditioned square footage.
@@ -148,7 +148,12 @@ export function projectBudget(site,h,{base=h,changes=[]}={}){
  const build=[0,1].map(i=>lines.filter(l=>l.priced&&!l.shop&&(l.group==='Construction'||l.group==='Site work')).reduce((sum,l)=>sum+(i?l.high:l.low),0));
  lines.push(line('design','Design fees',money([build[0]*RATES.design[0],build[1]*RATES.design[1]]),`Architect ${RATES.design.map(v=>v*100).join('–')}% of construction and site work (typical for custom homes).`,{group:'Design & contingency'}));
  lines.push(line('contingency','Contingency',money([build[0]*RATES.contingency[0],build[1]*RATES.contingency[1]]),`${RATES.contingency.map(v=>v*100).join('–')}% of construction and site work, typical for a custom build on your own lot; go higher on sloped lots.`,{group:'Design & contingency'}));
+ if(program){
+  if(Number.isFinite(program.land))lines.push(line('land','Land purchase',[program.land,program.land],'Buyer-entered purchase price; closing and financing not included.',{group:'Land'}));
+  else lines.push(line('land','Land purchase',null,'Enter the lot price (or $0 if already owned) to compare against an all-in target.',{group:'Land'}));
+ }
  const priced=lines.filter(l=>l.priced);
  const total={low:priced.reduce((a,l)=>a+l.low,0),high:priced.reduce((a,l)=>a+l.high,0)};
- return {lines,total,unpriced:[...lines.filter(l=>!l.priced).map(l=>l.label),...lines.filter(l=>l.partial).map(l=>`${l.label} installation`)],excluded:['Land','Electric & gas service','Survey & engineering','Tree work',h.kind==='hill'?'Landscaping outside the arrival court':'Landscaping','Furniture']};
+ total.likely=Math.round((total.low+total.high)/2);
+ return {lines,total,unpriced:[...lines.filter(l=>!l.priced).map(l=>l.label),...lines.filter(l=>l.partial).map(l=>`${l.label} installation`)],excluded:[...(!program?['Land']:[]),...(program?['Closing and financing']:[]),'Electric & gas service','Survey & engineering','Tree work',h.kind==='hill'?'Landscaping outside the arrival court':'Landscaping','Furniture']};
 }
