@@ -407,6 +407,9 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   const message=liftResult(amount);
   if(commitTarget(selection.id,'move',[0,amount,0],`${message} · ${summary()}`)){liftMessage=message;liftReadout.textContent=message;status(message);}
  }
+ function isSecondTap(e){
+  return tap&&tap.type===e.pointerType&&e.timeStamp-tap.time<450&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<9;
+ }
  function cancelLift(){
   if(!lift)return;
   const g=lift;lift=null;
@@ -420,7 +423,11 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   e.preventDefault();e.stopPropagation();cancelPending();liftMessage='';
   const top=topCenter(),base=top.clone().add(new T.Vector3(0,.24,0));
   const p=pixel(base),q=pixel(base.clone().add(new T.Vector3(0,1,0)));
-  lift={id:e.pointerId,top,start:new T.Vector2(e.clientX,e.clientY),axis:new T.Vector2(q[0]-p[0],q[1]-p[1]),amount:0,nodes:[...new Set(ids().flatMap(id=>movingTargets(row(id))))].map(n=>[n,n.position.clone()])};
+  // Selecting the object can put the lift grip under the finger (especially from above).
+  // Keep a stationary second touch a face pick, while still allowing a grip drag.
+  const secondTap=e.pointerType==='touch'&&isSecondTap(e);
+  if(!secondTap)tap=null;
+  lift={id:e.pointerId,top,secondTap,start:new T.Vector2(e.clientX,e.clientY),axis:new T.Vector2(q[0]-p[0],q[1]-p[1]),amount:0,nodes:[...new Set(ids().flatMap(id=>movingTargets(row(id))))].map(n=>[n,n.position.clone()])};
   // A straight-down camera has no useful projected vertical direction.
   if(lift.axis.lengthSq()<16)lift.axis.set(0,-Math.max(12,45/handleOffset(top)));
   liftButton.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});
@@ -434,10 +441,21 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   for(const [n,p] of g.nodes){n.parent.updateWorldMatrix(true,false);const inv=n.parent.matrixWorld.clone().invert();n.position.copy(p).add(delta.clone().applyMatrix4(inv).sub(new T.Vector3().applyMatrix4(inv)));}
   root.updateMatrixWorld(true);view();liftReadout.textContent=liftResult(g.amount);
  }
- liftButton.addEventListener('pointermove',sampleLift);
- liftButton.addEventListener('pointerup',e=>{if(lift?.id!==e.pointerId)return;sampleLift(e);const {amount}=lift;cancelLift();liftBy(amount);});
- liftButton.addEventListener('lostpointercapture',cancelLift);
- liftButton.addEventListener('pointercancel',cancelLift);
+ liftButton.addEventListener('pointermove',e=>{
+  if(lift?.id!==e.pointerId)return;
+  if(lift.secondTap&&Math.hypot(e.clientX-lift.start.x,e.clientY-lift.start.y)<=6)return;
+  lift.secondTap=false;tap=null;sampleLift(e);
+ });
+ liftButton.addEventListener('pointerup',e=>{
+  if(lift?.id!==e.pointerId)return;
+  if(lift.secondTap&&Math.hypot(e.clientX-lift.start.x,e.clientY-lift.start.y)<=6){
+   cancelLift();if(isSecondTap(e))selectAt(e);else tap=null;return;
+  }
+  tap=null;sampleLift(e);const {amount}=lift;cancelLift();liftBy(amount);
+ });
+ const abortLift=()=>{if(lift){tap=null;cancelLift();}};
+ liftButton.addEventListener('lostpointercapture',abortLift);
+ liftButton.addEventListener('pointercancel',abortLift);
  liftButton.addEventListener('keydown',e=>{if(!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();liftBy((e.key==='ArrowUp'?1:-1)*(e.shiftKey?12:1));});
  function finishSelected(props,label){
   const list=activeTargets();if(!list.length)return false;
@@ -562,7 +580,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   if(unavailable()||e.altKey||e.ctrlKey||e.metaKey)return;
   const rect=canvas.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>=rect.right||e.clientY<rect.top||e.clientY>=rect.bottom)return;
   const now=e.timeStamp,point=[e.clientX,e.clientY];
-  const twice=tap&&tap.type===e.pointerType&&now-tap.time<450&&Math.hypot(point[0]-tap.x,point[1]-tap.y)<9;
+  const twice=isSecondTap(e);
   canvas.focus({preventScroll:true});
   if(e.shiftKey||adding()){
    closeWalls();
