@@ -367,11 +367,11 @@
    "level": 1,
    "wall": "w1_34",
    "kind": "slider",
-   "at": 24.4,
+   "at": 28.0,
    "w": 3.0,
    "sill": 0,
    "head": 8.0,
-   "src": "plan p11: 3-0x6-0 door centred 25.9 ft along w1_34"
+   "src": "v181: 3-0x6-0 door centred ~29.5 ft along w1_34 - registered p11 dimension chain AND photo 001 (door at 0.82-0.86 of railing; old model 0.71-0.80)"
   },
   {
    "id": "x_primary",
@@ -1200,34 +1200,6 @@
    "c": [
     16.845169703876753,
     -14.309401928715086
-   ],
-   "w": 0.9,
-   "d": 0.9,
-   "h": 2.0,
-   "z": 14.0,
-   "rot": -113.93268050579114,
-   "mat": "lamp",
-   "level": 1
-  },
-  {
-   "kind": "nightstand",
-   "c": [
-    13.031937548638387,
-    -22.901215505036223
-   ],
-   "w": 1.9,
-   "d": 1.5,
-   "h": 2.0,
-   "z": 12.0,
-   "rot": -113.93268050579114,
-   "mat": "oakw",
-   "level": 1
-  },
-  {
-   "kind": "table_lamp",
-   "c": [
-    13.031937548638387,
-    -22.901215505036223
    ],
    "w": 0.9,
    "d": 0.9,
