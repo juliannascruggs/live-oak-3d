@@ -52,7 +52,7 @@ async function withStudio(device, work) {
     // exterior comparison passes a locator and always needs its pixel buffer.
     if (!shots && !locator) return;
     // Point + talk changes the canvas size as its dock expands/collapses.
-    if (name.startsWith('point-')) await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+    if (name.startsWith('point-')||name.startsWith('shop-')) await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
     const bytes = await (locator ?? page).screenshot({animations:'disabled',timeout:15000});
     if (shots) {
       await mkdir(shots,{recursive:true});

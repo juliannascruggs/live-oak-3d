@@ -33,7 +33,7 @@ export function pointTalkCost(before,after,affected=[]){
  return `This change: ${signed}`;
 }
 
-export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,highlight,highlightPoint,frameSelection,plan,preview,commit,revision,undo,estimate,bloom}){
+export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,highlight,highlightPoint,frameSelection,shopText,plan,preview,commit,revision,undo,estimate,bloom}){
  const panel=$('point-talk'), input=$('pt-input'), mic=$('pt-mic'), feedback=$('pt-message'), confirmation=$('pt-status'), targets=$('pt-targets');
  const entry=document.querySelector('nav [data-tab="ace"]'), compare=$('pt-compare'), review=$('pt-review'), previewButton=$('pt-preview');
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -141,6 +141,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
  $('pt-before').onclick=()=>compareView(true);compare.onclick=()=>compareView(false);
  input.addEventListener('input',()=>{paintReview();say(proposal&&apply.disabled?(input.value.trim()?'Select Update preview before applying.':'Enter a request to update the preview.'):'');});
  $('pt-form').onsubmit=e=>{e.preventDefault();if(!proposal)refresh();stopVoice();const requestText=input.value.trim();if(!subject.length||!requestText||requestText===proposal?.request)return;
+  const local=!bloomMode&&shopText?.(requestText);if(local){if(local!==true)say(local);return;}
   try{const request=interpretPointTalk(requestText,palette,bloomMode);
    const old=proposal,before=showingBefore;
    if(old&&!before)preview(null);

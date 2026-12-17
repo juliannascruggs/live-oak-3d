@@ -3,7 +3,7 @@ import {palette,finishMaterial,setUV} from './model.js';
 
 // Stable source identities: placed objects have UUIDs; modeled parts use their
 // source hierarchy and construction order, not runtime Three.js IDs.
-export function directSelection({root,levels,roof,rooms,roomContains,placed,canvas,camera,ray,visible,enabled,canRotate,draggable,design,nodes,surface,persist,status,changed,legacy,redraw,applied,removePlaced}){
+export function directSelection({root,levels,roof,rooms,roomContains,floorHit,floorRows,placed,canvas,camera,ray,visible,enabled,canRotate,draggable,design,nodes,surface,persist,status,changed,legacy,redraw,applied,removePlaced}){
  const paintOriginal=new Map();
  const sources=new Map(), sourceByMesh=new WeakMap(), dynamic=new Map(), original=new Map(), hidden=new Set();
  const toolbar=document.getElementById('selected-panel'), label=document.getElementById('selection-label');
@@ -77,6 +77,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,placed,canv
  function index(){
   dynamic.clear();
   for(const [id,n] of nodes()){const key=`object:${id}`;dynamic.set(key,{owner:n,name:n.name,parts:partsFor(n)});}
+  for(const {id,m,name,room} of floorRows()){dynamic.set(id,{owner:m,name,room,parts:new Map([[String(m.size),m]])});}
   for(const row of surface().displayRows()){
    const key=row.id;dynamic.set(key,{owner:row.display,name:row.name,parts:partsFor(row.display)});
   }
@@ -197,6 +198,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,placed,canv
   root.updateMatrixWorld(true);camera.updateMatrixWorld();
   for(const hit of ray(e).intersectObject(root,true)){
    if(!visible(hit.object))continue;
+   const room=floorHit(hit);if(room&&row(room))return {id:room};
    const ref=resolve(hit.object);if(!ref)return null;
    return {id:ref.idOwner,...(face?{face:faceOf(hit,ref.id)}:{}),...(grab?{point:hit.point}: {})};
   }
@@ -221,6 +223,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,placed,canv
   const r=row(selection?.id),b=r&&boxFor(r);
    label.title=r?.tooltip||'';
   toolbar.hidden=!b||b.isEmpty();if(toolbar.hidden)return;
+  document.getElementById('delete').disabled=ids().some(id=>row(id)?.room);
   document.getElementById('rotate').disabled=!!selection.face||!ids().every(id=>canRotate(row(id)));
   const f=selection.face,m=r.parts.get(f?.part);
   if(m&&validFace(m,f)&&visible(m)){
@@ -238,7 +241,8 @@ export function directSelection({root,levels,roof,rooms,roomContains,placed,canv
  }
  function outline(row){
   const coords=[];
-  for(const mesh of members(row).values())if(visible(mesh)){
+  if(row.room){const room=row.room,y=room.y+.015;for(const [i,[x,z]] of room.poly.entries()){const [a,b]=room.poly[(i+1)%room.poly.length];coords.push(x,y,z,a,y,b);}}
+  else for(const mesh of members(row).values())if(visible(mesh)){
    const edges=new T.EdgesGeometry(mesh.geometry,25).applyMatrix4(mesh.matrixWorld);
    for(const value of edges.attributes.position.array)coords.push(value);
    edges.dispose();
@@ -451,6 +455,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,placed,canv
  },true);
  function edit(key,step){
   const r=row(selection?.id);if(!enabled()||legacy()||!r||toolbar.hidden)return false;
+  if(ids().some(id=>row(id)?.room))return false;
   const target=selection.id,f=selection.face,title=name(),size=`${step} in`;
   let op,message;
   const placedId=target.startsWith('object:')?target.slice(7):null;
@@ -517,8 +522,9 @@ export function directSelection({root,levels,roof,rooms,roomContains,placed,canv
   const dirs={left:right.clone().negate(),right,forward,back:forward.clone().negate(),up:new T.Vector3(0,1,0),down:new T.Vector3(0,-1,0)};
   return subject.map(({id,face,name})=>{
    const r=row(id);if(!r||boxFor(r).isEmpty())throw Error('Select a visible target again.');
+   if(r.room&&request.kind==='finish')throw Error('Use Materials or Shop this to change one room floor.');
    if(request.kind==='finish')return {target:id,kind:'finish',...(face?{face}:{}),...(request.finish?{finish:request.finish}:{color:request.color})};
-   if(face||/^site.*grade|terrain|floor slab/i.test(name))throw Error(face?'Select the whole object to move or remove it.':'This surface can be recolored, but not moved or removed here.');
+   if(r.room||face||/^site.*grade|terrain|floor slab/i.test(name))throw Error(face?'Select the whole object to move or remove it.':'This surface can be recolored, but not moved or removed here.');
    if(request.kind==='move')return {target:id,kind:'move',delta:dirs[request.dir].clone().multiplyScalar(request.inches).toArray()};
    return {target:id,kind:'delete'};
   });

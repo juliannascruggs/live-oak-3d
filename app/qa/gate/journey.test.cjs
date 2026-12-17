@@ -624,3 +624,54 @@ test('Approved exterior screenshot has not changed', {timeout:60_000},()=>withSt
   assert.equal(current.width,approved.width);assert.equal(current.height,approved.height);
   assert(current.data.equals(approved.data),'Default exterior pixels changed; inspect compared views, never silently re-baseline');
 }));
+
+for(const device of ['desktop','ipad','phone']) test(`Shop this single floor: ${device}`,{timeout:100_000},()=>withStudio(device,async h=>{
+ const {page,press,point,shot}=h;
+ await open(h);await press('#ground');await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
+ await page.evaluate(()=>qaEditView([28,88,-10.9],[28,0,-11]));
+ const [hit]=await page.evaluate(()=>qaFloorPoints());assert(hit,'No floor to select');
+ await point(hit.slice(1));
+ assert.equal(await page.locator('#shop-this-open:visible').count(),1,'Selected room floor offers Shop this');
+ const snapshot=()=>page.evaluate(()=>({design:qaDesign(),camera:qaCamera(),storage:localStorage.getItem('live-oak-design-v1')}));
+ const before=await snapshot(), oldBudget=await text(page,'#budget-total');
+ await press('#shop-this-open');await waitText(page,'#shop-this-target','floor');await shot('shop-catalog');
+ await press('#shop-this-results button:first-of-type >> nth=0');
+ await waitText(page,'#budget-shop-preview','If applied');
+ assert.match(await text(page,'#shop-this-cost'),/cases?.*\$/s);
+ assert.deepEqual(await snapshot(),before,'Preview must not persist or move camera');
+ await checkLayout(page,['#shop-this-close','#shop-this-apply','#budget-shop-preview']);
+ assert(await page.locator('#viewport canvas').evaluate(e=>e.getBoundingClientRect().height>=220));
+ await shot('shop-preview');await press('#shop-this-current');await press('#shop-this-preview');
+ await press('#shop-this-apply'); await waitText(page,'#shop-this-status','Applied');
+ const after=await snapshot();assert.deepEqual(Object.keys(after.design.scoped),['floors/'+hit[0]]);
+ assert.deepEqual(after.camera,before.camera);assert(await page.evaluate(()=>qaFloorFinishCheck()));
+ assert.notEqual(await text(page,'#budget-total'),oldBudget);await shot('shop-applied');
+ if(device==='desktop'){
+  const beforeHistory=JSON.parse(before.storage).history, afterHistory=JSON.parse(after.storage).history;
+  assert.equal(afterHistory.cursor,beforeHistory.cursor+1);
+  const projected=await text(page,'#budget-total');
+  await page.reload();await h.ready();await waitText(page,'#budget-total',projected);
+  assert(await page.evaluate(()=>qaFloorFinishCheck()));await shot('shop-reopened');
+  await press('#running-budget');await waitText(page,'#estimate-totals',projected);
+  for(const [format,sel] of [['csv','#estimate-csv'],['xlsx','#estimate-xlsx']]){
+   const download=page.waitForEvent('download');await press(sel);const file=await download;
+   assert.equal(file.suggestedFilename(),`design-estimate.${format}`);
+   const bytes=await readFile(await file.path());assert(bytes.length>100);
+   if(format==='csv')assert.match(bytes.toString(),/Lyon Valley/);
+  }
+  await press('[data-tab=history-panel]');await press('#history-list button >> nth='+beforeHistory.cursor);
+  await waitText(page,'#budget-total',oldBudget);
+  await press('#history-list button >> nth='+afterHistory.cursor);await waitText(page,'#budget-total',projected);
+  await press('#history-list button >> nth='+beforeHistory.cursor);await waitText(page,'#budget-total',oldBudget);
+  await press('#selected-ace');await page.locator('#ace-request').fill('Find white oak flooring under $6/sq ft');await press('#ace-submit');
+  assert.equal(await page.locator('#shop-this-results button').count(),2);
+  assert(!h.simulated.includes('Ace receipt fixture'));
+  await page.locator('#shop-this-query').fill('walnut');await waitText(page,'#shop-this-status','No catalog matches');
+  await page.locator('#shop-this-query').fill('porcelain');await press('#shop-this-results button >> nth=0');
+  await waitText(page,'#shop-this-apply','Apply with price unknown');await press('#shop-this-discard');
+  assert(await page.locator('#budget-shop-preview').isHidden());await press('#shop-this-close');return;
+ }
+ await press('#shop-this-undo');await waitText(page,'#shop-this-status','Undid');
+ assert.deepEqual((await snapshot()).design,before.design);assert.equal(await text(page,'#budget-total'),oldBudget);
+ await shot('shop-undone');await press('#shop-this-close');
+}));

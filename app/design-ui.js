@@ -152,6 +152,7 @@ export function wireDesignTools(ctx){
  let sending=false, lastDraft=null;
  $('ace-form').onsubmit=async e=>{
   e.preventDefault();const input=$('ace-request'),text=input.value.trim();if(!text||sending||busy||pending)return;
+  const local=ctx.contextShop?.(text);if(local){if(local===true){input.value='';$('ace-delivery').textContent='';result('');}else result(local);return;}
   const selection=$('ace-selection').textContent.replace(/^Selected: /,'').slice(0,240);
   const payload=lastDraft?.text===text&&lastDraft.selected===selection?lastDraft:{id:crypto.randomUUID(),text,selected:selection,scene:'900-w-live-oak-st'};
   lastDraft=payload;sending=true;$('ace-submit').disabled=true;

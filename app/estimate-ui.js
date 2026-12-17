@@ -67,7 +67,7 @@ export function wireEstimate({$,design,collect,previousTotal,persist,download}){
   set('budget-unpriced',sum.incomplete?`${sum.incomplete} ${sum.incomplete===1?'item':'items'} not priced yet`:'');
   const before=previousTotal();
   const delta=before==null?0:Math.round((sum.total-before)*100)/100;
-  set('budget-delta',delta?`${delta>0?'+':'−'}${fmt(Math.abs(delta))}`:'');
+  set('budget-delta',delta?`${delta>0?'+':'−'}${fmt(Math.abs(delta))} last edit`:'');
   if(panel.hidden)return;
   const settings=design().estimate??cleanEstimate();
   tax.value=settings.tax;
