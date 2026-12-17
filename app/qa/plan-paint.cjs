@@ -8,8 +8,9 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright')
  await p.route('**/house3d-api/interpret',r=>r.abort());await p.route('**/house3d-api/requests',r=>r.abort());
  const url=process.argv[2], live=new URL(url).hostname==='designease.org';
  if(!live)await p.route('**/house3d-api/owner-ace',async route=>{
-  const req=route.request().postDataJSON();assert.ok(['submit','status'].includes(req.action));
-  if(req.action==='submit'){assert.match(req.context.text,/Painted area, Ground floor.*Touched rooms:/s);return route.fulfill({json:{status:'queued'}});}
+  const req=route.request().postDataJSON();assert.ok(['submit','status','cancel'].includes(req.action));
+  if(req.action==='submit'){assert.equal(req.context.area.level,0);assert.ok(req.context.area.rooms.length);assert.ok(req.context.area.polygon.length>=3);return route.fulfill({json:{status:'queued'}});}
+  if(req.action==='status')await new Promise(resolve=>setTimeout(resolve,350));
   return route.fulfill({json:{status:'failed'}});
  });
  await p.goto(url,{waitUntil:'domcontentloaded'});
@@ -29,7 +30,7 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright')
   await p.locator('#plan-send').click();
   await p.waitForFunction(()=>document.querySelector('#plan-result').dataset.qaElapsed!==undefined,{},{timeout:1000});
   assert.ok(await p.locator('#plan-result').isVisible());
-  const ms=Number(await p.locator('#plan-result').getAttribute('data-qa-elapsed'));assert.ok(ms<1000);console.log(text,Math.round(ms),'ms to response');
+  const ms=Number(await p.locator('#plan-result').getAttribute('data-qa-elapsed'));assert.ok(Number.isFinite(ms)&&ms<1000);console.log(text,Math.round(ms),'ms to response');
  };
  await p.selectOption('#plan-level','1');
  const svg=p.locator('#plan-map');assert.equal(await svg.getAttribute('data-level'),'1');
@@ -49,7 +50,7 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright')
  await p.selectOption('#plan-level','0');
  const ground=await svg.evaluate(s=>new DOMPoint(17,-10).matrixTransform(s.getScreenCTM()).toJSON());
  if(ipad)await p.touchscreen.tap(ground.x,ground.y);else await p.mouse.click(ground.x,ground.y);
- for(const text of ['Reimagine this area as a dirty kitchen with a half bath under the stairs and a doorway','make this a mudroom','asdf']){
+ for(const text of ['Reimagine this area as a dirty kitchen with a half bath under the stairs and a doorway','redesign this as a mudroom with a bench','asdf']){
   await submit(text);
   await svg.locator('#plan-work > *').first().waitFor({state:'attached',timeout:3000});
   assert.equal(await p.locator('#viewport').getAttribute('data-plan-work-area'),'true');
