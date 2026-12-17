@@ -502,6 +502,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
  function commitTarget(id,action,delta,label,props={}){
   const r=row(id);if(!r)return false;
   const group=id===selection?.id?ids():[id];
+  if(group.some(target=>row(target)?.room))return false;
   const operations=group.map(target=>({kind:action,target,...props,...(delta?{delta}:{}),...(action==='rotate'?{pivot:boxFor(row(target)).getCenter(new T.Vector3()).toArray()}:{})}));
   reset();if(action==='delete')selection=null;
   else if(group.length===1)selection={id,...(props.face?{face:props.face}:{})};
