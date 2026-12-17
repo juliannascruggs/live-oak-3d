@@ -2,7 +2,7 @@
 uv run --with playwright --with pillow python app/qa/bloom_tool.py"""
 import sys, zipfile, io, struct
 from playwright.sync_api import sync_playwright
-from design_tool import open_editor
+from design_tool import open_editor, open_tab
 from design_tool_outdoor import serve, APP
 
 OUT = APP.parent / 'build/quick'
@@ -30,7 +30,7 @@ def corners_on_screen(page):
 
 def journey(page, shots=True):
     page.locator('#ground').click()
-    page.locator('[data-tab=bloom]').click()
+    open_tab(page, 'bloom')
     assert page.locator('#bl-draw').is_visible()
     page.evaluate('qaEditView([10,25,5],[18,0,-15])'); page.wait_for_timeout(300)
     # B1: draw a footprint on the floor with a real drag.
@@ -130,7 +130,7 @@ def journey(page, shots=True):
     sheet = z.read('build-sheet.html').decode(); assert 'adafruit.com/product/4776' in sheet and 'PolyJet' in sheet
     (OUT / 'bloom-build-sheet.html').write_text(sheet); (OUT / 'bloom-pieces.zip').write_bytes(open(dl.value.path(), 'rb').read())
     if shots: page.screenshot(path=OUT / 'bloom-3-made.png')
-    page.reload(); page.locator('[data-ready=true]').wait_for(timeout=20000); page.locator('[data-tab=bloom]').click(); page.wait_for_timeout(500)
+    page.reload(); page.locator('[data-ready=true]').wait_for(timeout=20000); open_tab(page, 'bloom'); page.wait_for_timeout(500)
     r = st(page); print('restore', r['step'], len(r['ideas']), r['ideas'][0]['s']['palette']); assert r['step'] == 'studio' and r['ideas'][0]['s']['palette'] == 'seaglass'
     return page
 

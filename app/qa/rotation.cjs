@@ -6,6 +6,7 @@ const b=await (ipad?webkit:chromium).launch(ipad?{}:{args:['--use-gl=angle','--u
 try {
 const p=await b.newPage({viewport:{width:ipad?1180:1440,height:ipad?820:900},hasTouch:ipad});
 p.setDefaultTimeout(30000);
+await p.route('**/house3d-api/requests',r=>r.fulfill({json:{receipt:1},headers:{'Access-Control-Allow-Origin':'*'}}));
 await p.goto(process.argv[2],{waitUntil:'domcontentloaded'});
 await p.waitForFunction(()=>typeof window.qaEditView==='function',null,{timeout:90000});
 await p.click('#ground');
@@ -52,7 +53,7 @@ if(!ipad){
  assert.notDeepEqual((await vector())[1],turned,'handle drag rotates');
 }
 assert.deepEqual(await p.evaluate(()=>qaCamera()),pose);
-await p.click('[data-tab=history-panel]');
+await p.click('#tool-toggle');await p.click('[data-tools=project]');await p.click('[data-tab=history-panel]');
 assert.match(await p.locator('#history-list').innerText(),/Rotated Kitchen island 90°/);
 await p.evaluate(()=>document.querySelector('canvas').focus());await p.keyboard.press('Delete');
 assert.equal(await p.locator('#selected-panel').isVisible(),false);

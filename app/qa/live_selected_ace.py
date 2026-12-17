@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
+from design_tool import open_tab
 from design_tool_outdoor import serve
 from contextlib import nullcontext
 
@@ -10,6 +11,8 @@ from contextlib import nullcontext
 def journey(browser,url,shots,phone=False,webkit=False,offline=False):
     with browser.new_context(viewport={'width':390,'height':844} if phone else {'width':1180,'height':820},has_touch=phone,accept_downloads=True) as ctx:
         page=ctx.new_page();page.set_default_timeout(30000)
+        if url.startswith("http://127.0.0.1:"):
+            ctx.route("**/house3d-api/requests", lambda r: r.fulfill(json={"receipt": 1}, headers={"Access-Control-Allow-Origin": "*"}))
         errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto(url,wait_until='domcontentloaded',timeout=120000)
         key='live-oak-design-v1'
@@ -20,7 +23,7 @@ def journey(browser,url,shots,phone=False,webkit=False,offline=False):
         def click(s):
             loc=page.locator(s)
             (loc.tap if phone else loc.click)()
-        def tab(s): click(f'[data-tab={s}]')
+        def tab(s): open_tab(page, s, lambda loc: loc.tap() if phone else loc.click())
         def state(): return page.evaluate('k=>JSON.parse(localStorage.getItem(k))',key)
         tab('add')
         for label in ('Oak Test Cabinet','Second Test Cabinet'):

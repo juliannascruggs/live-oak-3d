@@ -26,7 +26,13 @@ for(const size of Object.keys(sizes))test(`sculpt island: ${size}`,{timeout:1500
   const shot=async id=>{if(!process.env.QA_SHOTS)return;await fs.mkdir(process.env.QA_SHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.QA_SHOTS,`${size}-island-${id}.png`)});};
   await page.goto(url);await page.locator('body[data-ready=true]').waitFor();
   const cam=await page.evaluate(()=>qaCamera());
-  await click('nav [data-tab=cabinets]');await click('#cabinets [data-tab=island-sculpt]');await click('#is-draw');assert.match(await text('#is-status'),/Trace one loop/);
+  async function tool(group, tab){
+   await click('#tool-toggle');
+   const selector=`[data-tools=${group}]`;
+   if(await page.locator(selector).getAttribute('aria-expanded')==='false')await click(selector);
+   await click(`nav [data-tab=${tab}]`);
+  }
+  await tool('design','cabinets');await click('#cabinets [data-tab=island-sculpt]');await click('#is-draw');assert.match(await text('#is-status'),/Trace one loop/);
   await shot('draw');
   if(!phone){
    const b=await canvas.boundingBox(),cx=b.x+b.width*.50,cy=b.y+Math.min(b.height*.48,innerViewport(size)*.26),a=b.width*.167,h=a*.40;
@@ -48,7 +54,7 @@ for(const size of Object.keys(sizes))test(`sculpt island: ${size}`,{timeout:1500
   const slabWidth=()=>page.evaluate(id=>{const obj=qaScene.getObjectByName('Design objects').children.find(o=>o.userData.objectId===id),slab=obj.getObjectByName('Island slab');slab.geometry.computeBoundingBox();const b=slab.geometry.boundingBox;return (b.max.x-b.min.x)*12;},id);
   assert.ok(Math.abs(await slabWidth()-120)<.001);
   await click('#is-edit');await page.locator('#is-text').fill('longer by a foot');await click('#is-words button[type=submit]');await click('#is-apply');assert.ok(Math.abs(await slabWidth()-132)<.001);
-  await click('nav [data-tab=history-panel]');await click('#history-list button:text-is("Added sculpted island")');assert.ok(Math.abs(await slabWidth()-120)<.001);
+  await tool('project','history-panel');await click('#history-list button:text-is("Added sculpted island")');assert.ok(Math.abs(await slabWidth()-120)<.001);
   await click('#history-list button:text-is("Updated sculpted island")');assert.ok(Math.abs(await slabWidth()-132)<.001);
   await page.reload();await page.locator('body[data-ready=true]').waitFor();await page.waitForFunction(()=>qaDesign().objects.some(o=>o.sculpt));assert.ok(Math.abs(await slabWidth()-132)<.001);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);

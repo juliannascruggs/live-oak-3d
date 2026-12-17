@@ -4,12 +4,13 @@ import json
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
-from design_tool import open_editor, tell
+from design_tool import open_editor, open_tab, tell
 from design_tool_outdoor import APP, serve
 
 
 def journey(page, touch, shots=None):
-    def tab(name): page.locator(f'[data-tab={name}]').click()
+    page.route("**/house3d-api/requests", lambda r: r.fulfill(json={"receipt": 1}, headers={"Access-Control-Allow-Origin": "*"}))
+    def tab(name): open_tab(page, name)
     tab('add')
     for label in ('Oak Test Cabinet', 'Second Test Cabinet'):
         page.locator('#object-type').select_option('cabinet')

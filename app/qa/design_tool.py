@@ -57,6 +57,19 @@ def open_editor(browser, url, touch=False, *, height=None, record=None):
     return context, page, errors
 
 
+def open_tab(page, name, action=None):
+    button = page.locator(f'nav [data-tab="{name}"]')
+    if action is None:
+        action = lambda loc: loc.click()
+    group = button.evaluate('e => e.closest(".tool-items")?.id')
+    if group and not button.is_visible():
+        if not page.locator('#tool-directory').is_visible():
+            action(page.locator('#tool-toggle'))
+        if not page.locator(f'#{group}').is_visible():
+            action(page.locator(f'[aria-controls="{group}"]'))
+    action(button)
+
+
 def click(page, selector):
     page.locator(selector).click()
 

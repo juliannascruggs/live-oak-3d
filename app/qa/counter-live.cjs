@@ -1,5 +1,6 @@
 const a=require('node:assert/strict'); const {webkit}=require(process.env.QA_PLAYWRIGHT||'playwright');
 (async()=>{const b=await webkit.launch();try{const p=await b.newPage({viewport:{width:1180,height:820}});
+await p.route('**/house3d-api/requests',r=>r.fulfill({json:{receipt:1},headers:{'Access-Control-Allow-Origin':'*'}}));
 await p.goto(process.argv[2]); await p.waitForFunction(()=>window.qaEditView);
 await p.click('#ground'); await p.evaluate(()=>qaEditView([19,7,-10],[20,2.1,-20]));
 const meshes=()=>p.evaluate(()=>{const entries=[];qaScene.traverse(m=>{if(m.visible&&m.userData.cabinet?.id==='Kitchen/Back base cabinets'&&!m.userData.withdrawn){m.geometry.computeBoundingBox();const bb=m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);entries.push([m.userData.cabinet.role,bb.min.z,bb.max.z]);}});return entries;});

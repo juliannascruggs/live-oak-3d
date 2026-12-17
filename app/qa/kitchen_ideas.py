@@ -9,6 +9,7 @@ from zipfile import ZipFile
 
 from playwright.sync_api import sync_playwright
 
+from design_tool import open_tab
 from studios_tool import cs, drag, floor_pair, open_editor, serve, APP
 
 
@@ -28,7 +29,7 @@ def journey(browser, url, phone=False, shots=None):
     # Deny external calls in the flow; price/spec data must work from the bundle.
     ctx.route('**/*', lambda r: r.fallback() if r.request.url.startswith(('http://127.0.0.1:', 'https://cdn.jsdelivr.net/npm/three@0.169.0/')) else r.abort())
     device = 'phone-size-webkit' if phone else 'desktop-chromium'
-    page.locator('[data-tab=cabinets]').click()
+    open_tab(page, 'cabinets')
     page.locator('#ki-form button[type=submit]').click()
     assert page.locator('#ki-strip button').count() == 14
     assert page.locator('#ki-apply').is_disabled()
@@ -75,9 +76,9 @@ def journey(browser, url, phone=False, shots=None):
     assert any(r['Group']=='Island' and 'steel' in r['Item'].lower() and not r['Each USD'] for r in rows)
     assert any(r['SKU']=='4WCSC-1835DM-2' and r['Order qty']=='1' and r['Each USD']=='449.99' and r['Trade application'] for r in rows), rows
     assert 'Trade program:' in html
-    page.locator('[data-tab=estimate]').click()
+    open_tab(page, 'estimate')
     assert any('Cabinets'==r['category'] and 'Walnut' in r['item'] and r['price'] for r in page.evaluate('qaEstimate()'))
-    page.locator('[data-tab=cabinets]').click()
+    open_tab(page, 'cabinets')
     if shots:
         page.locator('#ki-apply').scroll_into_view_if_needed()
         page.screenshot(path=shots/f'{device}-applied.png')
