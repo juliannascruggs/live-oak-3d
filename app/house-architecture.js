@@ -36,7 +36,11 @@ export function houseMassing(h,dem){
    const p=[x+dx*(a+w/2)+nx*offset,y+dy*(a+w/2)+ny*offset];
    return box(p[0]-(dx?w:depth)/2,p[1]-(dx?depth:w)/2,z+b,dx?w:depth,dx?depth:w,k,material,role);
   };
-  const bays=openings.map(([u,f,sill,high,kind])=>({a:length*(u-f/2),w:length*f,sill,high,kind})).sort((a,b)=>a.a-b.a);
+  const bays=openings.map(([u,f,sill,high,kind])=>{
+   const privacy=kind==='window'&&h.response?.privacy===dir&&!(h.kind==='court'&&m===stucco);
+   if(privacy){sill=Math.max(sill,5.75);high=Math.min(high,2.15);}
+   return {a:length*(u-f/2),w:length*f,sill,high,kind,privacy};
+  }).sort((a,b)=>a.a-b.a);
   function cladding(a,b,w,k){
    if(w<=.01||k<=.01)return;
    prism(a,b,w,k,-.17,.34,m);
@@ -50,17 +54,21 @@ export function houseMassing(h,dem){
    }
   }
   let head=0;
-  for(const {a,w,sill,high,kind} of bays){
+  for(const {a,w,sill,high,kind,privacy} of bays){
    cladding(head,0,a-head,height);cladding(a,0,w,sill);cladding(a,sill+high,w,height-sill-high);head=a+w;
    if(kind==='passage')continue;
    const door=kind==='door',frame=.11, leaf=door?wood:glass;
-   const plate=prism(a,sill,w,high,-.29,.08,leaf,door?'street-entry':'window');if(door)plate.userData.facing=dir;
+   const plate=prism(a,sill,w,high,-.29,.08,leaf,door?'street-entry':privacy?'privacy-window':'window');if(door)plate.userData.facing=dir;
    if(!door)prism(a+w*.58,sill,w*.42,high,-.235,.024,glass2);
    for(const u of [a,a+w-frame])prism(u,sill,frame,high,-.083,.27,trim);
    for(const v of [sill,sill+high-frame])prism(a,v,w,frame,-.083,.27,trim);
    if(!door){if(w>3.1)for(const f of w>6?[.33,.66]:[.58])prism(a+w*f,sill,.08,high,-.10,.17,trim);
     if(high>6)prism(a,sill+high-1.45,w,.08,-.10,.17,trim);
     prism(a-.09,sill-.08,w+.18,.085,.04,.28,m===stone?paving:trim);
+    if(h.response?.shade===dir){
+     prism(a,sill+high,w,.14,.29,.58,wood,'solar-screen');
+     for(let i=0;i<Math.ceil(w/.85);i++)prism(a+w*(i+.5)/Math.ceil(w/.85),sill,.11,high,.29,.54,wood,'solar-screen');
+    }
    }else{
     prism(a+w*.72,sill+.16,w*.18,high-.33,-.23,.048,glass2);
     prism(a+w*.56,sill+3.12,.07,.7,-.195,.06,trim);
@@ -151,9 +159,9 @@ export function houseMassing(h,dem){
   for(const X of [x,x+w])infill([[X,y,20],[X,y+d,20],[X,y+d,z(X)-.16],[X,y,z(X)-.16]],wood);
   panel(-.85,-.85,W+.85,D+.85,()=>10.23,'flat');
   // A timber screen breaks up afternoon sun on the upper stair landing.
-  box(x+w*.13,y-.43,12.07,w*.26,.26,.15,wood);
+  if(!h.response?.shade){box(x+w*.13,y-.43,12.07,w*.26,.26,.15,wood);
   box(x+w*.13,y-.43,17.75,w*.26,.26,.15,wood);
-  for(let i=0;i<9;i++)box(x+w*(.135+i*.029),y-.42,12.15,.12,.26,5.62,wood);
+  for(let i=0;i<9;i++)box(x+w*(.135+i*.029),y-.42,12.15,.12,.26,5.62,wood);}
   box(W*.12,-.85,7.96,W*.30,1.1,.28,metal);steps(W*.15,0,W*.24,.18);
   for(let i=0;i<6;i++)plant(W*(.51+i*.079),-.48,.52+(i%2)*.2,i);
  }else if(h.kind==='court'){
