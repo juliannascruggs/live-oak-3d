@@ -643,6 +643,21 @@ function stageOwner(plan,request,initial){
  if(!Array.isArray(ops)||!ops.length||ops.length>8)throw Error('Ace did not find a usable design change.');
  const faces=new Map((request.subjects??[]).map(s=>[s.id,s.face]));
  const used=[], planned=[];
+ const footprint=(op,x,z,occupied)=>{
+  const l=x-op.w/24,r=x+op.w/24,t=z-op.d/24,b=z+op.d/24, lift=op.lift??0;
+  const nx=Math.max(2,Math.ceil(op.w/4)),nz=Math.max(2,Math.ceil(op.d/4)), outline=P.floors[area.level].outline;
+  for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){const pt=[l+(r-l)*i/nx,t+(b-t)*j/nz];if(!inside(pt,outline)||!touches(area.ink,pt))return null;}
+  const box=[l,t,r,b,lift/12,(lift+op.h)/12];
+  return occupied.some(v=>l<v[2]-.02&&r>v[0]+.02&&t<v[3]-.02&&b>v[1]+.02&&box[4]<v[5]-.02&&box[5]>v[4]+.02)?null:box;
+ };
+ let shift=[0,0];
+ const group=area&&ops.some(o=>o.type==='partition')?ops.filter(o=>o.op==='place'):[];
+ if(group.length&&group.every(o=>Array.isArray(o.at)&&o.at.length===2&&[...o.at,o.w,o.d,o.h,o.lift].every(Number.isFinite))){
+  const candidates=[];for(let i=-24;i<=24;i++)for(let j=-24;j<=24;j++)candidates.push([i/4,j/4]);
+  candidates.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));
+  const found=candidates.find(([dx,dz])=>{const boxes=[...area.obstacles];return group.every(o=>{const b=footprint(o,snap(o.at[0]+dx),snap(o.at[1]+dz),boxes);if(b)boxes.push(b);return !!b;});});
+  if(found)shift=found;
+ }
  for(const op of ops){
   const r=rows.get(op.id), item=next.objects.find(o=>`object:${o.id}`===op.id), face=faces.get(op.id);
   const bounded=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
@@ -651,7 +666,7 @@ function stageOwner(plan,request,initial){
    if(!Object.hasOwn(library,type)||fixedToRoof({type})||!([op.w,op.d,op.h].every(n=>bounded(n,1,240)))||!/^#[a-f0-9]{6}$/i.test(op.color)||next.objects.length>=250||typeof op.label!=='string'||!op.label.trim()||op.label.length>60)throw Error('That fixture cannot be placed.');
    const lev=area?.level??(Number.isInteger(r?.level)?r.level:null),outline=P.floors[lev]?.outline;
    if(!outline||(!area&&(!r||!admitted.has(op.id)))||(area&&op.id!=='area'))throw Error('Select a floor-level anchor first.');
-   const center=area?op.at:[(r.bbox[0]+r.bbox[3])/2+op.offset[0]/12,(r.bbox[2]+r.bbox[5])/2+op.offset[2]/12];
+   const center=area?op.at?.map((v,i)=>v+shift[i]):[(r.bbox[0]+r.bbox[3])/2+op.offset[0]/12,(r.bbox[2]+r.bbox[5])/2+op.offset[2]/12];
    const lift=area?op.lift:0;
    if(!center?.every(x=>bounded(x,-10000,10000))||!bounded(lift,0,110))throw Error('Invalid fixture position.');
    const fit=(x,z)=>{
