@@ -15,7 +15,8 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,n
  $('plan-bloom-delete').onclick=()=>{if(removeBloom?.()){bloomSelected=false;draw();$('bloom-delete-undo').focus({preventScroll:true});}};
  view.addEventListener('keydown',e=>{if(bloomSelected&&['Delete','Backspace'].includes(e.key)&&!e.target.closest('input,select,textarea')){e.preventDefault();$('plan-bloom-delete').click();}});
  const pending=new Set();
- const runner=areaJobs(feedbackKey,()=>{if(open())draw();else renderJob();},showWork);
+ const aceBase=document.querySelector('meta[name="unreal-render-api"]')?.content??'/house3d-api';
+ const runner=areaJobs(feedbackKey,()=>{if(open())draw();else renderJob();},showWork,aceBase);
  function updateBadge(){const running=runner.jobs.filter(j=>j.state==='running').length;$('plan-toggle').textContent=running?`Plan · ${running} designing`:'Plan';}
  function context(level, area){const d=geometry()[level],outline=outlines[level];
   const features=d.features.filter(f=>f.available?.()??f.active());
@@ -25,23 +26,55 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,n
  function renderJob(){updateBadge();const list=runner.jobs.filter(j=>j.ctx.level===level&&j.state!=='dismissed');if(!list.includes(activeJob))activeJob=list.at(-1);const job=activeJob,c=job?.concepts[job.index];
   const preview=job&&['ready','running'].includes(job.state)?c:null;if(shown!==preview){clearConcept?.();shown=preview;clearConcept=preview?showConcept(preview):null;}
   $('plan-job').hidden=!job;if(!job)return;
-  const pick=$('plan-job-pick');pick.replaceChildren(...list.map((j,i)=>new Option(`${i+1}. ${j.text.slice(0,52)}`,String(i))));pick.value=list.indexOf(job);pick.onchange=()=>{activeJob=list[+pick.value];$('plan-feedback').value='';draw();};
+  const pick=$('plan-job-pick');pick.replaceChildren(...list.map((j,i)=>new Option(`${i+1}. ${j.text.slice(0,52)}`,String(i))));pick.value=list.indexOf(job);pick.onchange=()=>{activeJob=list[+pick.value];draw();};
   $('plan-job-state').textContent=job.error||(job.state==='running'?'Designing this area… You can keep editing.':job.state==='applied'?'Applied to the model.':'Concept only · check structure, plumbing and clearances before building.');
   $('plan-job-cancel').hidden=job.state!=='running';$('plan-job-cancel').onclick=()=>job.cancel();
+  const field=$('plan-feedback'), feedbackStatus=$('plan-feedback-status');
+  if(field.value!==job.feedbackDraft)field.value=job.feedbackDraft;
+  field.oninput=()=>{job.feedbackDraft=field.value;};
+  feedbackStatus.textContent=job.feedbackStatus||(job.feedbackOffline?'Couldn’t load the latest shared feedback. You can still compare concepts.':'');
   $('plan-review').hidden=!c||job.state==='applied';if(!c)return;
-  $('plan-concept').textContent=`${job.index+1} of ${job.concepts.length} · ${c.title}`;$('plan-description').textContent=c.summary;
+  for(const id of ['plan-discard','plan-apply','plan-revise'])$(id).disabled=!!job.savingFeedback;
+  field.disabled=!!job.savingFeedback;
+  $('plan-concept').textContent=`${job.index+1} of ${job.concepts.length} · ${c.title}`;$('plan-description').textContent=c.summary+(c.bath?.door==='hall'?' The half-bath door faces the hall.':c.hallRequested?' A hall-facing door didn’t fit with a clear approach in the painted area.':'');
   $('plan-prev').disabled=job.index===0;$('plan-next').disabled=job.index===job.concepts.length-1;
   $('plan-prev').onclick=()=>{job.index--;draw();};$('plan-next').onclick=()=>{job.index++;draw();};
-  $('plan-apply').onclick=()=>{try{const now=context(job.ctx.level,job.ctx.area);if(JSON.stringify(now)!==JSON.stringify(job.ctx))throw Error('The model changed. Revise this concept against the current area before applying.');const rev=commitConcept(c);job.cancel();job.state='applied';runner.record(job,c,'','applied');report(rev.message);receipt(rev);draw();}catch(e){result.textContent=e.message;}};
-  $('plan-discard').onclick=()=>{const n=$('plan-feedback').value.trim();if(n&&!runner.record(job,c,n,'discarded')){report('Feedback could not be saved. Your draft is still here.');return;}job.cancel();job.state='dismissed';$('plan-feedback').value='';report('Discarded. Nothing changed.');draw();};
-  $('plan-revise').onclick=()=>{const field=$('plan-feedback'),n=field.value.trim();if(!n){field.focus();return;}try{const next=runner.start(context(job.ctx.level,job.ctx.area),job.text,n);if(runner.record(job,c,n,'revised')){field.value='';result.textContent='Feedback saved for future layouts on this browser.';}else result.textContent='This revision uses your feedback, but it could not be saved for later.';activeJob=next;draw();}catch(e){result.textContent=e.message;}};
+  $('plan-apply').onclick=()=>{try{const now=context(job.ctx.level,job.ctx.area);if(JSON.stringify(now)!==JSON.stringify(job.ctx))throw Error('The model changed. Revise this concept against the current area before applying.');const rev=commitConcept(c);job.cancel();job.state='applied';report(rev.message);receipt(rev);draw();}catch(e){result.textContent=e.message;}};
+  async function saveFeedback(n,outcome){
+   if(!n)return true;
+   job.savingFeedback=true;job.feedbackStatus='Sharing feedback…';renderJob();
+   try{
+    await runner.record(job,c,n,outcome);
+    job.feedbackDraft='';job.feedbackStatus='Feedback saved and shared across your devices.';
+    return true;
+   }catch{
+    job.feedbackStatus='Couldn’t share your feedback. Your note is still here. Try again.';
+    return false;
+   }finally{job.savingFeedback=false;renderJob();}
+  }
+  $('plan-discard').onclick=async()=>{
+   if(!await saveFeedback(job.feedbackDraft.trim(),'discarded'))return;
+   job.cancel();job.state='dismissed';
+   if(activeJob===job)report(job.feedbackStatus?`${job.feedbackStatus} Concept discarded. Nothing changed.`:'Discarded. Nothing changed.');
+   draw();
+  };
+  $('plan-revise').onclick=async()=>{
+   const n=job.feedbackDraft.trim();if(!n){field.focus();return;}
+   try{
+    const next=runner.start(context(job.ctx.level,job.ctx.area),job.text,n);
+    if(!await saveFeedback(n,'revised'))return;
+    next.feedbackStatus=job.feedbackStatus;
+    if(activeJob===job)activeJob=next;
+    draw();
+   }catch(e){job.feedbackStatus=e.message;renderJob();}
+  };
  }
 
  const report=text=>{result.textContent=text;};
  const touchedRooms=(a,l)=>rooms.filter(r=>r.level===l&&(a.rooms.includes(r)||r.poly.some(p=>touches(a,p))||a.strokes.some(s=>s.points.some(p=>inside(p,r.poly)))));
  const visibleName=r=>planRoomName(nameOf(r));
  const roomNames=(a,l)=>touchedRooms(a,l).map(visibleName).filter(Boolean);
- const runOwner=ownerAce({$,base:document.querySelector('meta[name="unreal-render-api"]')?.content??'/house3d-api',prepare:prepareOwner,result:text=>report(/^(?:Failed to fetch|Load failed|NetworkError)/i.test(text)?'Couldn’t reach Ace. Nothing changed. Your request is still here.':text),prefix:'plan'});
+ const runOwner=ownerAce({$,base:aceBase,prepare:prepareOwner,result:text=>report(/^(?:Failed to fetch|Load failed|NetworkError)/i.test(text)?'Couldn’t reach Ace. Nothing changed. Your request is still here.':text),prefix:'plan'});
  function receipt(edit){undo.hidden=!edit.undo;undo.onclick=()=>{report(edit.undo()?'Edit undone.':'Use History to undo an earlier edit.');undo.hidden=true;draw();};}
  function ink(group,a,live){if(!group)return;group.replaceChildren();for(const r of a.rooms)group.append(el('polygon',{points:polygon(r.poly)}));for(const s of [...a.strokes,...(live?[live]:[])]){
   if(s.points.length===1){const [[cx,cy]]=s.points;group.append(el('circle',{cx,cy,r:s.radius}));}
@@ -115,7 +148,7 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,n
    return;
   }
   if(/\b(?:dirty kitchen|scullery|prep kitchen|back kitchen)\b/i.test(text)){
-   try{activeJob=runner.start(context(level,area()),text);$('plan-feedback').value='';report('Designing this area…');draw();}catch(e){report(e.message);}return;
+   try{activeJob=runner.start(context(level,area()),text);report('Designing this area…');draw();}catch(e){report(e.message);}return;
   }
   const kind=openingIntent(text);
   if(kind){try{const op=openingFor(area(),data().walls.filter(w=>w.active()),kind,ops()),rev=commit(op,`Added ${kind==='opening'?'an':'a'} ${kind} · ${names[level]}`);if(rev.saved!==false)input.value='';draw();report(rev.message);receipt(rev);}catch(err){report(err.message);}return;}

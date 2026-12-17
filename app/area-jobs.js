@@ -1,16 +1,25 @@
 import {hasStairBathFootprint} from './area-layout.js';
-export function areaJobs(key,changed,showWork){
- const jobs=[];let notes=[];
- try{notes=(JSON.parse(localStorage.getItem(key))||[]).filter(r=>typeof r?.note==='string').slice(-35);}catch{}
- function record(job,concept,note,outcome){
-  const next=[...notes,{request:job.text,concept:concept.title,note,outcome,at:new Date().toISOString()}].slice(-35);
-  try{localStorage.setItem(key,JSON.stringify(next));notes=next;return true;}catch{return false;}
+import {ownerAceClient} from './owner-ace.js';
+export function areaJobs(key,changed,showWork,base){
+ const jobs=[], call=ownerAceClient(base);
+ const evaluation=sessionStorage.getItem('designease-area-eval');
+ const shared=(action,data={})=>call(action,{...data,...(evaluation?{evaluation}:{})});
+ let notes=[];
+ try{if(!evaluation)notes=(JSON.parse(localStorage.getItem(key))||[]).filter(r=>typeof r?.note==='string'&&r.note.trim()).slice(-35);}catch{}
+ let latest=[];
+ async function record(job,concept,note,outcome){
+  const payload={request:job.text,concept:concept.title,note,outcome};
+  const signature=JSON.stringify(payload);
+  if(job.feedbackAttempt?.signature!==signature)job.feedbackAttempt={signature,id:crypto.randomUUID()};
+  const {saved}=await shared('area-feedback-save',{...payload,id:job.feedbackAttempt.id});
+  if(!saved)throw Error('Feedback was not saved.');
+  latest=[...latest,note].slice(-35);
  }
  function start(ctx,text,feedback=''){
   if(jobs.filter(x=>x.state==='running').length>=2)throw Error('Two areas are already being designed. Wait for one to finish.');
   const source=typeof AREA_WORKER_SOURCE==='string'?URL.createObjectURL(new Blob([AREA_WORKER_SOURCE],{type:'text/javascript'})):null;
   let worker;try{worker=new Worker(source??new URL('./area-layout-worker.js',location.href),{type:'module'});}finally{if(source)URL.revokeObjectURL(source);}
-  const job={ctx,text,concepts:[],index:0,state:'running',error:''};jobs.push(job);
+  const job={ctx,text,concepts:[],index:0,state:'running',error:'',feedbackDraft:'',feedbackStatus:''};jobs.push(job);
   if(jobs.length>8){const i=jobs.findIndex(j=>j.state!=='running');if(i>=0)jobs.splice(i,1);}
   const clear=showWork?.(ctx.level,ctx.area);
   const finish=(error='')=>{if(job.state!=='running')return;worker.terminate();clear?.();clearTimeout(timer);job.state=job.concepts.length?'ready':'failed';job.error=error;changed();};
@@ -26,7 +35,19 @@ export function areaJobs(key,changed,showWork){
    }
    else finish('The layout assistant could not complete this request.');
   };
-  worker.postMessage({ctx,text,notes:[feedback,...notes.map(n=>n.note)]});changed();return job;
+  changed();
+  // Wait briefly for fresh shared feedback, but never block the UI or lose an offline layout.
+  let dispatched=false;
+  const dispatch=(memorized,unavailable=false)=>{
+   if(dispatched||job.state!=='running')return;
+   dispatched=true;clearTimeout(syncTimeout);job.feedbackOffline=unavailable;
+   worker.postMessage({ctx,text,notes:[feedback,...memorized.slice().reverse(),...notes.slice().reverse().map(n=>n.note)]});changed();
+  };
+  const syncTimeout=setTimeout(()=>dispatch(latest,true),1800);
+  shared('area-feedback-list').then(({entries})=>{
+   latest=entries.map(r=>r.note);dispatch(latest);
+  }).catch(()=>dispatch(latest,true));
+  return job;
  }
  return {jobs,start,record};
 }

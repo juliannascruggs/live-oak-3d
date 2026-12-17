@@ -74,7 +74,7 @@ export function layoutConcepts(ctx,text,rules={},emit=()=>{}){
    const width=2.25, depth=C-c;
    pieces.push(part('partition',a,a+t,0,depth,h),part('partition',A-t,A,0,depth,h),part('partition',a+t,A-t,depth-t,depth,h),part('door',mid-width/2,mid+width/2,0,t,clearance,'#bc9f78'),part('partition',a+t,mid-width/2,0,t,h),part('partition',mid+width/2,A-t,0,t,h),part('toilet',mid-.62,mid+.62,depth-t-2,depth-t,2.5),part('vanity',a+t,a+t+1.15,.10,.85,2.9,color));
   }
-  const concept={title:name+(wash?' + half bath':''),run:b,bath:wash,pieces,level:ctx.level,summary:reverse?'Dishwasher at the opposite end to separate prep from cleanup.':'Prep sink, dishwasher and continuous counter with storage underneath.'};choices.push(concept);emit(concept);
+  const concept={title:name+(wash?' + half bath':''),run:b,bath:wash,hallRequested:!!wash&&!!rules.hall,pieces,level:ctx.level,summary:reverse?'Dishwasher at the opposite end to separate prep from cleanup.':'Prep sink, dishwasher and continuous counter with storage underneath.'};choices.push(concept);emit(concept);
  }
  return choices;
 }

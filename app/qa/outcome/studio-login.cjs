@@ -15,12 +15,12 @@ function studioRequest(r){
  try{return ['unlock','editor'].includes(r.postDataJSON().action);}catch{return false;}
 }
 // No auth material is printed, put on disk, or accepted from the caller.
-async function studioLogin(page){
+async function studioLogin(page,{fresh=false}={}){
  if(new URL(page.url()).origin!==origin||!await page.locator('#studio-entry').count())return null;
  const response=page.waitForResponse(r=>r.url()===endpoint&&r.request().method()==='POST'&&r.request().postDataJSON().action==='editor',{timeout:60000});
  // Suppress an unhandled rejection if the form or the vault fails first.
  response.catch(()=>{});
- if(session){
+ if(session&&!fresh){
   await page.evaluate(([key,token])=>localStorage.setItem(key,token),[key,session]);
   await page.reload({waitUntil:'domcontentloaded'});
  }else if(await page.locator('input[type=password]').isVisible()){

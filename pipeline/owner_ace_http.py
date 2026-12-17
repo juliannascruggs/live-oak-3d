@@ -11,6 +11,7 @@ import threading
 import urllib.request
 
 from owner_ace import FIELDS, Queue, validate_plan
+from area_feedback import feedback
 
 ROUTE = '/house3d-api/owner-ace'
 ORIGIN = 'https://designease.org'
@@ -109,6 +110,8 @@ class Handler(BaseHTTPRequestHandler):
                 device = q.verify(token)
                 if action == 'editor' and not body:
                     result = {'html': self.server.editor.read_text()}
+                elif action in ('area-feedback-list', 'area-feedback-save'):
+                    result = feedback(self.server.feedback_path, self.server.feedback_summary, action, body)
                 elif action == 'cancel' and set(body)=={'id'} and type(body['id']) is str:
                     q.cancel(device,body['id'])
                     result = {'status':'failed'}
@@ -140,7 +143,7 @@ class Handler(BaseHTTPRequestHandler):
         self.response(200,result)
 
 
-def serve(path, signer, password, run=plan, port=3347, origin=ORIGIN, editor=None):
+def serve(path, signer, password, run=plan, port=3347, origin=ORIGIN, editor=None, feedback_summary=None):
     path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
     with path.with_suffix('.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -160,6 +163,8 @@ def serve(path, signer, password, run=plan, port=3347, origin=ORIGIN, editor=Non
         with ThreadingHTTPServer(('127.0.0.1',port),Handler) as server:
             stop, wake = threading.Event(),threading.Event()
             server.queue, server.wake, server.origin, server.editor = queue,wake,origin,editor
+            server.feedback_path = path.parent / 'area-feedback.jsonl'
+            server.feedback_summary = path.parent.parent.parent / 'AREA-FEEDBACK.md'
             q=queue();q.recover();q.db.close()
             for lane in ("owner","owner","owner","eval"):
                 threading.Thread(target=worker,args=(lane,),daemon=True).start()
