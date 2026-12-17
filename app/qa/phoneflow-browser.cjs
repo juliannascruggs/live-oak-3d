@@ -51,6 +51,7 @@ const url='https://designease.org/';
    const vp=await p.evaluate(()=>{const r=document.getElementById('lot-viewport').getBoundingClientRect(),e=document.getElementById('lot-budget-toggle');
     return {top:r.top,bottom:r.bottom,h:r.height,vh:innerHeight,vw:innerWidth,w:r.width,edit:document.getElementById('lot-refine-open').getBoundingClientRect().bottom,
      est:e&&getComputedStyle(e).display!=='none'?{h:e.getBoundingClientRect().height,lines:Math.round(e.getBoundingClientRect().height/parseFloat(getComputedStyle(e).lineHeight||'20')),text:e.innerText,sw:e.scrollWidth,cw:e.clientWidth}:null};});
+   if(name==='desktop')assert.ok(vp.edit<=vp.vh+1,`desktop: Edit this house above the fold (${vp.edit} vs ${vp.vh})`);
    if(name!=='desktop'){
     assert.ok(vp.h/vp.vh>=0.55,`preview gets ${(100*vp.h/vp.vh).toFixed(1)}% of the phone viewport (need >=55%)`);
     assert.ok(vp.top>=0&&vp.bottom<=vp.vh,'preview fully on screen at first view');
@@ -107,7 +108,8 @@ const url='https://designease.org/';
    assert.ok(img.w>=600&&img.h>=400,'AI preview decoded');
    assert.equal(img.fit,'cover','no black side bars');
    assert.ok(Math.abs(img.r.width-img.v.width)<3&&Math.abs(img.r.height-img.v.height)<3,'image fills the preview frame');
-   assert.match(await $('#lot-photo-disclosure').innerText(),/Not a photo of the property/);
+   assert.match(await $('#lot-photo-disclosure').innerText(),/Not a photo of the property · Lot, slope and neighbors are approximate/);
+   {await p.evaluate(()=>scrollTo(0,0));const n=await p.evaluate(()=>[document.getElementById('lot-refine-open').getBoundingClientRect().bottom,innerHeight,document.getElementById('lot-photo-bar').getBoundingClientRect().height,document.getElementById('lot-viewport').getBoundingClientRect().top]);assert.ok(n[0]<=n[1]+1,'Edit this house still visible with the AI preview showing '+n);}
    if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(300);await p.screenshot({path:`${process.env.QA_SHOTS}/phoneflow-${name}-ai.png`});}
    await modelBtn.click();assert.ok(await canvas.isVisible());assert.equal(await modelBtn.getAttribute('aria-pressed'),'true');
    // Existing features still reachable.

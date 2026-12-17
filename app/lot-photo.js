@@ -22,7 +22,9 @@ export function lotPhoto(renderer,scene,camera,canvas,current,showModel){
   compare.textContent=own&&revision===version?'Show AI preview':'AI preview';
   download.hidden=!(own&&showing);
   cancel.hidden=!pending;
-  if(own&&!pending&&showing)message.textContent='Concept rendering — illustrative'+(result.warning?' · Shape may differ from the model':'');
+  // The caption on the image already says it's an AI concept; only the shape warning needs its own line.
+  if(own&&!pending&&showing)message.textContent=result.warning?'Shape may differ from the 3D model':'';
+  else if(own&&!pending&&revision!==version&&message.dataset.kind!=='error')message.textContent='AI preview is out of date for this view · tap AI preview to make a new one';
   else if(!pending&&message.dataset.kind!=='error')message.textContent='';
   view(showing&&own);
  }

@@ -513,9 +513,13 @@ main:has(#point-talk[data-mode=bloom]:not([hidden])) #pt-sidebar :is(p,li){font-
  #lot-preview[data-house] #lot-budget-bar.lot-open #lot-budget{padding:0 10px 8px}
  #lot-preview[data-house] #lot-photo-bar{margin-bottom:6px}
  #lot-preview[data-house] #lot-viewport{height:59svh;min-height:340px;border-radius:10px}
- #lot-preview[data-house] #lot-view-switch{flex:1}
+ #lot-preview[data-house] .lot-switch-row{flex-wrap:nowrap}
+ #lot-preview[data-house] #lot-view-switch{flex:1;min-width:0}
+ #lot-preview[data-house] #lot-photo-download:not([hidden]){flex:none;padding:0 4px;font-size:.9rem}
  #lot-preview[data-house] #lot-view-switch button{flex:1}
  body:has(#lot-preview[data-house]:not([hidden])) header{min-height:44px}
  body:has(#lot-preview[data-house]:not([hidden])) header .mark{width:30px;height:30px;font-size:20px}
 }
+/* Desktop/tablet: keep Edit this house + Try another design above the fold under the model. */
+@media(min-width:481px){#lot-preview[data-house] #lot-viewport{height:clamp(220px,calc(100svh - 545px),480px)}}
 @media(max-width:480px) and (max-height:700px){#lot-preview[data-house] #lot-viewport{height:57svh;min-height:300px}#lot-preview[data-house] .lot-heading .eyebrow{display:none}}
