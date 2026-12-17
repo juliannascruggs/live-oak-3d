@@ -101,5 +101,10 @@ export function navigation({supports,solids,rooms,entries,datum}){
    move(p.x+dx,p.z);move(p.x,p.z+dz);
   }
  }
- return {spawn,advance,clear};
+ function drop(x,z,y,heading,settle=.12){
+  const ground=support(x,z,y);
+  if(ground===undefined||Math.abs(ground-y)>settle||blocks(x,z,ground).length)return null;
+  return [x,ground,z,heading];
+ }
+ return {spawn,advance,clear,drop,openHeading};
 }

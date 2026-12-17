@@ -17,7 +17,7 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,n
  const pending=new Set();
  const aceBase=document.querySelector('meta[name="unreal-render-api"]')?.content??'/house3d-api';
  const runner=areaJobs(feedbackKey,()=>{if(open())draw();else renderJob();},showWork,aceBase);
- function updateBadge(){const running=runner.jobs.filter(j=>j.state==='running').length;$('plan-toggle').textContent=running?`Plan · ${running} designing`:'Plan';}
+ function updateBadge(){const running=runner.jobs.filter(j=>j.state==='running').length;$('plan-toggle').title=running?`${running} area${running===1?'':'s'} designing`:'';}
  function context(level, area){const d=geometry()[level],outline=outlines[level];
   const features=d.features.filter(f=>f.available?.()??f.active());
   const stairs=features.filter(f=>f.name==='Stairs').map(({bounds,headroom})=>({bounds,headroom}));
@@ -161,8 +161,9 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,n
   }catch(err){report((err.message||'Could not contact Ace.')+' Your request is still here.');}
   finally{pending.delete(job);draw();}
  };
- function hide(){if(!open())return false;view.hidden=true;bloomSelected=false;delete document.body.dataset.editMode;stopVoice();stroke=null;return true;}
- $('plan-close').onclick=()=>{hide();openTab(null);$('plan-toggle').focus({preventScroll:true});};
- $('plan-toggle').onclick=()=>{if(open()){$('plan-close').click();return;}view.hidden=false;document.body.dataset.editMode='plan';openTab('plan-panel');draw();};
+ function setView(plan){view.hidden=!plan;$('plan-toggle').setAttribute('aria-pressed',String(plan));$('plan-close').setAttribute('aria-pressed',String(!plan));}
+ function hide(){if(!open())return false;setView(false);bloomSelected=false;delete document.body.dataset.editMode;stopVoice();stroke=null;return true;}
+ $('plan-close').onclick=()=>{if(hide())openTab(null);};
+ $('plan-toggle').onclick=()=>{if(open())return;setView(true);document.body.dataset.editMode='plan';openTab('plan-panel');draw();};
  return {draw,open,hide,dictate};
 }

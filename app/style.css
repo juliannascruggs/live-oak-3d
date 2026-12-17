@@ -709,3 +709,32 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
 
 #plan-job{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}#plan-job select,#plan-job textarea{width:100%}#plan-review .add-row{flex-wrap:wrap;margin:8px 0}.plan-work{opacity:.60;fill:#d4ddd4;stroke:#688779;stroke-width:.15}.plan-concept-piece{stroke:#34493e;stroke-width:.08;pointer-events:none}
 @media(pointer:coarse){#plan-job button,#plan-job select,#plan-undo{min-height:44px}}
+
+/* Keep view choice in a reserved row; never draw it over the house or plan. */
+.scene-title{display:flex;align-items:center;gap:10px;min-width:0}
+.scene-title h1{overflow-wrap:anywhere}
+.scene-title #scenes{flex:none;min-height:44px;font-weight:650}
+#view{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+#view-switch{grid-row:1;display:flex;align-items:center;gap:10px;justify-content:space-between;padding:4px 12px;background:var(--paper);border-bottom:1px solid var(--line)}
+#view-switch .seg{flex:none}
+#view-switch button{min-height:44px;min-width:44px}
+#walk{display:flex;justify-content:center;align-items:center;gap:4px;touch-action:none;user-select:none;cursor:grab}
+#walk:active{cursor:grabbing}
+#walk-instruction{font-size:.83rem;color:var(--muted);margin-left:auto}
+#viewport,#plan-view{grid-row:2;grid-column:1;min-height:0}
+#plan-view{position:relative;inset:auto}
+#view:has(#plan-view:not([hidden])) > #view-switch{visibility:visible;pointer-events:auto}
+#view:has(#plan-view:not([hidden])) > #walk-drop-marker{visibility:visible}
+#view > .viewtop{top:64px}
+#view #walk-drop-marker{position:fixed;transform:translate(-50%,-50%);width:28px;height:28px;border:2px dashed #9f4033;border-radius:50%;background:#fff9;pointer-events:none;z-index:20}
+#view #walk-drop-marker[data-good=true]{border-style:solid;border-color:#286447;background:#c4e9ccaa}
+#fly-height{position:absolute;right:12px;bottom:145px;gap:4px;z-index:2}
+#fly-height button{min-height:44px;min-width:44px}
+#view.island-plan #view-switch,#view:has(#pt-bloom-unplaced:not([hidden])) #view-switch{visibility:hidden}
+@media(max-width:740px){
+ #view-switch{padding-inline:8px;gap:6px}
+ #view-switch .seg button{padding-inline:10px}
+ #walk-instruction{font-size:.76rem}
+ .workspace:has(#shop-this:not([hidden])) #view{display:block}
+ .workspace:has(#shop-this:not([hidden])) #view-switch{display:none}
+}
