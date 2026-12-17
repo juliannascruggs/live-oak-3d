@@ -1902,6 +1902,21 @@
    "src": "plan p10 primary bedroom porch-side wall"
   },
   {
+   "id": "xw0_pj",
+   "level": 0,
+   "a": [
+    23.87406452701425,
+    -30.073486350913406
+   ],
+   "b": [
+    25.5168967627235,
+    -30.80908287436531
+   ],
+   "t": 0.95,
+   "ext": true,
+   "src": "connector parallel to drawn wall, spans both wall faces"
+  },
+  {
    "id": "xg_cpwall",
    "level": 0,
    "a": [
