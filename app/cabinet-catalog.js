@@ -1,3 +1,5 @@
+import trendData from './data/kitchen-fronts.data.js';
+
 // Cabinet catalog: turns the researched supplier data (data/cabinet-catalog.json,
 // data/cabinet-hardware.json) into buyable building blocks. Rule: the planner may only
 // use a box or front size that exists as a real row here; anything else is flagged
@@ -18,7 +20,7 @@ export const ACCESSORIES = {
 };
 export const LEGS_IN = 4.5, COUNTER_IN = 1.5, UPPER_AT_IN = 54;
 
-const slug = s => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '');
+export const slug = s => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '');
 
 export async function loadCatalog() { // bundled with the app, so it also works in the single-file published page
   const [{default: cat}, {default: hw}] = await Promise.all([import('./data/cabinet-catalog.data.js'), import('./data/cabinet-hardware.data.js')]);
@@ -31,14 +33,21 @@ export function indexCatalog(cat, hw) {
     const sys = boxes[b.supplier]; if (!sys) continue;
     const row = b.type === 'wall' && b.subtype === 'ventilated_top' ? 'vtop' : ['standard', 'standard_door_opening'].includes(b.subtype) ? b.type : null;
     if (!row) continue;
-    for (const e of b.priceExamples) sys[row].push({w: +e.widthIn, h: +e.heightIn, d: +e.depthIn, usd: e.usd, url: e.url, sku: e.sku, desc: e.desc});
+    for (const e of b.priceExamples) sys[row].push({w: +e.widthIn, h: +e.heightIn, d: +e.depthIn, usd: e.usd, seen: e.seen ?? b.seen ?? cat.updated, url: e.url, sku: e.sku, desc: e.desc});
   }
   const lines = {};
   for (const f of cat.fronts) {
     const id = slug(`${f.supplier}-${f.series}`);
     lines[id] = {id, supplier: f.supplier, label: f.series, style: f.style, color: f.colors?.[0] ?? '', materials: f.materials ?? [], system: 'ikea',
       maker: f.supplier === 'ikea' ? 'IKEA' : f.supplier === 'semihandmade' ? 'Semihandmade' : f.supplier,
-      rows: f.pricing.examples.map(e => ({kind: e.kind, w: +e.widthIn, h: +e.heightIn, usd: e.usd, url: e.url, sku: e.sku, desc: e.desc, pieces: e.piecesPerOrder ?? 1}))};
+      rows: f.pricing.examples.map(e => ({kind: e.kind, w: +e.widthIn, h: +e.heightIn, ...e, seen: e.seen ?? cat.updated, pieces: e.piecesPerOrder ?? 1}))};
+  }
+  for (const f of trendData.fronts) {
+    const id = `trend-${slug(f.series)}`, rows = f.examples.filter(e => e.fitStatus === 'vendor_listed_for_sektion' && ['door','drawer_front'].includes(e.kind));
+    if (f.compatibilitySystem !== 'IKEA SEKTION' || !rows.length) continue;
+    const maker = {ikea:'IKEA',semihandmade:'Semihandmade',modern_twig:'Modern Twig'}[f.supplier] ?? f.supplier;
+    lines[id] = {id, supplier:f.supplier, maker, label:f.series, style:f.style, color:f.colors[0], materials:f.materials, trend:true, system:'ikea',
+      rows:rows.map(e=>({...e,w:e.widthIn,h:e.heightIn,pieces:e.piecesPerOrder??1}))};
   }
   // Made-to-size makers from the research: any colour, any size, priced by quote only.
   for (const [id, label, style, url, lead, system] of [
