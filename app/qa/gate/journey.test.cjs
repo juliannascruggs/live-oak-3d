@@ -225,9 +225,10 @@ for (const device of ['desktop','ipad','phone']) {
     await shown('#bl-strip').catch(()=>assert.fail('Bloom it did not open the Ideas strip after the first tap'));
     await page.waitForFunction(()=>qaBloom().ideas.length===3&&qaBloom().ideas.every(x=>x.state==='done'),null,{timeout:45000});
     await shown('#budget-preview');
-    if (device==='phone') await page.locator('#bl-title').evaluate(e=>e.scrollIntoView({block:'center'}));
+    if (device==='phone') await page.locator('#bloom').evaluate(e=>e.scrollIntoView({block:'start'}));
     await checkLayout(page,['#budget-preview','#bl-prev','#bl-title','#bl-next',...(device==='phone'?['#bl-style']:[])]);
     await shot('bloom-preview');
+    await press('#bl-tell-ace');await shot('point-bloom-whole');await press('#pt-close');
     const previewChecks = await Promise.allSettled([
       checkBudgetEdge(page),
       checkPreviewCopy(page),
