@@ -1,15 +1,18 @@
-// Only the site-entry gate issues a session. Tell Ace reuses it without a prompt.
-export function ownerAce({$,base,apply,result}) {
- const key='designease-owner-ace-v1', buttons=$('ace-progress');
- return async (request,input,id,clearWorkArea)=>{
-  let discarded=false,show=true;
-  const clear=()=>{if(show){show=false;clearWorkArea?.();}};
-  async function call(action, value={}) {
+export function ownerAceClient(base){
+ const key='designease-owner-ace-v1';
+ return async function(action, value={}) {
    const response=await fetch(base+'/owner-ace',{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token:localStorage.getItem(key),...value}),signal:AbortSignal.timeout(12000)});
    if(response.status===401)throw Error('Your studio session expired. Reopen DesignEase to unlock it.');
    if(!response.ok)throw Error(response.status===429?'Ace is busy. Try again in a few minutes.':'Ace is unavailable right now.');
    return response.json();
-  }
+  };
+}
+// Only the site-entry gate issues a session. Tell Ace reuses it without a prompt.
+export function ownerAce({$,base,apply,result}) {
+ const call=ownerAceClient(base), buttons=$('ace-progress');
+ return async (request,input,id,clearWorkArea)=>{
+  let discarded=false,show=true;
+  const clear=()=>{if(show){show=false;clearWorkArea?.();}};
   const cancel=$('ace-discard-preview'),keep=$('ace-keep-preview');
   cancel.onclick=()=>{discarded=true;clear();buttons.hidden=true;result('Discarded. Nothing was changed.');void call('cancel',{id}).catch(()=>{});};
   keep.onclick=()=>{keep.disabled=true;result('Ace is working on this · preview shown');};

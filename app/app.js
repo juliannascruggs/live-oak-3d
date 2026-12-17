@@ -46,6 +46,7 @@ import {bounds as islandBounds, inside as insideIsland, IN, FT} from './island-p
 import {wireCabinetStudio} from './cabinet-studio.js';
 import {wireWallStudio} from './wall-studio.js';
 import {findScene,sceneKey,sceneParts,sceneURL,showScenes} from './scenes.js';
+import {touches} from './plan-area.js';
 import {wirePlan} from './plan-ui.js';
 import {planGeometry} from './plan-geometry.js';
 import {wireDesignTools} from './design-ui.js';
@@ -985,7 +986,7 @@ function framePointSelection(){
  focusView(eye.toArray(),center.toArray());
 }
 
-pointTalk=wirePointTalk({$,palette,selection:direct.selectedSubjects,removeSubject:direct.removeSubject,clearSelection:()=>direct.select(null),highlight:direct.highlight,highlightPoint:direct.highlightPoint,frameSelection:framePointSelection,plan:planPointTalk,
+pointTalk=wirePointTalk({$,palette,selection:direct.selectedSubjects,removeSubject:direct.removeSubject,clearSelection:()=>direct.select(null),highlight:direct.highlight,highlightPoint:direct.highlightPoint,frameSelection:framePointSelection,planVoice:()=>planUI?.dictate(),plan:planPointTalk,
  shopText:text=>openShopText(text),revision:()=>history.token(),estimate:estimateData,bloom:{subject:bloom.talkSubject,setReview:bloom.setTalkReview},
  preview:staged=>{
   if(staged?.bloom){bloom.previewTalk(staged);return;}
@@ -1273,7 +1274,17 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
  window.qaTop=(f,cx,cz,h)=>{floor=f;visibility();roof.visible=false;levels[0].visible=f!=='upper';camera.fov=40;camera.updateProjectionMatrix();camera.position.set(cx,h,cz+.01);camera.up.set(0,0,-1);camera.lookAt(cx,0,cz);orbit.enabled=false;mode='photo';renderer.render(scene,camera);};
 }
 planUI=wirePlan({$,outlines:P.floors.map(f=>f.outline),rooms,geometry:planGeometry(levels,floorY,m=>direct.hidden(m)||design.surfaceOps.some(o=>o.target===m.userData.surfaceId&&o.kind==='delete')),ops:()=>design.surfaceOps,openTab:tab,canEdit:()=>!loadBusy&&!baked.enabled,
- commit(op,label){const before=history.json().cursor,id=uuid();design.surfaceOps=cleanOps([...design.surfaceOps,{...op,id}]);redraw();const saved=persist(label),token=history.token();return {message:saved?label:`${label} · Could not save`,undo:()=>undoAce(before,token)};}});
+ applyOwner:applyOwnerAce,
+ scopedObjects(level,area){return design.objects.filter(o=>o.level===level&&touches(area,[o.x,o.z])).slice(0,12).map(o=>({id:`object:${o.id}`,name:String(o.label||o.type).slice(0,120)}));},
+ showWork(level,area){
+  const group=new T.Group(), material=new T.MeshBasicMaterial({color:0x317961,transparent:true,opacity:.48,depthWrite:false,depthTest:false,side:T.DoubleSide});
+  const add=g=>{const mesh=new T.Mesh(g,material);mesh.rotation.x=-Math.PI/2;mesh.position.y=floorY(level)+.06;mesh.renderOrder=99;group.add(mesh);return mesh;};
+  for(const {poly} of area.rooms)add(new T.ShapeGeometry(new T.Shape(poly.map(([x,z])=>new T.Vector2(x,-z)))));
+  for(const {points,radius} of area.strokes)for(let i=0;i<points.length;i+=Math.max(1,Math.ceil(points.length/36))){const [x,z]=points[i];const m=add(new T.CircleGeometry(radius,24));m.position.x=x;m.position.z=z;}
+  scene.add(group);$('viewport').dataset.planWorkArea='true';
+  return ()=>{group.removeFromParent();group.children.forEach(m=>m.geometry.dispose());material.dispose();delete $('viewport').dataset.planWorkArea;};
+ },
+ commit(op,label){const before=history.json().cursor,id=uuid();design.surfaceOps=cleanOps([...design.surfaceOps,{...op,id}]);redraw();const saved=persist(label),token=history.token();return {saved,message:saved?label:`${label} · Could not save`,undo:()=>undoAce(before,token)};}});
 scopes();redraw();materialForm();objectForm();queueView();history.start();
 try{const saved=localStorage.getItem(key);if(saved)await restore(saved);}catch{/* Storage can be disabled. */}
 renderEstimate();frame(performance.now());$('startup').hidden=true;document.body.dataset.ready='true';

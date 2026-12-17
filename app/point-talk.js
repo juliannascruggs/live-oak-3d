@@ -30,7 +30,7 @@ export function pointTalkCost(before,after,affected=[]){
  return `This change: ${signed}`;
 }
 
-export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,highlight,highlightPoint,frameSelection,shopText,plan,preview,commit,revision,undo,estimate,bloom}){
+export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,highlight,highlightPoint,frameSelection,planVoice,shopText,plan,preview,commit,revision,undo,estimate,bloom}){
  const panel=$('point-talk'), input=$('pt-input'), mic=$('pt-mic'), feedback=$('pt-message'), confirmation=$('pt-status'), targets=$('pt-targets');
  const entry=document.querySelector('nav [data-tab="ace"]'), compare=$('pt-compare'), review=$('pt-review'), previewButton=$('pt-preview');
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -168,6 +168,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
  $('pt-clear').onclick=()=>{clearSelection();$('pt-close').focus({preventScroll:true});};
  $('pt-close').onclick=$('pt-back').onclick=()=>close(true);
  mic.onclick=()=>{
+  if(planVoice?.())return;
   if(voice){try{voice.stop();}catch{stopVoice();}return;}
   cancel();
   const id=key(subject), r=new Speech();voice=r;r.lang='en-US';r.interimResults=false;r.continuous=false;

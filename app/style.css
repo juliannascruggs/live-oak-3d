@@ -673,7 +673,9 @@ main:has(#shop-applied-label:not([hidden])) .zero-subtotal #budget-no-priced{dis
 #plan-ink polygon,#plan-ink circle{fill:#eda852;fill-opacity:.37}#plan-ink polyline{stroke:#eda852;stroke-opacity:.37;stroke-linecap:round;stroke-linejoin:round}
 .plan-opening{stroke:#258874}.plan-opening[data-plan-opening="window"]{stroke:#438395}.plan-swing{fill:none;stroke:#258874;stroke-width:.13}
 .plan-tools{align-items:center;flex-wrap:wrap}#plan-panel form{margin-top:8px}#plan-panel p{margin:6px 0}#plan-selection{font-weight:650}
-.workspace:has(#plan-view:not([hidden])) #selected-panel{display:none}
+body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="plan"]) [data-edit-mode="plan"]{display:none!important}
+#plan-work polygon,#plan-work circle{fill:#317961;fill-opacity:.53}#plan-work polyline{stroke:#317961;stroke-opacity:.53;stroke-linecap:round;stroke-linejoin:round}
+#plan-panel #plan-result:not(:empty){padding:9px 11px;border-left:3px solid var(--green);background:#e6efe7;color:var(--ink);font-weight:650;margin:0}
 @media(max-width:740px){#plan-panel :is(p,label,textarea){font-size:1rem}#view:has(#plan-view:not([hidden])){height:clamp(230px,39dvh,340px);min-height:0}}
 
 .plan-toolbar button{flex:none;white-space:nowrap}.plan-tools select{min-width:110px;width:auto}.plan-tools label{width:auto}.plan-label{font-size:.95px}
