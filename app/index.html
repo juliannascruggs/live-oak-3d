@@ -12,11 +12,16 @@
  <dialog id="scene-manage"><form id="scene-manage-form"><h2 id="scene-action-title"></h2><p id="scene-action-note"></p><label id="scene-name-label">Scene name<input id="scene-name" maxlength="80"></label><div class="add-row"><button id="scene-cancel" type="button">Cancel</button><button id="scene-confirm" class="primary" type="submit"></button></div></form></dialog>
 </section>
 <section id="lot-preview" aria-labelledby="lot-address" hidden>
- <div class="lot-heading"><div><div class="eyebrow">TERRAIN ONLY</div><h2 id="lot-address" tabindex="-1"></h2></div><button id="lot-back" type="button">Back to scenes</button></div>
+ <div class="lot-heading"><div><div class="eyebrow" id="lot-mode">TERRAIN ONLY</div><h2 id="lot-address" tabindex="-1"></h2></div><button id="lot-back" type="button">Back to scenes</button></div>
  <div id="lot-facts"><span><strong id="lot-area"></strong> mapped lot</span><span><strong id="lot-relief"></strong> from lowest to highest on this lot</span></div>
+ <div id="lot-budget-bar"><div id="lot-budget" role="status"></div><button type="button" class="primary" id="lot-use" hidden>Use this one</button></div>
  <div id="lot-viewport"></div>
+ <div id="lot-house-actions"><button class="primary" id="lot-propose" type="button">Propose houses</button><div id="lot-choices" role="group" aria-label="House concepts" hidden></div></div>
+ <div id="lot-house-review" hidden><div><p id="lot-house-description"></p><p id="lot-house-size"></p></div></div>
+ <div id="lot-house-kept" hidden><span>Starting design · not saved after you leave this lot</span><button type="button" id="lot-undo">Undo</button></div>
+ <p id="lot-proposal-message" role="status" hidden></p>
+ <div id="lot-assumptions" hidden><p id="lot-setbacks"></p><details><summary>What the estimate includes</summary><p>Conditioned area × $300–$500/sq ft, rounded outward to $5,000. Planning allowance based on published Austin custom-builder ranges (<a href="https://www.missionhomebuilders.com/cost-to-build-custom-home-austin">Mission Home Builders</a> and <a href="https://www.levesqueco.com/blog/cost-for-custom-home-building-austin">Levesque &amp; Co.</a>, 2025–26). Covers the house structure, systems and finishes. Land, demolition, site work, special foundations, utility connections, design, permits and contingency are excluded. Not a bid; actual costs can fall outside this range.</p></details></div>
  <div class="lot-controls"><button id="lot-outline" type="button" aria-pressed="true">Lot outline: On</button><button id="lot-reset" type="button">Reset view</button><span>Drag to orbit · Scroll or pinch to zoom</span></div>
- <p id="lot-budget"><strong>No design yet</strong> · Preview only; no buildings or plans.</p>
  <p>City of Austin mapped parcel · USGS 3DEP bare-earth LiDAR<span id="lot-year"></span>. Elevation and boundaries are approximate, not a survey.</p>
 </section>
 <main><div class="budget-bar"><button id="running-budget" type="button" aria-controls="estimate"><span id="budget-summary" aria-live="polite"><span id="budget-unpriced" hidden></span><strong id="budget-label">Priced subtotal:</strong><span id="budget-no-priced">No priced changes yet</span><span id="budget-total">Loading estimate…</span><span id="budget-delta" title="Change from the previous history step" hidden></span></span><span id="budget-preview" hidden><span id="budget-bloom-preview">Bloom preview · not priced · not in total</span><span id="budget-bloom-idea">Bloom idea · not in estimate</span></span><span class="budget-link">Open estimate</span><span class="budget-arrow" aria-hidden="true">›</span></button></div><section id="point-talk" aria-label="Tell Ace about this" hidden>

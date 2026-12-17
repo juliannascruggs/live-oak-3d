@@ -325,3 +325,15 @@ main:has(#shop-this:not([hidden])) #selected-panel{display:none}
 #scene-address-error{color:#852e26;margin:0;font-size:1rem}
 #scene-address[aria-invalid=true]{border-color:#852e26}
 #scene-form button:disabled{opacity:.55;cursor:default}
+
+#lot-budget-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 12px;margin-bottom:8px;line-height:1.35;color:var(--muted)}
+#lot-use{min-height:44px;flex:none}
+#lot-budget strong{margin-right:8px}
+#lot-house-actions{margin-top:8px}#lot-house-actions button,#lot-house-review button,#lot-house-kept button{min-height:44px}
+#lot-choices:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#lot-choices button{padding:6px;font-size:.9rem;line-height:1.16}
+#lot-choices button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+#lot-house-review:not([hidden]),#lot-house-kept:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:6px}
+#lot-house-review p{margin:.25rem 0}#lot-house-review button,#lot-house-kept button{flex:none}
+#lot-house-size,#lot-assumptions{font-size:.93rem}#lot-assumptions summary{min-height:44px;align-content:center;cursor:pointer}#lot-assumptions a{color:var(--green)}
+@media(max-width:480px){#lot-house-review:not([hidden]){align-items:flex-start;flex-wrap:wrap}#lot-choices:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}#lot-preview:has(#lot-choices:not([hidden])) #lot-viewport{height:clamp(244px,35svh,305px)}}

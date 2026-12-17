@@ -19,7 +19,7 @@ import sys
 from threading import Lock
 from time import monotonic
 
-from scene_pipeline import GIS, SR, address, lidar, locate, query
+from scene_pipeline import GIS, SR, address, frontage, lidar, locate, query
 
 ORIGIN = 'https://designease.org'
 ROUTE = '/house3d-api/scene'
@@ -79,7 +79,7 @@ def relief(ring, dem):
 
 
 def build(wanted, report=lambda _: None):
-    from shapely.geometry import Polygon
+    from shapely.geometry import LineString, Point, Polygon
     try:
         (x,y), ring, _, _, _, attrs = locate(wanted)
     except ValueError as e:
@@ -99,6 +99,17 @@ def build(wanted, report=lambda _: None):
         raise Unavailable('coverage') from None
     lot=[[e-x,n-y] for e,n in ring]
     label=attrs['FULL_STREET_NAME'].title()+', Austin, TX'
+    street_point=None
+    try:
+        road=frontage(attrs,(x,y))
+        if road:
+            origin=Point(0,0)
+            lines=[LineString(path) for path in road['paths'] if len(path)>=2]
+            if lines:
+                nearest=min(lines,key=lambda line:line.distance(origin))
+                street_point=list(nearest.interpolate(nearest.project(origin)).coords[0])
+    except (ValueError, KeyError, OSError):
+        pass  # A terrain preview still works when frontage cannot be verified.
     raw_date=dem['dataset'].get('EndDate')
     year=None
     if isinstance(raw_date,(int,float)):
@@ -106,7 +117,7 @@ def build(wanted, report=lambda _: None):
     elif isinstance(raw_date,str) and re.match(r'^20\d\d',raw_date):
         year=int(raw_date[:4])
     return {'state':'ready','bundle':{'house':None,'facades':{},'site':{
-        'address':label,'lot':lot,'lot_area_sqft':round(Polygon(lot).area),
+        'address':label,'streetPoint':street_point,'lot':lot,'lot_area_sqft':round(Polygon(lot).area),
         'relief_ft':round(relief(lot,dem),1),'year':year,
         'terrain':{k:dem[k] for k in ('vertices','triangles','grid_size','cell_ft')},
     }}}
