@@ -9,7 +9,7 @@ const targetKey=s=>JSON.stringify([s.id,faceKey(s.face)]);
 
 // Stable source identities: placed objects have UUIDs; modeled parts use their
 // source hierarchy and construction order, not runtime Three.js IDs.
-export function directSelection({root,levels,roof,rooms,roomContains,floorHit,floorRows,placed,canvas,camera,ray,visible,enabled,walking,canRotate,draggable,canLift,design,nodes,surface,persist,status,changed,legacy,shopOwnsSelection,redraw,wallPicked,applied,removePlaced}){
+export function directSelection({root,levels,roof,rooms,roomContains,floorHit,floorRows,placed,sculpture,removeSculpture,afterDelete,canvas,camera,ray,visible,enabled,walking,canRotate,draggable,canLift,design,nodes,surface,persist,status,changed,legacy,shopOwnsSelection,redraw,wallPicked,applied,removePlaced}){
  const paintOriginal=new Map(), floorPaint=new Map();
  const sources=new Map(), sourceByMesh=new WeakMap(), dynamic=new Map(), original=new Map(), hidden=new Set();
  const toolbar=document.getElementById('selected-panel'), label=document.getElementById('selection-label');
@@ -89,6 +89,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
  function partsFor(n){const p=new Map();n.traverse(m=>{if(m.isMesh)p.set(String(p.size),m);});return p;}
  function index(){
   dynamic.clear();
+  const bloom=sculpture();if(bloom)dynamic.set(bloom.userData.surfaceId,{owner:bloom,name:"Bloom",parts:partsFor(bloom),sculpture:true});
   for(const [id,n] of nodes()){const key=`object:${id}`;dynamic.set(key,{owner:n,name:n.name,parts:partsFor(n)});}
   for(const {id,m,name,room} of floorRows()){dynamic.set(id,{owner:m,name,room,parts:new Map([[String(m.size),m]])});}
   for(const row of surface().displayRows()){
@@ -220,11 +221,12 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
  }
  function pick(e,face,grab=false){
   root.updateMatrixWorld(true);camera.updateMatrixWorld();
-  for(const hit of ray(e).intersectObject(root,true)){
+  const bloom=sculpture();
+  for(const hit of ray(e).intersectObjects(bloom&&visible(bloom)?[root,bloom]:[root],true)){
    if(!visible(hit.object))continue;
    const room=floorHit(hit);if(room&&row(room))return {id:room,...(grab?{point:hit.point}:{})};
    const ref=resolve(hit.object);if(!ref)return null;
-   return {id:ref.idOwner,...(face&&!row(ref.idOwner)?.owner.userData.sculptedIsland?{face:faceOf(hit,ref.id)}:{}),...(grab?{point:hit.point}: {})};
+   return {id:ref.idOwner,...(face&&!row(ref.idOwner)?.sculpture&&!row(ref.idOwner)?.owner.userData.sculptedIsland?{face:faceOf(hit,ref.id)}:{}),...(grab?{point:hit.point}: {})};
   }
   return null;
  }
@@ -274,6 +276,10 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   rotateButton.disabled=!onlyObjects()||!objects.every(s=>canRotate(row(s.id)));
   toolbar.dataset.face=String(!!faces.length);
   actionHint.textContent=!onlyObjects()?`Select only whole objects to move, lift, rotate, resize, duplicate or delete.${faces.length&&list.length>faces.length?' Pull in / Push out changes only the selected faces.':''}`:rotateButton.disabled?'One or more selected objects can’t rotate.':'';
+  const hasBloom=list.some(s=>row(s.id)?.sculpture);
+  if(hasBloom&&onlyObjects())actionHint.textContent='Use Bloom to adjust the flowers, lights and base.';
+  rotateButton.hidden=hasBloom;
+  document.getElementById('point-talk-open').hidden=hasBloom;
   actionHint.hidden=!actionHint.textContent;
   faceHint.hidden=!faces.length;
   list.forEach((s,i)=>{const mark=s.face?faceMark(s):outline(row(s.id));mark.userData.target=targetKey(s);mark.renderOrder=30;overlay.add(mark);if(i)extraVisuals.push(mark);else visual=mark;});
@@ -608,7 +614,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   if(key==='Delete'||key==='Backspace'){
    const objects=list.filter(s=>!isSurface(s));if(!onlyObjects()){report('Select only whole objects to delete them. Nothing changed.');return true;}
    if(list.length>1){message=`Deleted ${objects.length} selected object${objects.length===1?'':'s'}`;if(!commitTarget(target,'delete',null,message))return false;status(message);return true;}
-   message=`Deleted ${r.name}`;selection=null;
+   message=`Deleted ${r.name}`;if(r.sculpture){commitTarget(target,'delete',null,message);status(message);return true;}selection=null;
    if(placedId){reset();removePlaced(placedId);redraw();changed(null);persist(message);status(message);return true;}
    op={kind:'delete',target};
   }
@@ -621,7 +627,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
    if(forward.lengthSq()<1e-8)forward.set(0,0,-1);else forward.normalize();
    const right=new T.Vector3(-forward.z,0,forward.x);
    const keys={ArrowRight:[right,'right'],ArrowLeft:[right.clone().negate(),'left'],ArrowUp:[forward,'forward'],ArrowDown:[forward.clone().negate(),'back'],PageUp:[new T.Vector3(0,1,0),'up'],PageDown:[new T.Vector3(0,-1,0),'down']};
-   if(!keys[key]||key.startsWith('Page')&&(!liftable()))return false;const [v,dir]=keys[key];const delta=v.multiplyScalar(step).toArray();
+   if(!keys[key]||!ids().every(draggable)||key.startsWith('Page')&&(!liftable()))return false;const [v,dir]=keys[key];const delta=v.multiplyScalar(step).toArray();
    if(ids().length>1){message=`Moved ${ids().length} selected objects ${size} ${dir}`;if(!commitTarget(target,'move',delta,message))return false;status(message);return true;}
    op={kind:'move',target,delta};message=`Moved ${title} ${size} ${dir}`;
   }
@@ -654,6 +660,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   const r=row(id);if(!r)return false;
   const selected=id===selection?.id, list=selected?activeTargets():[{id}],
    targets=action==='delete'?list.filter(s=>!isSurface(s)):list;
+  if(action!=='delete'&&targets.some(s=>row(s.id)?.sculpture)){report('Use Bloom to adjust this sculpture. Nothing changed.');return false;}
   if(!targets.length||action==='move'&&targets.some(s=>!draggable(s.id))||action!=='finish'&&action!=='face'&&targets.some(isSurface)||delta?.[1]&&targets.some(s=>!canLift(row(s.id))))return false;
   const group=targets.map(s=>s.id);
   const operations=targets.map(({id:target,face})=>({kind:action,target,...props,...(action==='finish'&&face?{face}:{}),...(delta?{delta}:{}),...(action==='rotate'?{pivot:boxFor(row(target)).getCenter(new T.Vector3()).toArray()}:{})}));
@@ -661,14 +668,17 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   else if(!selected||action==='face')selection={id,...(props.face?{face:props.face}:{})};
   const removed=action==='delete'?group.filter(i=>i.startsWith('object:')):[];
   for(const i of removed)removePlaced(i.slice(7));
-  (design().directEdits??=[]).push(...operations.filter(op=>!removed.includes(op.target)));
-  if(removed.length)redraw();else {sync();applied();}
-  changed(null);persist(label);return true;
+  (design().directEdits??=[]).push(...operations.filter(op=>!removed.includes(op.target)&&!(op.kind==='delete'&&row(op.target)?.sculpture)));
+  const bloomRemoved=action==='delete'&&group.some(i=>row(i)?.sculpture);
+  if(bloomRemoved)removeSculpture();
+  if(removed.length||bloomRemoved)redraw();else {sync();applied();}
+  changed(null);const saved=persist(label);if(bloomRemoved)afterDelete(label,saved);return true;
  }
  function command(text){
   if(/^delete (this|selection)[.!]?$/i.test(text)){if(edit('Delete',1)){status(`Selection deleted.`);document.getElementById('surface-result').textContent='Selection deleted.';return true;}}
   return false;
  }
+ function bloomSelected(){return activeTargets().some(s=>row(s.id)?.sculpture);}
  function selectedSubjects(){return activeTargets().map(s=>({...s,key:targetKey(s),name:name(s),...(row(s.id).tooltip?{tooltip:row(s.id).tooltip}:{})}));}
  function applyBatch(operations,label){reset();design().directEdits.push(...operations);sync();applied();changed(null);persist(label);}
  function adjustFaces(amount){
@@ -704,13 +714,14 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   const dirs={left:right.clone().negate(),right,forward,back:forward.clone().negate(),up:new T.Vector3(0,1,0),down:new T.Vector3(0,-1,0)};
   return subject.map(({id,face,name})=>{
    const r=row(id);if(!r||boxFor(r).isEmpty())throw Error('Select a visible target again.');
+   if(r.sculpture&&request.kind!=='delete')throw Error('Use Bloom to adjust the flowers, lights and base.');
    if(request.kind==='finish')return {target:id,kind:'finish',...(face?{face}:{}),...(request.finish?{finish:request.finish}:{color:request.color})};
    if(r.room||face||/^site.*grade|terrain|floor slab/i.test(name))throw Error(face?'Select the whole object to move or remove it.':'This surface can be recolored, but not moved or removed here.');
    if(request.kind==='move')return {target:id,kind:'move',delta:dirs[request.dir].clone().multiplyScalar(request.inches).toArray()};
    return {target:id,kind:'delete'};
   });
  }
- return {ids,subject,adding,finishSelected,heightTo,wallFaces,box: id=>row(id)&&boxFor(row(id)),counterParts,highlight,removeSubject,restoreSubjects,finishName,selectionBox,selectedSubjects,adjustFaces,hitsRotateHandle,stage,editableRows,rotate,commitTarget,reset,cancelDrag,sync,view,frame,select,selectAt,edit,command,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
+ return {ids,subject,bloomSelected,adding,finishSelected,heightTo,wallFaces,box: id=>row(id)&&boxFor(row(id)),counterParts,highlight,removeSubject,restoreSubjects,finishName,selectionBox,selectedSubjects,adjustFaces,hitsRotateHandle,stage,editableRows,rotate,commitTarget,reset,cancelDrag,sync,view,frame,select,selectAt,edit,command,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
 }
 
 export function cleanDirectEdits(ops=[]){
