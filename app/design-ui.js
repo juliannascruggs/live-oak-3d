@@ -21,7 +21,7 @@ export function wireDesignTools(ctx){
   design().requests.push({text,reason});const saved=ctx.saveDesign();queueView();$('ace-request').value='';result(saved?'Saved for Ace on this browser. Download the queue to share it.':'Queued for this session only. Download the requests to keep them.');return true;
  }
  $('request-download').onclick=()=>download(new Blob([JSON.stringify(design().requests,null,2)],{type:'application/json'}),'design-requests.json');
- const cabinetIds=() => [...built.cabinets.values()].filter(r=>r.parts.some(({m})=>m.visible)).map(r=>r.id).concat(...design().objects.filter(o=>['cabinet','island'].includes(o.type)).map(o=>`object/${o.id}`));
+ const cabinetIds=() => [...built.cabinets.values()].filter(r=>r.parts.some(({m})=>m.visible)).map(r=>r.id).concat(...design().objects.filter(o=>['cabinet','island'].includes(o.type)&&!o.sculpt).map(o=>`object/${o.id}`));
  function updateCabinets(ids,patch,image){
   if(!ids.length)throw Error('No cabinet runs in this house.');
   for(const id of ids){
@@ -105,6 +105,8 @@ export function wireDesignTools(ctx){
  async function applyRequest(text){
   if(!text||pending||busy)return false;
   const choices=$('ace-choices'),undo=$('ace-undo');choices.hidden=true;choices.replaceChildren();undo.hidden=true;
+  const beforeIsland=ctx.historyIndex(), island=ctx.islandCommand?.(text);
+  if(island){const token=ctx.historyToken();undo.hidden=ctx.historyIndex()===beforeIsland;undo.onclick=()=>{undo.hidden=true;result(ctx.undoAce(beforeIsland,token)?'Undid island change.':'Use History to undo an earlier edit.');};result(island);return true;}
   const c=parseRequest(text,palette);
   if(!c&&ctx.shopText?.(text)){result('Choose a product in Shop.');return true;}
   const local=c?false:await ctx.surfaceCommand(text);if(local!==false){result($('surface-result').textContent);return local===true;}

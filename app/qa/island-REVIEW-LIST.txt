@@ -1,0 +1,10 @@
+# QA_SHOTS=$HOME/.hermes/cache/scratch/island-shots
+# Run: QA_PLAYWRIGHT=... QA_THREE=... QA_SHOTS=... node --test --test-concurrency=1 app/qa/island-sculpt.browser.cjs
+/Users/julianna/.hermes/cache/scratch/island-shots/desktop-island-draw.png
+/Users/julianna/.hermes/cache/scratch/island-shots/desktop-island-options.png
+/Users/julianna/.hermes/cache/scratch/island-shots/desktop-island-built.png
+/Users/julianna/.hermes/cache/scratch/island-shots/ipad-island-draw.png
+/Users/julianna/.hermes/cache/scratch/island-shots/ipad-island-options.png
+/Users/julianna/.hermes/cache/scratch/island-shots/ipad-island-built.png
+/Users/julianna/.hermes/cache/scratch/island-shots/phone-island-draw.png
+/Users/julianna/.hermes/cache/scratch/island-shots/phone-island-built.png
