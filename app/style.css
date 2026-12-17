@@ -128,4 +128,4 @@ nav{grid-template-columns:repeat(3,minmax(0,1fr))}
 #cabinets .ki-size-list a{display:inline-flex;align-items:center;min-height:44px}
 
 /* Touch screens: full-size dropdowns and readable section labels */
-@media (pointer:coarse){select{-webkit-appearance:none;appearance:none;min-height:44px;height:44px;padding:0 34px 0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel,#fff) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23555' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center}.eyebrow{font-size:12px}}
+@media (pointer:coarse){select{-webkit-appearance:none;appearance:none;min-height:44px;height:44px;padding:0 34px 0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel,#fff) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23555' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center}.eyebrow,.edition,.edition+span{font-size:12px}}
