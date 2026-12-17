@@ -330,7 +330,7 @@ window.addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(mode==='w
 $('orbit').onclick=()=>{orbitMode(true);if(floor==='ground')setFloor('both');};$('walk').onclick=walk;
 $('reset').onclick=()=>{island?.closeIfBusy();if(mode==='walk')walk();else if(front)showFrontView();else focusView(...home);};
 for(const id of ['ground','both','cut'])$(id).onclick=()=>setFloor(id);
-for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>tab(b.dataset.tab);
+for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>tab(b.dataset.tab);for(const b of document.querySelectorAll('[data-back-tab]'))b.onclick=()=>tab(b.dataset.backTab);
 $('measure').onclick=()=>{if(measuring){tab('materials');return;}measuring=true;tab('measure-panel');};
 function showFrontView(){orbitMode();setFloor('ground');const dist=Math.max(70,99/camera.aspect);focusView([29.875,21,dist],[29.875,0,0]);showFront(true);}
 $('front-view').onclick=showFrontView;$('clear-measure').onclick=clearPoints;
