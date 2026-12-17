@@ -15,6 +15,7 @@ export function lotPhoto(renderer,scene,camera,canvas,current,showModel){
   button.hidden=compare.hidden=!house;
   button.disabled=compare.disabled=pending;
   bar.hidden=!house;
+  compare.textContent=own&&revision===version?'Show photo':'Photo view';
   model.hidden=photo.hidden=download.hidden=!own;
   cancel.hidden=!pending;
   if(own&&!pending)message.textContent='Concept rendering — illustrative'+(result.warning?' · Shape may differ from the model':'')+(revision!==version?' · Out of date':'');
@@ -65,7 +66,7 @@ export function lotPhoto(renderer,scene,camera,canvas,current,showModel){
   }finally{clearTimeout(timer);}
  }
  button.onclick=start;
- compare.onclick=()=>{button.scrollIntoView({block:'nearest'});button.focus({preventScroll:true});start();};
+ compare.onclick=()=>{window.scrollTo({top:0,behavior:'instant'});button.focus({preventScroll:true});start();};
  cancel.onclick=()=>{stop();button.focus({preventScroll:true});};
  model.onclick=()=>view(false);photo.onclick=()=>view(true);
  return {sync,invalidate,close(){stop('');result=null;img.removeAttribute('src');download.removeAttribute('href');view(false);message.textContent='';}};
