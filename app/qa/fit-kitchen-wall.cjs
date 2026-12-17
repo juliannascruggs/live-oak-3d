@@ -1,0 +1,30 @@
+const a=require('node:assert/strict'),fs=require('node:fs'),pw=require(process.env.QA_PLAYWRIGHT||'playwright');
+const text='Fit the kitchen cabinets to span the whole wall and fit the counter to the cabinets.';
+(async()=>{const engine=process.env.QA_ENGINE||'chromium',b=await pw[engine].launch({...(engine==='chromium'?{channel:'chromium'}:{})});try{
+const p=await b.newPage({viewport:{width:1180,height:820},hasTouch:engine==='webkit'});
+await p.route('**/house3d-api/requests',r=>r.abort());
+const seed=process.env.QA_DESIGN&&fs.readFileSync(process.env.QA_DESIGN,'utf8');
+if(seed)await p.addInitScript(s=>{if(!localStorage.getItem('live-oak-design-v1'))localStorage.setItem('live-oak-design-v1',s)},seed);
+await p.goto(process.argv[2]); await p.locator('[data-ready=true]').waitFor(); if(seed)await p.waitForFunction(()=>qaDesign().directEdits.length>50);
+const geometry=()=>p.evaluate(()=>{qaScene.updateMatrixWorld(true);const out=[];qaScene.traverse(m=>{const c=m.userData.cabinet;if(m.visible&&c?.id==='Kitchen/Counter return'&&!m.userData.withdrawn){m.geometry.computeBoundingBox();const box=m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);out.push({role:c.role||'body',min:box.min.toArray(),max:box.max.toArray()});}});return out;});
+await p.locator('#ground').click();await p.evaluate(()=>qaEditView([19,6,-4.8],[27,2,-13.2]));
+const before=await geometry();console.log('Before:',JSON.stringify(before));
+const point=await p.evaluate(()=>{const m=qaCabinetModules().find(m=>m.id==='0:Kitchen/Counter return/module-4');const [x,,z]=m.front;return [1.8,1.3,2.6].map(y=>qaProject(x,y,z)).find(pt=>qaHit(...pt)?.name?.includes('Module 4'));});
+a.ok(point,'Counter return Module 4 must be selectable');await p.mouse.click(...point);
+a.match(await p.locator('#selection-label').innerText(),/Counter return · Module 4/);
+const camera=await p.evaluate(()=>qaCamera());
+await p.locator('#selected-ace').click();await p.locator('#ace-request').fill(text);await p.locator('#ace-submit').click();
+a.match(await p.locator('#ace-result').innerText(),/flush/i);
+a.deepEqual(await p.evaluate(()=>qaCamera()),camera);
+const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('live-oak-design-v1')));a.match(saved.history.entries.at(-1).label,/counter flush/);
+const fitted=await geometry();console.log('After:',JSON.stringify(fitted));
+const body=fitted.filter(m=>m.role==='body').sort((a,b)=>a.min[2]-b.min[2]),top=fitted.filter(m=>m.role==='top').sort((a,b)=>a.min[2]-b.min[2]);
+const near=(x,y,inches=.125)=>a.ok(Math.abs(x-y)*12<=inches+1e-5,`${x} vs ${y} (±${inches} in)`);
+near(body[0].min[2],-21.75,.5);near(body.at(-1).max[2],-5.66666667,.5);
+a.equal(top.length,body.length);body.forEach((m,i)=>{near(m.min[0],top[i].min[0]);near(m.max[0],top[i].max[0]);near(m.min[2],top[i].min[2]);near(m.max[2],top[i].max[2]);if(i)near(m.min[2],body[i-1].max[2]);});
+await p.locator('#ace-undo').click();a.deepEqual(await geometry(),before);
+await p.locator('#fit-cabinet-wall').click();a.deepEqual(await geometry(),fitted);
+await p.reload();await p.locator('[data-ready=true]').waitFor();a.ok(await p.evaluate(()=>Object.values(qaDesign().cabinets).some(x=>x.wallSpan)));a.deepEqual(await geometry(),fitted);
+if(process.env.QA_SHOT){await p.locator('#ground').click();await p.evaluate(()=>qaEditView([18,7,-5],[27,2.1,-13.7]));await p.locator('#viewport canvas').screenshot({path:process.env.QA_SHOT});}
+const api=await p.evaluate(()=>{const k=designEditAPI.selectionId(),f=designEditAPI.counterFlush(k,1);return {ok:f.ok,changed:f.changed,ms:f.elapsedMs,undo:f.undo?.()};});a.ok(api.ok&&api.changed&&api.undo&&api.ms<1000,JSON.stringify(api));a.deepEqual(await geometry(),fitted);console.log(`PASS ${engine} (${api.ms.toFixed(0)} ms API): exact sentence, measured wall span and flush counter, Undo, button, persistence`);
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

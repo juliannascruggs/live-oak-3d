@@ -26,7 +26,7 @@ export function modularize(cabinets){
   const axis=meta.axis==='x'?'z':'x', span=body.size[axis], side=body.axis;
   const start=body.pos[axis]-span/2, end=start+span, id=run.id, kind=meta.modules;
   const parts=run.parts.slice();run.parts=[];
-  const row={id,kind,axis,side,start,end,body,run,level:body.m.userData.designLevel,modules:[]};
+  const row={id,kind,axis,side,start,end,body,run,wallSpan:meta.wallSpan,flushTop:meta.flushTop,level:body.m.userData.designLevel,modules:[]};
   runs.set(id,row);
   let a=start;
   for(const [i,[nominal,actual]] of moduleWidths(span*12).entries()){
