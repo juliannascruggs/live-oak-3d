@@ -412,3 +412,5 @@ nav button[data-tab][aria-pressed=true]:hover{background:#cfe0d5;color:#1f3a2e}
 #lot-photo-bar:has(#lot-photo-message:empty){display:none}
 #lot-photo-bar .lot-controls{margin:0}
 #lot-photo-download:not([hidden]){display:inline-flex;align-items:center;min-height:44px;color:var(--green);padding:0 6px;font-weight:650}
+
+#lot-preview #lot-photo-disclosure{font-weight:650;margin:10px 0 6px}
