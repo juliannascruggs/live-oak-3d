@@ -440,6 +440,17 @@
   {
    "id": "pe_south_12",
    "level": 0,
+   "wall": "w0_3",
+   "kind": "window",
+   "at": 18.49,
+   "w": 2.2,
+   "sill": 3.1,
+   "head": 7.8,
+   "src": "permit elevation south"
+  },
+  {
+   "id": "pe_south_13",
+   "level": 0,
    "wall": "w0_4",
    "kind": "window",
    "at": 3.95,
