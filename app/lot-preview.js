@@ -1,3 +1,4 @@
+import {lotPhoto} from './lot-photo.js';
 import {batchFinishMeshes,conceptGrasses,finish,frameHero,lookQuality,makeConceptSky} from './concept-look.js';
 import {houseTradeoffs} from './house-comparison.js';
 import {siteContext,nearest} from './lot-context.js';
@@ -57,6 +58,7 @@ export function showLot({house,site},back){
  };
  let surroundings=false;
  const siteView=()=>{
+  photoView.invalidate();
   surroundings=true;siteButton.setAttribute('aria-pressed','true');street.setAttribute('aria-pressed','false');
   controls.target.copy(center);controls.minDistance=span*.3;
   const lotSpan=Math.max(...site.lot.map(p=>Math.hypot(p[0]-center.x,p[1]+center.z)))*2;
@@ -65,6 +67,7 @@ export function showLot({house,site},back){
   controls.update();render();
  };
  const reset=()=>{
+  photoView.invalidate();
   surroundings=false;siteButton.setAttribute('aria-pressed','false');street.setAttribute('aria-pressed',String(!showCut));
   camera.clearViewOffset();camera.fov=37;camera.updateProjectionMatrix();
   const h=houses[active], m=models[active];
@@ -152,9 +155,10 @@ export function showLot({house,site},back){
  sunButton.type='button';sunButton.id='lot-sun';
  function sunLabel(){sunButton.textContent=`Sun: ${season} afternoon`;sunButton.setAttribute('aria-label',`Sun: ${season} afternoon. Switch to ${season==='summer'?'winter':'summer'}.`);}
  siteButton.type='button';siteButton.id='lot-context-view';siteButton.textContent='View surroundings';siteButton.onclick=siteView;
- sunLabel();sunButton.onclick=()=>{season=season==='summer'?'winter':'summer';solar();sunLabel();render();};
+ sunLabel();sunButton.onclick=()=>{photoView.invalidate();season=season==='summer'?'winter':'summer';solar();sunLabel();render();};
  viewport.nextElementSibling.after(info);if(c.sun)el('lot-reset').after(sunButton);if(c.street.paths.length||context.counts.buildings||context.counts.trees)el('lot-reset').after(siteButton);
  const close=()=>{
+  photoView.close();
   if(pending!==null)cancelAnimationFrame(pending);clearTimeout(restoreQuality);
   info.remove();sunButton.remove();siteButton.remove();
   observer.disconnect();controls.dispose();group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});sky.dispose();sun.shadow.dispose();renderer.dispose();
@@ -188,18 +192,19 @@ export function showLot({house,site},back){
  }
  canvas.setAttribute('aria-label','3D terrain and mapped lot boundary');canvas.setAttribute('role','img');
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;close();},{once:true});
- controls.addEventListener('change',()=>{if(userOrbit)interactiveRender();else render();});outline.onclick=()=>{line.visible=!line.visible;outline.setAttribute('aria-pressed',String(line.visible));outline.textContent=`Lot outline: ${line.visible?'On':'Off'}`;render();};
+ controls.addEventListener('change',()=>{if(userOrbit){photoView.invalidate();interactiveRender();}else render();});outline.onclick=()=>{photoView.invalidate();line.visible=!line.visible;outline.setAttribute('aria-pressed',String(line.visible));outline.textContent=`Lot outline: ${line.visible?'On':'Off'}`;render();};
  const propose=el('lot-propose'),choices=el('lot-choices'),budget=el('lot-budget'),review=el('lot-house-review'),kept=el('lot-house-kept'),message=el('lot-proposal-message'),assumptions=el('lot-assumptions');
  const lotOnly=el('lot-only'),compareLink=el('lot-compare-link');
  const table=choices.querySelector('table');let choiceButtons=[];
  const use=el('lot-use'),undo=el('lot-undo');
  const section=el('lot-section'),views=el('lot-views'),street=el('lot-street-eye'),cut=el('lot-section-view');
  let houses=[],models=[],active=-1,chosen=false,overlay,setbackNote='',legend='',showCut=false;
- function selectView(value){showCut=value;sync();if(!value)reset();}
+ const photoView=lotPhoto(renderer,scene,camera,canvas,()=>showCut?null:houses[active],showing=>{canvas.hidden=showing||!!(houses[active]?.kind==='kinney-split'&&showCut);if(!canvas.hidden)render();});
+ function selectView(value){showCut=value;photoView.invalidate();sync();if(!value)reset();}
  street.onclick=()=>selectView(false);cut.onclick=()=>selectView(true);
  function sync(){
   const h=houses[active], pilot=h?.kind==='kinney-split', sectionOn=pilot&&showCut;
-  views.hidden=!pilot;section.hidden=!sectionOn;canvas.hidden=!!sectionOn;
+  views.hidden=!pilot;section.hidden=!sectionOn;photoView.sync();
   siteButton.disabled=!!sectionOn;sunButton.disabled=!!sectionOn;outline.disabled=!!sectionOn;el('lot-reset').disabled=!!sectionOn;
   street.setAttribute('aria-pressed',String(!sectionOn&&!surroundings));cut.setAttribute('aria-pressed',String(!!sectionOn));
   if(sectionOn)showKinneySection(section,h,site.year);
@@ -224,7 +229,7 @@ export function showLot({house,site},back){
   el('lot-setbacks').textContent=(h?'Illustrative placement. See the setback guide in Lot only. ':legend)+setbackNote;
   render();
  }
- function selectConcept(i){if(active===i)return;active=i;sync();reset();}
+ function selectConcept(i){if(active===i)return;active=i;showCut=false;photoView.invalidate();sync();reset();}
  lotOnly.onclick=()=>selectConcept(-1);
  el('lot-return').onclick=()=>{compareLink.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});};
  compareLink.onclick=e=>{e.preventDefault();el('lot-compare-scroll').scrollLeft=0;el('lot-compare-title').focus();el('lot-compare-title').scrollIntoView({block:'start'});};
@@ -292,7 +297,7 @@ export function showLot({house,site},back){
   buildComparison();active=0;sync();reset();compareLink.focus({preventScroll:true});window.scrollTo(0,0);
  };
  use.onclick=()=>{chosen=true;sync();undo.focus({preventScroll:true});};
- undo.onclick=()=>{chosen=false;active=-1;sync();reset();lotOnly.focus({preventScroll:true});};
+ undo.onclick=()=>{chosen=false;active=-1;showCut=false;photoView.invalidate();sync();reset();lotOnly.focus({preventScroll:true});};
  el('lot-reset').onclick=reset;el('lot-back').onclick=close;
  el('scene-selector').hidden=true;panel.hidden=false;viewport.append(canvas);resize();reset();observer.observe(viewport);
  sync();panel.dataset.ready='true';title.focus({preventScroll:true});window.scrollTo(0,0);

@@ -14,6 +14,7 @@ OFFLINE = 'Unreal rendering is offline right now.'
 BUSY = 'Unreal is busy — try again in a minute.'
 from render_service import Handler, PREFIX, RenderJob, RenderServer
 from public_input import LIMIT, parse_public
+from photo_view import Jobs, PhotoHandler
 
 ORIGIN = 'https://designease.org'
 
@@ -56,7 +57,7 @@ class StillJob(RenderJob):
             self.finished = time.monotonic()
 
 
-class PublicHandler(Handler):
+class StillHandler(Handler):
     server: 'PublicServer'  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def valid_origin(self):
@@ -149,6 +150,10 @@ class PublicHandler(Handler):
         self.reply(202, {'id':job.id})
 
 
+class PublicHandler(PhotoHandler, StillHandler):
+    pass
+
+
 class PublicServer(RenderServer):
     def __init__(self, port):
         super().__init__(('127.0.0.1', port), PublicHandler)
@@ -159,6 +164,7 @@ class PublicServer(RenderServer):
         self.maintenance_stop = threading.Event()
         self.lock = threading.Lock()
         self.admit = Admission()
+        self.photo_jobs = Jobs()
         self.busy = False
         self.job: StillJob | None = None
         self.serve_editor = False

@@ -406,3 +406,9 @@ main:has(#shop-this:not([hidden])) #selected-panel{display:none}
 /* Selected section tabs: light tint (camera toolbar keeps its approved solid look) */
 nav button[data-tab][aria-pressed=true]{background:#dfeae3;color:#1f3a2e;border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
 nav button[data-tab][aria-pressed=true]:hover{background:#cfe0d5;color:#1f3a2e}
+
+#lot-photo-image:not([hidden]){display:block;width:100%;height:100%;object-fit:contain;background:#202322}
+#lot-photo-bar:not([hidden]){display:grid;gap:4px}
+#lot-photo-bar:has(#lot-photo-message:empty){display:none}
+#lot-photo-bar .lot-controls{margin:0}
+#lot-photo-download:not([hidden]){display:inline-flex;align-items:center;min-height:44px;color:var(--green);padding:0 6px;font-weight:650}
