@@ -31,7 +31,9 @@ export function showLot({house,site},back){
  const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  const controls=new OrbitControls(camera,renderer.domElement);controls.enablePan=false;controls.minDistance=span*.5;controls.maxDistance=span*7;controls.maxPolarAngle=Math.PI*.48;
  const render=()=>renderer.render(scene,camera);
+ let surroundings=false;
  const siteView=()=>{
+  surroundings=true;siteButton.setAttribute('aria-pressed','true');street.setAttribute('aria-pressed','false');
   controls.target.copy(center);controls.minDistance=span*.3;
   const lotSpan=Math.max(...site.lot.map(p=>Math.hypot(p[0]-center.x,p[1]+center.z)))*2;
   camera.fov=37;camera.updateProjectionMatrix();
@@ -39,6 +41,7 @@ export function showLot({house,site},back){
   controls.update();render();
  };
  const reset=()=>{
+  surroundings=false;siteButton.setAttribute('aria-pressed','false');street.setAttribute('aria-pressed',String(!showCut));
   camera.fov=37;camera.updateProjectionMatrix();
   const h=houses[active], m=models[active];
   controls.maxPolarAngle=h?.kind==='kinney-split'?Math.PI*.5:Math.PI*.48;
@@ -137,7 +140,7 @@ export function showLot({house,site},back){
   const h=houses[active], pilot=h?.kind==='kinney-split', sectionOn=pilot&&showCut;
   views.hidden=!pilot;section.hidden=!sectionOn;canvas.hidden=!!sectionOn;
   siteButton.disabled=!!sectionOn;sunButton.disabled=!!sectionOn;outline.disabled=!!sectionOn;el('lot-reset').disabled=!!sectionOn;
-  street.setAttribute('aria-pressed',String(!sectionOn));cut.setAttribute('aria-pressed',String(!!sectionOn));
+  street.setAttribute('aria-pressed',String(!sectionOn&&!surroundings));cut.setAttribute('aria-pressed',String(!!sectionOn));
   if(sectionOn)showKinneySection(section,h,site.year);
   el('lot-mode').textContent=h?`${chosen?'KEPT FOR THIS VISIT':'HOUSE CONCEPT'} · ${h.name.toUpperCase()}`:'TERRAIN ONLY';
   choices.hidden=!houses.length||chosen;review.hidden=!h||chosen;kept.hidden=!chosen;use.hidden=!h||chosen;
