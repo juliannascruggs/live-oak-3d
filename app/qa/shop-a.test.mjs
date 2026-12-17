@@ -8,5 +8,5 @@ test('Floor proposal replaces displaced known costs: +$663.32, not raw order cos
  assert.equal(floor.buyQty,10);assert.equal(floor.material,600);assert.equal(floor.salesTax,49.50);
  const previous={total:206.18}, other={total:money(12400-previous.total)};
  const next={...floor,total:money(floor.total+20)};
- assert.deepEqual(floorScenario([previous,other],[next,other]),{before:12400,after:13063.32,delta:663.32,unknown:0});
+ assert.deepEqual(floorScenario([previous,other],[next,other]),{before:12400,after:13063.32,delta:663.32,unknown:0,beforeUnknown:0});
 });

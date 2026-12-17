@@ -5,6 +5,7 @@ import {drawFloorPattern} from './floor-pattern.js';
 
 const shades={'HD-LWD7575-003':'#c8a986','HD-LWD7575-004':'#a9896c',NDIMGRA1224:'#575652','101019073':'#a5a39e'};
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format;
+const signed=n=>`${n<0?'−':'+'}${usd(Math.abs(n))}`;
 const number=new Intl.NumberFormat('en-US',{maximumFractionDigits:1}).format;
 export const catalogFloor=p=>p?.kind==='floor'&&Object.hasOwn(shades,p.id);
 export const floorOffer=p=>({price:p.casePrice,coverage:p.coverage,minCases:p.minCases??0,checked:p.checked_at});
@@ -21,7 +22,7 @@ export function catalogFloorTexture(p){
 }
 export function floorScenario(before,after){
  const a=totals(before),b=totals(after);
- return {before:a.total,after:b.total,delta:money(b.total-a.total),unknown:b.incomplete};
+ return {before:a.total,after:b.total,delta:money(b.total-a.total),unknown:b.incomplete,beforeUnknown:a.incomplete};
 }
 export function shopThisQuery(raw,hasTarget,kind){
  const text=raw.trim().replace(/[.!?]+$/,'');
@@ -52,7 +53,14 @@ export function wireShopThis({$,target,stage,preview,commit,undo,revision,tax,bo
  }
  const counter=()=>room?.kind==='counter',noun=()=>counter()?'countertop':'floor';
  const counterCost=(p,order)=>order.material==null?'Quote needed · not in subtotal':`${p.unit==='ea'?'1 piece':`${order.buyQty.toFixed(2)} sq ft`} × ${usd(order.price)}${p.unit==='ea'?' / piece':' / sq ft'} = ${usd(order.material)} before tax${p.installed?' · standard install included':' · install not priced'}`;
- const say=s=>{status.textContent=s;};
+ const say=(s,scenario,options)=>{status.textContent=s;if(scenario)showPrice(status,scenario,options);};
+ function showPrice(node,{after,delta,unknown},{undone=false,quote=false}={}){
+  const lines=[];
+  if(!undone)lines.push(quote&&delta===0?'Adds: quote needed':delta<0?`Saves ${signed(delta)}`:`Adds ${signed(delta)}`);
+  lines.push(unknown&&after===0?'New total: nothing priced yet':`New total ${usd(after)}${unknown?' (priced items only)':''}`);
+  node.append(...lines.map(line=>Object.assign(el('span',line),{className:'shop-price-line'})));
+ }
+
  const el=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
  function clear(){browse.hidden=true;if(shown)preview(null);shown=false;proposal=null;review.hidden=true;results.hidden=false;setExit();disclosure();}
  function setExit(){closeButton.textContent=counter()&&!review.hidden?'Close & discard preview':'Close shop';if(!counter())closeButton.textContent='Close';}
@@ -78,21 +86,21 @@ export function wireShopThis({$,target,stage,preview,commit,undo,revision,tax,bo
  function choose(p){
   try{
    clear();if(counter()&&!counterFit(p,room))return;const next=stage(room,p);if(!next)throw Error(`This finish is already applied to the selected ${noun()}.`);
-   const {scenario:s,order}=next, signed=n=>`${n<0?'−':'+'}${usd(Math.abs(n))}`;
+   const {scenario:s,order}=next;
    proposal={...next,token:revision(),p};preview(proposal);shown=true;
    $('shop-this-name').textContent=p.name;
    $('shop-this-cost').textContent=counter()?counterCost(p,order):`${order.buyQty} ${order.buyQty===1?'case':'cases'} × ${usd(order.price)} = ${usd(order.material)} materials · ${p.coverage} sq ft/case · 10% waste`;
-   $('budget-shop-preview').textContent=counter()?`${next.incomplete?'Priced subtotal after applying':'Subtotal after applying'}: ${usd(s.after)}${order.material==null?' · quote needed':' incl. est. tax'}`:`If applied ${usd(s.after)} · ${signed(s.delta)}${s.unknown?' priced only':''} · now ${usd(s.before)}, not applied`;
+   const price=$('budget-shop-preview');price.replaceChildren();showPrice(price,s,{quote:order.material==null});
    $('shop-this-breakdown').textContent=counter()?(order.material==null?'Get a quote from the supplier. No purchase.':`${usd(order.material)} listed cost + ${usd(order.salesTax)} estimated tax${order.labor?' + '+usd(order.labor)+' labor':''}. No purchase.`):`Change: ${signed(next.changes[0])} materials · ${p.tile?'labor not priced':`${signed(next.changes[1])} labor`} · ${signed(next.changes[2])} tax`;
    $('shop-this-assumptions').textContent=counter()?`${tax()}% estimated tax on listed price. Modeled top only, not waterfall ends. Confirm cutouts, seams, support, delivery and extras with the fabricator. No builder allowance in this estimate.`:`${p.tile?'Installation not priced':`Installation benchmark ${usd(RATES.floor[3])}/sq ft`} · ${tax()}% materials tax. Room area shown rounded. Estimate accounts for shared cases and existing settings. Delivery and removal excluded. Representative finish. Applies to design only; no purchase.`;
    const link=$('shop-this-source');link.href=p.url;link.textContent=`${p.retailer} ↗ · Checked ${p.checked_at}`;
    $('shop-this-current').setAttribute('aria-pressed','false');$('shop-this-preview').setAttribute('aria-pressed','true');
    review.hidden=false;results.hidden=true;setExit();disclosure();
    apply.textContent=next.incomplete?'Apply with price unknown':counter()?'Apply to estimate':`Apply to ${noun()}`;
-   say('');$('shop-this-view-state').textContent=counter()?'Preview only · estimate unchanged':'Preview · not applied';$('shop-this-specs').open=false;panel.parentElement.scrollTop=0;$('shop-this-name').focus({preventScroll:true});
+   say('');$('shop-this-view-state').textContent='Not applied yet';$('shop-this-specs').open=false;panel.parentElement.scrollTop=0;$('shop-this-name').focus({preventScroll:true});
   }catch(error){clear();say(error.message);}
  }
- function compare(show){if(!proposal||shown===show)return;preview(show?proposal:null);shown=show;disclosure();$('shop-this-view-state').textContent=show?(counter()?'Preview only · estimate unchanged':'Preview · not applied'):'Viewing current finish';$('shop-this-current').setAttribute('aria-pressed',String(!show));$('shop-this-preview').setAttribute('aria-pressed',String(show));}
+ function compare(show){if(!proposal||shown===show)return;preview(show?proposal:null);shown=show;disclosure();$('shop-this-view-state').textContent=show?('Not applied yet'):'Viewing current finish · not applied yet';$('shop-this-current').setAttribute('aria-pressed',String(!show));$('shop-this-preview').setAttribute('aria-pressed',String(show));}
  $('shop-this-current').onclick=()=>compare(false);$('shop-this-preview').onclick=()=>compare(true);
  $('shop-this-discard').onclick=()=>{const id=proposal?.p.id;clear();say(receiptText()||'Preview discarded.');const buttons=[...results.querySelectorAll('button')];(buttons.find(b=>b.getAttribute('aria-label')===`Preview ${shopProduct(id)?.name}`)??query).focus();};
  const views=$('shop-view-controls');
@@ -105,12 +113,13 @@ export function wireShopThis({$,target,stage,preview,commit,undo,revision,tax,bo
   const next=proposal;
   if(target()?.id!==room?.id||next.token!==revision()){clear();say('The selection or design changed. Preview again.');return;}
   clear();
-  try{receipt={...commit(next),product:next.p.id};search();panel.parentElement.scrollTop=0;say(counter()?`In estimate: ${next.p.name}${next.order.material==null?' · Quote needed':''}`:`Applied ${next.p.name} to ${room.name}.`);$('shop-this-undo').hidden=false;if(counter()){browse.hidden=false;results.hidden=true;disclosure();}$('shop-this-undo').focus({preventScroll:true});}
+  try{receipt={...commit(next),product:next.p.id,scenario:next.scenario};search();panel.parentElement.scrollTop=0;say(`Applied: ${next.p.name}${next.incomplete?' · pricing incomplete':''}`,next.scenario,{quote:next.order.material==null});$('shop-this-undo').hidden=false;if(counter()){browse.hidden=false;results.hidden=true;disclosure();}$('shop-this-undo').focus({preventScroll:true});}
   catch(error){say(error.message);}
  };
  $('shop-this-undo').onclick=()=>{
   if(!receipt)return;
-  if(undo(receipt)){receipt=null;$('shop-this-undo').hidden=true;search();panel.parentElement.scrollTop=0;say(counter()?(receiptText()||'Previous finish and estimate restored.'):`Undid the ${noun()} change.`);$('shop-this-close').focus({preventScroll:true});}
+  const restored={after:receipt.scenario.before,unknown:receipt.scenario.beforeUnknown};
+  if(undo(receipt)){receipt=null;$('shop-this-undo').hidden=true;search();panel.parentElement.scrollTop=0;say(`Undid the ${noun()} change.`,restored,{undone:true});$('shop-this-close').focus({preventScroll:true});}
   else say('Could not undo here. Check browser storage or use History.');
  };
  panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();if(proposal)$('shop-this-discard').click();else close(true);}});

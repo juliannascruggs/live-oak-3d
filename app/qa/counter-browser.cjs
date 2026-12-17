@@ -20,7 +20,7 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright')
  console.log(name,'point',JSON.stringify(xy));
  await (opts.hasTouch?p.touchscreen.tap(...xy):p.mouse.click(...xy));
  assert.match(await p.locator('#selection-label').innerText(),/Kitchen island/);
- const row=()=>p.locator('#estimate-rows').innerText();const total=()=>p.locator('#budget-total').innerText();
+ const row=()=>p.locator('#estimate-rows').innerText();const total=()=>p.locator('#budget-total').textContent();
  const snapshot=local?await p.evaluate(()=>({cam:qaCamera(),pieces:qaCounterPieces(),design:qaDesign()})):null;
  const old=await total();await tap('#shop-this-open');
  assert.match(await p.locator('#shop-this-target').innerText(),/Island counter · [\d.]+ sq ft/);
@@ -36,7 +36,7 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright')
  assert.match(await p.locator('#shop-this-cost').textContent(),/sq ft × \$69\.00/);
  assert.equal(await total(),old);
  assert.match(await p.locator('#shop-model-disclosure').filter({visible:true}).textContent({timeout:3000}).catch(()=>''),/Representative color — not the exact stone/,'Preview must label representative color next to the model');
- const expect=(await p.locator('#budget-shop-preview').innerText()).match(/after applying: (\$[\d,.]+)/i)[1];
+ const expect=(await p.locator('#budget-shop-preview').innerText()).match(/^Adds \+\$2,781\.55\nNew total (\$[\d,.]+)$/)[1];
  const initial=await p.locator('#shop-model-disclosure').boundingBox();
  assert(initial&&initial.y+initial.height<opts.viewport.height,'The preview disclosure must be above the fold');
  for(const id of ['#shop-this-apply','#shop-this-discard'])assert.ok(await fullyVisible(p.locator(id)),`${id} must be fully visible before scrolling`);
@@ -44,7 +44,9 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright')
  const shot=async mode=>{if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/counter-${name}-${mode}.png`});};
  await shot('preview');assert.match(await p.locator('#shop-this-breakdown').innerText(),/\$211.99 estimated tax/);await tap('#shop-this-apply');assert.equal(await total(),expect);
  if(local){const rows=await p.evaluate(()=>qaEstimate().filter(r=>r.category==='Countertops'));assert.equal(rows.length,1);assert.equal(rows[0].price,69);assert.equal(rows[0].rate,0);}
+ assert.match(await p.locator('#shop-this-status').innerText(),/Adds \+\$2,781\.55\nNew total \$2,781\.55/);
  await shot('applied');await tap('#shop-this-undo');assert.equal(await total(),old);
+ assert.equal(await p.locator('#shop-this-status').innerText(),'Undid the countertop change.\nNew total $0.00');
  if(local){assert.deepEqual(await p.evaluate(()=>qaCounterPieces()),snapshot.pieces);assert.deepEqual(await p.evaluate(()=>qaDesign()),snapshot.design);}
  await shot('undone');assert.deepEqual(errors,[]);console.log(`PASS ${name}: ${old} → ${expect} → ${old}`);
  }finally{await b.close();}

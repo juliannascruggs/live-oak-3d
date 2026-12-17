@@ -298,6 +298,11 @@ main:has(#point-talk:not([hidden])) #point-talk-open{display:none}
 #shop-this-status:not(:empty){margin-block:8px;color:var(--green)}
 #shop-view-controls{display:none}
 #budget-shop-preview{color:var(--green);font-weight:700;font-size:.9375rem}
+.shop-price-line{display:block;font-variant-numeric:tabular-nums}
+#budget-shop-preview{display:grid;gap:0 12px}
+#shop-this[data-kind=countertop] #budget-shop-preview{grid-template-columns:repeat(2,minmax(0,max-content))}
+main:has(#shop-this:not([hidden])) .zero-subtotal :is(#budget-label,#budget-total){display:none}
+main:has(#shop-this:not([hidden])) .zero-subtotal #budget-no-priced{display:inline}
 
 main:has(#shop-this:not([hidden])) #budget-delta{display:none}
 main:has(#shop-this:not([hidden])) #selected-panel{display:none}

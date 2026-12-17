@@ -348,7 +348,7 @@ export function showLot({house,site},back){
   el('lot-project-total').textContent=totalText(p.total);
   el('lot-project-summary').textContent=`Whole-project breakdown · ${p.lines.filter(l=>l.priced).length} lines${p.unpriced.length?` · ${p.unpriced.length} not priced`:''}`;
   el('lot-project-excluded').textContent=`Not included: ${p.excluded.join(', ')}.`;
-  if(draft&&draft.index===active){const next=budgetFor(active,draft.house,draft.label);projectPreview.hidden=false;projectPreview.textContent=`Preview, not applied: whole project ${totalText(next.total)} (${spread(next.total.low-p.total.low,next.total.high-p.total.high)}).`;}
+  if(draft&&draft.index===active){const next=budgetFor(active,draft.house,draft.label);projectPreview.hidden=false;if(draft.shop)shopPrice(projectPreview,'Not applied yet',p.total,next.total,{line:next.lines.find(l=>l.id===`shop:${draft.shop}`)});else projectPreview.textContent=`Preview, not applied: whole project ${totalText(next.total)} (${spread(next.total.low-p.total.low,next.total.high-p.total.high)}).`;}
   else{projectPreview.hidden=true;projectPreview.textContent='';}
  }
  const cues=el('lot-part-cues');let cueTimer,hovered=null;
@@ -483,6 +483,19 @@ export function showLot({house,site},back){
   if(!result.house){status.textContent=result.error;return;}
   createDraft(h,result);
  };
+ // Differences follow the low and high estimate endpoints (they aren't sorted).
+ function shopPrice(node,label,before,after,{undo=false,line}={}){
+  node.textContent=label;
+  const low=after.low-before.low,high=after.high-before.high;
+  const delta=v=>`${v<0?'−':'+'}${currency.format(Math.abs(v))}`;
+  const changes=low===high?delta(low):`${delta(low)} at low end · ${delta(high)} at high end`;
+  const head=low<0&&high<0?'Saves':low>=0&&high>=0?'Adds':'Change';
+  const basis=line?.creditSource?' after standard floor credit':'';
+  const rows=undo?[]:[!line?.priced&&!low&&!high?'Adds: price unknown':`${head} ${changes}${basis}`];
+  rows.push(`New total ${totalText(after)} (whole project)`);
+  if(!undo&&line?.partial)rows.push('Installation not priced');
+  node.append(...rows.map(value=>Object.assign(document.createElement('span'),{className:'shop-price-line',textContent:value})));
+ }
  function createDraft(h,result){
   const model=makeModel(result.house);models[active].visible=false;
   draft={...result,model,index:active,before:h};
@@ -490,7 +503,7 @@ export function showLot({house,site},back){
   const delta=result.house.range.map((v,i)=>v-h.range[i]);
   const change=delta.every(v=>v===0)?'No change in the rounded estimate':delta[0]===delta[1]?`${currency.format(Math.abs(delta[0]))} ${delta[0]<0?'less':'more'} at both ends`:`Low end ${signed(delta[0])} · High end ${signed(delta[1])}`;
   const now=budgetFor(active,h),next=budgetFor(active,result.house,result.label);
-  if(result.shop){const l=next.lines.find(x=>x.id===`shop:${result.shop}`);status.textContent=`Estimate preview: ${shopNoun[result.shop].toLowerCase()} ${result.label.replace(/^Shop this: /,'')} · ${l.priced?spread(l.low,l.high):'Not priced'}${l.creditSource?' after the builder-standard flooring credit':'; no standard allowance in this estimate'}${l.partial?' (installation not priced)':''}. Whole project: now ${totalText(now.total)} → with it ${totalText(next.total)}. Not applied; the 3D view doesn’t change.`;}
+  if(result.shop){const line=next.lines.find(x=>x.id===`shop:${result.shop}`);shopPrice(status,`${result.label.replace(/^Shop this: /,'')} · Not applied yet. Estimate only; 3D view won’t change.`,now.total,next.total,{line});}
   else status.textContent=`Preview: ${result.label} · ${showRange(result.house)} house only. ${change}. Whole project would be ${totalText(next.total)} (now ${totalText(now.total)}). Not applied.`+ (result.label==='Matched look'?` ${lookNote(result.house)}`:'');
   drawProject();
   syncRefinement();marker.visible=false;sun.shadow.needsUpdate=true;render();
@@ -532,12 +545,18 @@ export function showLot({house,site},back){
   const {house,model,label,before}=draft,draftKind=draft.shop;draft=null;
   (history[active]??=[]).push({before,label});free(models[active]);models[active]=model;houses[active]=house;
   open=false;text.value='';spot=null;selected='';
-  photoView.invalidate();refreshComparison();sync();const added=house.shop?.[draftKind]&&budgetFor(active).lines.find(x=>x.id===`shop:${draftKind}`);status.textContent=added?`Added to estimate: ${shopNoun[draftKind].toLowerCase()} ${label.replace(/^Shop this: /,'')}, ${added.priced?`${spread(added.low,added.high)}${added.creditSource?' after credit':''}`:'not priced'}. Whole project ${totalText(budgetFor(active).total)}.`:`Applied: ${label}. ${showRange(house)} house-only estimate. Whole project ${totalText(budgetFor(active).total)}.`;undoEdit.focus({preventScroll:true});
+  photoView.invalidate();refreshComparison();sync();
+  const next=budgetFor(active),line=next.lines.find(x=>x.id===`shop:${draftKind}`);
+  if(draftKind)shopPrice(status,`Added to estimate: ${label.replace(/^Shop this: /,'')}`,budgetFor(active,before).total,next.total,{line});
+  else status.textContent=`Applied: ${label}. ${showRange(house)} house-only estimate. Whole project ${totalText(next.total)}.`;
+  undoEdit.focus({preventScroll:true});
  };
  undoEdit.onclick=()=>{
   if(draft||!history[active]?.length)return;
   const {before,label}=history[active].pop();free(models[active]);models[active]=makeModel(before);houses[active]=before;
-  open=false;text.value='';spot=null;selected='';photoView.invalidate();refreshComparison();sync();status.textContent=`Undid: ${label}. ${showRange(before)} house-only estimate. Whole project ${totalText(budgetFor(active).total)}.`;
+  open=false;text.value='';spot=null;selected='';photoView.invalidate();refreshComparison();sync();const restored=budgetFor(active).total;
+  if(label.startsWith('Shop this: '))shopPrice(status,`Undid: ${label.slice(11)}.`,restored,restored,{undo:true});
+  else status.textContent=`Undid: ${label}. ${showRange(before)} house-only estimate. Whole project ${totalText(restored)}.`;
   (undoEdit.hidden?trigger:undoEdit).focus({preventScroll:true});
  };
  el('lot-reset').onclick=reset;el('lot-back').onclick=close;
