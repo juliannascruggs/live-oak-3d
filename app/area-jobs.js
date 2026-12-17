@@ -8,7 +8,8 @@ export function areaJobs(key,changed,showWork){
  }
  function start(ctx,text,feedback=''){
   if(jobs.filter(x=>x.state==='running').length>=2)throw Error('Two areas are already being designed. Wait for one to finish.');
-  const worker=new Worker(new URL('./area-layout-worker.js',location.href),{type:'module'});
+  const source=typeof AREA_WORKER_SOURCE==='string'?URL.createObjectURL(new Blob([AREA_WORKER_SOURCE],{type:'text/javascript'})):null;
+  let worker;try{worker=new Worker(source??new URL('./area-layout-worker.js',location.href),{type:'module'});}finally{if(source)URL.revokeObjectURL(source);}
   const job={ctx,text,concepts:[],index:0,state:'running',error:''};jobs.push(job);
   if(jobs.length>8){const i=jobs.findIndex(j=>j.state!=='running');if(i>=0)jobs.splice(i,1);}
   const clear=showWork?.(ctx.level,ctx.area);

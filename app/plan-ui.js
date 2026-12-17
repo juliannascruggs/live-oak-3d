@@ -18,7 +18,7 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,n
  function context(level, area){const d=geometry()[level],outline=outlines[level];
   const features=d.features.filter(f=>f.available?.()??f.active());
   const stairs=features.filter(f=>f.name==='Stairs').map(({bounds,headroom})=>({bounds,headroom}));
-  return {level,area:structuredClone(area),outline,stairs,walls:d.walls.filter(w=>w.active()).map(w=>[Math.min(w.a[0],w.b[0])-w.depth/2,Math.min(w.a[1],w.b[1])-w.depth/2,Math.max(w.a[0],w.b[0])+w.depth/2,Math.max(w.a[1],w.b[1])+w.depth/2]),obstacles:[...features.filter(f=>f.name!=='Stairs'||f.headroom<80/12).map(f=>f.bounds),...placedBounds(level)]};
+  const context={level,area:structuredClone(area),outline,stairs,halls:rooms.filter(r=>r.level===level&&/hall|corridor/i.test(r.name)).map(r=>r.poly),walls:d.walls.filter(w=>w.active()).map(w=>[Math.min(w.a[0],w.b[0])-w.depth/2,Math.min(w.a[1],w.b[1])-w.depth/2,Math.max(w.a[0],w.b[0])+w.depth/2,Math.max(w.a[1],w.b[1])+w.depth/2]),obstacles:[...features.filter(f=>f.name!=='Stairs'||f.headroom<80/12).map(f=>f.bounds),...placedBounds(level)]};return context;
  }
  function renderJob(){updateBadge();const list=runner.jobs.filter(j=>j.ctx.level===level&&j.state!=='dismissed');if(!list.includes(activeJob))activeJob=list.at(-1);const job=activeJob,c=job?.concepts[job.index];
   const preview=job&&['ready','running'].includes(job.state)?c:null;if(shown!==preview){clearConcept?.();shown=preview;clearConcept=preview?showConcept(preview):null;}
