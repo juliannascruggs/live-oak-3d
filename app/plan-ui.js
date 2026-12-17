@@ -7,11 +7,13 @@ const el=(type,attrs={})=>{const e=document.createElementNS(ns,type);for(const [
 const line=(a,b,attrs)=>el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],...attrs});
 const polygon=p=>p.map(v=>v.join(',')).join(' ');
 const title=s=>s[0].toUpperCase()+s.slice(1);
-export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,nameOf,reviewed,showWork,makeRequest,prepareOwner,feedbackKey,placedBounds,commitConcept,showConcept}){
+export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,nameOf,reviewed,showWork,makeRequest,prepareOwner,feedbackKey,placedBounds,commitConcept,showConcept,removeBloom}){
  const view=$('plan-view'), map=$('plan-map'), levelPick=$('plan-level'), selection=$('plan-selection'), clear=$('plan-clear'), unpaint=$('plan-unpaint'), input=$('plan-request'), send=$('plan-send'), result=$('plan-result'), undo=$('plan-undo');
  const names=outlines.map((_,i)=>i===0?'Ground floor':i===1?'Upstairs':`Level ${i+1}`);
  const areas=names.map(()=>({strokes:[],rooms:[],anchor:null})), past=names.map(()=>[]);
- let level=0, stroke, prev, voice, activeJob, clearConcept, shown;
+ let level=0, stroke, prev, voice, activeJob, clearConcept, shown, bloomSelected=false;
+ $('plan-bloom-delete').onclick=()=>{if(removeBloom?.()){bloomSelected=false;draw();$('bloom-delete-undo').focus({preventScroll:true});}};
+ view.addEventListener('keydown',e=>{if(bloomSelected&&['Delete','Backspace'].includes(e.key)&&!e.target.closest('input,select,textarea')){e.preventDefault();$('plan-bloom-delete').click();}});
  const pending=new Set();
  const runner=areaJobs(feedbackKey,()=>{if(open())draw();else renderJob();},showWork);
  function updateBadge(){const running=runner.jobs.filter(j=>j.state==='running').length;$('plan-toggle').textContent=running?`Plan · ${running} designing`:'Plan';}
@@ -59,14 +61,16 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,n
  function drawInk(){ink($('plan-ink'),area(),stroke);const work=$('plan-work');if(work){work.replaceChildren();for(const job of [...pending,...runner.jobs.filter(j=>['running','ready'].includes(j.state)).map(j=>j.ctx)]){if(job.level!==level)continue;const layer=el('g');ink(layer,job.area);work.append(layer);}} }
  function scope(){const a=area(), usable=!!a.anchor;let text=usable?`Painted area · ${names[level]} · ~${areaSummary(a,outlines[level])} sq ft`:`Paint an area on the ${names[level].toLowerCase()}.`;
   if(usable){const near=[...new Set([...rooms.filter(r=>r.level===level&&(a.rooms.includes(r)||r.poly.some(p=>touches(a,p))||a.strokes.some(s=>s.points.some(p=>inside(p,r.poly))))).map(r=>title(nameOf(r))),...data().features.filter(f=>f.active()&&touches(a,[(f.bounds[0]+f.bounds[2])/2,(f.bounds[1]+f.bounds[3])/2])).map(f=>f.name),...data().walls.filter(w=>w.cuttable&&w.active()&&touchedWall(a,w)).map(()=> 'Interior wall')])];if(near.length)text+=` · Touches ${near.slice(0,5).join(', ')}`;}
-  selection.textContent=text;clear.disabled=!usable;unpaint.disabled=!past[level].length;send.disabled=!usable;
+  $('plan-bloom-selection').hidden=!bloomSelected;selection.textContent=text;clear.disabled=!usable;unpaint.disabled=!past[level].length;send.disabled=!usable;
  }
  function draw(){if(!open())return;const p=outlines[level], xs=p.map(q=>q[0]),ys=p.map(q=>q[1]), x=Math.min(...xs)-1.5,y=Math.min(...ys)-1.5, w=Math.max(...xs)-x+1.5,h=Math.max(...ys)-y+1.5;
   map.setAttribute('viewBox',`${x} ${y} ${w} ${h}`);map.dataset.level=level;
   const defs=el('defs'),cp=el('clipPath',{id:'plan-clip'});cp.append(el('polygon',{points:polygon(p)}));defs.append(cp);map.replaceChildren(defs,el('polygon',{class:'plan-floor',points:polygon(p)}));
   const group=el('g',{'clip-path':'url(#plan-clip)'}),rr=rooms.filter(r=>r.level===level);
   for(const r of rr){group.append(el('polygon',{class:nameOf(r)==='open space'?'plan-room-open':'plan-room',points:polygon(r.poly)}));}
-  for(const f of data().features.filter(f=>f.active())){const [x,y,X,Y]=f.bounds;group.append(el('rect',{class:f.opening?'plan-existing-opening':'plan-fixture',x,y,width:X-x,height:Y-y}));}
+  const features=data().features.filter(f=>f.active());
+  const bloom=features.find(f=>f.id==='bloom:placed');if(!bloom)bloomSelected=false;
+  for(const f of features){if(f!==bloom){const [x,y,X,Y]=f.bounds;group.append(el('rect',{class:f.opening?'plan-existing-opening':'plan-fixture',x,y,width:X-x,height:Y-y}));}}
   group.append(el('g',{id:'plan-ink'}),el('g',{id:'plan-work','pointer-events':'none'}));map.append(group);
   for(const wall of data().walls.filter(w=>w.active())){
    const edits=wall.openings, attrs={class:'plan-wall','stroke-width':Math.max(wall.depth,.12)};
@@ -79,11 +83,14 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,n
   for(const r of rr.filter(r=>nameOf(r)!=='other')){const xx=r.poly.map(p=>p[0]),zz=r.poly.map(p=>p[1]);const l=el('text',{class:'plan-label',x:(Math.min(...xx)+Math.max(...xx))/2,y:(Math.min(...zz)+Math.max(...zz))/2});l.textContent=title(nameOf(r)==='stair'?'stairs':nameOf(r));map.append(l);}
   renderJob();const c=activeJob&&['running','ready'].includes(activeJob.state)?activeJob.concepts[activeJob.index]:null;
   for(const piece of c?.pieces??[]){const [x,y,X,Y]=piece.bounds;const r=el('rect',{class:'plan-concept-piece',x,y,width:X-x,height:Y-y,fill:piece.color,'data-plan-piece':piece.kind});const tip=el('title');tip.textContent=piece.kind;r.append(tip);map.append(r);}
+  if(bloom){const [x,y,X,Y]=bloom.bounds;const r=el('rect',{class:'plan-bloom','data-bloom':'','data-selected':bloomSelected,x,y,width:X-x,height:Y-y,tabindex:0,role:'button','aria-label':'Bloom','aria-pressed':bloomSelected});
+   const pick=()=>{bloomSelected=true;draw();map.querySelector('[data-bloom]').focus({preventScroll:true});};
+   r.addEventListener('click',pick);r.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();pick();}});map.append(r);}
   drawInk();scope();
  }
  function remember(){past[level].push({strokes:[...area().strokes],rooms:[...area().rooms],anchor:area().anchor});if(past[level].length>24)past[level].shift();}
  function locate(e){const matrix=map.getScreenCTM();if(!matrix)return null; const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());return [p.x,p.y];}
- map.addEventListener('pointerdown',e=>{if(stroke||e.button!==0)return;const p=locate(e);if(!p||!inside(p,outlines[level]))return;e.preventDefault();map.setPointerCapture(e.pointerId);prev=[e.clientX,e.clientY];stroke={id:e.pointerId,radius:+$('plan-brush').value/2,points:[p],drag:false};drawInk();});
+ map.addEventListener('pointerdown',e=>{if(stroke||e.button!==0||e.target.closest('[data-bloom]'))return;bloomSelected=false;const p=locate(e);if(!p||!inside(p,outlines[level]))return;e.preventDefault();map.setPointerCapture(e.pointerId);prev=[e.clientX,e.clientY];stroke={id:e.pointerId,radius:+$('plan-brush').value/2,points:[p],drag:false};drawInk();});
  map.addEventListener('pointermove',e=>{if(stroke?.id!==e.pointerId)return;if(Math.hypot(e.clientX-prev[0],e.clientY-prev[1])>3)stroke.drag=true;const p=locate(e),last=stroke.points.at(-1);if(!p)return;const n=Math.min(150,Math.ceil(Math.hypot(p[0]-last[0],p[1]-last[1])/.24));for(let k=1;k<=n&&stroke.points.length<1200;k++)stroke.points.push(last.map((x,i)=>x+(p[i]-x)*k/n));drawInk();});
  function stop(e){if(stroke?.id!==e.pointerId)return;const s=stroke;stroke=null;if(e.type==='pointerup'){
    const a=area(), p=s.points[0],r=!s.drag&&rooms.find(r=>r.level===level&&inside(p,r.poly));
@@ -93,7 +100,7 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,n
  for(const e of ['pointerup','pointercancel','lostpointercapture'])map.addEventListener(e,stop);
  clear.onclick=()=>{remember();areas[level]={strokes:[],rooms:[],anchor:null};draw();input.focus({preventScroll:true});};
  unpaint.onclick=()=>{if(past[level].length){areas[level]=past[level].pop();draw();}};
- levelPick.onchange=()=>{stopVoice();stroke=null;level=+levelPick.value;if(!pending.size)report('');draw();};
+ levelPick.onchange=()=>{stopVoice();stroke=null;level=+levelPick.value;bloomSelected=false;if(!pending.size)report('');draw();};
  $('plan-form').onsubmit=async e=>{e.preventDefault();const text=input.value.trim();
   if(!text||!area().anchor){report('Paint an area and enter a request first.');return;}
   if(!canEdit()){report('Switch back to the editable model to make this change.');return;}
@@ -119,7 +126,7 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,n
   }catch(err){report((err.message||'Could not contact Ace.')+' Your request is still here.');}
   finally{pending.delete(job);draw();}
  };
- function hide(){if(!open())return false;view.hidden=true;delete document.body.dataset.editMode;stopVoice();stroke=null;return true;}
+ function hide(){if(!open())return false;view.hidden=true;bloomSelected=false;delete document.body.dataset.editMode;stopVoice();stroke=null;return true;}
  $('plan-close').onclick=()=>{hide();openTab(null);$('plan-toggle').focus({preventScroll:true});};
  $('plan-toggle').onclick=()=>{if(open()){$('plan-close').click();return;}view.hidden=false;document.body.dataset.editMode='plan';openTab('plan-panel');draw();};
  return {draw,open,hide,dictate};

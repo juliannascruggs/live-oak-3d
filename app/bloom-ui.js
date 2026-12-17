@@ -8,9 +8,27 @@ import {zipSync, strToU8} from 'three/addons/libs/fflate.module.js';
 import {build, plan, applyFade, ideaDefaults, shopping, solidify, tubePiece, annulus, clamp, PURPLE, BLOOMS, rng} from './bloom.js';
 import {STYLES, STYLE_ORDER, PALETTES, PLANTERS, PLANTER_COLORS, PARTS, MAKING, BED_MM, FT_MM, SPINE_BORE_MM, PETAL_MM} from './bloom-data.js';
 
-const KEY = 'bloom-v1', FIRST_BATCH = 3;
+const FIRST_BATCH = 3;
+export const BLOOM_ID = 'bloom:placed';
+export function cleanPlacedBloom(s) {
+  if (!s?.box || s.step !== 'studio') return null;
+  const b=s.box, vec=(v,max)=>Array.isArray(v)&&v.length===3&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<=max);
+  if (!vec(b.o,100000)||!vec(b.u,1)||!vec(b.n,1)||![b.W,b.H,b.D].every(n=>Number.isFinite(n)&&n>0&&n<=100)||!Array.isArray(s.ideas)||!s.ideas.length||s.ideas.length>100) return null;
+  const ideas=s.ideas.map(entry=>{
+    const raw=entry?.s;
+    const st={...ideaDefaults(),...raw};
+    if(!Object.hasOwn(STYLES,st.style)){st.style=STYLE_ORDER[0];st.flowers={};}
+    if(!Object.hasOwn(PALETTES,st.palette))st.palette=STYLES[st.style].palette??'quartz';
+    for(const k of ['seed','upright','fadeAt','fadeLen'])if(!Number.isFinite(st[k]))st[k]=ideaDefaults()[k];
+    if(st.densityScale!=null)st.densityScale=Number.isFinite(st.densityScale)?clamp(st.densityScale,.1,4):1;
+    if(!st.flowers||typeof st.flowers!=='object')st.flowers={};
+    if(!Number.isFinite(st.planter?.heightIn))st.planter={heightIn:18};
+    return {s:st};
+  });
+  return {box:{...b,touch:Array.isArray(b.touch)?b.touch:[]},step:'studio',cur:Math.max(0,Math.min(Number.isInteger(s.cur)?s.cur:0,ideas.length-1)),ideas};
+}
 
-export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray, visible, status, download}) {
+export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray, visible, status, download, onChange, orbiting}) {
   // ---- state ----
   let step = 'idle', box = null, ideas = [], cur = -1, piece = null, drag = null, sel = new Set(), paintMode = 'new', genTimer = null, building = null;
   const frame = new T.Group(); frame.name = 'Bloom placement'; scene.add(frame);
@@ -21,6 +39,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   handle.renderOrder = 31; handle.name = 'Bloom height handle';
   const brush = document.createElement('div'); brush.className = 'bl-brush'; brush.hidden = true; canvas.parentElement.append(brush);
   const active = () => !$('bloom').hidden;
+  const syncOrbit = () => { if (orbiting()) orbit.enabled = !drag; };
   const growingNotice = 'Growing three variations. Pick a thumbnail to see it in the room.';
   const say = t => { const tip = $('bl-step'); tip.textContent = t; tip.hidden = false; status(t); };
   const worldNormal = h => h.face.normal.clone().transformDirection(h.object.matrixWorld).normalize();
@@ -79,7 +98,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     if (it.state !== 'done') { swap(null); preview(it.s); renderStrip(); syncDialog(); return; }
     fuzz.visible = false; swap(build(box, it.s, isBacked())); renderStrip(); syncDialog();
   }
-  function swap(p) { if (piece) { piece.traverse(o => o.geometry?.dispose()); piece.removeFromParent(); } piece = p; if (p) { p.getObjectByName('Light positions').visible = $('bl-show-lights').checked; frame.add(p);  } }
+  function swap(p) { if (piece) { piece.traverse(o => o.geometry?.dispose()); piece.removeFromParent(); } piece = p; if (p) { p.userData.surfaceId=BLOOM_ID;p.getObjectByName('Light positions').visible = $('bl-show-lights').checked; frame.add(p);p.updateWorldMatrix(true,true); } }
   function thumbnail(it) { // render the idea alone, then the room again
     const p = build(box, it.s, isBacked()), sc = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, .05, 200);
     sc.background = new T.Color('#1d1b26'); sc.add(new T.HemisphereLight('#ffffff', '#3a3550', 1.4)); const d = new T.DirectionalLight('#ffffff', 1.6); d.position.set(3, 6, 8); sc.add(d, p);
@@ -94,16 +113,15 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     cx.putImageData(im, 0, 0); return cv.toDataURL('image/jpeg', .82);
   }
   function pump() { // Genmoji-style: one idea at a time, staying a few ahead of the selection
-    clearTimeout(genTimer); if (step !== 'studio' || building || talkReview) return;
-    const next = ideas.findIndex(x => x.state !== 'done');
+    clearTimeout(genTimer); if (step !== 'studio' || !active() || building || talkReview) return;
+    const next = ideas.findIndex(x => x.state !== 'done' || !x.thumb);
     if (next < 0) return;
-    const it = ideas[next]; it.state = 'working'; renderStrip(); if (next === cur) preview(it.s);
+    const it = ideas[next]; if(it.state !== 'done'){it.state = 'working';if(next===cur) preview(it.s);}renderStrip();
     building = setTimeout(() => {
       building = null; if (step !== 'studio' || !ideas.includes(it)) return;
-      it.thumb = thumbnail(it); it.state = 'done';
+      const built=it.state==='done';it.thumb = thumbnail(it); it.state = 'done';
       if (ideas.every(x=>x.state==='done') && $('bl-step').textContent === growingNotice) $('bl-step').hidden = true;
-      if (ideas.indexOf(it) === cur) show(cur); else renderStrip();
-      save(); genTimer = setTimeout(pump, 120);
+      if (ideas.indexOf(it) === cur && !built) {show(cur);save();} else renderStrip(); genTimer = setTimeout(pump, 120);
     }, 650);
   }
   function regenerate(it) { it.state = 'queued'; it.thumb = null; if (ideas.indexOf(it) === cur) { swap(null); preview(it.s); } renderStrip(); if (!building) pump(); }
@@ -115,7 +133,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
       if(talkReview)return;
       pendingThumbs.delete(it);
       if(!ideas.includes(it))return;
-      it.thumb=thumbnail(it);renderStrip();save();
+      it.thumb=thumbnail(it);renderStrip();
     },400);
   }
   function refreshCurrent() { // settings changed on the selected idea: rebuild now, re-thumb in the background
@@ -130,7 +148,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
       if (it.thumb) { const im = new Image(); im.src = it.thumb; im.alt = ''; b.append(im); } else b.append(Object.assign(document.createElement('span'), {className: 'bl-fuzz'}));
       const n = document.createElement('small'); n.textContent = i + 1; b.append(n);
       b.onclick = () => {
-        show(i); pump();
+        show(i); pump();save();
         if (matchMedia('(max-width:740px)').matches) $('bl-see-room').click();
         else $('bl-strip').children[i]?.focus({preventScroll:true});
       };
@@ -206,18 +224,18 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     const a = clamp(at - len / 2, 0, 1) * 100, b = clamp(at + len / 2, 0, 1) * 100;
     $('bl-fade-bar').style.background = `linear-gradient(90deg, #f3eef8 0%, #f3eef8 ${a}%, ${PALETTES[idea()?.s.palette ?? 'quartz'].petals[0]}cc ${b}%, ${PALETTES[idea()?.s.palette ?? 'quartz'].petals[0]}cc 100%)`;
   }
-  const onIdea = (fn, rebuild = 'now') => () => { const it = idea(); if (!it) return; fn(it); if (rebuild === 'regen') regenerate(it); else refreshCurrent(); };
+  const onIdea = (fn, rebuild = 'now') => () => { const it = idea(); if (!it) return; fn(it); if (rebuild === 'regen') {regenerate(it);save();} else refreshCurrent(); };
   $('bl-style').onchange = onIdea(it => { it.s.style = $('bl-style').value; it.s.flowers = {}; it.s.palette = STYLES[it.s.style].palette ?? it.s.palette; it.s.lights = null; }, 'regen');
   $('bl-palette').onchange = onIdea(it => { it.s.palette = $('bl-palette').value; for (const f of Object.values(it.s.flowers)) { delete f.color; delete f.colorFade; } });
   $('bl-upright').onchange = onIdea(it => { it.s.upright = $('bl-upright').value / 100; });
   $('bl-more-up').onclick = onIdea(it => { it.s.upright = Math.min(1, it.s.upright + .2); });
   $('bl-more-down').onclick = onIdea(it => { it.s.upright = Math.max(0, it.s.upright - .2); });
-  $('bl-next').onclick = () => { if (cur + 1 >= ideas.length) ideas.push(newIdea(ideas.length)); show(cur + 1); pump(); $('bl-strip').children[cur]?.scrollIntoView({block: 'nearest', inline: 'center'}); };
-  $('bl-prev').onclick = () => { if (cur > 0) { show(cur - 1); $('bl-strip').children[cur]?.scrollIntoView({block: 'nearest', inline: 'center'}); } };
+  $('bl-next').onclick = () => { if (cur + 1 >= ideas.length) ideas.push(newIdea(ideas.length)); show(cur + 1); pump();save(); $('bl-strip').children[cur]?.scrollIntoView({block: 'nearest', inline: 'center'}); };
+  $('bl-prev').onclick = () => { if (cur > 0) { show(cur - 1);save(); $('bl-strip').children[cur]?.scrollIntoView({block: 'nearest', inline: 'center'}); } };
   $('bl-again').onclick = onIdea(it => { it.s.seed += 101; it.s.flowers = {}; }, 'regen');
   for (const [id, k] of [['bl-fade-at', 'fadeAt'], ['bl-fade-len', 'fadeLen']]) $(id).oninput = () => {
     const it = idea(); if (!it) return; target().set(k, $(id).value / 100); if (piece) applyFade(piece, it.s); renderSelectionDialog();
-    clearTimeout(it.thumbTimer); it.thumbTimer = setTimeout(() => { it.thumb = thumbnail(it); renderStrip(); save(); }, 500);
+    clearTimeout(it.thumbTimer); save();it.thumbTimer = setTimeout(() => { if(!ideas.includes(it))return;it.thumb = thumbnail(it); renderStrip(); }, 500);
   };
   $('bl-lights').oninput = () => { $('bl-light-n').textContent = $('bl-lights').value; };
   $('bl-lights').onchange = onIdea(it => { it.s.lights = +$('bl-lights').value; for (const f of Object.values(it.s.flowers)) delete f.lit; });
@@ -233,7 +251,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     box.W = Math.max(12, +$('bl-w').value) / 12; box.H = Math.max(12, +$('bl-h').value) / 12; box.D = Math.max(6, +$('bl-d').value) / 12;
     box.touch = contacts(); drawGuide(); if (step === 'studio') { for (const it of ideas) { it.state = 'queued'; it.thumb = null; } show(cur); pump(); } save();
   };
-  const startDraw = () => { reset(); step = 'draw'; $('bl-size').open=true; ui(); say('Click the floor, a wall, or any surface to place a bloom box, or drag to size it.'); };
+  const startDraw = () => { reset();save(); step = 'draw'; $('bl-size').open=true; ui(); say('Click the floor, a wall, or any surface to place a bloom box, or drag to size it.'); };
   $('bl-draw').onclick = startDraw;
   $('bl-go').onclick = () => {
     if (!box) return; $('bl-size').open=false; step = 'studio'; box.touch = contacts(); drawGuide(); frameBox();
@@ -249,11 +267,11 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   };
   $('bl-clear').onclick = () => { reset(); ui(); save(); say('Cleared. Tap Draw bloom box to start again.'); };
   $('bl-generate').onclick = () => generate();
-  function reset() { clearTimeout(genTimer); clearTimeout(building); building = null; box = null; ideas = []; cur = -1; sel.clear(); swap(null); fuzz.clear(); drawSel(); drawGuide(); step = 'idle'; $('bl-made').hidden = true; }
+  function reset() { cancelTalk();clearTimeout(genTimer);clearTimeout(building);for(const it of ideas)clearTimeout(it.thumbTimer);pendingThumbs.clear();building=null;drag=null;brush.hidden=true; box = null; ideas = []; cur = -1; sel.clear(); swap(null); fuzz.clear(); drawSel(); drawGuide(); step = 'idle'; $('bl-made').hidden = true; }
   function ui() {
     $('bl-start').hidden = step === 'studio'; $('bl-go').hidden = step !== 'ready'; $('bl-size').hidden = !box;
     $('bl-draw').setAttribute('aria-pressed', String(step === 'draw' || step === 'height'));
-    $('bl-studio').hidden = step !== 'studio'; $('budget-preview').hidden = step !== 'studio'; orbit.enabled = !drag;
+    $('bl-studio').hidden = step !== 'studio'; $('budget-preview').hidden = step !== 'studio'; syncOrbit();guide.visible=active()&&!talkReview;selFx.visible=active()&&!talkReview;
     $('bl-tray').hidden = !(step === 'studio' && active()); drawGuide();
   }
 
@@ -269,17 +287,17 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
       if (!floor && n.lengthSq() < .01) return;
       const u = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), n).normalize();
       const plane = floor ? new T.Plane(new T.Vector3(0, 1, 0), -s.p.y) : new T.Plane().setFromNormalAndCoplanarPoint(s.n.clone().setY(0).normalize(), s.p);
-      drag = {kind: 'draw', floor, n, u, plane, a: s.p.clone(), id: e.pointerId}; orbit.enabled = false; canvas.setPointerCapture(e.pointerId); e.stopImmediatePropagation(); e.preventDefault(); return;
+      drag = {kind: 'draw', floor, n, u, plane, a: s.p.clone(), id: e.pointerId}; syncOrbit(); canvas.setPointerCapture(e.pointerId); e.stopImmediatePropagation(); e.preventDefault(); return;
     }
     if ((step === 'ready' || step === 'height') && ray(e).intersectObject(handle, false)[0] && handle.parent) {
-      drag = {kind: 'height', id: e.pointerId}; orbit.enabled = false; canvas.setPointerCapture(e.pointerId); e.stopImmediatePropagation(); e.preventDefault(); return;
+      drag = {kind: 'height', id: e.pointerId}; syncOrbit(); canvas.setPointerCapture(e.pointerId); e.stopImmediatePropagation(); e.preventDefault(); return;
     }
     if (step === 'studio' && piece) {
       const mode = e.metaKey || e.ctrlKey ? 'remove' : e.shiftKey ? 'add' : paintMode;
       const onFlower = flowersUnder(e.clientX, e.clientY, 4).length || e.shiftKey || e.metaKey || e.ctrlKey || e.pointerType !== 'mouse' && paintMode !== 'orbit';
       if (paintMode === 'orbit' && e.pointerType !== 'mouse') return;
       if (!onFlower) return;
-      drag = {kind: 'paint', mode, id: e.pointerId, moved: false, x: e.clientX, y: e.clientY}; orbit.enabled = false; canvas.setPointerCapture(e.pointerId);
+      drag = {kind: 'paint', mode, id: e.pointerId, moved: false, x: e.clientX, y: e.clientY}; syncOrbit(); canvas.setPointerCapture(e.pointerId);
       paint(e, true); e.stopImmediatePropagation(); e.preventDefault();
     }
   }, true);
@@ -319,11 +337,10 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
       }
       if (box.floorDrawn) { box.H = clamp(Math.max(box.W, box.D) * 1.3, 2, 12); }
       else { box.D = clamp(Math.min(box.W, box.H) * .45, .75, 6); const o = new T.Vector3(...box.o); if (o.y - floorBelow(o) < 1.2) { box.H += o.y - floorBelow(o); o.y = floorBelow(o); box.o = o.toArray(); } setFrame(); }
-      box.touch = contacts(); step = 'ready'; orbit.enabled = true; ui(); frameBox();
+      box.touch = contacts(); step = 'ready'; syncOrbit(); ui(); frameBox();
       say(box.floorDrawn ? 'Drag the purple dot up to set how tall it grows, then tap Bloom it.' : 'Drag the purple dot to set how far it reaches out from the wall, then tap Bloom it.');
-      save();
-    } else if (d.kind === 'height') { orbit.enabled = true; box.touch = contacts(); drawGuide(); frameBox(); save(); }
-    else if (d.kind === 'paint') { orbit.enabled = true; drawSel(); }
+    } else if (d.kind === 'height') { syncOrbit(); box.touch = contacts(); drawGuide(); frameBox(); save(); }
+    else if (d.kind === 'paint') { syncOrbit(); drawSel(); }
   }, true);
   function drag0Size(d) { return d.floor ? 2 : 4; }
   function floorBelow(p) { const h = new T.Raycaster(p.clone().add(new T.Vector3(0, .2, 0)), new T.Vector3(0, -1, 0), 0, 30).intersectObject(root, true).find(h => visible(h.object) && h.face && worldNormal(h).y > .7); return h ? h.point.y : p.y; }
@@ -409,17 +426,18 @@ ${petalFades.length ? `<h2>PETAL COLOUR GUIDE</h2><p>STL files contain geometry 
   }
 
   // ---- persistence ----
-  function save() {
-    try { localStorage.setItem(KEY, JSON.stringify({box: box && {...box, u: box.u.toArray(), n: box.n.toArray()}, step: step === 'studio' ? 'studio' : box ? 'ready' : 'idle', cur, ideas: ideas.map(x => ({s: x.s, thumb: x.state === 'done' ? x.thumb : null}))})); return true; } catch { return false; }
+  const snapshot = () => step==='studio'&&box ? structuredClone({box:{...box,u:box.u.toArray(),n:box.n.toArray()},step,cur,ideas:ideas.map(({s})=>({s}))}) : null;
+  function save() { return onChange(snapshot()); }
+  function restore(s) {
+    if(JSON.stringify(snapshot())===JSON.stringify(s))return;
+    reset();
+    if(s){
+      box={...s.box,u:new T.Vector3(...s.box.u),n:new T.Vector3(...s.box.n)};setFrame();
+      ideas=structuredClone(s.ideas).map(({s})=>({s,thumb:null,state:'done'}));
+      step='studio';$('bl-size').open=false;$('bl-step').hidden=true;show(s.cur);
+    }else if(active()){$('bl-step').textContent='Tap Draw bloom box to start again.';$('bl-step').hidden=false;}
+    ui();renderStrip();pump();
   }
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (s?.box) {
-      box = {...s.box, u: new T.Vector3(...s.box.u), n: new T.Vector3(...s.box.n)}; setFrame();
-      ideas = (s.ideas ?? []).map(x => { const st = {...ideaDefaults(), ...x.s}; const old = st.planter?.heightIn == null || !STYLES[st.style]; if (!STYLES[st.style]) { st.style = STYLE_ORDER[0]; st.flowers = {}; } if (!PALETTES[st.palette]) st.palette = STYLES[st.style].palette; if (old) st.planter = {heightIn: 18}; return {s: st, thumb: old ? null : x.thumb, state: !old && x.thumb ? 'done' : 'queued'}; }); cur = Math.min(s.cur ?? 0, ideas.length - 1);
-      step = s.step === 'studio' && ideas.length ? 'studio' : 'ready';
-    }
-  } catch { /* fresh start */ }
   let talkReview=false,talkPreview=null;
   // A separate stage means neither walls nor foreground objects can obscure the idea.
   // Display locally in the same renderer, keeping the editor camera and model intact.
@@ -474,7 +492,7 @@ ${petalFades.length ? `<h2>PETAL COLOUR GUIDE</h2><p>STL files contain geometry 
   }
   function setTalkReview(on){
     if(talkReview===on)return;
-    talkReview=on;guide.visible=selFx.visible=!on;
+    talkReview=on;guide.visible=selFx.visible=active()&&!on;
     if(!on){for(const material of talkMaterials.values())material.dispose();talkMaterials.clear();reviewModel=null;}
     // Thumbnail readbacks flush the same GPU queue as the live preview. Keep
     // them out of the decision flow; resume the strip when it is visible again.
@@ -487,11 +505,6 @@ ${petalFades.length ? `<h2>PETAL COLOUR GUIDE</h2><p>STL files contain geometry 
     }
   }
   ui(); renderStrip();
-  if (step === 'studio') {
-    $('bl-step').hidden = true; // A restored preview no longer needs the initial drawing tip.
-    $('bl-size').open=false;
-    show(Math.max(cur, 0));
-  }
 
   const talkToken=()=>JSON.stringify([cur,box,idea()?.s,[...sel]]);
   function talkSubject(){return active()&&step==='studio'&&idea()?.state==='done'?[{id:`bloom:${cur}`,name:`Floral arrangement${sel.size?` · ${sel.size} flowers selected`:''}`,revision:talkToken()}]:[];}
@@ -516,9 +529,9 @@ ${petalFades.length ? `<h2>PETAL COLOUR GUIDE</h2><p>STL files contain geometry 
   }
   function undoTalk(r){if(r.token!==talkToken())return false;const after=idea().s;idea().s=r.before;if(refreshCurrent())return true;idea().s=after;refreshCurrent();return false;}
   return {
-    talkSubject,stageTalk,previewTalk,cancelTalk,commitTalk,undoTalk,setTalkReview,renderTalk,
+    restore,talkSubject,stageTalk,previewTalk,cancelTalk,commitTalk,undoTalk,setTalkReview,renderTalk,
     busy: () => active() && ['draw', 'height', 'ready', 'studio'].includes(step),
-    tabShown: () => { if (active() && step === 'idle') startDraw(); ui(); if (active() && step === 'studio' && !piece) { show(Math.max(cur, 0)); pump(); } },
+    tabShown: () => { if (active() && step === 'idle') startDraw(); ui(); if (active() && step === 'studio') pump(); },
     frame: () => { if (selFx.visible && selFx.children.length) billboard();  },
     qa: () => ({step, box: box && {...box, u: box.u.toArray(), n: box.n.toArray()}, cur, ideas: ideas.map(x => ({state: x.state, s: structuredClone(x.s), thumb: !!x.thumb})), sel: [...sel],
       handle: handle.parent ? handle.getWorldPosition(new T.Vector3()).toArray() : null, frameInverse: frame.matrixWorld.clone().invert().toArray(), frameMatrix: frame.matrixWorld.toArray(),
