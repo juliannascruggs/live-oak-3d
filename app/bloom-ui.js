@@ -63,7 +63,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   }
 
   // ---- ideas: generate one at a time, fuzzy preview while working ----
-  function newIdea(i) { const s = ideaDefaults(i), first = ideas[0]; if (first) { s.palette = first.s.palette; s.upright = first.s.upright; s.fadeAt = first.s.fadeAt; s.fadeLen = first.s.fadeLen; s.planter = {...first.s.planter}; } return {s, thumb: null, state: 'queued'}; }
+  function newIdea(i) { const s = ideaDefaults(i), first = ideas[0]; if (first) { s.upright = first.s.upright; s.fadeAt = first.s.fadeAt; s.fadeLen = first.s.fadeLen; s.planter = {...first.s.planter}; } return {s, thumb: null, state: 'queued'}; }
   function preview(s) { // soft cloud of glowing points where the flowers will be
     fuzz.clear(); const P = plan(box, s, isBacked()), pts = [], cols = [], R = rng(s.seed), pal = PALETTES[s.palette];
     for (const [i, b] of P.blooms.entries()) { const c = new T.Color(pal.petals[i % pal.petals.length]); for (let k = 0; k < 40; k++) { const v = new T.Vector3(R() - .5, R() - .5, R() - .5).normalize().multiplyScalar(b.r * Math.cbrt(R()) * 1.2); pts.push(b.p.x + v.x, b.p.y + v.y, b.p.z + v.z); cols.push(c.r, c.g, c.b); } }
@@ -182,7 +182,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     $('bl-title').textContent = `Idea ${cur + 1} · ${STYLES[s.style].label}`;
     $('bl-style').value = s.style; $('bl-palette').value = s.palette; $('bl-upright').value = Math.round(s.upright * 100);
     $('bl-planter-h').value = Math.round(s.planter.heightIn ?? 18);
-    $('bl-lights').max = n; $('bl-lights').value = s.lights == null ? n : Math.min(s.lights, n);
+    $('bl-lights').max = n; $('bl-lights').value = piece ? piece.userData.bloom.lit.length : s.lights == null ? n : Math.min(s.lights, n);
     $('bl-light-n').textContent = piece ? piece.userData.bloom.lit.length : $('bl-lights').value;
     renderSelectionDialog();
   }
@@ -205,7 +205,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     $('bl-fade-bar').style.background = `linear-gradient(90deg, #f3eef8 0%, #f3eef8 ${a}%, ${PALETTES[idea()?.s.palette ?? 'quartz'].petals[0]}cc ${b}%, ${PALETTES[idea()?.s.palette ?? 'quartz'].petals[0]}cc 100%)`;
   }
   const onIdea = (fn, rebuild = 'now') => () => { const it = idea(); if (!it) return; fn(it); if (rebuild === 'regen') regenerate(it); else refreshCurrent(); };
-  $('bl-style').onchange = onIdea(it => { it.s.style = $('bl-style').value; it.s.flowers = {}; }, 'regen');
+  $('bl-style').onchange = onIdea(it => { it.s.style = $('bl-style').value; it.s.flowers = {}; it.s.palette = STYLES[it.s.style].palette ?? it.s.palette; it.s.lights = null; }, 'regen');
   $('bl-palette').onchange = onIdea(it => { it.s.palette = $('bl-palette').value; for (const f of Object.values(it.s.flowers)) delete f.color; });
   $('bl-upright').onchange = onIdea(it => { it.s.upright = $('bl-upright').value / 100; });
   $('bl-more-up').onclick = onIdea(it => { it.s.upright = Math.min(1, it.s.upright + .2); });
@@ -343,15 +343,15 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     }
     for (const a of piece.userData.bloom.accents ?? []) { // twigs and vines: printed solid, ends glued into the planter lid
       const id = String(a.k + 1).padStart(2, '0'), n = Math.max(1, Math.ceil(a.len / (BED_MM * .9 / S))), ro = Math.max(a.rad, 2.2 / S);
-      const label = a.kind === 'twig' ? 'Bare twig' : 'Ivy vine';
-      for (let k = 0; k < n; k++) add(`${a.kind}-${id}-part-${k + 1}-of-${n}`, tubePiece(a.curve, k / n, (k + 1) / n, ro, .4 / S), `${label} ${a.k + 1}, piece ${k + 1} (printed solid; glue end to end, base into the planter lid)`);
+      const label = a.kind === 'twig' ? 'Bare twig' : a.kind === 'branch' ? 'Branch' : 'Ivy vine';
+      for (let k = 0; k < n; k++) add(`${a.kind}-${id}-part-${k + 1}-of-${n}`, tubePiece(a.curve, k / n, (k + 1) / n, ro, a.kind === 'branch' ? SPINE_BORE_MM / 2 / S : .4 / S), `${label} ${a.k + 1}, piece ${k + 1} (printed solid; glue end to end, base into the planter lid)`);
       a.leaves.forEach((lg, j) => add(`${a.kind}-${id}-leaf-${j + 1}`, solidify(lg.clone().deleteAttribute('milk').deleteAttribute('path'), PETAL_MM / S), `${label} ${a.k + 1}, leaf ${j + 1} (glue onto the vine)`));
     }
     piece.updateMatrixWorld(true);
     piece.traverse(o => {
       const b = o.userData.bloom; if (!o.isMesh || !b || b.flower === undefined || !o.geometry.attributes.milk) return;
       if (b.role === 'flower' && o.name.endsWith('petals')) {
-        const b0 = P.blooms[b.flower], spec = BLOOMS[b0.type](b0.r, rng(b0.seed)), id = String(b.flower + 1).padStart(2, '0');
+        const b0 = P.blooms[b.flower], spec = BLOOMS[b0.type](b0.r, rng(b0.seed), b0.open ?? 1), id = String(b.flower + 1).padStart(2, '0');
         const petals = spec.parts.filter(x => x.role === 'petal').map(x => solidify(x.geo, PETAL_MM / S));
         const whole = petals.length > 1 ? mergeAll(petals) : petals[0];
         whole.computeBoundingBox(); const big = Math.max(...whole.boundingBox.getSize(new T.Vector3()).toArray()) * S > BED_MM;
@@ -380,11 +380,11 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   }
   function buildSheet(it, P, stems, rows, shop) {
     const s = it.s, inch = v => `${Math.round(v * 12)} in`, money = v => `$${v.toFixed(2)}`, esc = t => String(t).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
-    const counts = {stem: rows.filter(r => r.name.startsWith('stem')).length, flower: rows.filter(r => r.name.startsWith('flower')).length, leaf: rows.filter(r => r.name.startsWith('leaf')).length, planter: rows.filter(r => r.name.startsWith('planter')).length, accent: rows.filter(r => /^(twig|vine)/.test(r.name)).length};
+    const counts = {stem: rows.filter(r => r.name.startsWith('stem')).length, flower: rows.filter(r => r.name.startsWith('flower')).length, leaf: rows.filter(r => r.name.startsWith('leaf')).length, planter: rows.filter(r => r.name.startsWith('planter')).length, accent: rows.filter(r => /^(twig|vine|branch)/.test(r.name)).length};
     const baseTxt = `Black steel base: ${inch(P.baseW)} wide × ${inch(P.baseD)} deep × ${inch(P.baseH)} tall, the full footprint of the bloom box. Made by a local metal fabricator (get a quote): welded steel box, matte black powder coat, removable top plate with one hole per stem (positions on the base drawing). The light controller and power supply sit inside it; add a small vent and a cord exit at the back.`;
     const fade = `Milky at the base, turning to clear colour ${Math.round(s.fadeAt * 100)}% of the way up each stem, over ${Math.round(s.fadeLen * 100)}% of its length.`;
     const txt = [`BLOOM — idea ${cur + 1} build sheet`, '', `Size: ${inch(box.W)} wide × ${inch(box.H)} tall × ${inch(box.D)} deep`, `Style: ${STYLES[s.style].label} · Colours: ${PALETTES[s.palette].label}`,
-      `Printed pieces: ${rows.length} (${counts.stem} stem, ${counts.flower} flower, ${counts.leaf} leaf, ${counts.accent ? `, ${counts.accent} twig and vine` : ''}). Every piece is ${BED_MM} mm or less unless marked.`, fade, '', 'BASE', baseTxt, '',
+      `Printed pieces: ${rows.length} (${counts.stem} stem, ${counts.flower} flower, ${counts.leaf} leaf, ${counts.accent ? `, ${counts.accent} branch, twig and vine` : ''}). Every piece is ${BED_MM} mm or less unless marked.`, fade, '', 'BASE', baseTxt, '',
       'SHOPPING LIST', ...shop.rows.map(r => `${r.qty} × ${r.part.name} — ${money(r.part.each)} each — ${r.note}\n   ${r.part.url}\n   ${r.part.why}`), `Parts total about ${money(shop.total)} before tax and shipping. Printing is quoted separately by the print service.`, '',
       'HOW TO PRINT', ...MAKING.print.map(x => `• ${x}`), MAKING.plastic, '', 'HOW IT GOES TOGETHER', ...MAKING.assembly.map((x, i) => `${i + 1}. ${x}`), '', MAKING.click, '', `Repair: ${MAKING.repair}`, `Moving it: ${MAKING.transport}`, '', `Test first: ${MAKING.risk}`, '',
       'PIECES', ...rows.map(r => `${r.name}.stl — ${r.what} — ${r.mm.join(' × ')} mm${r.fits ? '' : ' — LARGER THAN THE PRINTER, print at a service bureau or split'}`), '',
@@ -408,7 +408,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (s?.box) {
       box = {...s.box, u: new T.Vector3(...s.box.u), n: new T.Vector3(...s.box.n)}; setFrame();
-      ideas = (s.ideas ?? []).map(x => { const st = {...ideaDefaults(), ...x.s}; const old = st.planter?.heightIn == null; if (old) st.planter = {heightIn: 18}; return {s: st, thumb: old ? null : x.thumb, state: !old && x.thumb ? 'done' : 'queued'}; }); cur = Math.min(s.cur ?? 0, ideas.length - 1);
+      ideas = (s.ideas ?? []).map(x => { const st = {...ideaDefaults(), ...x.s}; const old = st.planter?.heightIn == null || !STYLES[st.style]; if (!STYLES[st.style]) { st.style = STYLE_ORDER[0]; st.flowers = {}; } if (!PALETTES[st.palette]) st.palette = STYLES[st.style].palette; if (old) st.planter = {heightIn: 18}; return {s: st, thumb: old ? null : x.thumb, state: !old && x.thumb ? 'done' : 'queued'}; }); cur = Math.min(s.cur ?? 0, ideas.length - 1);
       step = s.step === 'studio' && ideas.length ? 'studio' : 'ready';
     }
   } catch { /* fresh start */ }
