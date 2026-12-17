@@ -1,3 +1,5 @@
+import {siteContext} from './lot-context.js';
+import {makeContext,placeStudySun} from './lot-context-scene.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {addMeasuredSite,terrainHeight} from './site-terrain.js';
@@ -17,14 +19,25 @@ export function showLot({house,site},back){
  const line=addMeasuredSite(T,group,site,site.terrain);line.visible=true;line.material.color.set('#412c14');
  // Size the view to the mapped lot plus surrounding terrain, preserving 1:1 height.
  const bounds=new T.Box3().setFromObject(group),size=bounds.getSize(new T.Vector3()), center=bounds.getCenter(new T.Vector3());
+ const c=siteContext(site), context=makeContext(c,site);group.add(context.group);
+ group.children.find(o=>o.isMesh)?.material.color.set('#9a9e81');
  const span=Math.max(size.x,size.y,size.z),camera=new T.PerspectiveCamera(37,1,span*.001,span*30);
  scene.add(new T.HemisphereLight('#f4f8ff','#817052',2));
  const sun=new T.DirectionalLight('#fff2dc',2.25);sun.position.copy(center).add(new T.Vector3(-.5,.95,-.4).multiplyScalar(span));sun.target.position.copy(center);scene.add(sun,sun.target);
  Object.assign(sun.shadow.camera,{left:-span*.43,right:span*.43,top:span*.43,bottom:-span*.43,near:.1,far:span*3});sun.shadow.camera.updateProjectionMatrix();
+ let season='summer';
+ const solar=()=>placeStudySun(sun,center,span,c,season);solar();
  sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.075;sun.shadow.bias=-.0002;sun.shadow.radius=2.5;
  const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  const controls=new OrbitControls(camera,renderer.domElement);controls.enablePan=false;controls.minDistance=span*.5;controls.maxDistance=span*7;controls.maxPolarAngle=Math.PI*.48;
  const render=()=>renderer.render(scene,camera);
+ const siteView=()=>{
+  controls.target.copy(center);controls.minDistance=span*.3;
+  const lotSpan=Math.max(...site.lot.map(p=>Math.hypot(p[0]-center.x,p[1]+center.z)))*2;
+  camera.fov=37;camera.updateProjectionMatrix();
+  camera.position.copy(center).addScaledVector(new T.Vector3(.12,1.75,.65),lotSpan*Math.max(1,1/camera.aspect));
+  controls.update();render();
+ };
  const reset=()=>{
   camera.fov=37;camera.updateProjectionMatrix();
   const h=houses[active], m=models[active];
@@ -85,7 +98,17 @@ export function showLot({house,site},back){
  el('lot-year').textContent=site.year?` (${site.year})`:'';
  const outline=el('lot-outline');outline.setAttribute('aria-pressed','true');outline.textContent='Lot outline: On';
  let lost=false;
+ const info=document.createElement('details'), summary=document.createElement('summary'), copy=document.createElement('p'), sunButton=document.createElement('button'), siteButton=document.createElement('button');
+ info.id='lot-site-context';summary.textContent='Site context & sources';info.append(summary,copy);
+ const streetName=c.street.name?` (${c.street.name})`:'';
+ copy.textContent=['Brown line: mapped lot, not a survey.',context.counts.street&&c.street.mode==='edge'?`Dark strip: City mapped street edge${streetName}, ${c.street.date??'date not supplied'}, with schematic verge. Not a curb, sidewalk or access survey.`:context.counts.street&&c.street.mode==='centerline'?`Dark dashes: City street centerline${streetName}; pavement edge unverified.`:'Street edge not shown; frontage is approximate.',context.counts.buildings?'Pale masses: City historic footprints (2021 layer); heights are mapped estimates or a 12 ft placeholder. Not current buildings or views.':'Neighbor footprints not shown; surroundings unverified.',context.counts.trees?'Green symbols: City public tree records (March 2020). Symbol size is illustrative; private trees unverified.':c.treesStatus==='missing'?'No nearby City public tree records returned. Private trees unverified.':'City tree records not shown. Private trees unverified.',c.sun?'Sun modeled for 4 pm Austin time near each solstice. House shadows only; no energy or tree-shade prediction.':'Sun data unavailable; lighting is illustrative.',c.partial?'Some mapped records were omitted by the source.':''].filter(Boolean).join(' ');
+ sunButton.type='button';sunButton.id='lot-sun';
+ function sunLabel(){sunButton.textContent=`Sun: ${season} afternoon`;sunButton.setAttribute('aria-label',`Sun: ${season} afternoon. Switch to ${season==='summer'?'winter':'summer'}.`);}
+ siteButton.type='button';siteButton.id='lot-context-view';siteButton.textContent='View surroundings';siteButton.onclick=siteView;
+ sunLabel();sunButton.onclick=()=>{season=season==='summer'?'winter':'summer';solar();sunLabel();render();};
+ viewport.nextElementSibling.after(info);if(c.sun)el('lot-reset').after(sunButton);if(c.street.paths.length||context.counts.buildings||context.counts.trees)el('lot-reset').after(siteButton);
  const close=()=>{
+  info.remove();sunButton.remove();siteButton.remove();
   observer.disconnect();controls.dispose();group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});sun.shadow.dispose();renderer.dispose();
   canvas.remove();section.replaceChildren();panel.hidden=true;delete panel.dataset.ready;back(lost);
  };
@@ -113,7 +136,7 @@ export function showLot({house,site},back){
  function sync(){
   const h=houses[active], pilot=h?.kind==='kinney-split', sectionOn=pilot&&showCut;
   views.hidden=!pilot;section.hidden=!sectionOn;canvas.hidden=!!sectionOn;
-  outline.disabled=!!sectionOn;el('lot-reset').disabled=!!sectionOn;
+  siteButton.disabled=!!sectionOn;sunButton.disabled=!!sectionOn;outline.disabled=!!sectionOn;el('lot-reset').disabled=!!sectionOn;
   street.setAttribute('aria-pressed',String(!sectionOn));cut.setAttribute('aria-pressed',String(!!sectionOn));
   if(sectionOn)showKinneySection(section,h,site.year);
   el('lot-mode').textContent=h?`${chosen?'KEPT FOR THIS VISIT':'HOUSE CONCEPT'} · ${h.name.toUpperCase()}`:'TERRAIN ONLY';
@@ -125,6 +148,11 @@ export function showLot({house,site},back){
   models.forEach((m,i)=>{m.visible=i===active;choices.children[i+1].setAttribute('aria-pressed',String(i===active));});
   choices.firstElementChild?.setAttribute('aria-pressed',String(active<0));
   if(h){el('lot-house-description').textContent=h.note;el('lot-house-size').textContent=`${number.format(h.sqft)} conditioned sq ft · ${h.stories} ${h.stories===1?'story':'stories'} · ${number.format(h.footprint)} sq ft footprint · ${Math.round(h.coverage*100)}% coverage`;}
+  const response=el('lot-context-response');
+  const roles=new Set();models[active]?.traverse(o=>roles.add(o.userData.role));
+  const side=k=>({front:'street side',back:'rear',left:'left side (from the street)',right:'right side (from the street)'}[k]);
+  const facts=h?[h.response.street==='edge'?`Entry faces the mapped street edge${streetName}.`:h.response.street==='centerline'?`Entry faces the mapped street centerline${streetName}; pavement edge unverified.`:'Entry uses approximate frontage.',roles.has('privacy-window')?`Higher windows on the ${side(h.response.privacy)} face a nearby mapped building.`:'',roles.has('solar-screen')?`Timber screens on the ${side(h.response.shade)} respond to modeled summer afternoon sun.`:'',h.response.treeClear?'Placement keeps the roof clear of City-recorded tree points; roots and canopy are unverified.':'']:[];
+  response.hidden=!facts.length;response.textContent=facts.join(' ');
   if(overlay)overlay.visible=!h;
   el('lot-setbacks').textContent=(h?'Illustrative placement. See the setback guide in Lot only. ':legend)+setbackNote;
   render();
@@ -136,9 +164,9 @@ export function showLot({house,site},back){
   try{plan=proposeHouses(site);}catch{plan={houses:[],cells:[],estimated:true};}
   propose.hidden=true;assumptions.hidden=false;
   legend=plan.cells.length?'Solid line: mapped lot. Yellow dashes: approximate placement area. ':'';
-  setbackNote=`Typical setback assumptions: 25 ft front, 5 ft sides, 10 ft rear${plan.estimated?' · street side estimated':''}. Not a zoning check. Existing buildings, easements, trees and other restrictions aren’t modeled.`;
+  setbackNote=`Typical setback assumptions: 25 ft front, 5 ft sides, 10 ft rear${plan.estimated?' · street side estimated':''}. Not a zoning check. Mapped context is approximate. Verify easements, trees and other restrictions separately.`;
   if(plan.cells.length){overlay=buildableOverlay(plan.cells,site.terrain);group.add(overlay); }
-  if(!plan.houses.length){message.hidden=false;message.textContent='Three concepts didn’t fit this lot under these assumptions. No house or cost was added.';message.tabIndex=-1;message.focus();sync();return;}
+  if(!plan.houses.length){message.hidden=false;message.textContent='No concept fit this lot under these assumptions. No house or cost was added.';message.tabIndex=-1;message.focus();sync();return;}
   houses=plan.houses;
   addChoice('Lot only',-1);
   models=houses.map((h,i)=>{addChoice(h.name,i);const m=houseMassing(h,site.terrain);group.add(m);return m;});

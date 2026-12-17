@@ -1,3 +1,4 @@
+import {siteContext,treeDistance,responseFor} from "./lot-context.js";
 import {terrainHeight} from './site-terrain.js';
 import {foundationStations} from './graded-terrain.js';
 
@@ -27,7 +28,8 @@ function segmentDist(a,b,c,d){
  return Math.min(dist(a,c,d),dist(b,c,d),dist(c,a,b),dist(d,a,b));
 }
 const rect=(w,d)=>[[0,0],[w,0],[w,d],[0,d]];
-export function proposeHouses({lot,terrain,streetPoint,address}){
+export function proposeHouses(site){
+ const {lot,terrain,address}=site;
  const empty={houses:[],cells:[],estimated:true};
  if(!Array.isArray(lot)||lot.length<3||lot.length>500||!terrain?.vertices?.length)return empty;
  const area2=lot.reduce((s,p,i)=>s+cross(p,lot[(i+1)%lot.length]),0);
@@ -37,7 +39,8 @@ export function proposeHouses({lot,terrain,streetPoint,address}){
   return {a,b,len,u:v.map(x=>x/len),n:[-v[1]/len*Math.sign(area2),v[0]/len*Math.sign(area2)],y:(a[1]+b[1])/2};
  }).filter(e=>e.len>.001);
  if(edges.length<3)return empty;
- const estimated=!Array.isArray(streetPoint)||!streetPoint.every(Number.isFinite);
+ const context=siteContext(site),streetPoint=context.street.point;
+ const estimated=!streetPoint;
  const midY=lot.reduce((s,p)=>s+p[1],0)/lot.length;
  const facing=edges.filter(e=>e.len>=10&&e.n[1]>.45&&e.y<=midY);
  const front=(estimated?(facing.length?facing:edges).slice().sort((a,b)=>b.len-a.len||a.y-b.y):edges.filter(e=>e.len>=1).sort((a,b)=>dist(streetPoint,a.a,a.b)-dist(streetPoint,b.a,b.b)))[0];
@@ -76,7 +79,7 @@ export function proposeHouses({lot,terrain,streetPoint,address}){
     // expanded outline too, without charging eaves as conditioned area.
     const e=1;
     const roofOutline=(def.kind==='court'?[[-e,-e],[w+e,-e],[w+e,18*sy+e],[18*sx+e,18*sy+e],[18*sx+e,d+e],[-e,d+e]]:[[-e,-e],[w+e,-e],[w+e,d+e],[-e,d+e]]).map(([a,b])=>world(x+a,y+b));
-    if(!fits(outline)||!fits(roofOutline))continue;
+    if(!fits(outline)||!fits(roofOutline)||treeDistance(roofOutline,context.trees)<6)continue;
     let grade;try{grade=foundationStations(terrain,outline,terrainHeight);}catch{continue;}
     const top=Math.max(...grade.map(p=>p[2])),bottom=Math.min(...grade.map(p=>p[2]));
     const base=top+.12,height=base-bottom+def.roofHeight;
@@ -91,5 +94,7 @@ export function proposeHouses({lot,terrain,streetPoint,address}){
  }
  let split=null;
  if(!estimated){try{split=kinneySplit({site:{lot,terrain,streetPoint,address},front,u,n,world,fits,inside,area:Math.abs(area2)/2});}catch{/* Keep ordinary concepts if pilot data is incomplete. */}}
- return {houses:split?[split,...houses.filter(h=>h.kind!=='porch').reverse()]:houses.length===3?houses:[],cells,estimated};
+ if(split&&treeDistance(split.outline,context.trees)<8)split=null;
+ const options=split?[split,...houses.filter(h=>h.kind!=='porch').reverse()]:context.trees.length||context.street.paths.length?houses:houses.length===3?houses:[];
+ return {houses:options.map(h=>({...h,response:responseFor(h,context)})),cells,estimated};
 }
