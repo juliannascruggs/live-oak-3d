@@ -42,16 +42,16 @@ const api='https://api.designease.org/house3d-api/scene';
   await page.getByRole('button',{name:'Propose houses',exact:true}).click({timeout:6000});
   await page.getByRole('button',{name:'Stack House',exact:true}).waitFor({timeout:6000});
   assert.equal(await page.locator('#lot-choices button').count(),4);
+   if(!process.env.QA_OLD){const header=await page.locator('header').boundingBox();assert.ok(header.y>=-1,'Masthead clipped on initial concept view');}
   const rendered=[],ranges=[];
   for(const [i,concept] of ['Stack House','Courtyard L','Porch House'].entries()){
    const choice=page.getByRole('button',{name:concept,exact:true});await choice.click();
    assert.equal(await choice.getAttribute('aria-pressed'),'true');
    assert.match(await canvas.getAttribute('aria-label'),new RegExp(concept));
-   if(!process.env.QA_OLD){const header=await page.locator('header').boundingBox();assert.ok(header.y>=-1,'Masthead clipped on initial concept view');}
    const useBox=await page.locator('#lot-use').boundingBox();assert.ok(useBox.y>=0&&useBox.y+useBox.height<=params.viewport.height);
    const text=await budget.innerText();assert.match(text,/\$[\d,]+–\$[\d,]+ · House only · estimate/);ranges.push(text);
    const dims=await choice.boundingBox();assert.ok(dims.height>=44);
-   rendered.push((await canvas.screenshot()).toString('base64'));await shot(`concept-${i+1}`);
+   rendered.push((await canvas.screenshot()).toString('base64'));await page.evaluate(()=>scrollTo(0,0));await shot(`concept-${i+1}`);
   }
   assert.equal(new Set(rendered).size,3);assert.equal(new Set(ranges).size,3);
   await page.getByRole('button',{name:process.env.QA_OLD?'Use this one':'Keep for this visit',exact:true}).click();assert.ok(!(await budget.innerText()).includes('preview'));
