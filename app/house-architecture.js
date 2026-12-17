@@ -8,7 +8,7 @@ export function houseMassing(h,dem){
  g.position.set(...h.origin,h.base);g.rotation.z=Math.atan2(h.u[1],h.u[0]);
  const W=h.w*h.sx,D=h.d*h.sy;
  const mat=(color,extra={},kind)=>{const m=new T.MeshStandardMaterial({color,roughness:.86,...extra});return kind?finish(m,kind):m;};
- const stone=mat('#c6b198',{},'limestone'),joint=mat('#ae9d86'),stucco=mat('#e6ddcc',{},'stucco'),wood=mat('#956448',{},'wood'),batten=mat('#79533a');
+ const stone=mat('#d1c1a6',{},'limestone'),joint=mat('#ae9d86'),stucco=mat('#e6ddcc',{},'stucco'),wood=mat('#956448',{},'wood'),batten=mat('#79533a');
  const metal=mat('#353a3a',{},'roof'),seam=mat('#4a5051',{},'roof'),trim=mat('#262928');
  const glass=mat('#435862',{},'glass'),glass2=mat('#34474d',{},'glass');
  const paving=mat('#ac9e87',{},'paving'),gravel=mat('#9b8e79',{},'paving');
@@ -20,9 +20,9 @@ export function houseMassing(h,dem){
  const sheet=finish(metal.clone(),'roof');sheet.side=T.DoubleSide;
  const doubled=new Map();
  const infill=(vertices,m)=>{if(!doubled.has(m)){const copy=m.clone();copy.side=T.DoubleSide;copy.onBeforeCompile=m.onBeforeCompile;copy.customProgramCacheKey=m.customProgramCacheKey;doubled.set(m,copy);}return skin(vertices,doubled.get(m));};
- function panel(x0,y0,x1,y1,zAt,axis){
+ function panel(x0,y0,x1,y1,zAt,axis,gesture){
   const points=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]], top=points.map(([x,y])=>[x,y,zAt(x,y)]);
-  const o=skin(top,sheet,'roof');o.userData.overhang=.85;o.userData.eave=Math.min(...top.map(p=>p[2]))-.24;
+  const o=skin(top,sheet,'roof');o.userData.gesture=gesture;o.userData.overhang=.85;o.userData.eave=Math.min(...top.map(p=>p[2]))-.24;
   skin(top.map(([x,y,z])=>[x,y,z-.20]).reverse(),sheet);
   for(let i=0;i<4;i++){const a=top[i],b=top[(i+1)%4];skin([a,b,[b[0],b[1],b[2]-.21],[a[0],a[1],a[2]-.21]],sheet);}
   if(axis==='flat')return;
@@ -68,7 +68,7 @@ export function houseMassing(h,dem){
    if(!door){if(w>3.1)for(const f of w>6?[.33,.66]:[.58])prism(a+w*f,sill,.08,high,-.10,.17,trim);
     if(high>6)prism(a,sill+high-1.45,w,.08,-.10,.17,trim);
     prism(a-.09,sill-.08,w+.18,.085,.04,.28,m===stone?paving:trim);
-    if(h.response?.shade===dir){
+    if(h.response?.shade===dir&&!(h.kind==='court'&&m===stucco&&dir==='back')){
      prism(a,sill+high,w,.14,.29,.58,wood,'solar-screen');
      for(let i=0;i<Math.ceil(w/.85);i++)prism(a+w*(i+.5)/Math.ceil(w/.85),sill,.11,high,.29,.54,wood,'solar-screen');
     }
@@ -79,16 +79,15 @@ export function houseMassing(h,dem){
   }
   cladding(head,0,length-head,height);
  }
+ function arrivalEdge(x,y,z,w,d,k,m,material){
+  box(x,y,z,w,d,k,m,'arrival-edge').userData.finish=material;
+ }
  const win=(u,w,s=2.3,k=4.8)=>[u,w,s,k,'window'];
  const door=(u,w)=>[u,w,.14,7.45,'door'];
  const wide=u=>win(u,.31,.32,7.35);
- function volume(x,y,w,d,z,m,F,R,B,L){
-  wall(x,y,w,z,10,'front',m,F);wall(x+w,y,d,z,10,'right',m,R);
-  wall(x+w,y+d,w,z,10,'back',m,B);wall(x,y+d,d,z,10,'left',m,L);
-  box(x,y,z,w,d,.16,paving);
- }
  if(h.kind==='kinney-split'){
-  const roof=x=>h.wallHeight+.27+h.pitch*(1-Math.abs(x-W/2)/(W/2+.85));
+  const ridge=W*.66;
+  const roof=x=>h.wallHeight+.21+h.pitch*(1-Math.abs(x-ridge)/(x<ridge?ridge+.85:W-ridge+.85));
   const parts=[{...h.front,a:h.landing.start,m:stone},{...h.rear,m:wood}];
   const paver=mat('#b9a68d',{},'paving'), lintel=mat('#654831',{},'wood');
   for(const [i,{a,b,floor,grade,m}] of parts.entries()){
@@ -96,13 +95,13 @@ export function houseMassing(h,dem){
    for(const x of [0,W])wall(x,x===W?a:b,b-a,z,h.wallHeight,x===W?'right':'left',m,[win(.30,.25,1.0,6.9),win(.75,.27,1.0,6.9)]);
    if(i===0){
     // Deep entry under the same roof, rather than a canopy tacked onto the face.
-    wall(0,0,W,z+.02,h.wallHeight-.02,'front',stone,[win(.24,.29,.45,6.85),[h.door.x/W,3.7/W,0,7.55,'door'],win(.92,.095,.45,6.85)]);
-    // Clear porch bay between the projecting side piers.
-    // Timber portal pulls the recessed entry forward without closing the porch.
-    const left=h.door.x-3.15,right=h.door.x+3.00;
-    for(const x of [left,right-.35])box(x,a,z,.35,.65,7.67,wood);
-    box(left,a,z+7.67,right-left,.65,.64,wood);
-    for(const x of [0,W-.34])box(x,a,z,.34,-a,h.wallHeight,stone);
+    wall(0,0,W,z+.02,h.wallHeight-.02,'front',wood,[win(.27,.43,.28,7.25),[h.door.x/W,4/W,0,7.55,'door']]);
+    // One broad stone blade and a timber-lined outdoor room, not applied door trim.
+    arrivalEdge(W-1.45,a-.35,z-.16,1.45,-a+.35,8.25,stone,'limestone');
+    box(0,a,z,1.12,-a,8.06,stone);
+    box(.12,a,z+8.02,W-.26,-a,.28,wood);
+    box(1.12,a+.25,z-.10,4.9,1.72,1.75,stone);
+    box(1.12,a+.25,z+1.61,4.95,1.75,.13,wood);
    }else{
     wall(0,a,W,z,h.wallHeight,'front',wood,[[h.door.x/W,h.width/W,0,7.2,'passage'],win(.25,.26,7.1,1.55),win(.88,.14,7.1,1.55)]);
     wall(W,b,W,z,h.wallHeight,'back',wood,[wide(.25),wide(.73)]);
@@ -113,8 +112,13 @@ export function houseMassing(h,dem){
     infill([p,q,[q[0],q[1],z],[p[0],p[1],z]],stone);
    }
    const end=i?b+.85:b-.04;
-   panel(-.85,a-.85,W/2,end,x=>z+roof(x),'x');panel(W/2,a-.85,W+.85,end,x=>z+roof(x),'x');
-   for(const y of [a,b])infill([[0,y,z+h.wallHeight],[W,y,z+h.wallHeight],[W/2,y,z+roof(W/2)-.17]],i?wood:lintel);
+   panel(-.85,a-.85,ridge,end,x=>z+roof(x),'x','offset-ridge');
+   panel(ridge,a-.85,W+.85,end,x=>z+roof(x),'x','offset-ridge');
+   for(const y of [a,b]){
+    const eave=z+h.wallHeight;
+    infill([[0,y,eave],[ridge,y,eave],[ridge,y,z+roof(ridge)-.17],[0,y,z+roof(0)-.17]],i&&y===a?glass:lintel);
+    infill([[ridge,y,eave],[W,y,eave],[W,y,z+roof(W)-.17],[ridge,y,z+roof(ridge)-.17]],i&&y===a?glass:lintel);
+   }
    box(0,i?a:0,z-.15,W,i?b-a:h.inside.start,.15,paving,'split-floor');
   }
   const walkTop=(x,y,z)=>new T.Vector3(x,y,z-h.base);
@@ -136,7 +140,7 @@ export function houseMassing(h,dem){
  for(const [x,y,z] of h.grade){const a=x-h.origin[0],b=y-h.origin[1];const px=a*h.u[0]+b*h.u[1],py=a*h.n[0]+b*h.n[1];verts.push(px,py,z-h.base-.01,px,py,0);}
  for(let i=0;i<h.grade.length;i++){const a=i*2,b=((i+1)%h.grade.length)*2;faces.push(a,b,a+1,b,b+1,a+1);}
  const f=new T.BufferGeometry();f.setAttribute('position',new T.Float32BufferAttribute(verts,3));f.setIndex(faces);f.computeVertexNormals();
- const stem=mesh(f,mat('#96897a',{side:T.DoubleSide}));stem.name='Terrain-contact foundation';
+ const stem=mesh(f,finish(mat('#b2a185',{side:T.DoubleSide}),'limestone'));stem.name='Terrain-contact foundation';
  const ground=(x,y)=>{if(!dem)return null;const z=terrainHeight(dem,h.origin[0]+x*h.u[0]+y*h.n[0],h.origin[1]+x*h.u[1]+y*h.n[1]);return z===null?null:z-h.base;};
  function steps(x,y,w,landing){
   const low=ground(x+w/2,y-2);if(low===null||low>landing-.17)return;
@@ -148,72 +152,115 @@ export function houseMassing(h,dem){
   const at=ground(x,y);if(at===null)return;
   for(let i=0;i<4;i++){const angle=i*2.399+seed,a=r*.52*(i%2);const px=x+Math.cos(angle)*a,py=y+Math.sin(angle)*a,z=ground(px,py);if(z!==null)plants.push([px,py,z,r*(.68+i*.15)]);}
  }
+ // A real outdoor threshold subtracted from the first-floor outline. The
+ // street wall and the side of the living room hold a clear door axis.
+ function entryLoggia(width,depth){
+  const doorWidth=Math.min(4.25,width-1.2);
+  wall(0,depth,width,0,10,'front',wood,[door(.53,doorWidth/width)]);
+  // Warm pale stone cheek catches light and leads to a clear timber threshold.
+  box(.66,0,0,1.22,depth,.92,stone);
+  box(.64,.02,.9,1.26,depth-.04,.14,paving);
+  box(width*.87,depth-.035,3.65,.12,.12,2.22,mat('#ebcb93',{emissive:0xe0a560,emissiveIntensity:.57}));
+  arrivalEdge(0,0,0,.66,depth,8.55,stone,'limestone');
+  box(0,0,0,width,depth,.12,paving);
+  box(.62,0,8.22,width-.62,depth,.24,wood);
+  steps(width*.53-doorWidth*.61,0,doorWidth*1.22,.12);
+ }
+ function glazing(x,y,w,z,height,m=glass){
+  box(x,y,z,w,.10,height,m,'window');
+  for(let j=0;j<=3;j++)box(x+w*j/3-.055,y-.06,z,.11,.22,height,trim);
+  for(const v of [z,z+height-.11])box(x,y-.06,v,w,.22,.11,trim);
+ }
  if(h.kind==='stack'){
-  volume(0,0,W,D,0,stone,[door(.27,.14),wide(.70)],[win(.22,.22,1.48,5.95),win(.66,.16,4.8,2.55)],[wide(.25),wide(.73)],[win(.25,.17),win(.76,.18)]);
-  const x=2*h.sx,y=3*h.sy,w=25*h.sx,d=27*h.sy;
-  volume(x,y,w,d,10,wood,[win(.26,.20,2.1,5.55),win(.69,.28,2.1,5.55)],[win(.27,.18,2.1,5.55),win(.71,.14,3.3,4.35)],[win(.22,.18),win(.68,.24)],[win(.29,.22),win(.73,.13)]);
-  const z=X=>20.28+(X-(x-.85))/(w+1.7)*1.61;
-  panel(x-.85,y-.85,x+w+.85,y+d+.85,z,'x');
-  infill([[x,y,20],[x+w,y,20],[x+w,y,z(x+w)-.16],[x,y,z(x)-.16]],wood);
-  infill([[x,y+d,20],[x+w,y+d,20],[x+w,y+d,z(x+w)-.16],[x,y+d,z(x)-.16]],wood);
-  for(const X of [x,x+w])infill([[X,y,20],[X,y+d,20],[X,y+d,z(X)-.16],[X,y,z(X)-.16]],wood);
-  panel(-.85,-.85,W+.85,D+.85,()=>10.23,'flat');
-  // A timber screen breaks up afternoon sun on the upper stair landing.
-  if(!h.response?.shade){box(x+w*.13,y-.43,12.07,w*.26,.26,.15,wood);
-  box(x+w*.13,y-.43,17.75,w*.26,.26,.15,wood);
-  for(let i=0;i<9;i++)box(x+w*(.135+i*.029),y-.42,12.15,.12,.26,5.62,wood);}
-  box(W*.12,-.85,7.96,W*.30,1.1,.28,metal);steps(W*.15,0,W*.24,.18);
-  for(let i=0;i<6;i++)plant(W*(.51+i*.079),-.48,.52+(i%2)*.2,i);
+  const recess=h.recess,depth=h.entryDepth;
+  entryLoggia(recess,depth);
+  wall(recess,0,W-recess,0,10,'front',stone,[win(.55,.73,.28,8.25)]);
+  wall(W,0,D,0,10,'right',stone,[win(.22,.22,1.48,5.95),win(.66,.16,4.8,2.55)]);
+  wall(W,D,W,0,10,'back',stone,[wide(.25),wide(.73)]);
+  wall(0,D,D-depth,0,10,'left',stone,[win(.25,.17),win(.76,.18)]);
+  // The return is on the living side, not across the walking axis.
+  wall(recess,depth,depth,0,10,'left',stone);
+  box(0,depth,0,W,D-depth,.16,paving);box(recess,0,0,W-recess,depth,.16,paving);
+  const [ux,uy,uw,ud]=h.levels[1],x=ux*h.sx,y=uy*h.sy,w=uw*h.sx,d=ud*h.sy;
+  const top=X=>19.48+(X-(x-.85))/(w+1.7)*2.48,end=x+w;
+  const H=9.15, lounge=w*.65, jamb=end-lounge;
+  wall(x,y,w-lounge,10,H,'front',wood,[win(.51,.47,5.16,2.65)]);
+  glazing(jamb,y, lounge,10.22,H-.26);
+  box(jamb,y,10,lounge,.27,.23,wood);
+  wall(end,y,d,10,H,'right',wood,[win(.18,.23,.29,7.95),win(.69,.14,4.7,2.8)]);
+  wall(end,y+d,w,10,H,'back',wood,[wide(.28),win(.74,.25)]);
+  wall(x,y+d,d,10,H,'left',wood,[win(.27,.18,2.1,5.55),win(.71,.14,3.3,4.35)]);
+  for(const Y of [y,y+d]){
+   const from=Y===y?jamb:end;
+   infill([[x,Y,10+H],[from,Y,10+H],[from,Y,top(from)-.18],[x,Y,top(x)-.18]],wood);
+   if(Y===y){
+    infill([[jamb,Y,10+H-.03],[end,Y,10+H-.03],[end,Y,top(end)-.18],[jamb,Y,top(jamb)-.18]],glass);
+    box(jamb,y-.10,10+H-.13,lounge,.22,.16,trim);
+   }
+  }
+  for(const X of [x,end])infill([[X,y,10+H],[X,y+d,10+H],[X,y+d,top(X)-.18],[X,y,top(X)-.18]],wood);
+  panel(x-.85,y-.85,end+.85,y+d+.85,top,'x','rising-shed');
+  // Three thin perimeter strips connect to the actual upper walls; no roof across its floor.
+  panel(-.85,-.85,W+.85,y,()=>10.24,'flat');
+  panel(-.85,y,x,y+d,()=>10.24,'flat');panel(end,y,W+.85,y+d,()=>10.24,'flat');
+  panel(-.85,y+d,W+.85,D+.85,()=>10.24,'flat');
+  for(let i=0;i<5;i++)plant(W*(.45+i*.105),-.58,.51+(i%2)*.2,i);
  }else if(h.kind==='court'){
-  const bar=18*h.sy,leg=18*h.sx;
-  // One L-shaped shell, two roofs; no party wall drawn through the corner.
-  wall(0,0,W,0,10,'front',stone,[door(.32,.105),win(.70,.25,3.7,3.6)]);
-  wall(W,0,bar,0,10,'right',stone,[win(.33,.27,2.1,5.3),win(.76,.19,3.4,4)]);
-  wall(W,bar,W-leg,0,10,'back',stucco,[win(.50,.81,.32,7.65)]);
-  wall(leg,bar,D-bar,0,10,'right',stucco,[win(.27,.37,.29,7.55),win(.75,.36,.29,7.55)]);
+  const bar=18*h.sy,leg=18*h.sx, recess=h.recess,depth=h.entryDepth;
+  const back=bar-h.courtShade;
+  entryLoggia(recess,depth);
+  wall(recess,0,W-recess,0,10,'front',stone,[win(.65,.46,5.8,2.55)]);
+  wall(recess,depth,depth,0,10,'left',stone);
+  wall(W,0,back,0,10,'right',stone,[win(.34,.33,2.2,5.5),win(.77,.19,4.2,3.35)]);
+  wall(W,back,W-leg,0,10,'back',stucco,[win(.50,.88,.32,7.65)]);
+  wall(leg,back,D-back,0,10,'right',stucco,[win(.27,.37,.29,7.55),win(.75,.36,.29,7.55)]);
   wall(leg,D,leg,0,10,'back',stone,[win(.5,.50,2.35,5.1)]);
-  wall(0,D,D,0,10,'left',stone,[win(.18,.13),win(.48,.14,4.4,2.65),win(.79,.18)]);
-  box(0,0,0,W,bar,.16,paving);box(0,bar,0,leg,D-bar,.16,paving);
-  const z=Y=>10.27+3.3*Math.max(0,1-Math.abs((Y-bar*.5)/(bar*.5+.85)));
-  panel(-.85,-.85,W+.85,bar*.5,(x,y)=>z(y),'y');panel(-.85,bar*.5,W+.85,bar+.85,(x,y)=>z(y),'y');
-  for(const x of [0,W])for(const [a,b] of [[0,bar*.5],[bar*.5,bar]])
-   infill([[x,a,10],[x,b,10],[x,b,z(b)-.16],[x,a,z(a)-.16]],stone);
-  panel(-.85,bar+.60,leg+.85,D+.85,()=>10.25,'flat');
-  box(W*.24,-.85,7.96,W*.16,1.17,.28,metal);steps(W*.25,0,W*.15,.18);
-  // A stepped outdoor room, not scenery borrowed from a different parcel.
+  wall(0,D,D-depth,0,10,'left',stone,[win(.18,.13),win(.48,.14,4.4,2.65),win(.79,.18)]);
+  box(0,depth,0,W,back-depth,.16,paving);box(recess,0,0,W-recess,depth,.16,paving);box(0,back,0,leg,D-back,.16,paving);
+  const e=.85,fold=(x,y)=>10.28+3.62*(y+e)/(bar+2*e)-.12*(x+e)/(W+2*e);
+  panel(-e,-e,W+e,bar+e,fold,'y','court-fold');
+  for(const [x,end] of [[0,bar],[W,back]])infill([[x,0,10],[x,end,10],[x,end,fold(x,end)-.17],[x,0,fold(x,0)-.17]],stone);
+  infill([[0,0,10],[W,0,10],[W,0,fold(W,0)-.17],[0,0,fold(0,0)-.17]],stone);
+  infill([[0,bar,10],[leg,bar,10],[leg,bar,fold(leg,bar)-.17],[0,bar,fold(0,bar)-.17]],wood);
+  infill([[leg,back,10],[W,back,10],[W,back,fold(W,back)-.17],[leg,back,fold(leg,back)-.17]],glass);
+  skin([[leg,back,fold(leg,back)-.23],[leg,bar+.76,fold(leg,bar+.76)-.23],[W,bar+.76,fold(W,bar+.76)-.23],[W,back,fold(W,back)-.23]],wood,'court-soffit');
+  for(let i=0;i<=5;i++){
+   const x=leg+(W-leg)*i/5;box(x-.044,back,10,.088,.16,fold(x,back)-10.18,trim);
+  }
+  // The roof continues above the court glazing instead of hiding it behind slats.
+  box(W-.53,bar-.15,.14,.25,.31,fold(W,bar)-.4,trim);
+  panel(-.85,bar,leg+.85,D+.85,()=>10.25,'flat');
+  // Terrace and seat wall make the garden side a room, not leftover lawn.
+  const minX=leg+.34,maxX=W-.4,minY=back+.20,maxY=D-.45;
   for(let j=0;j<5;j++)for(let i=0;i<5;i++){
-   const w=(W-leg)*.78/5,d=(D-bar)*.65/5,x=leg+.4+i*w,y=bar+.4+j*d,b=ground(x+w*.5,y+d*.5);
+   const w=(maxX-minX)/5,d=(maxY-minY)/5,x=minX+i*w,y=minY+j*d,b=ground(x+w*.5,y+d*.5);
    if(b!==null)box(x,y,Math.min(b-.24,-.32),w-.055,d-.055,.145-Math.min(b-.24,-.32),paving);
   }
-  for(let i=0;i<7;i++)plant(leg+(W-leg)*.89,bar+(D-bar)*(.13+i*.105),.65+(i%3)*.2,i);
-  // Seat-height limestone edge and timber bench belong to the concept;
-  // the planting is schematic, not a claim about existing trees.
-  const bx=leg+(W-leg)*.65,by=bar+(D-bar)*.44,bd=Math.min(6,(D-bar)*.28);
-  box(bx,by,.145,1.4,bd,1.28,stone);box(bx-.13,by-.06,1.425,1.63,bd+.12,.14,wood);
+  box(leg+.4,maxY-.85,.14,W-leg-3.4,.78,1.53,stone);
+  box(leg+.4,maxY-1.01,1.61,W-leg-3.4,1.05,.15,wood);
+  for(let i=0;i<5;i++)plant(W-.61,bar+(D-bar)*(.13+i*.14),.64+(i%3)*.2,i);
  }else{
-  const p=9*h.sy;
-  volume(0,p,W,D-p,0,stucco,[win(.20,.25,1.3,5.4),door(.48,.135),win(.77,.24,1.3,5.4)],[win(.17,.22,1.32,5.76),win(.53,.19,4.45,2.7),win(.84,.11,2.8,4.6)],[wide(.25),win(.71,.24)],[win(.23,.18),win(.58,.17),win(.83,.14)]);
-  const roof=X=>10.23+4.68*Math.max(0,1-Math.abs((X-W*.5)/(W*.5+.85)));
-  panel(-.85,p-.55,W*.5,D+.85,roof,'x');panel(W*.5,p-.55,W+.85,D+.85,roof,'x');
+  const p=9*h.sy,ridge=W*.35;
+  wall(0,p,W,0,10,'front',stucco,[win(.205,.31,.42,7.05),door(.62,Math.min(4.2,W*.21)/W),win(.87,.16,2.5,4.95)]);
+  wall(W,p,D-p,0,10,'right',stucco,[win(.16,.23,.4,7.28),win(.55,.19,4.45,2.7),win(.84,.11,2.8,4.6)]);
+  wall(W,D,W,0,10,'back',stucco,[wide(.25),win(.71,.24)]);
+  wall(0,D,D-p,0,10,'left',stucco,[win(.23,.18),win(.58,.17),win(.83,.14)]);
+  const roof=x=>10.4+4.5*(1-Math.abs(x-ridge)/(x<ridge?ridge+.85:W-ridge+.85));
+  panel(-.85,-.85,ridge,D+.85,roof,'x','asymmetric-gable');
+  panel(ridge,-.85,W+.85,D+.85,roof,'x','asymmetric-gable');
   for(const y of [p,D]){
-   infill([[0,y,10],[W/2,y,10],[W/2,y,roof(W/2)-.17],[0,y,roof(0)-.17]],stucco);
-   infill([[W/2,y,10],[W,y,10],[W,y,roof(W)-.17],[W/2,y,roof(W/2)-.17]],stucco);
-   for(let x=.72;x<W-.55;x+=.82){const top=roof(x)-.23;if(top>10.1)box(x,y+(y===p?-.045:0),10,.052,.043,top-10,stone);}
+   infill([[0,y,10],[ridge,y,10],[ridge,y,roof(ridge)-.17],[0,y,roof(0)-.17]],wood);
+   infill([[ridge,y,10],[W,y,10],[W,y,roof(W)-.17],[ridge,y,roof(ridge)-.17]],wood);
   }
-  const canopy=(x,y)=>8.29+(y+.85)/(p+.85)*1.12;
-  panel(-.85,-.85,W+.85,p,canopy,'y');
-  box(0,0,0,W,p,.20,paving);
-  for(let i=1;i<p/.42;i++)box(.03,i*.42,.198,W-.06,.025,.012,gravel);
-  box(.2,.35,7.81,W-.4,.46,.56,wood);
-  for(const x of [.36,W*.31,W*.65,W-.83]){
-   box(x,.42,.2,.47,.47,7.68,wood);box(x-.11,.31,.15,.69,.69,.91,stone);
-  }
-  for(const [a,b] of [[.66,W*.31],[W*.65+.48,W-.65]]){
-   box(a,.45,2.95,b-a,.20,.15,wood);
-   for(let x=a+.32;x<b;x+=.48)box(x,.49,.31,.065,.067,2.65,trim);
-  }
-  steps(W*.34,0,W*.28,.20);
-  for(let i=0;i<6;i++)plant(W*[.10,.17,.24,.75,.82,.89][i],-.42,.54+(i%2)*.21,i);
+  box(0,0,0,W,D,.15,paving);
+  arrivalEdge(0,0,0,.58,p,10.24,stucco,'plaster');
+  box(W-.68,0,0,.68,p,10.24,stucco);
+  box(.57,0,9.59,W-1.25,p,.35,wood);
+  box(.58,.42,.15,Math.min(4.8,W*.22),1.73,1.38,stone);
+  box(.58,.42,1.53,Math.min(4.8,W*.22),1.77,.13,wood);
+  for(let i=0;i<6;i++)box(W*.78+i*W*.031,.35,1.24,.09,.33,8.43,wood);
+  steps(W*.50,0,W*.25,.15);
+  for(let i=0;i<4;i++)plant(W*[.08,.16,.83,.94][i],-.58,.54+(i%2)*.21,i);
  }
  const planting=conceptGrasses(plants);if(planting)g.add(planting);
  return g;

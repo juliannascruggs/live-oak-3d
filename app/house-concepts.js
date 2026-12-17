@@ -6,9 +6,9 @@ import {kinneySplit} from './kinney-split.js';
 
 import {houseCost} from './house-comparison.js';
 const families=[
- {kind:'stack',name:'Stack House',note:'A compact two-story home: warm timber above limestone, with a broad shed roof and a sheltered entry.',w:29,d:34,stories:2,roofHeight:22,levels:[[0,0,29,34,0,10],[2,3,25,27,10,10]]},
- {kind:'court',name:'Courtyard L',note:'Low limestone and stucco wings open through tall windows onto a sheltered garden court.',w:43,d:39,stories:1,roofHeight:13.7,levels:[[0,0,43,18,0,10],[0,18,18,21,0,10]]},
- {kind:'porch',name:'Porch House',note:'A standing-seam gable and a deep timber porch give this single-story home a shaded street frontage.',w:32,d:56,stories:1,roofHeight:15,levels:[[0,9,32,47,0,10]]},
+ {kind:'stack',name:'Stack House',note:'A single rising roof crowns a tall glazed bay. A limestone wall leads to the recessed door under the upper story.',w:34,d:47,stories:2,roofHeight:22,levels:[[0,0,34,47,0,10],[2,1,31,43,10,9.15]]},
+ {kind:'court',name:'Courtyard L',note:'A limestone bar screens the street. Its roof rises toward the garden, where tall glazing opens onto a shaded outdoor room.',w:43,d:39,stories:1,roofHeight:14,levels:[[0,0,43,18,0,10],[0,18,18,21,0,10]]},
+ {kind:'porch',name:'Porch House',note:'An off-center ridge shelters a deep porch. Plaster walls frame a quiet timber entry beneath the long side of the roof.',w:32,d:56,stories:1,roofHeight:15,levels:[[0,9,32,47,0,10]]},
 ];
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
@@ -68,6 +68,9 @@ export function proposeHouses(site){
   for(const [sx,sy] of [[1,1],[.9,.9],[.8,.8],[.7,.7],[.62,.62],[.8,.5],[.7,.43],[.62,.38],[.58,.33],[.54,.29]]){
    const w=def.w*sx,d=def.d*sy;
    const shape=def.kind==='court'?[[0,0],[w,0],[w,18*sy],[18*sx,18*sy],[18*sx,d],[0,d]]:rect(w,d);
+   if(w<17||d<16)continue; // Keep a credible door, landing, and habitable window bays.
+   const recess=Math.min(w*.40,def.kind==='stack'?10:8.6),entryDepth=def.kind==='stack'?5.75:4.65;
+   const courtShade=def.kind==='court'?Math.min(5,18*sy*.28):0;
    const area=def.kind==='court'?sx*sy*(43*18+18*21):w*d;
    const coverage=area/(Math.abs(area2)/2);if(coverage>.4)continue;
    let score=Infinity;
@@ -84,8 +87,8 @@ export function proposeHouses(site){
     const top=Math.max(...grade.map(p=>p[2])),bottom=Math.min(...grade.map(p=>p[2]));
     const base=top+.12,height=base-bottom+def.roofHeight;
     if(height>32)continue;
-    const sqft=Math.round(def.levels.reduce((sum,[,,a,b])=>sum+a*b,0)*sx*sy);
-    found={...def,sx,sy,base,grade,height,outline,u,n,origin:world(x,y),sqft,footprint:Math.round(area),coverage};score=distance;
+    const sqft=Math.round(def.levels.reduce((sum,[,,a,b])=>sum+a*b,0)*sx*sy-(def.kind==='porch'?0:recess*entryDepth)-(w-18*sx)*courtShade);
+    found={...def,sx,sy,recess,entryDepth,courtShade,base,grade,height,outline,u,n,origin:world(x,y),sqft,footprint:Math.round(area),coverage};score=distance;
    }
    if(found)break;
   }
