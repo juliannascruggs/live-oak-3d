@@ -28,12 +28,12 @@ const url=process.env.QA_URL,out=process.env.QA_SHOTS,fixtures=process.env.QA_FI
  else{assert.match(sources,/mapped street edge/);assert.match(sources,/historic footprints/);assert.match(sources,process.env.QA_TREE?/Green symbols/:/No nearby City public tree records/);}
  await click('#lot-site-context summary');await click('#lot-propose');
  const options=page.locator('#lot-choices button');assert.ok(await options.count()>=2);
- for(const option of (await options.all()).slice(1)){
+ for(const option of await options.all()){
   await option.click();const text=await page.locator('#lot-context-response').innerText();
   assert.match(text,process.env.QA_MISSING?/approximate frontage/:new RegExp(`mapped street edge.*${address.split(' ')[1]}`,'i'));
   if(!process.env.QA_MISSING)assert.match(text,/Higher windows|Timber screens/);
  }
- await options.nth(1).click();
+ await options.first().click();
  if(out){await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:`${out}/${name}-${id}.png`});}
  if(!process.env.QA_MISSING){
   const canvas=page.locator('#lot-viewport canvas'),hero=await canvas.screenshot();
