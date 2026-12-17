@@ -56,6 +56,7 @@ const at=(h,x,y)=>h.origin.map((v,i)=>v+h.u[i]*x+h.n[i]*y);
 export function arrival(h){
  const W=h.w*(h.sx??1);
  if(h.garage)return {point:at(h,W+7,0),to:'garage'};
+ if(h.kind==='hill')return {point:at(h,h.courtX+h.courtWidth*(h.entryShift===-1?.30:h.entryShift===1?.70:.47),h.courtDepth),to:'entry'};
  if(h.kind==='kinney-split'&&h.door)return {point:at(h,h.door.x,h.door.y??0),to:'entry'};
  return {point:at(h,W/2+(h.entryShift??0)*W*.25,0),to:'entry'};
 }
@@ -120,6 +121,10 @@ export function projectBudget(site,h,{base=h,changes=[]}={}){
  const tArea=h.terrace?.reduce((sum,t)=>sum+t.w*t.d,0)??0;
  if(sArea)lines.push(line('overhang','Deep shade overhang',money([sArea*55,sArea*95]),`${fmt(sArea)} sq ft at $55–$95/sq ft, conceptual roof, soffit and support allowance.`,{group:'Construction',source:'overhang'}));
  if(tArea)lines.push(line('terrace','Stepped terrace',money([tArea*30,tArea*65]),`${fmt(tArea)} sq ft at $30–$65/sq ft, conceptual paving and low seat wall allowance. Structural retaining, if needed, is separate.`,{group:'Site work',source:'terrace'}));
+ if(h.kind==='hill'&&!h.courtPlantingOff){
+  const bed=h.courtWidth*.23*h.courtDepth*.44+(h.w*h.sx-h.courtX-h.courtWidth-.8)*(h.courtDepth*.33-.27);
+  lines.push(line('court-planting','Arrival court planting',money([bed*35,bed*65]),`${fmt(bed)} sq ft of raised beds at $35–$65/sq ft for low masonry, gravel and grasses. Planning allowance, not a quote.`,{group:'Site work',source:'terrace'}));
+ }
  const delta=[h.range[0]-base.range[0],h.range[1]-base.range[1]];
  const looked=!!h.look;
  const picks=SHOP_KINDS.filter(k=>h.shop?.[k]).map(k=>shopProduct(h.shop[k].id)).map((p,i)=>p?`${p.brand} ${p.name}`:'unpriced pick');
@@ -144,5 +149,5 @@ export function projectBudget(site,h,{base=h,changes=[]}={}){
  lines.push(line('contingency','Contingency',money([build[0]*RATES.contingency[0],build[1]*RATES.contingency[1]]),`${RATES.contingency.map(v=>v*100).join('–')}% of construction and site work, typical for a custom build on your own lot; go higher on sloped lots.`,{group:'Design & contingency'}));
  const priced=lines.filter(l=>l.priced);
  const total={low:priced.reduce((a,l)=>a+l.low,0),high:priced.reduce((a,l)=>a+l.high,0)};
- return {lines,total,unpriced:[...lines.filter(l=>!l.priced).map(l=>l.label),...lines.filter(l=>l.partial).map(l=>`${l.label} installation`)],excluded:['Land','Electric & gas service','Survey & engineering','Tree work','Landscaping','Furniture',...(existing.length?[]:['Demolition (no building on this lot in the City footprint map)'])]};
+ return {lines,total,unpriced:[...lines.filter(l=>!l.priced).map(l=>l.label),...lines.filter(l=>l.partial).map(l=>`${l.label} installation`)],excluded:['Land','Electric & gas service','Survey & engineering','Tree work',h.kind==='hill'?'Landscaping outside the arrival court':'Landscaping','Furniture',...(existing.length?[]:['Demolition (no building on this lot in the City footprint map)'])]};
 }

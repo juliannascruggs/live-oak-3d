@@ -28,9 +28,9 @@ const {PNG}=require('pngjs');
  const compare=p.getByRole('table',{name:'House concepts'});
  assert.ok(await compare.isVisible(),'Concepts must appear in a side-by-side comparison table');
  const labels=await compare.getByRole('rowheader').allTextContents();
- for(const label of ['Estimated cost','Privacy','Outdoor space','Slope fit'])assert.ok(labels.includes(label),label);
+ for(const label of ['House-only estimate','Privacy','Outdoor space','Slope fit'])assert.ok(labels.includes(label),label);
  const cards=await compare.getByRole('columnheader').all();assert.ok(cards.length>=3);
- const prices=await compare.getByRole('row',{name:/Estimated cost/}).getByRole('cell').allTextContents();
+ const prices=await compare.getByRole('row',{name:/House-only estimate/}).getByRole('cell').allTextContents();
  assert.equal(prices.length,cards.length-1);
  for(const price of prices){const [lo,hi]=price.match(/\$[\d,]+/g).map(v=>Number(v.replace(/\D/g,'')));assert.ok(lo>0&&hi>lo&&(hi-lo)/((hi+lo)/2)<=.30,price);}
  assert.match(await p.locator('#lot-cost-scope').innerText(),/Excludes site work, utilities, permits, design fees/);

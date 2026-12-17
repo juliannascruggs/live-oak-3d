@@ -229,6 +229,54 @@ export function houseMassing(h,dem){
   for(let j=0;j<=3;j++)box(x+w*j/3-.055,y-.06,z,.11,.22,height,trim);
   for(const v of [z,z+height-.11])box(x,y-.06,v,w,.22,.11,trim);
  }
+ if(h.kind==='hill'){
+  const x=h.courtX, c=h.courtWidth, t=h.courtDepth, r=x+c, H=10.25, R=12.55, setback=t*.33;
+  // One continuous hovering plane makes the arrival court a room, not a gap.
+  panel(-.85,-.85,W+.85,D+.85,()=>h.flatRoof?R-.34:R,'flat','court-canopy');
+  box(-.72,-.72,R-(h.flatRoof?.66:.32),W+1.44,D+1.44,.12,wood,'overhang');
+  const top=h.flatRoof?R-.66:R-.32;
+  const lintel=(a,b,w,d)=>box(a,b,H,w,d,top-H,trim,'wall');
+  wall(0,0,x,0,H,'front',stone,[win(.53,.59,6.55,2.35)]);
+  wall(0,D,D,0,H,'left',stone,[win(.48,.30,6.55,2.25)]);
+  wall(x,0,t,0,H,'right',stone,[win(.53,.77,.26,8.9)]);
+  wall(r,setback,W-r,0,H,'front',wood,[win(.48,.52,4.9,3.45)]);
+  wall(W,setback,D-setback,0,H,'right',wood,[win(.68,.51,1.3,6.35)]);
+  wall(r,t,t-setback,0,H,'left',wood,[win(.49,.75,.28,8.45)]);
+  const at=h.entryShift===-1?.30:h.entryShift===1?.70:.47;
+  const dw=3.45/c;
+  wall(x,t,c,0,H,'front',wood,[door(at,dw),...(at<.5?at<.4?[win(.75,.32,.27,7.32)]:[win(.81,.20,.27,7.32)]:[win(.21,.27,.27,7.32)])]);
+  wall(W,D,W,0,H,'back',stone,[win(.29,.45,.2,8.9),win(.76,.38,.2,8.9)]);
+  for(const p of [[0,0,x,.25],[0,0,.27,D],[x-.24,0,.24,t],[r,setback,W-r,.25],[r,setback,.24,t-setback],[W-.24,setback,.24,D-setback],[x,t,c,.24],[0,D-.24,W,.24]])lintel(...p);
+  box(0,0,0,x,D,.15,paving);box(r,setback,0,W-r,D-setback,.15,paving);box(x,t,0,c,D-t,.15,paving);
+  box(x,0,0,c,t,.14,paving,'arrival-court');
+  g.children.filter(o=>o.userData.role==='wall').forEach(o=>{if(o.material?.color===stone.color)o.userData.role='limestone-pavilion';else if(o.material?.color===wood.color)o.userData.role='cedar-wing';});
+  if(!h.courtPlantingOff){
+  const first=g.children.length;
+  const bx=x+c*.72,bw=c*.23;
+  box(bx,1.12,.14,bw,t*.44,.58,stone,'terrace');box(bx+.13,1.23,.70,bw-.26,t*.44-.22,.07,gravel,'terrace');
+  box(r+.4,.1,.18,W-r-.8,setback-.27,.32,stone,'terrace');
+  box(r+.58,.26,.48,W-r-1.16,setback-.59,.08,gravel,'terrace');
+  for(let i=0;i<7;i++){
+   const px=bx+bw*(.25+(i%2)*.42),py=1.59+i*(t*.44-.9)/6;
+   plants.push([px,py,.77,.50+(i%3)*.18]);
+   plants.push([r+(W-r)*(.22+i*.09),setback*.53,.54,.47+(i%3)*.25]);
+  }
+  for(const part of g.children.slice(first))part.userData.role='court-planting';
+  }
+  for(const px of [x+.22,r-.21])box(px-.09,.24,.13,.18,.20,top-.13,trim,'overhang');
+  const pathX=x+c*.09,pathW=c*.56;
+  const low=ground(pathX+pathW/2,-8);
+  if(low!==null&&low<.11){
+   const n=Math.ceil((.14-low)/.55);
+   if(n<=10)for(let i=0;i<n;i++){
+    const y=-8+i*8/n,z=low+(.14-low)*(i+1)/n;
+    const z0=Math.min(z-.12,...[ground(pathX,y),ground(pathX+pathW,y),ground(pathX,y+8/n),ground(pathX+pathW,y+8/n)].filter(q=>q!==null))-.13;
+    box(pathX,y,z0,pathW,8/n,z-z0,paving,'entry-step');
+   }
+  }
+  for(let i=0;i<9;i++)plant(x*.13+i*x*.09,-.62,.56+(i%2)*.21,i);
+  siteWorks();garage();const planting=conceptGrasses(plants);if(planting)g.add(planting);return g;
+ }
  if(h.kind==='stack'){
   const recess=h.recess,depth=h.entryDepth;
   entryLoggia(recess,depth);

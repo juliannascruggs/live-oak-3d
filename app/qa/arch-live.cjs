@@ -15,14 +15,14 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT || 'playwright
    await $('#lot-preview[data-ready=true]').waitFor({timeout:90000});await lot('propose').click();await lot('compare-link').click();
    const table=p.getByRole('table',{name:'House concepts'});await table.waitFor();
    const columns=await table.getByRole('button').all();assert.equal(columns.length,3); const observed={};
-   for(const label of ['Kinney Split','Courtyard L','Stack House']){
+   for(const label of ['Hill Country Modern','Courtyard L','Stack House']){
     await table.getByRole('button',{name:new RegExp(label)}).click();await $('#lot-viewport canvas').waitFor();
     observed[label]=[await lot('house-size').innerText(), await lot('budget').innerText()];
     console.log(name,label,...observed[label]);assert.match(observed[label][1],/House-only estimate[\s\S]*\$[\d,]+\s*[–-]\s*\$[\d,]+/);
-    const expected={'Kinney Split':'1,112','Courtyard L':'617','Stack House':'2,874'};
+    const expected={'Hill Country Modern':'978','Courtyard L':'617','Stack House':'2,874'};
     assert.ok(observed[label][0].startsWith(expected[label]+' conditioned'),`${label} architecture footprint changed`);
    }
-   for(const [index,label] of ['Kinney Split','Courtyard L','Stack House'].entries()){
+   for(const [index,label] of ['Hill Country Modern','Courtyard L','Stack House'].entries()){
     if(index && name==='phone')break;
     await table.getByRole('button',{name:new RegExp(label)}).click();
     await lot('photo-compare').click();await lot('photo-image').waitFor({timeout:135000});

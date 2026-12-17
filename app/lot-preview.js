@@ -126,7 +126,7 @@ export function showLot({house,site},back){
    group.updateMatrixWorld(true);
    const occluders=context.group.children.filter(o=>o.userData.role==='mapped-building');
    const rays=new T.Raycaster();
-   const candidates=h.kind==='court'?[[.72,1],[1,.2],[-.35,-1],[.35,-1],[-.75,.45]]:[[.42,-1],[-.42,-1],[.7,.5],[-.7,.5]];
+   const candidates=h.kind==='hill'?[[-.27,-1],[.3,-1],[-.65,-1],[.65,-1]]:h.kind==='court'?[[.72,1],[1,.2],[-.35,-1],[.35,-1],[-.75,.45]]:[[.42,-1],[-.42,-1],[.7,.5],[-.7,.5]];
    let best;
    for(const [lateral,side] of candidates){
     const {target,distance}=frameHero(camera,m,h,lateral,side);
@@ -243,14 +243,14 @@ export function showLot({house,site},back){
  function selectConcept(i){if(active===i)return;clearRefinement();chosen=false;active=i;showCut=false;photoView.invalidate();sync();reset();flashParts();}
  lotOnly.onclick=()=>selectConcept(-1);
  el('lot-return').onclick=()=>{compareLink.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});};
- compareLink.onclick=e=>{e.preventDefault();el('lot-compare-scroll').scrollLeft=0;el('lot-compare-title').focus();el('lot-compare-title').scrollIntoView({block:'start'});};
+ compareLink.onclick=e=>{e.preventDefault();el('lot-compare-scroll').scrollLeft=0;const title=el('lot-compare-title');title.focus({preventScroll:true});window.scrollTo({top:scrollY+title.getBoundingClientRect().top-barBox.offsetHeight-6,behavior:'instant'});};
  const tbody=table.tBodies[0],thead=table.tHead;
  function buildComparison(){
   thead.replaceChildren();tbody.replaceChildren();choiceButtons=[];
   const head=thead.insertRow();
   function header(row,label,scope){const th=document.createElement('th');th.scope=scope;th.textContent=label;row.append(th);return th;}
   header(head,'Concept','col');
-  const rows=['Estimated cost','Whole project','Privacy','Outdoor space','Slope fit'].map(label=>{const row=tbody.insertRow();header(row,label,'row');return row;});
+  const rows=['House-only estimate','Whole project','Privacy','Outdoor space','Slope fit'].map(label=>{const row=tbody.insertRow();header(row,label,'row');return row;});
   table.style.setProperty('--compare-width',`${92+houses.length*190}px`);
   // All thumbnails use the same lot camera, scale and light, without carrying its pose into the live 3D view.
   group.updateMatrixWorld(true);
@@ -270,7 +270,7 @@ export function showLot({house,site},back){
    const b=document.createElement('button');b.type='button';b.textContent=h.name;b.onclick=()=>selectConcept(i);th.append(img,b);choiceButtons.push(b);
    let windows=false;models[i].traverse(o=>{windows ||= o.userData.role==='privacy-window';});
    rows[0].insertCell().textContent=h.range.map(v=>currency.format(v)).join('–');
-   const rate=document.createElement('small');rate.textContent=`$${h.rate.join('–$')}/sq ft · ${number.format(h.sqft)} sq ft; roof/porch included`+(h.look?`; ${lookNote(h)}`:'');rows[0].lastElementChild.append(rate);
+   const rate=document.createElement('small');rate.textContent=`$${h.rate.join('–$')}/sq ft · ${number.format(h.sqft)} sq ft base + roof and covered entry allowances`+(h.look?`; ${lookNote(h)}`:'');rows[0].lastElementChild.append(rate);
    const p=budgetFor(i),cell=rows[1].insertCell();cell.textContent=totalText(p.total);
    const why=document.createElement('small');why.textContent=`House, site work, permits, design and contingency${p.unpriced.length?`; not priced: ${p.unpriced.join(', ').toLowerCase()}`:''}`;cell.append(why);
    houseTradeoffs(h,site,windows).forEach((copy,j)=>rows[j+2].insertCell().textContent=copy);
@@ -363,7 +363,7 @@ export function showLot({house,site},back){
   if(mesh){highlight.geometry=mesh.geometry;highlight.matrix.copy(mesh.matrixWorld);highlight.matrixWorldNeedsUpdate=true;}
   render();
  };
- const partName=role=>({'roof':'Roof','roof-skin':'Roof','plinth':'Stone plinth','terrace':'Terrace','overhang':'Overhang','street-entry':'Door','door-detail':'Door','entry-landing':'Porch','upper-floor':'Upper floor','garage':'Garage','court-soffit':'Courtyard terrace','window':'Windows','privacy-window':'Windows','wall':'Walls','porch':'Porch','concept-plant':'Landscaping'})[role];
+ const partName=role=>({'arrival-court':'Arrival court','court-planting':'Court planting','limestone-pavilion':'Limestone pavilion','cedar-wing':'Cedar wing','roof':'Roof','roof-skin':'Roof','plinth':'Stone plinth','terrace':'Terrace','overhang':'Overhang','street-entry':'Door','door-detail':'Door','entry-landing':'Porch','upper-floor':'Upper floor','garage':'Garage','court-soffit':'Courtyard terrace','window':'Windows','privacy-window':'Windows','wall':'Walls','porch':'Porch','concept-plant':'Landscaping'})[role];
  const partRay=new T.Raycaster(),partNdc=new T.Vector2();
  function pickPart(x,y){
   partRay.setFromCamera(partNdc.set(x*2-1,1-y*2),camera);
@@ -411,7 +411,7 @@ export function showLot({house,site},back){
    if(pickPart(x,y)?.name==='Lot spot'){if(!byPart.has('Lot spot'))byPart.set('Lot spot',[]);byPart.get('Lot spot').push([x,y]);}
   }
   const placed=[];
-  for(const name of ['Roof','Door','Windows','Walls','Porch','Stone plinth','Terrace','Overhang','Courtyard terrace','Garage','Landscaping','Lot spot']){
+  for(const name of ['Roof','Door','Arrival court','Limestone pavilion','Cedar wing','Court planting','Windows','Walls','Porch','Stone plinth','Terrace','Overhang','Courtyard terrace','Garage','Landscaping','Lot spot']){
    const point=byPart.get(name)?.sort((a,b)=>Math.abs(a[0]-.5)-Math.abs(b[0]-.5)).find(([x,y])=>placed.every(p=>Math.abs(x-p.x)*viewport.clientWidth>(name.length+p.name.length)*3.6+25||Math.abs(y-p.y)*viewport.clientHeight>25));
    if(!point)continue;
    const [x,y]=point,s=document.createElement('span');s.dataset.part=name;s.textContent=name;
@@ -501,7 +501,7 @@ export function showLot({house,site},back){
   draft={...result,model,index:active,before:h};
   marker.visible=false;photoView.invalidate();
   const delta=result.house.range.map((v,i)=>v-h.range[i]);
-  const change=delta.every(v=>v===0)?'No change in the rounded estimate':delta[0]===delta[1]?`${currency.format(Math.abs(delta[0]))} ${delta[0]<0?'less':'more'} at both ends`:`Low end ${signed(delta[0])} · High end ${signed(delta[1])}`;
+  const change=delta.every(v=>v===0)?'House-only estimate unchanged':delta[0]===delta[1]?`${currency.format(Math.abs(delta[0]))} ${delta[0]<0?'less':'more'} at both ends`:`Low end ${signed(delta[0])} · High end ${signed(delta[1])}`;
   const now=budgetFor(active,h),next=budgetFor(active,result.house,result.label);
   if(result.shop){const line=next.lines.find(x=>x.id===`shop:${result.shop}`);shopPrice(status,`${result.label.replace(/^Shop this: /,'')} · Not applied yet. Estimate only; 3D view won’t change.`,now.total,next.total,{line});}
   else status.textContent=`Preview: ${result.label} · ${showRange(result.house)} house only. ${change}. Whole project would be ${totalText(next.total)} (now ${totalText(now.total)}). Not applied.`+ (result.label==='Matched look'?` ${lookNote(result.house)}`:'');

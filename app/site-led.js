@@ -17,7 +17,7 @@ export function siteLed(h,{terrain,fits,inside,clear,response}){
   return z;
  };
  const L=18*h.sx,B=18*h.sy;
- const door=split?h.door.x:porch?W*(h.entryShift===-1?.47:h.entryShift===1?.70:.62):h.recess*(h.entryShift===-1?.40:h.entryShift===1?.66:.53);
+ const door=h.kind==='hill'?h.courtX+h.courtWidth*(h.entryShift===-1?.30:h.entryShift===1?.70:.47):split?h.door.x:porch?W*(h.entryShift===-1?.47:h.entryShift===1?.70:.62):h.recess*(h.entryShift===-1?.40:h.entryShift===1?.66:.53);
  const front=split?h.landing.start:0;
  // A low terrace is an outdoor level, never conditioned floor area. Split's
  // approach is protected, so its seat terrace sits BESIDE, not on, the walk.
@@ -32,7 +32,7 @@ export function siteLed(h,{terrain,fits,inside,clear,response}){
   const side=door-h.width/2-.55;
   beds=[[side-8,front-6,8,6,Math.max(-1.45,top(side-8,front-6,8,6)+.14)]];
  }else{
-  const w=Math.min(12,W-door+2.4),x=Math.max(0,door-2.4);
+  const w=h.kind==='hill'?Math.min(12,h.courtX-.45):Math.min(12,W-door+2.4),x=h.kind==='hill'?.2:Math.max(0,door-2.4);
   const rise=top(x,-6,w,6);
   beds=[[x,-6,w,6,Math.max(-1.75,rise+.14)]];
  }

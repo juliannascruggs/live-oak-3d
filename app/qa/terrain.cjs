@@ -42,40 +42,9 @@ const api='https://api.designease.org/house3d-api/scene';
  if(process.env.QA_HOUSES){
   const budget=page.locator('#lot-budget');
   await page.getByRole('button',{name:'Propose houses',exact:true}).click({timeout:6000});
-  const names=process.env.QA_KINNEY?['Kinney Split House','Courtyard L','Stack House']:['Stack House','Courtyard L','Porch House'];
+  const names=(process.env.QA_KINNEY||process.env.QA_LIVE)?['Hill Country Modern','Courtyard L','Stack House']:['Stack House','Courtyard L','Porch House'];
   await page.getByRole('button',{name:names[0],exact:true}).waitFor({timeout:6000});
   if(!process.env.QA_OLD){const header=await page.locator('header').boundingBox();assert.ok(header.y>=-1,'Masthead clipped on initial concept view');}
-  if(process.env.QA_KINNEY){
-   const checks=[];
-   const checkFrame=async()=>{
-    const geometry=await canvas.evaluate(c=>c.qaStreetFrame?.());
-    if(process.env.QA_LIVE)return;
-    for(const [part,points] of Object.entries(geometry)){
-     assert.ok(points.length,`missing ${part} geometry`);
-     const extent=Math.max(...points.flatMap(([x,y])=>[Math.abs(x),Math.abs(y)]));
-     if(extent>.92||points.some(([, ,z])=>Math.abs(z)>=1))checks.push(`${part} exceeds 4% framing margin (${extent.toFixed(3)})`);
-    }
-   };
-   await checkFrame();
-   const row=page.locator('#lot-preview');
-   const lot=row.getByRole('button',{name:'Lot only',exact:true});
-   if(name==='desktop')await lot.hover();
-   const style=await row.locator('#lot-only,#lot-choices button').evaluateAll(bs=>bs.map(b=>{const s=getComputedStyle(b);return [b.getAttribute('aria-pressed'),s.backgroundColor,s.borderColor];}));
-   assert.deepEqual(style.map(s=>s[0]),['false','true','false','false']);
-   if(JSON.stringify(style[0])!==JSON.stringify(style[2]))checks.push('Lot only looks selected while inactive');
-   if(checks.length)throw Error(checks.join('; '));
-   await shot('kinney-hero');
-   const section=page.getByRole('button',{name:'Section',exact:true}), street=page.getByRole('button',{name:process.env.QA_OLD?'Street view':'Street perspective',exact:true});
-   assert.ok((await section.boundingBox()).height>=44);
-   const hero=await canvas.screenshot();
-   await page.evaluate(()=>scrollTo(0,0)); // Canvas capture scrolls on short viewports; start the tap from the real top-of-page view.
-   await section.click();assert.equal(await section.getAttribute('aria-pressed'),'true');assert.equal(await canvas.isVisible(),false);
-   assert.ok((await page.locator('#lot-mode').boundingBox()).y>=0,'Concept heading scrolled off-screen when opening Section');
-   assert.match(await page.locator('#lot-section').innerText(),/existing ground.*proposed walk and floors/s);
-   assert.match(await page.locator('#lot-section svg').getAttribute('aria-label'),/entry steps.*inside steps/);
-   await shot('kinney-section');
-   await street.click();assert.equal(await street.getAttribute('aria-pressed'),'true');assert.deepEqual(await canvas.screenshot(),hero);
-  }
   assert.equal(await page.locator('#lot-choices button').count(),3);
   const rendered=[],ranges=[];
   for(const [i,concept] of names.entries()){

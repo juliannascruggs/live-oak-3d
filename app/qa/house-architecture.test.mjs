@@ -6,7 +6,7 @@ import {houseMassing} from '../house-massing.js';
 const terrain={vertices:[[-15,100,0],[100,100,12],[-15,-15,-4],[100,-15,8]],triangles:[[0,2,1],[1,2,3]],grid_size:[2,2],cell_ft:[115,115]};
 const site={lot:[[0,0],[80,0],[80,100],[0,100]],terrain,streetPoint:[40,-1]};
 for(const kind of ['stack','court','porch'])test(`${kind}: articulated roof, street entry, fenestration and terrain contact`,()=>{
- const h=proposeHouses(site).houses.find(o=>o.kind===kind);assert.ok(h);
+ const h=proposeHouses(kind==='porch'?{...site,streetPoint:null}:site).houses.find(o=>o.kind===kind);assert.ok(h);
  const m=houseMassing(h,terrain), nodes=[];m.traverse(o=>nodes.push(o));
  const roofs=nodes.filter(o=>o.userData.role==='roof');assert.ok(roofs.length,'Missing articulated roof');
  for(const r of roofs){assert.ok(r.userData.overhang>=.6);r.geometry.computeBoundingBox();assert.ok(r.geometry.boundingBox.max.z>r.userData.eave);}

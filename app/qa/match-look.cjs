@@ -18,7 +18,7 @@ for(const [name,engine,device] of [['desktop',chromium,{viewport:{width:1440,hei
  await page.waitForFunction(()=>document.querySelector('#lot-preview').dataset.ready==='true',{},{timeout:90000});
  await get('propose').click();await get('compare-link').click();await get('choices').getByRole('button',{name:'Stack House',exact:true}).click();await get('return').click();
  assert.ok(await get('look-open').isVisible(),'Match a look is missing');
- const budget=()=>get('budget').textContent();const comparison=()=>get('choices').getByRole('row',{name:/Estimated cost/}).textContent();
+ const budget=()=>get('budget').textContent();const comparison=()=>get('choices').getByRole('row',{name:/House-only estimate/}).textContent();
  const canvas=get('viewport').locator('canvas'),snap=async()=>{await page.evaluate(()=>window.scrollTo(0,0));await page.waitForTimeout(200);return createHash('sha256').update(await canvas.screenshot()).digest('hex');};
  const before=await budget(),row=await comparison(),pixels=await snap();
  await get('look-open').click();

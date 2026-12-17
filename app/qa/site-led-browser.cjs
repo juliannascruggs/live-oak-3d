@@ -10,7 +10,7 @@ const mode=process.env.QA_MODE||'staged',dir=process.env.QA_SHOTS,origin='https:
  const res=await p.goto(origin,{waitUntil:'domcontentloaded',timeout:120000});const sha=crypto.createHash('sha256').update(await res.body()).digest('hex');if(process.env.QA_DIGEST)assert.equal(sha,process.env.QA_DIGEST);
  assert.equal(await $('#password').count(),0);await $('#scene-address').fill(id==='1208'?'1208 Kinney Ave':'1805 Barbara St');await tap('#scene-form button[type=submit]');await $('#lot-preview[data-ready=true]').waitFor({timeout:90000});await tap('#lot-propose');
  const canvas=$('#lot-viewport canvas');
- const names=id==='1208'?['Kinney Split','Courtyard L','Stack House']:['Stack House','Courtyard L','Porch House'];
+ const names=['Hill Country Modern','Courtyard L','Stack House'];
  for(const [i,name] of names.entries()){
   await tap('#lot-compare-link');const table=p.getByRole('table',{name:'House concepts'});assert.equal(await table.getByRole('button').count(),3);
   await table.getByRole('button',{name:new RegExp(name)}).click();await p.evaluate(()=>scrollTo(0,0));

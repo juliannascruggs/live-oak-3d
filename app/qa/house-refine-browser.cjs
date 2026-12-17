@@ -37,7 +37,7 @@ for(const [name,engine,device] of [['desktop',chromium,{viewport:{width:1440,hei
   }
   assert.fail(`No visible ${re} picked via real click/tap (last: ${await get('refine-target').textContent()})`);
  };
- const amt=()=>get('budget').textContent(), compare=()=>get('choices').getByRole('row',{name:/Estimated cost/}).textContent();
+ const amt=()=>get('budget').textContent(), compare=()=>get('choices').getByRole('row',{name:/House-only estimate/}).textContent();
  const before=await amt(),row=await compare(),geom=await snap();
  const roof=[.31,.27,.23,.19,.15,.11,.35,.39,.44,.48,.52,.56,.60,.64,.68].flatMap(y=>[.50,.55,.45,.60,.40,.65,.35].map(x=>[x,y]));
  await find(/Stack House · (Roof|House)/,roof);

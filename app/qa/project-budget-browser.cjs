@@ -38,7 +38,7 @@ const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
    const [hl,hh,pl,ph]=money(firstBar);assert.ok(pl>hl&&ph>hh,'whole project must exceed house only');
    // Compare: one Whole project cell per concept, each > its house-only cell.
    const table=p.getByRole('table',{name:'House concepts'});
-   const est=await table.getByRole('row',{name:/Estimated cost/}).getByRole('cell').allTextContents();
+   const est=await table.getByRole('row',{name:/House-only estimate/}).getByRole('cell').allTextContents();
    const whole=await table.getByRole('row',{name:/Whole project/}).getByRole('cell').allTextContents();
    assert.equal(whole.length,est.length);assert.ok(whole.length>=2);
    whole.forEach((w,i)=>{const [a,b2]=money(w),[c,d]=money(est[i]);assert.ok(a>c&&b2>d,`${w} vs ${est[i]}`);assert.match(w,/House, site work, permits, design and contingency/);});

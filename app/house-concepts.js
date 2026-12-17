@@ -2,7 +2,6 @@ import {siteContext,treeDistance,responseFor} from "./lot-context.js";
 import {terrainHeight} from './site-terrain.js';
 import {foundationStations} from './graded-terrain.js';
 
-import {kinneySplit} from './kinney-split.js';
 import {siteLed} from './site-led.js';
 
 function finishConcept(h,{terrain,fits,lot,context}){
@@ -17,6 +16,8 @@ const families=[
  {kind:'court',name:'Courtyard L',note:'A limestone bar screens the street. Its roof rises toward the garden, where tall glazing opens onto a shaded outdoor room.',w:43,d:39,stories:1,roofHeight:14,levels:[[0,0,43,18,0,10],[0,18,18,21,0,10]]},
  {kind:'porch',name:'Porch House',note:'An off-center ridge shelters a deep porch. Plaster walls frame a quiet timber entry beneath the long side of the roof.',w:32,d:56,stories:1,roofHeight:15,levels:[[0,9,32,47,0,10]]},
 ];
+const hill={kind:'hill',name:'Hill Country Modern',note:'A low limestone pavilion and a set-back cedar wing frame a planted arrival court beneath a thin roof.',w:42,d:43,stories:1,roofHeight:12.8,levels:[]};
+function hillPlan(w,d){return {courtX:w*.41,courtWidth:w*.33,courtDepth:Math.min(16,d*.37)};}
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
 const cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
@@ -69,15 +70,14 @@ function placement(site){
 export function proposeHouses(site){
  const layout=placement(site);
  if(!layout)return {houses:[],cells:[],estimated:true};
- const {terrain,lot,address,front,u,n,world,fits,context,estimated,bounds,span,area2}=layout;
- const streetPoint=context.street.point;
+ const {terrain,lot,u,n,world,fits,context,estimated,bounds,span,area2}=layout;
  const [xmin,xmax,ymin,ymax]=bounds,step=Math.max(2,span/44),cells=[];
  for(let x=xmin;x+step<=xmax;x+=step)for(let y=ymin;y+step<=ymax;y+=step){
   const ring=rect(step,step).map(([a,b])=>world(x+a,y+b));
   if(fits(ring))cells.push(ring);
  }
  const houses=[];
- for(const def of families){
+ for(const def of [...families,hill]){
   let found;
   for(const [sx,sy] of [[1,1],[.9,.9],[.8,.8],[.7,.7],[.62,.62],[.8,.5],[.7,.43],[.62,.38],[.58,.33],[.54,.29]]){
    const w=def.w*sx,d=def.d*sy;
@@ -85,6 +85,8 @@ export function proposeHouses(site){
    if(w<17||d<16)continue; // Keep a credible door, landing, and habitable window bays.
    const recess=Math.min(w*.40,def.kind==='stack'?10:8.6),entryDepth=def.kind==='stack'?5.75:4.65;
    const courtShade=def.kind==='court'?Math.min(5,18*sy*.28):0;
+   const plan=def.kind==='hill'?hillPlan(w,d):null;
+   if(plan&&(plan.courtWidth<9||plan.courtDepth<9))continue;
    const area=def.kind==='court'?sx*sy*(43*18+18*21):w*d;
    const coverage=area/(Math.abs(area2)/2);if(coverage>.4)continue;
    let score=Infinity;
@@ -102,16 +104,15 @@ export function proposeHouses(site){
     const base=top+.12,height=base-bottom+def.roofHeight;
     if(height>32)continue;
     const sqft=Math.round(def.levels.reduce((sum,[,,a,b])=>sum+a*b,0)*sx*sy-(def.kind==='porch'?0:recess*entryDepth)-(w-18*sx)*courtShade);
-    found={...def,sx,sy,recess,entryDepth,courtShade,base,grade,height,outline,u,n,origin:world(x,y),sqft,footprint:Math.round(area),coverage};score=distance;
+    found={...def,...plan,sx,sy,recess,entryDepth,courtShade,base,grade,height,outline,u,n,origin:world(x,y),sqft:plan?Math.round(area-plan.courtWidth*plan.courtDepth-(w-plan.courtX-plan.courtWidth)*plan.courtDepth*.33):sqft,footprint:Math.round(area),coverage};score=distance;
    }
    if(found)break;
   }
   if(found)houses.push(found);
  }
- let split=null;
- if(!estimated){try{split=kinneySplit({site:{lot,terrain,streetPoint,address},front,u,n,world,fits,inside,area:Math.abs(area2)/2});}catch{/* Keep ordinary concepts if pilot data is incomplete. */}}
- if(split&&treeDistance(split.outline,context.trees)<8)split=null;
- const options=split?[split,...houses.filter(h=>h.kind!=='porch').reverse()]:context.trees.length||context.street.paths.length?houses:houses.length===3?houses:[];
+ const candidate=houses.find(h=>h.kind==='hill');
+ const standard=houses.filter(h=>h.kind!=='hill');
+ const options=candidate&&!estimated?[candidate,...standard.filter(h=>h.kind!=='porch').reverse()]:context.trees.length||context.street.paths.length||standard.length===3?standard:[];
  return {houses:options.map(h=>finishConcept(h,layout)),cells,estimated};
 }
 
@@ -126,6 +127,7 @@ export function refineHouse(site,h,text,point){
  if(/^(?:(?:make (?:this|it|the roof)|give (?:it|this house)) (?:a )?(?:flat(?: roof)?|flat-roofed)|(?:use|add) a flat roof|flat roof)$/.test(say)){
   next.flatRoof=true;label='Flat roof';
  }else if((match=say.match(/^(?:make (?:it|this|the house) |(?:use|switch to) )?(one|two|1|2)[ -]stor(?:y|ies)$/))){
+  if(h.kind==='hill')return no('This courtyard study is designed as a single story.');
   if(h.kind==='kinney-split')return no('Try changing stories on Stack House or Courtyard L. This split-level study has fixed floor levels.');
   next.stories=/two|2/.test(match[1])?2:1;label=next.stories===2?'Two stories':'One story';
  }else if((match=say.match(/^(?:move|pull|shift)(?: (?:the house|house|it|this))? (back|forward|left|right) (\d+(?:\.\d+)?) (?:ft|foot|feet)$/))){
@@ -150,6 +152,8 @@ export function refineHouse(site,h,text,point){
   }else if(/^(?:deeper overhang|(?:make )?(?:the )?overhang deeper)$/.test(say)){
   if(!h.shadeCanopy)return no('There is no sun-facing overhang to deepen on this concept.');
   next.overhangDepth=Math.min(7,h.shadeCanopy.depth+1.5);label='Deeper overhang';
+ }else if(h.kind==='hill'&&/^remove (?:the )?(?:court|courtyard) planting$/.test(say)){
+  next.courtPlantingOff=true;label='Remove the court planting';
  }else if(/^remove (?:the )?terrace$/.test(say)){
   if(!h.terrace?.length)return no('This concept has no terrace to remove.');
   next.terraceOff=true;label='Remove the terrace';
@@ -168,9 +172,13 @@ export function refineHouse(site,h,text,point){
   const footprint=court?W*B+L*(D-B):W*D;
   next.recess=Math.min(W*.4,h.kind==='stack'?10:8.6);
   const porch=h.kind==='porch'?(next.porchDepth??9*next.sy):0;
-  next.sqft=Math.round(footprint-(porch?W*porch:next.recess*next.entryDepth)-(W-L)*next.courtShade+(next.stories===2?upper:0));
+  if(h.kind==='hill'){
+   Object.assign(next,hillPlan(W,D));
+   if(next.courtWidth<9||next.courtDepth<9)return no('Keep at least 9 feet clear across the arrival court.');
+   next.sqft=Math.round(footprint-next.courtWidth*next.courtDepth-(W-next.courtX-next.courtWidth)*next.courtDepth*.33);
+  }else next.sqft=Math.round(footprint-(porch?W*porch:next.recess*next.entryDepth)-(W-L)*next.courtShade+(next.stories===2?upper:0));
   next.footprint=Math.round(footprint);next.coverage=footprint/(Math.abs(area2)/2);
-  const roof=next.flatRoof?(next.stories===2?19.65:10.3):h.kind==='stack'?(next.stories===1?10.24:22):(next.roofHeight+(next.stories===2?6:0));
+  const roof=h.kind==='hill'?(next.flatRoof?12.21:12.55):next.flatRoof?(next.stories===2?19.65:10.3):h.kind==='stack'?(next.stories===1?10.24:22):(next.roofHeight+(next.stories===2?6:0));
   next.height=next.base-Math.min(...next.grade.map(p=>p[2]))+roof;
  }else{
   next.footprint=h.footprint;next.coverage=next.footprint/(Math.abs(area2)/2);

@@ -16,8 +16,9 @@ export function lookNote(h){
  return `Finish allowance: ${money.format(low)}–${money.format(high)} over standard finishes (${h.sqft.toLocaleString('en-US')} conditioned sq ft; not a quote).${missing.length?' No separate price for: '+missing.map(k=>labels[k].toLowerCase()).join(', ')+'.':''}`;
 }
 export function lookPhotoStyle(h){
- if(!h.look)return h.kind;
- const k=h.look;return [h.kind,k.cladding,k.roof,k.frames,k.trim,...[0,1,2].map(i=>k.palette[i]?.hex.slice(1)),k.mood,k.roofCharacter,k.landscape].join('~');
+ const style=h.kind==='hill'?'court':h.kind;
+ if(!h.look)return style;
+ const k=h.look;return [style,k.cladding,k.roof,k.frames,k.trim,...[0,1,2].map(i=>k.palette[i]?.hex.slice(1)),k.mood,k.roofCharacter,k.landscape].join('~');
 }
 const by=s=>document.getElementById('lot-look-'+s);
 const make=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};

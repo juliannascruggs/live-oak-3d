@@ -1,15 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {readFileSync} from 'node:fs';
-import {homedir} from 'node:os';
 import {proposeHouses} from '../house-concepts.js';
 import {houseMassing} from '../house-architecture.js';
 const terrain={vertices:[[-25,160,4],[115,160,4],[-25,-25,-4],[115,-25,-4]],triangles:[[0,2,1],[1,2,3]],grid_size:[2,2],cell_ft:[140,185]};
 const lot=[[0,0],[66,0],[66,122],[0,122]];
-for(const [kind,roof,dominant,depth] of [['stack','rising-shed','limestone',5],['court','court-fold','limestone',4],['porch','asymmetric-gable','plaster',5],['kinney-split','offset-ridge','limestone',4]])test(`${kind}: legible depth, roof silhouette, and finish hierarchy in the actual mesh`,()=>{
- const site=kind==='kinney-split'?JSON.parse(readFileSync(process.env.QA_REAL_FIXTURE||`${homedir()}/.hermes/projects/ux-program/designease/concepts-b/kinney.json`)).bundle.site:{lot,terrain,streetPoint:[33,-5]};
- const h=proposeHouses(site).houses.find(o=>o.kind===kind);assert.ok(h,kind);
+for(const [kind,roof,dominant,depth] of [['stack','rising-shed','limestone',5],['court','court-fold','limestone',4],['porch','asymmetric-gable','plaster',5]])test(`${kind}: legible depth, roof silhouette, and finish hierarchy in the actual mesh`,()=>{
+ const site={lot,terrain,streetPoint:[33,-5]};
+ const h=proposeHouses(kind==='porch'?{...site,streetPoint:null}:site).houses.find(o=>o.kind===kind);assert.ok(h,kind);
  const model=houseMassing(h,site.terrain);model.position.set(0,0,0);model.rotation.set(0,0,0);model.updateMatrixWorld(true);
  const byRole=r=>model.children.filter(m=>m.userData.role===r);
  const bounds=m=>new T.Box3().setFromObject(m);
