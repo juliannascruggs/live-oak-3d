@@ -1,0 +1,935 @@
+{
+  "as_of": "2026-12-16",
+  "scope": "Research only; no applications submitted. Vendor eligibility and rates can change. A link may be a signup, quote, showroom contact or dealer locator depending on the program.",
+  "ranking_basis": "Practical value for Austin kitchen projects: coverage, savings clarity, fit for SEKTION and custom kitchens, local fulfillment, and ease of registration—not advertised percentage alone.",
+  "texas": {
+    "design_credentials": "Apply as an interior design business if that reflects the work. Texas regulates the Registered Interior Designer title; do not claim registration or other credentials unless held. A real estate license is not evidence of design qualifications where a vendor requires them.",
+    "resale": "Texas sales tax permit and Texas Form 01-339 resale certificate are different. Use a properly completed certificate only for qualifying resale; do not assume materials furnished under an installation or remodeling contract all qualify. Confirm treatment by contract type with the Comptroller or tax adviser. Vendor trade approval alone does not remove tax.",
+    "source_urls": [
+      "https://statutes.capitol.texas.gov/GetStatute.aspx?Code=OC&Value=1053",
+      "https://www.tbae.texas.gov/rids",
+      "https://comptroller.texas.gov/taxes/sales/faq/resale.php",
+      "https://comptroller.texas.gov/forms/01-339.pdf",
+      "https://comptroller.texas.gov/taxes/permit/"
+    ]
+  },
+  "programs": [
+    {
+      "id": "cabinetparts",
+      "categories": [
+        "rev-a-shelf",
+        "blum",
+        "hardware"
+      ],
+      "program": "CabinetParts.com PRO Advantage",
+      "benefit_type": "published_discount",
+      "discount": "5% off catalog including Blum and Rev-A-Shelf; no minimum or fee. Up to 3% cash back separately; published examples and tier calculator conflict.",
+      "eligibility": "Cabinet shops, contractors and designers; no specific design credential shown on program page.",
+      "how_to_apply": "Create a free PRO account.",
+      "tax_exempt_resale": "Not verified for this program.",
+      "notes": "Budget using 5% only until cash-back tiers are confirmed. Credit is optional.",
+      "application_url": "https://www.cabinetparts.com/member/account?intent=pro",
+      "source_urls": [
+        "https://www.cabinetparts.com/pro"
+      ],
+      "kitchen_rank": 1
+    },
+    {
+      "id": "cabinetto",
+      "categories": [
+        "cabinets"
+      ],
+      "program": "Cabinetto Pro (Austin)",
+      "benefit_type": "published_up_to",
+      "discount": "Up to 15% off retail based on volume; no annual fee; free project 3D design.",
+      "eligibility": "Submit trade business information; no specific design license listed.",
+      "how_to_apply": "Fill out Trade Account Application on the page.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "Use as a local all-in comparison against SEKTION + fronts; dealer for Fabuwood, Dura Supreme and Bertch.",
+      "application_url": "https://cabinetto.com/wholesale-kitchen-cabinets-austin",
+      "source_urls": [
+        "https://cabinetto.com/wholesale-kitchen-cabinets-austin"
+      ],
+      "kitchen_rank": 2
+    },
+    {
+      "id": "semi",
+      "categories": [
+        "cabinet-fronts",
+        "cabinets"
+      ],
+      "program": "Semihandmade Trade / BOXI",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Trade pricing; no public rate verified.",
+      "eligibility": "Design/trade professionals; exact verification documents not visible in public form extract.",
+      "how_to_apply": "Submit Trade Application; vendor states 2–4 business days.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "SEKTION fronts and a separate assembled BOXI cabinet option; ask whether BOXI carries the same trade terms.",
+      "application_url": "https://www.semihandmade.com/pages/trade-application",
+      "source_urls": [
+        "https://www.semihandmade.com/pages/trade",
+        "https://www.semihandmade.com/pages/trade-application"
+      ],
+      "kitchen_rank": 3
+    },
+    {
+      "id": "nieu",
+      "categories": [
+        "cabinet-fronts"
+      ],
+      "program": "Nieu Cabinet Doors Trade",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Trade pricing on every order; no minimum; vendor says trade pricing stacks with retail promos. No public trade percentage.",
+      "eligibility": "Interior designers, kitchen/bath dealers, contractors, architects, stagers and developers.",
+      "how_to_apply": "Select Apply now on program page; typical stated review 1–2 business days.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "The advertised 20% sitewide through Dec 31 was a retail promo, not the trade rate. Confirm stack in quote; banner has general non-combination language.",
+      "application_url": "https://www.nieucabinetdoors.com/trade-program",
+      "source_urls": [
+        "https://www.nieucabinetdoors.com/trade-program"
+      ],
+      "kitchen_rank": 4
+    },
+    {
+      "id": "ferg",
+      "categories": [
+        "appliances",
+        "plumbing",
+        "lighting",
+        "hardware"
+      ],
+      "program": "Ferguson Home Pro / Build.com Pro",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Pro Pricing badge on qualifying items; pricing starts on registration; no blanket rate.",
+      "eligibility": "Trade/business account; use interior design business information; no special design credential published on benefits page.",
+      "how_to_apply": "Create a Ferguson Home Pro account; Build.com links to the same registration.",
+      "tax_exempt_resale": "Tax treatment not verified in reviewed Pro terms.",
+      "notes": "Request a combined appliance and plumbing quote; compare delivery, install, returns and brand restrictions.",
+      "application_url": "https://www.fergusonhome.com/account/create",
+      "source_urls": [
+        "https://www.fergusonhome.com/proaccount",
+        "https://www.build.com/pro",
+        "https://www.fergusonhome.com/account/create"
+      ],
+      "kitchen_rank": 5
+    },
+    {
+      "id": "dakota",
+      "categories": [
+        "blum",
+        "rev-a-shelf",
+        "hardware"
+      ],
+      "program": "Dakota Premium Hardwoods (Austin)",
+      "benefit_type": "quote_only",
+      "discount": "Distributor pricing by SKU; no published designer percentage.",
+      "eligibility": "Ask Austin branch to confirm account eligibility for design/ procurement; business COD or credit forms available.",
+      "how_to_apply": "Start with Austin branch; use forms page for COD/credit as needed.",
+      "tax_exempt_resale": "Texas resale form available; eligible resale purchases only.",
+      "notes": "Blum lists Dakota Austin as authorized; Dakota lists both Blum and Rev-A-Shelf. Compare local pickup at 6320 E Stassney Ln with CabinetParts delivered.",
+      "application_url": "https://www.dakotahardwoods.com/resources/forms-applications",
+      "source_urls": [
+        "https://www.dakotahardwoods.com/resources/forms-applications",
+        "https://www.dakotahardwoods.com/locations/austin-texas",
+        "https://www.blum.com/us/en/contact/wheretobuy/distributors"
+      ],
+      "kitchen_rank": 6
+    },
+    {
+      "id": "fbs",
+      "categories": [
+        "appliances"
+      ],
+      "program": "FBS Appliance Trade Referral (Austin)",
+      "benefit_type": "referral_or_quote",
+      "discount": "Designer referral and manufacturer incentives; no public package discount or incentive rate verified.",
+      "eligibility": "Designers; FBS and manufacturer program rules are distinct.",
+      "how_to_apply": "Use designer page or contact Austin showroom to register and request a quote.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "Price project independently of any reward; confirm qualifying models, buyer/invoice rules and how any incentive is handled with the client.",
+      "application_url": "https://www.fbsappliance.com/contacts",
+      "source_urls": [
+        "https://www.fbsappliance.com/designers",
+        "https://www.fbsappliance.com/contacts"
+      ],
+      "kitchen_rank": 7
+    },
+    {
+      "id": "wsi",
+      "categories": [
+        "lighting",
+        "furniture",
+        "hardware"
+      ],
+      "program": "Williams-Sonoma Inc. B2B (Rejuvenation, West Elm, Pottery Barn, Williams Sonoma Home)",
+      "benefit_type": "published_discount",
+      "discount": "20% at Rejuvenation, West Elm, Pottery Barn and other listed brands; 25% at Williams Sonoma Home. Eligible merchandise; exclusions and no stacking with other offers.",
+      "eligibility": "Interior designers/firms qualify; see legal page for applicable proofs (website, business license/certificate, EIN, design or trade credentials, reseller license listed).",
+      "how_to_apply": "One B2B application covers these brands.",
+      "tax_exempt_resale": "Vendor documentation/review applies; separate from trade approval.",
+      "notes": "Rejuvenation: no minimum; request high-volume quote for larger orders. No online/public retail resale under WSI terms.",
+      "application_url": "https://www.wsib2b.com/join",
+      "source_urls": [
+        "https://www.wsib2b.com/help/what-is-your-discount",
+        "https://www.wsib2b.com/legal",
+        "https://www.rejuvenation.com/pages/trade/",
+        "https://www.wsib2b.com/join"
+      ],
+      "kitchen_rank": 8
+    },
+    {
+      "id": "az",
+      "categories": [
+        "tile-stone"
+      ],
+      "program": "Arizona Tile Trade / Professional (Austin)",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Professional price-list access; no public percentage.",
+      "eligibility": "Provide contact, company name/location, and customer ID/rep if known.",
+      "how_to_apply": "Request Price List access on Trade/Professional Signup; vendor says 5–7 days.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "Austin slab and tile warehouse, 2121 Scarbrough Dr, Suite 400. Quote exact lots/slabs and have fabricator price templating and install separately.",
+      "application_url": "https://www.arizonatile.com/register/trade-professional-account",
+      "source_urls": [
+        "https://www.arizonatile.com/register/trade-professional-account",
+        "https://www.arizonatile.com/locations/austin"
+      ],
+      "kitchen_rank": 9
+    },
+    {
+      "id": "ikea",
+      "categories": [
+        "cabinets",
+        "cabinet-fronts",
+        "appliances",
+        "furniture"
+      ],
+      "program": "IKEA Business Network (US)",
+      "benefit_type": "business_loyalty",
+      "discount": "Free loyalty account with selected IKEA Family offers and business benefits. No published always-on SEKTION discount.",
+      "eligibility": "Use a business email not already used for IKEA Family or another IKEA program.",
+      "how_to_apply": "Create a free Business Network account online.",
+      "tax_exempt_resale": "Separate from membership; business account does not itself remove tax.",
+      "notes": "Use as the baseline SEKTION box source; do not budget member discount unless the actual order qualifies.",
+      "application_url": "https://www.ikea.com/us/en/business-profile/register-network",
+      "source_urls": [
+        "https://www.ikea.com/us/en/ikea-business/network",
+        "https://www.ikea.com/us/en/ikea-business/network/faqs-pube4d75840",
+        "https://www.ikea.com/us/en/business-profile/register-network"
+      ],
+      "kitchen_rank": 10
+    },
+    {
+      "id": "ply",
+      "categories": [
+        "cabinet-fronts"
+      ],
+      "program": "Plykea US",
+      "benefit_type": "quote_only",
+      "discount": "No U.S. trade rate or application verified.",
+      "eligibility": "US project quote route; no trade credential requirement established.",
+      "how_to_apply": "Request a quote and ask for designer pricing.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "SEKTION-compatible fronts and panels; ask for delivered price and lead time.",
+      "application_url": "https://www.plykea.com/us/quote",
+      "source_urls": [
+        "https://www.plykea.com/us",
+        "https://www.plykea.com/us/quote"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "reform",
+      "categories": [
+        "cabinets",
+        "cabinet-fronts"
+      ],
+      "program": "Reform Trade Partner (US)",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Special pricing and free samples; percentage not published.",
+      "eligibility": "Architects and design professionals.",
+      "how_to_apply": "Use Become a Trade Partner form.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "Treat as quote on Reform’s current system; do not assume every current front fits IKEA SEKTION.",
+      "application_url": "https://www.reformcph.com/us/contact/professionals/become-a-trade-partner",
+      "source_urls": [
+        "https://www.reformcph.com/us/contact/professionals/become-a-trade-partner"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "wwe",
+      "categories": [
+        "rev-a-shelf",
+        "blum",
+        "hardware"
+      ],
+      "program": "Woodworker Express Professionals & Trades",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Wholesale pricing on selected items; no blanket rate. Separate $200/year shipping membership for eligible standard ground freight in contiguous US.",
+      "eligibility": "Industry professionals; official business-account route points to a signed credit application.",
+      "how_to_apply": "Use pro-trades page to apply; ask for prepaid trade pricing before submitting any credit paperwork.",
+      "tax_exempt_resale": "Separate vendor sales-tax verification; shipping membership is not tax exemption.",
+      "notes": "The shipping plan is not a merchandise discount. Compare identical hardware baskets and verify freight exclusions before paying.",
+      "application_url": "https://www.woodworkerexpress.com/pro-trades-member",
+      "source_urls": [
+        "https://www.woodworkerexpress.com/pro-trades-member",
+        "https://www.woodworkerexpress.com/wwe-pro-membership",
+        "https://www.woodworkerexpress.com/REV-A-SHELF",
+        "https://rev-a-shelf.com/find-a-dealer/authorizedwebresellers"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "wwh",
+      "categories": [
+        "rev-a-shelf",
+        "blum",
+        "hardware"
+      ],
+      "program": "Woodworker’s Hardware",
+      "benefit_type": "retail_benchmark",
+      "discount": "No standing designer discount verified.",
+      "eligibility": "Retail account; no design credential established.",
+      "how_to_apply": "Use as public price benchmark; ask customer service for volume pricing if useful.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "Rev-A-Shelf lists it as an authorized web reseller; compare pack sizes and landed terms.",
+      "application_url": "https://www.wwhardware.com/rev_a_shelf",
+      "source_urls": [
+        "https://www.wwhardware.com/rev_a_shelf",
+        "https://rev-a-shelf.com/find-a-dealer/authorizedwebresellers"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "hut",
+      "categories": [
+        "hardware",
+        "rev-a-shelf",
+        "blum"
+      ],
+      "program": "Hardware Hut Trade Pro",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Exclusive trade pricing; no public percentage.",
+      "eligibility": "Designers, contractors, cabinet makers and industry professionals.",
+      "how_to_apply": "Complete Trade Professional Account form; credit terms are separate.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "Compare cabinet pulls and functional hardware by exact SKU.",
+      "application_url": "https://hardwarehut.com/trade",
+      "source_urls": [
+        "https://hardwarehut.com/trade"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "knobdepot",
+      "categories": [
+        "hardware"
+      ],
+      "program": "KnobDepot Trade Rewards",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Ongoing trade discount; official page does not publish rate. Newsletter 10% is not trade pricing.",
+      "eligibility": "Trade only; name/address/phone/email for business.",
+      "how_to_apply": "Send business details through Contact Us for sign-up instructions.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "Compare Top Knobs and other pulls by finish, size and order quantity.",
+      "application_url": "https://www.knobdepot.com/pages/contact-us",
+      "source_urls": [
+        "https://knobdepot.com/pages/wholesale-cabinet-hardware-distributor",
+        "https://www.knobdepot.com/pages/contact-us"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "topknobs",
+      "categories": [
+        "hardware"
+      ],
+      "program": "Top Knobs Decor Trade (retailer)",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Tiered savings by cart value; exact rate not published; advertises contiguous US shipping benefit.",
+      "eligibility": "Interior designers and trade professionals; optional resale certificate for tax-exempt setup.",
+      "how_to_apply": "Apply for a Trade Account on the retailer page.",
+      "tax_exempt_resale": "Yes, after optional certificate upload and approval, on eligible purchases.",
+      "notes": "Retailer program, not a manufacturer membership; get a project-specific cart quote.",
+      "application_url": "https://www.topknobsdecor.com/trade-program",
+      "source_urls": [
+        "https://www.topknobsdecor.com/trade-program"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "knobs",
+      "categories": [
+        "hardware"
+      ],
+      "program": "Knobs.co Trade",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Member pricing across carried brands; no rate or minimum published.",
+      "eligibility": "Designers, architects, builders and cabinet makers; business may be verified.",
+      "how_to_apply": "Use Apply Now on program page.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "Good alternate quote for decorative hardware and samples.",
+      "application_url": "https://knobs.co/pages/trade",
+      "source_urls": [
+        "https://knobs.co/pages/trade"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "emtek",
+      "categories": [
+        "hardware"
+      ],
+      "program": "Emtek dealer route",
+      "benefit_type": "dealer_only",
+      "discount": "No direct US designer rate verified.",
+      "eligibility": "Dealer pricing and trade requirements vary.",
+      "how_to_apply": "Use the Emtek site to find a dealer and request a quote through the dealer.",
+      "tax_exempt_resale": "Dealer-specific.",
+      "notes": "Quote exact finish, length and appliance-pull backplate separately.",
+      "application_url": "https://www.emtek.com/",
+      "source_urls": [
+        "https://www.emtek.com/"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "rev",
+      "categories": [
+        "rev-a-shelf"
+      ],
+      "program": "Rev-A-Shelf authorized partner route",
+      "benefit_type": "dealer_only",
+      "discount": "No direct designer percentage verified; buy via authorized distributor, dealer or web reseller.",
+      "eligibility": "Manufacturer directory is not a designer application.",
+      "how_to_apply": "Use locator or CabinetParts, Dakota and Woodworker Express routes above.",
+      "tax_exempt_resale": "Purchasing seller’s rules apply.",
+      "notes": "Compare matching organizer, bracket kit and slide variant.",
+      "application_url": "https://rev-a-shelf.com/find-a-dealer",
+      "source_urls": [
+        "https://rev-a-shelf.com/find-a-dealer",
+        "https://rev-a-shelf.com/find-a-dealer/authorizedwebresellers"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "blum",
+      "categories": [
+        "blum"
+      ],
+      "program": "Blum authorized distributor route",
+      "benefit_type": "dealer_only",
+      "discount": "No direct designer discount verified.",
+      "eligibility": "Manufacturer directory is not a designer application.",
+      "how_to_apply": "Use distributor locator; Dakota Austin is listed.",
+      "tax_exempt_resale": "Purchasing seller’s rules apply.",
+      "notes": "Price hinge with mounting plate, and slide with locking devices where sold separately.",
+      "application_url": "https://www.blum.com/us/en/contact/wheretobuy/distributors",
+      "source_urls": [
+        "https://www.blum.com/us/en/contact/wheretobuy/distributors"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "hd",
+      "categories": [
+        "cabinets",
+        "hardware",
+        "rev-a-shelf",
+        "appliances",
+        "plumbing",
+        "tile-stone",
+        "lighting"
+      ],
+      "program": "Home Depot Pro Xtra",
+      "benefit_type": "business_loyalty",
+      "discount": "Preferred pricing, offers and spend-based perks; no across-the-board percentage.",
+      "eligibility": "Pro/business account; published benefits vary by tier and purchase.",
+      "how_to_apply": "Use Pro Xtra page to enroll.",
+      "tax_exempt_resale": "Separate from membership; not verified here.",
+      "notes": "Use Pro Desk quote for a full basket; cross-check retail promos and exact model numbers.",
+      "application_url": "https://www.homedepot.com/c/Pro_Xtra",
+      "source_urls": [
+        "https://www.homedepot.com/c/preferred-pricing",
+        "https://www.homedepot.com/c/pro-faq",
+        "https://www.homedepot.com/c/Pro_Xtra"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "lowes",
+      "categories": [
+        "cabinets",
+        "hardware",
+        "rev-a-shelf",
+        "appliances",
+        "plumbing",
+        "tile-stone",
+        "lighting"
+      ],
+      "program": "MyLowe’s Pro Rewards (formerly MVPs)",
+      "benefit_type": "business_loyalty",
+      "discount": "Free; 1/1.25/1.5 points per eligible $1 at Gold/Platinum/Titanium; volume quote on eligible orders of $2,000+. Not a flat discount.",
+      "eligibility": "Lowe’s Business Account; status based on eligible annual spend or specified credit-card perks.",
+      "how_to_apply": "Create a free Lowe’s Business Account; credit card not required.",
+      "tax_exempt_resale": "Separate from membership; not verified here.",
+      "notes": "Published spend bands: under $10k, $10k–24,999, $25k+. Don’t assume paint or card offers apply to appliances or cabinetry.",
+      "application_url": "https://www.lowes.com/u/register?persona=pro&pro_form=true",
+      "source_urls": [
+        "https://www.lowes.com/l/Pro/pro-benefits",
+        "https://www.lowes.com/u/register?persona=pro&pro_form=true"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "facets",
+      "categories": [
+        "plumbing"
+      ],
+      "program": "Facets of Austin / Kohler showroom",
+      "benefit_type": "quote_only",
+      "discount": "Designer specification support and quote; no published discount.",
+      "eligibility": "Supports designers, architects, builders and developers.",
+      "how_to_apply": "Contact showroom trade team; 512-454-4619.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "8740 Shoal Creek Blvd; compare fixtures, valves/rough-ins, trim and freight with Ferguson.",
+      "application_url": "https://www.facetsofaustinshowroom.com/",
+      "source_urls": [
+        "https://www.facetsofaustinshowroom.com/"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "sig",
+      "categories": [
+        "plumbing",
+        "hardware"
+      ],
+      "program": "Signature Hardware direct",
+      "benefit_type": "no_direct_discount",
+      "discount": "Official FAQ explicitly says no trade discount.",
+      "eligibility": "No direct trade application identified.",
+      "how_to_apply": "Use retailer for comparison; ask Ferguson to quote exact SKU if carried and eligible.",
+      "tax_exempt_resale": "Vendor says it honors applicable exemptions; see its FAQ.",
+      "notes": "Tax exemption is not a discount.",
+      "application_url": "https://support.signaturehardware.com/hc/en-us/articles/51516778205083-Do-you-offer-promo-codes-or-discounts",
+      "source_urls": [
+        "https://support.signaturehardware.com/hc/en-us/articles/51516778205083-Do-you-offer-promo-codes-or-discounts"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "kohler",
+      "categories": [
+        "plumbing"
+      ],
+      "program": "Kohler Partner Network",
+      "benefit_type": "conditional_rewards",
+      "discount": "Rewards on eligible purchases for qualified segments; no universal designer discount verified.",
+      "eligibility": "Public network identifies qualified builders and plumbing contractors; don't assume a designer-only business qualifies for rewards.",
+      "how_to_apply": "Contact local rep from Kohler For Professionals; use Facets/Ferguson for project pricing.",
+      "tax_exempt_resale": "Dealer-specific.",
+      "notes": "Schedule showroom specification without assuming contractor benefits.",
+      "application_url": "https://www.kohler.com/en/for-professionals",
+      "source_urls": [
+        "https://www.kohler.com/en/for-professionals",
+        "https://www.facetsofaustinshowroom.com/"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "kallista",
+      "categories": [
+        "plumbing"
+      ],
+      "program": "Kallista Trade Partner",
+      "benefit_type": "support_only",
+      "discount": "Specification/design support, samples and resources; no rate publicly verified.",
+      "eligibility": "Architects, interior designers and industry professionals.",
+      "how_to_apply": "Use Apply Now on official trade partner page.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "Get the selling dealer’s quote and include rough-ins and finish-matched fittings.",
+      "application_url": "https://www.kallista.com/en/resources/trade-partners",
+      "source_urls": [
+        "https://www.kallista.com/en/resources/trade-partners"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "subz",
+      "categories": [
+        "appliances"
+      ],
+      "program": "Sub-Zero Group Designer Rewards / Wolf",
+      "benefit_type": "referral_or_quote",
+      "discount": "Rewards for eligible projects per FBS; no published rate or client discount verified.",
+      "eligibility": "Designer/specifier eligibility and model rules set by program; public portal alone does not establish qualification.",
+      "how_to_apply": "Use official incentive portal; FBS can guide new registration.",
+      "tax_exempt_resale": "Dealer-specific.",
+      "notes": "Trade Resources is for specification, not evidence of a discount. Do not subtract an incentive from client purchase price.",
+      "application_url": "https://www.subzerogroupincentives.com/login",
+      "source_urls": [
+        "https://www.subzero-wolf.com/trade-resources",
+        "https://www.fbsappliance.com/designers",
+        "https://www.subzerogroupincentives.com/login"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "miele",
+      "categories": [
+        "appliances"
+      ],
+      "program": "Miele TradePro+",
+      "benefit_type": "support_only",
+      "discount": "Project support, events and other benefits; no public appliance rate.",
+      "eligibility": "Form asks for company/contact details and residential/commercial project type.",
+      "how_to_apply": "Submit TradePro+ form; request project pricing separately.",
+      "tax_exempt_resale": "Dealer-specific.",
+      "notes": "Form supports single-residential projects; price package through an authorized retailer.",
+      "application_url": "https://us.mieleusa.com/AandD/p/tradepro-form",
+      "source_urls": [
+        "https://us.mieleusa.com/AandD/p/tradepro-form",
+        "https://www.fbsappliance.com/designers"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "tri",
+      "categories": [
+        "appliances",
+        "hardware"
+      ],
+      "program": "Tri-Supply Austin showroom",
+      "benefit_type": "quote_only",
+      "discount": "Austin project quote; no standard designer rate verified.",
+      "eligibility": "Showroom inquiry; no formal designer eligibility verified.",
+      "how_to_apply": "Contact Austin showroom.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "Useful apples-to-apples appliance quote alongside FBS/Ferguson.",
+      "application_url": "https://www.tri-supply.com/locations/austin",
+      "source_urls": [
+        "https://www.tri-supply.com/locations/austin"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "floor",
+      "categories": [
+        "tile-stone"
+      ],
+      "program": "Floor & Decor PRO Premier",
+      "benefit_type": "business_loyalty",
+      "discount": "Points on eligible purchases by member or associated clients; redeemable rewards. No blanket discount.",
+      "eligibility": "Pro account/business profile; no design license listed on landing page.",
+      "how_to_apply": "Register and choose Pro enrollment.",
+      "tax_exempt_resale": "Separate from rewards; not verified here.",
+      "notes": "Good local quote and availability benchmark; include setting materials and breakage allowance.",
+      "application_url": "https://www.flooranddecor.com/account-register",
+      "source_urls": [
+        "https://www.flooranddecor.com/pro-premier",
+        "https://www.flooranddecor.com/account-register"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "tiles",
+      "categories": [
+        "tile-stone"
+      ],
+      "program": "The Tile Shop Pro Rewards",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Category/tier pricing; Gold entry tier, Platinum at $20k and Diamond at $50k annual spend; separate 5% on qualifying referrals.",
+      "eligibility": "Trade professionals; referral payout requires PaymentWorks verification and program eligibility.",
+      "how_to_apply": "Join free via Pro Network or ask store to establish account.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "5% is referral cash, not member discount; confirm eligible purchase and pricing before quoting client.",
+      "application_url": "https://www.tileshop.com/email-search",
+      "source_urls": [
+        "https://www.tileshop.com/pro-network",
+        "https://www.tileshop.com/pro-network/rewards",
+        "https://www.tileshop.com/pro-network/rewards/pro-rewards-exclusions",
+        "https://www.tileshop.com/email-search"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "zia",
+      "categories": [
+        "tile-stone"
+      ],
+      "program": "Zia Tile Trade",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Exclusive pricing and complimentary samples; no public percentage.",
+      "eligibility": "Interior designers, architects, contractors, installers and other trade professionals; form asks for EIN/business license upload.",
+      "how_to_apply": "Apply on program page.",
+      "tax_exempt_resale": "Yes, separate request; approved exemption tied to destination state; Zia notes separate accounts if alternating taxable and exempt orders.",
+      "notes": "Request quote with trim, overage and freight.",
+      "application_url": "https://ziatile.com/pages/trade",
+      "source_urls": [
+        "https://ziatile.com/pages/trade"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "fire",
+      "categories": [
+        "tile-stone"
+      ],
+      "program": "Fireclay Tile Trade",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Preferred pricing; annual specification tiers at $10k/$30k/$100k, with benefits/eligible trade credit. No public discount rate verified.",
+      "eligibility": "Terms call for credential verification, active business license and U.S. W-9; confirm acceptable Texas design business proof if not registered.",
+      "how_to_apply": "Apply through Fireclay Trade page.",
+      "tax_exempt_resale": "Yes, state-specific certificate and matching billing/shipping required under terms.",
+      "notes": "Marketing mentions cash rewards; terms describe trade credit and a 2025-only cash election. Do not budget cash without current written confirmation.",
+      "application_url": "https://www.fireclaytile.com/pages/trade",
+      "source_urls": [
+        "https://www.fireclaytile.com/pages/trade",
+        "https://www.fireclaytile.com/pages/trade-program-terms-and-conditions"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "cle",
+      "categories": [
+        "tile-stone"
+      ],
+      "program": "clé Trade (announced)",
+      "benefit_type": "announced",
+      "discount": "Official page says new preferred pricing and eligible samples starting early 2027; no public percentage.",
+      "eligibility": "Qualified designers, architects, contractors, installers; basic business/eligibility proof once form opens.",
+      "how_to_apply": "Monitor program page; no current new-member form verified.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "Use Zia, Arizona or Tile Shop for a current trade route.",
+      "application_url": "https://www.cletile.com/pages/trade-program",
+      "source_urls": [
+        "https://www.cletile.com/pages/trade-program"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "arc",
+      "categories": [
+        "tile-stone"
+      ],
+      "program": "Architectural Surfaces (Austin)",
+      "benefit_type": "quote_only",
+      "discount": "No public designer rate verified; showroom/slab quote.",
+      "eligibility": "Book a local showroom visit; confirm purchasing via fabricator or dealer.",
+      "how_to_apply": "Request appointment on Austin page.",
+      "tax_exempt_resale": "Depends on invoicing seller.",
+      "notes": "Compare exact slab, lot, availability and finished installed price, not just raw slab cost.",
+      "application_url": "https://arcsurfaces.com/find-a-showroom/austin",
+      "source_urls": [
+        "https://arcsurfaces.com/find-a-showroom/austin"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "ann",
+      "categories": [
+        "tile-stone"
+      ],
+      "program": "Ann Sacks Designer Trade (Austin showroom)",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Preferred pricing; no public percentage.",
+      "eligibility": "Upload requested credential: design certification, professional design organization membership, or current business/state professional license verifying interior design or architecture per application.",
+      "how_to_apply": "Create account and submit Trade Program application.",
+      "tax_exempt_resale": "Yes, request separately; documents subject to approval.",
+      "notes": "A real estate license on its own is not the design proof listed. Austin showroom available for samples and quotes.",
+      "application_url": "https://www.annsacks.com/trade-program",
+      "source_urls": [
+        "https://www.annsacks.com/trade-program",
+        "https://annsacks.kohler.com/trade-program/become-a-member",
+        "https://www.annsacks.com/find-a-showroom/austin-tx"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "bar",
+      "categories": [
+        "tile-stone"
+      ],
+      "program": "TileBar Trade",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Tailored pricing; no blanket percentage verified.",
+      "eligibility": "Qualified interior designers, architects and other trade professionals.",
+      "how_to_apply": "Use Join Today on official page.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "Compare exact product and delivered price against Zia, Tile Shop and others.",
+      "application_url": "https://www.tilebar.com/trade-program",
+      "source_urls": [
+        "https://www.tilebar.com/trade-program"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "school",
+      "categories": [
+        "lighting",
+        "hardware",
+        "furniture"
+      ],
+      "program": "Schoolhouse / Hudson Valley Lighting Group Trade",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Preferred trade pricing and freight allowances; no public fixed percentage verified.",
+      "eligibility": "Trade professionals; use current HVLG verification, not legacy Schoolhouse percentages.",
+      "how_to_apply": "Use Schoolhouse-specific HVLG enrollment.",
+      "tax_exempt_resale": "Legacy program mentions resale certificate; confirm new HVLG setup.",
+      "notes": "One account covers Schoolhouse and HVLG family per current FAQ; authorized project use under HVLG terms.",
+      "application_url": "https://hvlgroup.com/TradeProgramschoolhouse",
+      "source_urls": [
+        "https://schoolhouse.com/pages/faq",
+        "https://schoolhouse.com/pages/trade",
+        "https://hvlgroup.com/TradeProgramschoolhouse"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "visual",
+      "categories": [
+        "lighting"
+      ],
+      "program": "Visual Comfort Trade",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Trade-only rates on eligible full-price lighting, fans and mirrors; best available pricing on sale items. No percentage published.",
+      "eligibility": "Designers, architects, builders and industry professionals; request collects business details and collections.",
+      "how_to_apply": "Request Trade/Wholesale Account.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "Use as lighting comparison to Rejuvenation, including dimmers and freight.",
+      "application_url": "https://www.visualcomfort.com/company/account/create/",
+      "source_urls": [
+        "https://www.visualcomfort.com/trade-program",
+        "https://www.visualcomfort.com/company/account/create/"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "four",
+      "categories": [
+        "furniture",
+        "lighting"
+      ],
+      "program": "Four Hands Trade (Austin)",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Exclusive wholesale pricing; no public percentage or purchase minimum.",
+      "eligibility": "Interior designers, retailers and industry professionals; exact document list not verified in public form extract.",
+      "how_to_apply": "Open trade page and select Become a Wholesale Customer; use Austin flagship if form unavailable.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "Flagship at 2090 Woodward St. Keep showroom/wholesale pricing separate from outlet deals.",
+      "application_url": "https://fourhands.com/to-the-trade",
+      "source_urls": [
+        "https://fourhands.com/to-the-trade",
+        "https://fourhands.com/our-locations"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "rh",
+      "categories": [
+        "furniture",
+        "lighting"
+      ],
+      "program": "RH Trade",
+      "benefit_type": "unpublished_trade_price",
+      "discount": "Exclusive trade pricing beyond RH Member pricing, including sale merchandise per terms; no flat percentage verified; no minimum.",
+      "eligibility": "Approved residential designers/decorators, builders, architects and stagers working with homeowners; professional verification required.",
+      "how_to_apply": "Use RH Trade application; separate from consumer RH membership.",
+      "tax_exempt_resale": "Yes, with valid resale/sales-tax documentation on file for eligible transactions.",
+      "notes": "Do not quote old 25%/other marketing as current trade rate. Confirm exact cart, delivery and project use.",
+      "application_url": "https://rh.com/us/en/trade/membership-application",
+      "source_urls": [
+        "https://rh.com/us/en/trade/frequently-asked-questions",
+        "https://rh.com/us/en/our-company/rhtrade-program-terms-and-conditions",
+        "https://rh.com/us/en/trade/membership-application"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "crate",
+      "categories": [
+        "furniture",
+        "lighting"
+      ],
+      "program": "CBH Trade (Crate & Barrel, Crate & Kids, CB2)",
+      "benefit_type": "published_discount",
+      "discount": "20% off eligible full-price purchases across three brands; no minimum; possible volume quote.",
+      "eligibility": "Design business card or named design firm website, PLUS business license/resale certificate or approved professional membership card.",
+      "how_to_apply": "Submit both proofs through CB Trade application.",
+      "tax_exempt_resale": "Yes, tax-exempt checkout available after approval.",
+      "notes": "Design trade is for professional use, not personal. One cross-brand program.",
+      "application_url": "https://www.cbtradeprogram.com/join/",
+      "source_urls": [
+        "https://www.crateandbarrel.com/trade",
+        "https://www.crateandbarrel.com/customer-service/trade-program-faq",
+        "https://www.cbtradeprogram.com/join/"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "wayfair",
+      "categories": [
+        "furniture",
+        "lighting",
+        "plumbing",
+        "hardware"
+      ],
+      "program": "Wayfair Professional",
+      "benefit_type": "published_up_to",
+      "discount": "Up to 15% on thousands of eligible items; site advertises extra 10% on specialty brands (AllModern, Joss & Main, Birch Lane); verify actual SKU/account price.",
+      "eligibility": "Free verified business account; may request EIN, business license/permit, tax exemption or membership document.",
+      "how_to_apply": "Start on official page and select Join Free Today; extracted direct application link returned 404.",
+      "tax_exempt_resale": "Separate verification; confirm eligible account setup.",
+      "notes": "No minimum. Do not assume all discounts combine across items or promos.",
+      "application_url": "https://business.wayfair.com/",
+      "source_urls": [
+        "https://business.wayfair.com/"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "amazon",
+      "categories": [
+        "hardware",
+        "lighting",
+        "furniture"
+      ],
+      "program": "Amazon Business",
+      "benefit_type": "business_loyalty",
+      "discount": "Item-specific business pricing and quantity discounts; no flat designer discount.",
+      "eligibility": "Free business account and verification as prompted; Business Prime is separate.",
+      "how_to_apply": "Create an Amazon Business account.",
+      "tax_exempt_resale": "Yes, separate ATEP enrollment for eligible purchases.",
+      "notes": "For branded cabinet parts, verify actual seller, exact model/pack and return terms.",
+      "application_url": "https://www.amazon.com/business/register/org/landing?ref_=b2b_mcs_footer",
+      "source_urls": [
+        "https://business.amazon.com/en/blog/what-is-amazon-business",
+        "https://business.amazon.com/en/solutions/streamlined-purchasing/tax-exempt",
+        "https://www.amazon.com/business/register/org/landing?ref_=b2b_mcs_footer"
+      ],
+      "kitchen_rank": null
+    },
+    {
+      "id": "etsy",
+      "categories": [
+        "hardware",
+        "lighting",
+        "furniture"
+      ],
+      "program": "Etsy seller-by-seller",
+      "benefit_type": "retail_benchmark",
+      "discount": "No platform-wide designer program verified; seller sales, coupons and bundles vary.",
+      "eligibility": "Individual seller terms.",
+      "how_to_apply": "Ask seller for an on-platform price for your quantities; no central designer application.",
+      "tax_exempt_resale": "Not verified.",
+      "notes": "Check finish consistency, replacements and electrical certification for lighting.",
+      "application_url": "https://help.etsy.com/hc/en-us/articles/115014260108-How-to-Set-Up-Sales-and-Discounts-for-Your-Shop",
+      "source_urls": [
+        "https://help.etsy.com/hc/en-us/articles/115014260108-How-to-Set-Up-Sales-and-Discounts-for-Your-Shop"
+      ],
+      "kitchen_rank": null
+    }
+  ]
+}
