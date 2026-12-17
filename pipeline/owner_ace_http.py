@@ -164,7 +164,7 @@ def serve(path, signer, password, run=plan, port=3347, origin=ORIGIN, editor=Non
             stop, wake = threading.Event(),threading.Event()
             server.queue, server.wake, server.origin, server.editor = queue,wake,origin,editor
             server.feedback_path = path.parent / 'area-feedback.jsonl'
-            server.feedback_summary = path.parent.parent.parent / 'AREA-FEEDBACK.md'
+            server.feedback_summary = feedback_summary or path.parent / 'AREA-FEEDBACK.md'
             q=queue();q.recover();q.db.close()
             for lane in ("owner","owner","owner","eval"):
                 threading.Thread(target=worker,args=(lane,),daemon=True).start()
@@ -192,4 +192,8 @@ if __name__ == '__main__':
     args.add_argument('--password-ref',required=True)
     args.add_argument('--editor',type=Path,required=True)
     cfg=args.parse_args()
-    serve(cfg.db,vault(cfg.signer_ref),vault(cfg.password_ref),editor=cfg.editor)
+    # The deployed project uses inbox/owner-runtime; scratch invocations stay inside their own DB directory.
+    parent = cfg.db.resolve().parent
+    project = parent.parent.parent
+    summary = project/'AREA-FEEDBACK.md' if parent.name=='owner-runtime' and parent.parent.name=='inbox' and (project/'LEARNING-SYSTEM.md').is_file() else None
+    serve(cfg.db,vault(cfg.signer_ref),vault(cfg.password_ref),editor=cfg.editor,feedback_summary=summary)

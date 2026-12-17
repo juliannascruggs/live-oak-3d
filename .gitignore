@@ -12,3 +12,7 @@ build/
 node_modules/
 __pycache__/
 site/
+
+# Private studio preference evidence and runtime
+/AREA-FEEDBACK.md
+/inbox/owner-runtime/
