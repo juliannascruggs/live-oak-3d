@@ -1,15 +1,31 @@
 const assert=require('node:assert/strict');
 const crypto=require('node:crypto');
+const {execFileSync}=require('node:child_process');
+const fs=require('node:fs');
+const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
 const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright');
 (async()=>{
  const mobile=process.env.QA_MOBILE, b=await (mobile?webkit:chromium).launch(mobile?{}:{channel:'chromium'});
  try{
   const p=await b.newPage(mobile?devices['iPad Pro 11']:{viewport:{width:1440,height:900}}), errors=[];
   p.on('pageerror',e=>errors.push(e.message));
-  if(process.env.QA_STAGE)await p.route(u=>u.origin==='https://designease.org'&&u.pathname==='/',r=>r.fulfill({path:process.env.QA_STAGE,contentType:'text/html'}));
+  const stage=process.env.QA_STAGE&&fs.readFileSync(process.env.QA_STAGE,'utf8');
+  if(stage)await p.route('https://api.designease.org/house3d-api/owner-ace',async route=>{
+   if(route.request().method()!=='POST'||route.request().postDataJSON().action!=='editor')return route.continue();
+   const response=await route.fetch();if(!response.ok())return route.fulfill({response});
+   return route.fulfill({response,json:{html:stage}});
+  });
   const r=await p.goto(process.env.QA_URL||'https://designease.org/',{waitUntil:'domcontentloaded'});
-  const sha=crypto.createHash('sha256').update(await r.body()).digest('hex');
-  if(process.env.QA_SHA)assert.equal(sha,process.env.QA_SHA);
+  const entrySha=digest(await r.body());
+  const form=p.locator('#studio-entry');assert.ok(await form.isVisible(),'Cold session must show one studio lock');
+  const response=p.waitForResponse(r=>r.url().endsWith('/house3d-api/owner-ace')&&r.request().method()==='POST'&&r.request().postDataJSON().action==='editor');
+  const ref=process.env.QA_STUDIO_REF;if(!ref)throw Error('Set QA_STUDIO_REF to the authorized vault reference');
+  let password=execFileSync(`${process.env.HOME}/.hermes/bin/op-cli`,['read',ref],{encoding:'utf8',timeout:15000}).trimEnd();
+  try{await form.locator('input[type=password]').fill(password);}catch{throw Error('Studio credential could not be filled');}finally{password='';}
+  await form.getByRole('button',{name:'Open studio'}).click();
+  const payload=await (await response).json();assert.ok(payload.html?.startsWith('<!doctype html>'));
+  const sha=digest(payload.html);if(process.env.QA_SHA)assert.equal(sha,process.env.QA_SHA);
+  await p.locator('#scene-address').waitFor();
   await p.locator('#scene-address').fill(process.env.QA_ADDRESS||'1805 Barbara St');
   await p.locator('#scene-form button[type=submit]').click();
   await p.locator('#lot-preview[data-ready=true]').waitFor({timeout:75000});
@@ -30,6 +46,9 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright')
   const cells=row=>p.getByRole('row',{name:row}).getByRole('cell');
   const rows=await cells(/^Whole project/).allTextContents();assert.ok(rows.length>=3,rows.join('\n'));
   assert.ok(new Set(rows).size>=3);
+  assert.match(await p.locator('#lot-cost-scope').innerText(),/entered land price is included/);
+  const initialNext=await p.locator('#lot-refine-open').boundingBox();
+  assert.ok(initialNext&&initialNext.y+initialNext.height<=await p.evaluate(()=>innerHeight),`Edit action must fit the first view: ${JSON.stringify(initialNext)}`);
   for(const row of rows){assert.match(row,/Likely \$[\d,]+/);assert.match(row,/\$900,000/);}
   const choices=compare.locator('thead button');
   for(let i=0;i<rows.length;i++){
@@ -52,6 +71,6 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright')
   assert.deepEqual(errors,[]);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   if(process.env.QA_SHOT){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:process.env.QA_SHOT});await click('lot-compare-link');await p.screenshot({path:process.env.QA_SHOT.replace('.png','-compare.png')});}
-  console.log(JSON.stringify({sha,engine:mobile?'WebKit iPad-size':'Chromium desktop',address:await p.locator('#lot-address').innerText(),zoning:await p.locator('#lot-zoning').innerText(),costs:rows}));
+  console.log(JSON.stringify({entrySha,sha,engine:mobile?'WebKit iPad-size':'Chromium desktop',address:await p.locator('#lot-address').innerText(),zoning:await p.locator('#lot-zoning').innerText(),costs:rows}));
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

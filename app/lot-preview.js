@@ -303,6 +303,8 @@ export function showLot(bundle,back,kept){
   el('lot-mode').textContent=h?`${chosen?'EDITING':'HOUSE CONCEPT'} · ${h.name.toUpperCase()}`:'TERRAIN ONLY';
   if(h)panel.dataset.house='';else delete panel.dataset.house;
   choices.hidden=!houses.length;review.hidden=!h;
+  el('lot-cost-scope').textContent=program?'Whole-project totals include the house (with finishes), site work, water and sewer, permits, design and contingency. '+(program.land!==null?'Your entered land price is included.':'Land is not priced; enter a price to compare against your all-in budget.')+' Open the breakdown for unpriced work and other exclusions.':'House only excludes site work, utilities, permits, design fees, land and contingency. Whole project adds site work, water and sewer lines, permits, design fees and contingency; it still excludes land, electric and gas service, survey and tree work.';
+  panel.toggleAttribute('data-program-study',!!program);
   budget.replaceChildren();
   const label=document.createElement('strong');label.textContent=h?`${h.name} · House-only estimate`:'Running budget';budget.append(label);
   budget.append(h?` ${h.range.map(v=>currency.format(v)).join('–')}`:' No design yet');
@@ -333,7 +335,7 @@ export function showLot(bundle,back,kept){
  el('lot-return').onclick=()=>{compareLink.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});};
  compareLink.onclick=e=>{e.preventDefault();el('lot-compare-scroll').scrollLeft=0;const title=el('lot-compare-title');title.focus({preventScroll:true});window.scrollTo({top:scrollY+title.getBoundingClientRect().top-barBox.offsetHeight-6,behavior:'instant'});};
  const tbody=table.tBodies[0],thead=table.tHead;
- function programLine(h){return `${h.rooms.beds} bed / ${h.rooms.baths} bath space allowance · ${number.format(h.sqft)} sf · ${h.stories} ${h.stories===1?'story':'stories'}${h.rooms.partial?' · fewer rooms than requested':''}${program?.stories&&program.stories!==h.stories?' · different story count':''}${program?.sqft&&Math.abs(h.sqft-program.sqft)>program.sqft*.12?' · different size':''}${program?.garage&&!h.garage?' · garage did not fit':h.garage?' · one-car garage':''}`;}
+ function programLine(h){return `Space allowance: ${h.rooms.beds} bed / ${h.rooms.baths} bath (layout not drawn) · ${number.format(h.sqft)} conditioned sq ft · ${h.stories} ${h.stories===1?'story':'stories'}${h.rooms.partial?' · fewer rooms than requested':''}${program?.stories&&program.stories!==h.stories?' · different story count':''}${program?.sqft&&Math.abs(h.sqft-program.sqft)>program.sqft*.12?' · different size':''}${program?.garage&&!h.garage?' · garage did not fit':h.garage?' · one-car garage':''}`;}
  function buildComparison(){
   thead.replaceChildren();tbody.replaceChildren();choiceButtons=[];
   const head=thead.insertRow();
@@ -362,7 +364,7 @@ export function showLot(bundle,back,kept){
    rows[0].insertCell().textContent=h.range.map(v=>currency.format(v)).join('–');
    const rate=document.createElement('small');rate.textContent=`$${h.rate.join('–$')}/sq ft · ${number.format(h.sqft)} sq ft base + roof and covered entry allowances`+(h.look?`; ${lookNote(h)}`:'');rows[0].lastElementChild.append(rate);
    const p=budgetFor(i),cell=rows[1].insertCell();cell.textContent=totalText(p.total);
-   const why=document.createElement('small');why.textContent=`House, site work, permits, design and contingency${p.unpriced.length?`; not priced: ${p.unpriced.map(label=>label.startsWith('Existing structures')?'demolition (structures unverified)':label.toLowerCase()).join(', ')}`:''}`;cell.append(why);
+   const why=document.createElement('small');why.textContent=`${program?.land!=null?'Includes entered land price':'Land not priced'}${p.unpriced.some(l=>l.startsWith('Existing structures'))?' · demolition not priced':''}`;cell.append(why);
    if(program){const verdict=document.createElement('small');verdict.className='lot-fit-line';verdict.textContent=`Likely ${money(p.total.likely)} · ${budgetVerdict(p.total,program)}`;cell.append(verdict);
     const fitCell=programRow.insertCell();fitCell.textContent=programLine(h);const detail=document.createElement('small');
     detail.textContent=`${h.height.toFixed(1)} ft tall · ${Math.ceil(h.metrics.roof)} sq ft screened building cover · ${Math.ceil(h.metrics.impervious)} sq ft screened impervious${rules.gross?` · ${Math.ceil(h.metrics.gross)} sq ft screened gross floor area`:''}. Room layouts not drawn.`;fitCell.append(detail);

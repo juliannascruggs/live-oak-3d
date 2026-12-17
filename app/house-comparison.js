@@ -26,6 +26,6 @@ export function houseTradeoffs(h,site,hasPrivacyWindows){
  return [
   hasPrivacyWindows&&side?`High windows on the ${side} side face a mapped neighbor (viewed from the street).`:'No high windows added for a mapped neighbor.',
   `${outdoor[h.kind]} About ${Math.round(site.lot_area_sqft*(1-h.coverage)/100)*100>=100?new Intl.NumberFormat('en-US').format(Math.round(site.lot_area_sqft*(1-h.coverage)/100)*100):'under 100'} sq ft outside the footprint.`,
-  h.inside?`${h.inside.steps.length} steps inside to follow the slope.`:`One floor level over about ${Math.round(delta)} ft of ground change.`,
+  h.inside?`${h.inside.steps.length} steps inside to follow the slope.`:`About ${Math.round(delta)} ft of ground change across the house footprint.`,
  ];
 }

@@ -694,3 +694,6 @@ main:has(#shop-applied-label:not([hidden])) .zero-subtotal #budget-no-priced{dis
 #lot-brief-status:empty{display:none}#lot-brief-status{margin:8px 0}
 #lot-zoning-card{font-size:16px}#lot-zoning-card summary{cursor:pointer;padding:10px 0}
 #lot-choices td .lot-fit-line{font-weight:600;color:#334f42}
+
+#lot-house-actions #lot-program-open{margin:0}
+#lot-preview[data-program-study][data-house] #lot-viewport{height:clamp(175px,calc(100svh - 565px),370px);min-height:0}
