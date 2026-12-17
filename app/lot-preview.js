@@ -64,7 +64,7 @@ export function showLot({house,site},back){
  controls.addEventListener('change',render);outline.onclick=()=>{line.visible=!line.visible;outline.setAttribute('aria-pressed',String(line.visible));outline.textContent=`Lot outline: ${line.visible?'On':'Off'}`;render();};
  const propose=el('lot-propose'),choices=el('lot-choices'),budget=el('lot-budget'),review=el('lot-house-review'),kept=el('lot-house-kept'),message=el('lot-proposal-message'),assumptions=el('lot-assumptions');
  const use=el('lot-use'),undo=el('lot-undo');
- let houses=[],models=[],active=-1,chosen=false,overlay,setbackNote='';
+ let houses=[],models=[],active=-1,chosen=false,overlay,setbackNote='',legend='';
  function sync(){
   const h=houses[active];
   el('lot-mode').textContent=h?`${chosen?'KEPT FOR THIS VISIT':'HOUSE CONCEPT'} · ${h.name.toUpperCase()}`:'TERRAIN ONLY';
@@ -77,7 +77,7 @@ export function showLot({house,site},back){
   choices.firstElementChild?.setAttribute('aria-pressed',String(active<0));
   if(h){el('lot-house-description').textContent=h.note;el('lot-house-size').textContent=`${number.format(h.sqft)} conditioned sq ft · ${h.stories} ${h.stories===1?'story':'stories'} · ${number.format(h.footprint)} sq ft footprint · ${Math.round(h.coverage*100)}% coverage`;}
   if(overlay)overlay.visible=!h;
-  el('lot-setbacks').textContent=(h?'See the placement area in Lot only. ':'')+setbackNote;
+  el('lot-setbacks').textContent=(h?'Illustrative placement. See the setback guide in Lot only. ':legend)+setbackNote;
   render();
  }
  function addChoice(name,i){const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>{if(active===i)return;active=i;sync();reset();};choices.append(b);}
@@ -86,7 +86,8 @@ export function showLot({house,site},back){
   let plan;
   try{plan=proposeHouses(site);}catch{plan={houses:[],cells:[],estimated:true};}
   propose.hidden=true;assumptions.hidden=false;
-  setbackNote=`${plan.cells.length?'Solid line: mapped lot. Yellow dashes: approximate placement area. ':''}Typical setback assumptions: 25 ft front, 5 ft sides, 10 ft rear${plan.estimated?' · street side estimated':''}. Not a zoning check. Existing buildings, easements, trees and other restrictions aren’t modeled.`;
+  legend=plan.cells.length?'Solid line: mapped lot. Yellow dashes: approximate placement area. ':'';
+  setbackNote=`Typical setback assumptions: 25 ft front, 5 ft sides, 10 ft rear${plan.estimated?' · street side estimated':''}. Not a zoning check. Existing buildings, easements, trees and other restrictions aren’t modeled.`;
   if(plan.cells.length){overlay=buildableOverlay(plan.cells,site.terrain);group.add(overlay); }
   if(!plan.houses.length){message.hidden=false;message.textContent='Three concepts didn’t fit this lot under these assumptions. No house or cost was added.';message.tabIndex=-1;message.focus();sync();return;}
   houses=plan.houses;
@@ -98,5 +99,5 @@ export function showLot({house,site},back){
  undo.onclick=()=>{chosen=false;active=-1;sync();reset();choices.children[0].focus({preventScroll:true});};
  el('lot-reset').onclick=reset;el('lot-back').onclick=close;
  el('scene-selector').hidden=true;panel.hidden=false;viewport.append(canvas);resize();reset();observer.observe(viewport);
- sync();panel.dataset.ready='true';title.focus();
+ sync();panel.dataset.ready='true';title.focus({preventScroll:true});window.scrollTo(0,0);
 }

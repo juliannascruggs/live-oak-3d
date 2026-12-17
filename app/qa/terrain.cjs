@@ -47,6 +47,7 @@ const api='https://api.designease.org/house3d-api/scene';
    const choice=page.getByRole('button',{name:concept,exact:true});await choice.click();
    assert.equal(await choice.getAttribute('aria-pressed'),'true');
    assert.match(await canvas.getAttribute('aria-label'),new RegExp(concept));
+   if(!process.env.QA_OLD){const header=await page.locator('header').boundingBox();assert.ok(header.y>=-1,'Masthead clipped on initial concept view');}
    const useBox=await page.locator('#lot-use').boundingBox();assert.ok(useBox.y>=0&&useBox.y+useBox.height<=params.viewport.height);
    const text=await budget.innerText();assert.match(text,/\$[\d,]+–\$[\d,]+ · House only · estimate/);ranges.push(text);
    const dims=await choice.boundingBox();assert.ok(dims.height>=44);
