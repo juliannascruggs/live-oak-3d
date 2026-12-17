@@ -223,7 +223,7 @@ for (const device of ['desktop','ipad','phone']) {
     assert.equal(await page.evaluate(()=>qaBloom().step),'ready');
     await press('#bl-go');
     await shown('#bl-strip').catch(()=>assert.fail('Bloom it did not open the Ideas strip after the first tap'));
-    await page.waitForFunction(()=>qaBloom().ideas.filter(x=>x.state==='done').length>=2,null,{timeout:45000});
+    await page.waitForFunction(()=>qaBloom().ideas.length===3&&qaBloom().ideas.every(x=>x.state==='done'),null,{timeout:45000});
     await shown('#budget-preview');
     if (device==='phone') await page.locator('#bl-title').evaluate(e=>e.scrollIntoView({block:'center'}));
     await checkLayout(page,['#budget-preview','#bl-prev','#bl-title','#bl-next',...(device==='phone'?['#bl-style']:[])]);
@@ -455,7 +455,7 @@ for (const device of ['desktop','ipad','phone']) {
   await page.evaluate(()=>qaEditView([10,25,5],[18,0,-15]));
   const hit=await page.evaluate(()=>{const b=document.querySelector('canvas').getBoundingClientRect();for(let y=.45;y<.85;y+=.035)for(let x=.25;x<.75;x+=.035){const p=[b.x+b.width*x,b.y+b.height*y];if(qaHit(...p)?.name==='Floor slab'&&document.elementFromPoint(...p)?.tagName==='CANVAS')return p;}});
   assert(hit,'No clickable floor'); await point(hit);
-  await press('#bl-go'); await page.waitForFunction(()=>qaBloom().ideas[1]?.state==='done',null,{timeout:45000});
+  await press('#bl-go'); await page.waitForFunction(()=>qaBloom().ideas.length===3&&qaBloom().ideas.every(x=>x.state==='done'),null,{timeout:45000});
   const original=await page.evaluate(()=>qaBloom().ideas.map(i=>i.s));
   const roomBefore=await page.evaluate(()=>qaDesign());
   await shown('#bl-tray');
@@ -477,8 +477,8 @@ for (const device of ['desktop','ipad','phone']) {
   await page.locator('#pt-input').fill('make it coral and cream'); await press('#pt-preview');
   await waitText(page,'#pt-summary','coral and cream');
   assert.equal(await page.locator('#pt-input:visible').inputValue(),'make it coral and cream');
-  assert.equal(await text(page,'#pt-cost'),'Saves colors in Bloom only. Nothing will be placed or added to the estimate.');
-  assert.equal(await text(page,'#pt-apply'),'Save colors to idea');
+  assert.equal(await text(page,'#pt-cost'),'Only this variation changes. Not included in the estimate.');
+  assert.equal(await text(page,'#pt-apply'),'Apply to Bloom');
   const originalVisible=()=>page.evaluate(()=>qaBloomPiece().visible);
   assert.equal(await originalVisible(),false,'Proposed Bloom colors are not displayed');
   await press('#pt-before'); assert.equal(await originalVisible(),true,'Before must display the original Bloom');
@@ -489,9 +489,9 @@ for (const device of ['desktop','ipad','phone']) {
   await checkLayout(page,['#pt-compare','#pt-apply','#pt-cancel']);
   await shot('point-bloom-preview');
   await press('#pt-apply');
-  assert.equal(await text(page,'#pt-status'),'Colors saved to the Bloom idea.');
-  assert.equal(await text(page,'#pt-status-detail'),'Bloom ideas can’t be placed in the room. Your room is unchanged.');
-  assert.match(await text(page,'#pt-status-next'),/Going back keeps these colors/);
+  assert.equal(await text(page,'#pt-status'),'Bloom change applied.');
+  assert.equal(await text(page,'#pt-status-detail'),'Saved to this variation only. The house and estimate are unchanged.');
+  assert.match(await text(page,'#pt-status-next'),/Back to Bloom keeps this change/);
   assert.equal(await page.locator('#pt-input').inputValue(),'');
   assert(await page.locator('#pt-review').isHidden());
   assert(await page.locator('#pt-form').isHidden());
@@ -506,6 +506,20 @@ for (const device of ['desktop','ipad','phone']) {
   assert.notDeepEqual(after[0], original[0]); assert.deepEqual(after[1], original[1]);
   await shot('point-bloom-applied'); await press('#pt-undo');
   assert.deepEqual(await page.evaluate(()=>qaBloom().ideas.slice(0,2).map(i=>i.s)),original.slice(0,2));
+  const draft=page.locator('#pt-input');
+  const model=()=>page.evaluate(()=>{const p=qaBloomPiece(), f=p.children.find(x=>x.name.startsWith('Flower ')).children[0], c=f.geometry.attributes.color, a=f.geometry.attributes.path;let lo=0,hi=0;for(let i=0;i<a.count;i++){if(a.getX(i)<a.getX(lo))lo=i;if(a.getX(i)>a.getX(hi))hi=i;}return {base:p.children.find(x=>x.name==='Black steel base').geometry.parameters.height,colors:c?[lo,hi].map(i=>[c.getX(i),c.getY(i),c.getZ(i)]):null};});
+  const before=await model();
+  const persisted=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bloom-v1')).ideas.map(x=>x.s));
+  await draft.fill('warmer lights and do a cartwheel');await press('#pt-preview');await waitText(page,'#pt-message','couldn’t understand');
+  assert.deepEqual(await persisted(),original);
+  await draft.fill('blush pink fading to ivory, warmer lights, base 24 inches');await press('#pt-preview');await waitText(page,'#pt-summary','Base height: 24 in');
+  assert.deepEqual(await persisted(),original,'Preview must not write browser storage');
+  await shot('point-bloom-compound');await press('#pt-apply');await waitText(page,'#pt-status','Bloom change applied');
+  assert.equal(await page.locator('#bl-planter-h').inputValue(),'24');
+  const applied=await model();assert.equal(applied.base,2);assert(applied.colors&&applied.colors[0][1]<applied.colors[1][1]-.2,'Rendered petal geometry must contain both gradient stops');
+  assert.deepEqual((await persisted())[0].flowers[0].colorFade,['#e8a7b6','#fffff0']);
+  await press('#pt-undo');assert.deepEqual(await model(),before);assert.deepEqual(await persisted(),original);
+
  }));
 }
 

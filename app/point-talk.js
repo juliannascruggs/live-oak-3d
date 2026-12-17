@@ -1,3 +1,4 @@
+import {parseBloom} from './bloom-language.js';
 import {colorValue} from './design-request.js';
 import {money,totals} from './estimate.js';
 
@@ -7,11 +8,7 @@ const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 export function interpretPointTalk(text,palette,bloom=false){
  const raw=text.toLowerCase().trim().replace(/[.!?]+$/,'');
  const paint=raw.match(/^(?:make|paint|recolou?r|change|finish) (?:this|that|these|them|it|the bloom)(?: (?:in|to|with))? (.+)$/);
- if(bloom){
-  const names=paint?.[1].split(/\s+and\s+|,\s*/);
-  if(names?.length<=4&&names.every(color))return {kind:'bloom',names,colors:names.map(color)};
-  throw Error('Try “make it coral and cream” to recolor this Bloom idea.');
- }
+ if(bloom)return {kind:'bloom',ops:parseBloom(text)};
  if(paint){
   const name=paint[1], key=Object.keys(palette).find(k=>k!=='custom'&&(palette[k][0].toLowerCase()===name||k===name&&k!=='white'));
   if(key&&!raw.startsWith('paint '))return {kind:'finish',finish:key,label:palette[key][0]};
@@ -48,8 +45,8 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   clearSpotlight();lit=s.id;highlight(lit);labelTimer=setTimeout(clearSpotlight,1500);
  }
  function paintSidebar(){
-  $('pt-sidebar-title').textContent=bloomMode?'Bloom color changes':'Design changes';
-  $('pt-sidebar-empty').textContent=bloomMode?'Saved idea colors appear here.':'Design changes you apply appear here.';
+  $('pt-sidebar-title').textContent=bloomMode?'Bloom changes':'Design changes';
+  $('pt-sidebar-empty').textContent=bloomMode?'Saved idea changes appear here.':'Design changes you apply appear here.';
   $('pt-sidebar-empty').hidden=records.length>0;
   historyList.replaceChildren(...records.map(r=>{const li=document.createElement('li');li.textContent=`${r.request} — ${r.undone?'Undone':r.bloom?'Idea updated':'Applied'}`;return li;}));
  }
@@ -62,8 +59,8 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
  function paintReview(){
   const pending=!!proposal, dirty=pending&&input.value.trim()!==proposal.request;
   review.hidden=badge.hidden=!pending;
-  badge.textContent=pending?(bloomMode?'Preview · Colors not saved':'Unapplied preview'):'';
-  $('pt-draft-hint').textContent=pending&&!dirty?'Preview is up to date. Edit the request to update.':!pending&&!input.value.trim()&&subject.length?'Type or dictate a change to enable Preview. It won’t save the edit.':'';
+  badge.textContent=pending?'Unapplied preview':'';
+  $('pt-draft-hint').textContent=pending&&!dirty?'Preview is up to date. Edit the request to update.':!pending&&!input.value.trim()&&subject.length?(bloomMode?'Try “warmer lights” or “base 24 inches”. You can also use keyboard dictation.':'Type or dictate a change to enable Preview. It won’t save the edit.'):'';
   previewButton.textContent=pending?'Update preview':'Preview';
   previewButton.disabled=!subject.length||!input.value.trim()||pending&&!dirty;
   confirmation.hidden=$('pt-undo').hidden=pending||!receipt;
@@ -71,28 +68,29 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   const savedBloom=!pending&&!!receipt?.bloom;
   const detail=$('pt-status-detail'), next=$('pt-status-next');
   detail.hidden=next.hidden=!savedBloom;
-  detail.textContent=savedBloom?'Bloom ideas can’t be placed in the room. Your room is unchanged.':'';
+  detail.textContent=savedBloom?'Saved to this variation only. The house and estimate are unchanged.':'';
+  next.textContent='Back to Bloom keeps this change.';
   $('pt-back').hidden=!savedBloom;
   $('pt-selection-title').textContent=bloomMode?'Bloom idea preview':'Selection';
   for(const cross of targets.querySelectorAll('.pt-remove')){
    const label=`Deselect ${cross.dataset.name}${pending?' (discards preview)':''}`;
    cross.setAttribute('aria-label',label);cross.title=label;cross.textContent=pending?'Deselect & clear request':'Deselect';
   }
-  input.placeholder=bloomMode?'e.g. make it coral':'e.g. make this marble';
-  apply.textContent=bloomMode?'Save colors to idea':'Apply change';
-  $('pt-undo').textContent=bloomMode?'Restore previous colors':'Undo this change';
+  input.placeholder=bloomMode?'e.g. blush pink fading to ivory':'e.g. make this marble';
+  apply.textContent=bloomMode?'Apply to Bloom':'Apply change';
+  $('pt-undo').textContent=bloomMode?'Undo Bloom change':'Undo this change';
   apply.disabled=!!dirty;
   $('pt-close').hidden=pending||savedBloom;
   $('pt-close').textContent=bloomMode?'Back to Bloom':'Close panel';
-  $('pt-close-detail').textContent=bloomMode?'Keeps the idea colors and returns to Bloom Studio.':'Keeps applied changes and selection; clears any unsent request.';
+  $('pt-close-detail').textContent=bloomMode?'Keeps applied changes and returns to Bloom.':'Keeps applied changes and selection; clears any unsent request.';
   $('pt-form').hidden=!!receipt?.bloom&&!pending;
-  $('pt-form').querySelector('label').textContent=bloomMode?'Describe new colors':'Describe a change';
+  $('pt-form').querySelector('label').textContent=bloomMode?'What should change?':'Describe a change';
   $('pt-clear').hidden=pending||bloomMode||subject.length<2;
   for(const button of tools)if(button.id!=='rotate')button.disabled=pending;
   compare.setAttribute('aria-pressed',String(!showingBefore));
   $('pt-before').setAttribute('aria-pressed',String(showingBefore));
-  $('pt-before').setAttribute('aria-label',bloomMode?'Original colors':'Before');
-  compare.setAttribute('aria-label',bloomMode?'Preview colors':'Preview');
+  $('pt-before').setAttribute('aria-label',bloomMode?'Original Bloom':'Before');
+  compare.setAttribute('aria-label',bloomMode?'Preview Bloom':'Preview');
  }
  function cancel(){if(!proposal)return;proposal=null;showingBefore=false;preview(null);paintReview();}
  function paintTargets(){
@@ -148,9 +146,9 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
    let staged;
    try{staged=plan(request,subject);}catch(error){if(old&&!before)preview(old.staged);throw error;}
    $('pt-summary').textContent=staged.summary;
-   const cost=staged.bloom?'Saves colors in Bloom only. Nothing will be placed or added to the estimate.':pointTalkCost(estimate(),estimate(staged.state),staged.costIds);
+   const cost=staged.bloom?'Only this variation changes. Not included in the estimate.':pointTalkCost(estimate(),estimate(staged.state),staged.costIds);
    $('pt-cost').textContent=cost.replace(/^This change: price unknown \(([^)]+)\)/,(_,n)=>`Price unknown${n==='1 item'?'':` (${n})`} — you can apply this edit; unpriced items aren’t in the estimate.`);
-   const result=staged.bloom?'Colors saved to the Bloom idea.':request.kind==='finish'?`Applied: ${subject.map(s=>s.name).join(', ')} → ${request.label}`:`Applied: ${staged.summary}`;
+   const result=staged.bloom?'Bloom change applied.':request.kind==='finish'?`Applied: ${subject.map(s=>s.name).join(', ')} → ${request.label}`:`Applied: ${staged.summary}`;
    proposal={staged,revision:revision(),subject:key(subject),request:requestText,result};showingBefore=false;
    preview(staged);paintReview();say('');apply.focus({preventScroll:true});
   }catch(error){say(error.message);}

@@ -2,12 +2,13 @@
 // thumbnail strip (Genmoji-style) → tune the selected idea → paint-select flowers →
 // Generate model (printable pieces + shopping list).
 import * as T from 'three';
+import {stageBloom} from './bloom-edits.js';
 import {STLExporter} from 'three/addons/exporters/STLExporter.js';
 import {zipSync, strToU8} from 'three/addons/libs/fflate.module.js';
 import {build, plan, applyFade, ideaDefaults, shopping, solidify, tubePiece, annulus, clamp, PURPLE, BLOOMS, rng} from './bloom.js';
 import {STYLES, STYLE_ORDER, PALETTES, PLANTERS, PLANTER_COLORS, PARTS, MAKING, BED_MM, FT_MM, SPINE_BORE_MM, PETAL_MM} from './bloom-data.js';
 
-const KEY = 'bloom-v1', AHEAD = 3, MAX_IDEAS = 24;
+const KEY = 'bloom-v1', FIRST_BATCH = 3;
 
 export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray, visible, status, download}) {
   // ---- state ----
@@ -20,7 +21,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   handle.renderOrder = 31; handle.name = 'Bloom height handle';
   const brush = document.createElement('div'); brush.className = 'bl-brush'; brush.hidden = true; canvas.parentElement.append(brush);
   const active = () => !$('bloom').hidden;
-  const growingNotice = 'Ideas are growing one at a time. Tap a thumbnail to see it in the room.';
+  const growingNotice = 'Growing three variations. Pick a thumbnail to see it in the room.';
   const say = t => { const tip = $('bl-step'); tip.textContent = t; tip.hidden = false; status(t); };
   const worldNormal = h => h.face.normal.clone().transformDirection(h.object.matrixWorld).normalize();
   const hitRoot = e => ray(e).intersectObject(root, true).find(h => visible(h.object) && h.face);
@@ -95,12 +96,12 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   function pump() { // Genmoji-style: one idea at a time, staying a few ahead of the selection
     clearTimeout(genTimer); if (step !== 'studio' || building || talkReview) return;
     const next = ideas.findIndex(x => x.state !== 'done');
-    if (next < 0) { if (ideas.length < Math.min(MAX_IDEAS, cur + 1 + AHEAD)) { ideas.push(newIdea(ideas.length)); renderStrip(); genTimer = setTimeout(pump, 30); } return; }
+    if (next < 0) return;
     const it = ideas[next]; it.state = 'working'; renderStrip(); if (next === cur) preview(it.s);
     building = setTimeout(() => {
       building = null; if (step !== 'studio' || !ideas.includes(it)) return;
       it.thumb = thumbnail(it); it.state = 'done';
-      if ($('bl-step').textContent === growingNotice) $('bl-step').hidden = true;
+      if (ideas.every(x=>x.state==='done') && $('bl-step').textContent === growingNotice) $('bl-step').hidden = true;
       if (ideas.indexOf(it) === cur) show(cur); else renderStrip();
       save(); genTimer = setTimeout(pump, 120);
     }, 650);
@@ -136,6 +137,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
       return b;
     }));
     $('bl-strip-count').textContent = `${ideas.filter(x => x.state === 'done').length} of ${ideas.length} ready`;
+    $('bl-tell-ace').disabled=idea()?.state!=='done';
   }
 
   // ---- selection: paint over flowers ----
@@ -206,7 +208,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   }
   const onIdea = (fn, rebuild = 'now') => () => { const it = idea(); if (!it) return; fn(it); if (rebuild === 'regen') regenerate(it); else refreshCurrent(); };
   $('bl-style').onchange = onIdea(it => { it.s.style = $('bl-style').value; it.s.flowers = {}; it.s.palette = STYLES[it.s.style].palette ?? it.s.palette; it.s.lights = null; }, 'regen');
-  $('bl-palette').onchange = onIdea(it => { it.s.palette = $('bl-palette').value; for (const f of Object.values(it.s.flowers)) delete f.color; });
+  $('bl-palette').onchange = onIdea(it => { it.s.palette = $('bl-palette').value; for (const f of Object.values(it.s.flowers)) { delete f.color; delete f.colorFade; } });
   $('bl-upright').onchange = onIdea(it => { it.s.upright = $('bl-upright').value / 100; });
   $('bl-more-up').onclick = onIdea(it => { it.s.upright = Math.min(1, it.s.upright + .2); });
   $('bl-more-down').onclick = onIdea(it => { it.s.upright = Math.max(0, it.s.upright - .2); });
@@ -220,7 +222,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   $('bl-lights').oninput = () => { $('bl-light-n').textContent = $('bl-lights').value; };
   $('bl-lights').onchange = onIdea(it => { it.s.lights = +$('bl-lights').value; for (const f of Object.values(it.s.flowers)) delete f.lit; });
   $('bl-light-color').onchange = onIdea(() => target().set('light', $('bl-light-color').value));
-  $('bl-flower-color').onchange = onIdea(it => { for (const i of sel) (it.s.flowers[i] ??= {}).color = $('bl-flower-color').value; });
+  $('bl-flower-color').onchange = onIdea(it => { for (const i of sel) {const f=it.s.flowers[i]??={};f.color=$('bl-flower-color').value;delete f.colorFade;} });
   $('bl-sel-lit').onclick = onIdea(it => { const lit = new Set(piece.userData.bloom.lit), on = ![...sel].every(i => lit.has(i)); for (const i of sel) (it.s.flowers[i] ??= {}).lit = on; });
   $('bl-scope-clear').onclick = () => { sel.clear(); drawSel(); };
   $('bl-show-lights').onchange = () => { const m = piece?.getObjectByName('Light positions'); if (m) m.visible = $('bl-show-lights').checked; };
@@ -231,13 +233,14 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     box.W = Math.max(12, +$('bl-w').value) / 12; box.H = Math.max(12, +$('bl-h').value) / 12; box.D = Math.max(6, +$('bl-d').value) / 12;
     box.touch = contacts(); drawGuide(); if (step === 'studio') { for (const it of ideas) { it.state = 'queued'; it.thumb = null; } show(cur); pump(); } save();
   };
-  const startDraw = () => { reset(); step = 'draw'; ui(); say('Click the floor, a wall, or any surface to place a bloom box, or drag to size it.'); };
+  const startDraw = () => { reset(); step = 'draw'; $('bl-size').open=true; ui(); say('Click the floor, a wall, or any surface to place a bloom box, or drag to size it.'); };
   $('bl-draw').onclick = startDraw;
   $('bl-go').onclick = () => {
-    if (!box) return; step = 'studio'; box.touch = contacts(); drawGuide(); frameBox();
-    if (!ideas.length) ideas.push(newIdea(0)); ui(); show(Math.max(cur, 0)); pump();
+    if (!box) return; $('bl-size').open=false; step = 'studio'; box.touch = contacts(); drawGuide(); frameBox();
+    while(ideas.length<FIRST_BATCH) ideas.push(newIdea(ideas.length)); ui(); show(Math.max(cur, 0)); pump();
     say(growingNotice);
   };
+  $('bl-fine-tune').onclick=e=>{e.preventDefault();$('bl-scope').scrollIntoView({block:'center'});};
   $('bl-frame').onclick = () => box && frameBox();
   $('bl-see-room').onclick = () => {
     if (!box) return;
@@ -417,7 +420,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   // Display locally in the same renderer, keeping the editor camera and model intact.
   const talkStage=new T.Scene(), talkCamera=new T.OrthographicCamera(-1,1,1,-1,.01,1000);
   talkStage.background=new T.Color('#393842');
-  const talkMaterials=new Map();
+  const talkMaterials=new Map(); let reviewModel;
   function renderTalk(){
     const model=talkPreview?.display??piece;
     if(!talkReview||!model)return false;
@@ -426,7 +429,8 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     const top=8,bottom=h-8;
     label.style.top=`${top}px`;
     const upper=top+label.offsetHeight+6, lower=Math.max(upper+1,bottom);
-    if(talkMaterials.size&&!talkMaterials.has(model.getObjectByName('Planter'))){
+    if(reviewModel!==model){
+      reviewModel=model;
       talkStage.clear();
       for(const material of talkMaterials.values())material.dispose();
       talkMaterials.clear();
@@ -437,10 +441,14 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     try{
       model.traverse(o=>{if(!o.isMesh||!o.userData.bloom)return;
         const original=o.material;
-        if(!talkMaterials.has(o))talkMaterials.set(o,new T.MeshBasicMaterial({color:original.color,side:original.side,toneMapped:false}));
+        if(o.userData.bloom.role==='planter'||o.userData.bloom.role==='flower'&&!o.name.endsWith('centre')||!original.emissiveIntensity){
+          if(!talkMaterials.has(o))talkMaterials.set(o,new T.MeshBasicMaterial({color:original.color,vertexColors:!!o.geometry.attributes.color,side:original.side,toneMapped:false}));
+        }else if(!talkMaterials.has(o))talkMaterials.set(o,new T.MeshBasicMaterial({color:original.color.clone().lerp(original.emissive,.65),side:original.side,toneMapped:false}));
         talkMaterials.get(o).userData.original=original;o.material=talkMaterials.get(o);
       });
-      const bounds=new T.Box3().setFromObject(model), center=bounds.getCenter(new T.Vector3());
+      const H=Math.max(box.H,talkPreview?.display?.userData.bloom.plan.box.H??box.H);
+      const bounds=new T.Box3(new T.Vector3(),new T.Vector3(box.W,H,box.D));
+      const center=bounds.getCenter(new T.Vector3());
       const radius=Math.max(.1,bounds.getSize(new T.Vector3()).length()*.5);
       talkCamera.position.copy(center).add(new T.Vector3(.24,.12,1).normalize().multiplyScalar(radius*3));
       talkCamera.lookAt(center);
@@ -462,7 +470,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   function setTalkReview(on){
     if(talkReview===on)return;
     talkReview=on;guide.visible=selFx.visible=!on;
-    if(!on){for(const material of talkMaterials.values())material.dispose();talkMaterials.clear();}
+    if(!on){for(const material of talkMaterials.values())material.dispose();talkMaterials.clear();reviewModel=null;}
     // Thumbnail readbacks flush the same GPU queue as the live preview. Keep
     // them out of the decision flow; resume the strip when it is visible again.
     if(on){
@@ -476,6 +484,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   ui(); renderStrip();
   if (step === 'studio') {
     $('bl-step').hidden = true; // A restored preview no longer needs the initial drawing tip.
+    $('bl-size').open=false;
     show(Math.max(cur, 0));
   }
 
@@ -483,9 +492,8 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   function talkSubject(){return active()&&step==='studio'&&idea()?.state==='done'?[{id:`bloom:${cur}`,name:`Floral arrangement${sel.size?` · ${sel.size} flowers selected`:''}`,revision:talkToken()}]:[];}
   function stageTalk(request){
     const it=idea();if(!talkSubject().length||!piece)throw Error('Wait for this idea to finish generating.');
-    const state=structuredClone(it.s), ids=sel.size?[...sel]:piece.userData.bloom.plan.blooms.map((_,i)=>i);
-    ids.forEach((i,k)=>(state.flowers[i]??={}).color=request.colors[k%request.colors.length]);
-    return {bloom:true,token:talkToken(),state,summary:`${talkSubject()[0].name} · Colors → ${request.names.join(' and ')}`,label:`Bloom idea ${cur+1} · ${request.names.join(' and ')}`};
+    const {state,summary}=stageBloom(box,it.s,sel,request.ops,isBacked());
+    return {bloom:true,token:talkToken(),state,summary:`Idea ${cur+1} · ${summary}`,label:`Bloom idea ${cur+1} · ${summary}`};
   }
   function previewTalk(p){
     if(p.token!==talkToken())throw Error('The Bloom idea changed. Preview it again.');
@@ -497,9 +505,11 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   }
   function commitTalk(p){
     if(p.token!==talkToken())throw Error('The Bloom idea changed. Preview it again.');
-    const before=idea().s;idea().s=p.state;const saved=refreshCurrent();return {bloom:true,token:talkToken(),before,saved};
+    const before=idea().s;idea().s=p.state;
+    if(!refreshCurrent()){idea().s=before;refreshCurrent();throw Error('Couldn’t save the Bloom in this browser. Your request is still here.');}
+    return {bloom:true,token:talkToken(),before};
   }
-  function undoTalk(r){if(r.token!==talkToken())return false;idea().s=r.before;refreshCurrent();return true;}
+  function undoTalk(r){if(r.token!==talkToken())return false;const after=idea().s;idea().s=r.before;if(refreshCurrent())return true;idea().s=after;refreshCurrent();return false;}
   return {
     talkSubject,stageTalk,previewTalk,cancelTalk,commitTalk,undoTalk,setTalkReview,renderTalk,
     busy: () => active() && ['draw', 'height', 'ready', 'studio'].includes(step),

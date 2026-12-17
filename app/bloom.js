@@ -226,11 +226,11 @@ function pick(mix, R) {
 
 // Matte printed plastic whose milkiness comes from a per-vertex `milk` value (1 = milky white blend, 0 = clear colour).
 const mats = new Map();
-export function plastic(color, glow = 0, glowColor = color) {
-  const key = `${color}|${glow.toFixed(2)}|${glowColor}`;
+export function plastic(color, glow = 0, glowColor = color, gradient = false) {
+  const key = `${color}|${glow.toFixed(2)}|${glowColor}|${gradient}`;
   if (mats.has(key)) return mats.get(key);
   const c = new T.Color(color);
-  const m = new T.MeshPhysicalMaterial({color: c, side: T.DoubleSide, roughness: .82, metalness: 0, ior: 1.5,
+  const m = new T.MeshPhysicalMaterial({color: gradient?'#ffffff':c, vertexColors:gradient, side: T.DoubleSide, roughness: .82, metalness: 0, ior: 1.5,
     transmission: .88, thickness: .1, attenuationColor: c, attenuationDistance: .35, emissive: new T.Color(glowColor), emissiveIntensity: glow, sheen: .15, sheenRoughness: .9, sheenColor: new T.Color('#ffffff')});
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float milk;\nvarying float vMilk;')
@@ -254,7 +254,7 @@ function planterMaterial(color) {
 
 // Plan: deterministic positions only, so it is testable and cheap (also feeds the fuzzy preview).
 export function plan(box, s, back = true) {
-  const {W, H, D} = box, st = STYLES[s.style] ?? STYLES.abundant, R = rng(s.seed * 9973 + 17);
+  const {W, H, D} = box, style = STYLES[s.style] ?? STYLES.garden, st = {...style,density:style.density*(s.densityScale??1)}, R = rng(s.seed * 9973 + 17);
   const up = clamp(s.upright, 0, 1), pl = s.planter;
   // Base: black steel, always the full W x D of the drawn box; only its height is chosen (inches).
   const baseH = clamp((pl.heightIn ?? 18) / 12, 1 / 12, Math.max(1 / 12, H - 1)), baseR = Math.min(W, D) / 2;
@@ -289,6 +289,7 @@ export function plan(box, s, back = true) {
     }
     blooms.forEach(keep);
   }
+  if(s.heightScale!=null)for(const b of blooms)b.p.y=Math.min(H-b.r,G.y+(b.p.y-G.y)*s.heightScale);
   return {box: {W, H, D}, back, G, baseH, baseR, baseW: W, baseD: D, r0, stemR: clamp(r0 * .07, .045, .18), blooms};
 }
 
@@ -394,6 +395,12 @@ function planForm(box, s, back, st, R, {G, baseH, baseR, r0, up}) {
       add(crest ? st.crest ?? mix() : mix(), r0 * lerp(.45, .75, R()), V(x, y, lerp(D * .15, D * .85, R())));
     }
   }
+  const sy=s.heightScale??1, lean=(s.upright-.5)*.22;
+  if(sy!==1||lean!==0){
+    const reshape=p=>{p.y=clamp(G.y+(p.y-G.y)*(sy+lean*(1-Math.abs(p.x-G.x)/Math.max(W,.1))),G.y,H-.04);};
+    for(const {curve} of branches){[curve.v0,curve.v1,curve.v2,curve.v3].forEach(reshape);curve.updateArcLengths();}
+    for(const b of blooms)reshape(b.p);
+  }
   // Gentle relaxation for free-standing heads only; branch heads stay on their branch.
   const keep = b => { const m = b.r * (REACH[b.type] ?? 1.05); b.p.set(clamp(b.p.x, m, W - m), clamp(b.p.y, Math.max(m, G.y + m * .5), H - m), clamp(b.p.z, Math.min(m, D / 2), Math.max(D - m, D / 2))); };
   const free = blooms.filter(b => b.branch === undefined);
@@ -439,6 +446,11 @@ function withPath(g, fn) { // path = 0 at the planter .. .8 at the flower base .
   return g;
 }
 
+function tintGradient(g, stops, tips=false){
+  const path=g.attributes.path, rgb=new Float32Array(path.count*3), a=new T.Color(stops[0]), b=new T.Color(stops[1]), c=new T.Color();
+  for(let i=0;i<path.count;i++)c.copy(a).lerp(b,clamp(tips?(path.getX(i)-.8)/.2:path.getX(i)/.8,0,1)).toArray(rgb,3*i);
+  g.setAttribute('color',new T.BufferAttribute(rgb,3));
+}
 export function build(box, s, back = true) {
   const P = plan(box, s, back), pal = PALETTES[s.palette] ?? PALETTES.quartz, lit = litSet(P, s);
   const g = new T.Group(); g.name = 'Bloom sculpture';
@@ -464,9 +476,10 @@ export function build(box, s, back = true) {
       curve = new T.CubicBezierCurve3(start, c1, c2, b.p);
     }
     const len = curve.getLength(), pieces = Math.max(1, Math.ceil(len / BED));
-    const stemColor = '#' + new T.Color(pal.leaves).lerp(new T.Color(color), .3).getHexString(), rad = P.stemR * (b.branch !== undefined ? .3 : P.form === 'rise' || P.form === 'drift' ? .3 : P.form === 'clusters' ? .3 : P.form === 'giant' ? .5 : b.type === 'lace' ? .5 : b.type === 'spray' ? .7 : .85);
+    const f=s.flowers[i], stemColor = f?.stemColor ?? ('#' + new T.Color(pal.leaves).lerp(new T.Color(color), .3).getHexString()), rad = P.stemR * (b.branch !== undefined ? .3 : P.form === 'rise' || P.form === 'drift' ? .3 : P.form === 'clusters' ? .3 : P.form === 'giant' ? .5 : b.type === 'lace' ? .5 : b.type === 'spray' ? .7 : .85);
     const TS = 32, RS = 8, sg = withPath(new T.TubeGeometry(curve, TS, rad, RS), (_, k) => Math.floor(k / (RS + 1)) / TS * .8);
-    const stem = new T.Mesh(sg, plastic(stemColor)); stem.name = `Stem ${i + 1}`; stem.userData.bloom = {role: 'stem', flower: i}; g.add(stem);
+    if(f?.stemFade)tintGradient(sg,f.stemFade);
+    const stem = new T.Mesh(sg, plastic(stemColor,0,stemColor,!!f?.stemFade)); stem.name = `Stem ${i + 1}`; stem.userData.bloom = {role: 'stem', flower: i}; g.add(stem);
     stems.push({i, curve, len, pieces, rad, on, color: stemColor, wire: len + wire});
     if (b.leaf && b.branch === undefined) {
       const t = .3 + R() * .3, at = curve.getPointAt(t), tan = curve.getTangentAt(t);
@@ -481,7 +494,8 @@ export function build(box, s, back = true) {
     for (const part of spec.parts) (part.role === 'center' ? centers : petals).push(part.geo.index ? part.geo.toNonIndexed() : part.geo);
     const pg = withPath(mergeGeometries(petals), v => .8 + .2 * clamp(v.length() / (b.r * 1.1), 0, 1));
     const cg = withPath(mergeGeometries(centers), () => -1);
-    const pm = new T.Mesh(pg, plastic(color, on ? .55 : 0, color)), cm = new T.Mesh(cg, plastic(pal.centers, on ? 2.4 : 0, glowCol));
+    if(f?.colorFade)tintGradient(pg,f.colorFade,true);
+    const pm = new T.Mesh(pg, plastic(color, on ? .55 : 0, color, !!f?.colorFade)), cm = new T.Mesh(cg, plastic(pal.centers, on ? 2.4 : 0, glowCol));
     pm.userData.bloom = cm.userData.bloom = {role: 'flower', flower: i}; pm.name = `${head.name} petals`; cm.name = `${head.name} centre`;
     head.add(pm, cm);
     const face = b.face ? b.face.clone().normalize() : curve.getTangentAt(1).multiplyScalar(.55).add(front.clone().multiplyScalar(P.back ? .45 : 0)).add(up.clone().multiplyScalar(.25)).normalize();
