@@ -88,7 +88,7 @@ const api='https://api.designease.org/house3d-api/scene';
    rendered.push((await canvas.screenshot()).toString('base64'));await page.evaluate(()=>scrollTo(0,0));await shot(`concept-${i+1}`);
   }
   assert.equal(new Set(rendered).size,3);assert.equal(new Set(ranges).size,3);
-  await page.getByRole('button',{name:process.env.QA_OLD?'Use this one':'Keep for this visit',exact:true}).click();assert.ok(!(await budget.innerText()).includes('preview'));
+  await page.locator('#lot-use').click();assert.ok(!(await budget.innerText()).includes('preview'));
   if(!process.env.QA_OLD)assert.match(await page.locator('#lot-house-kept').innerText(),/not saved after you leave this lot/);
   await shot('kept');await page.getByRole('button',{name:'Undo',exact:true}).click();assert.match(await budget.innerText(),/No design yet/);
   assert.equal(await page.getByRole('button',{name:'Lot only',exact:true}).getAttribute('aria-pressed'),'true');

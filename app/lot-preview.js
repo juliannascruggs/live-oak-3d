@@ -164,7 +164,8 @@ export function showLot({house,site},back){
   el('lot-mode').textContent=h?`${chosen?'KEPT FOR THIS VISIT':'HOUSE CONCEPT'} · ${h.name.toUpperCase()}`:'TERRAIN ONLY';
   choices.hidden=!houses.length||chosen;review.hidden=!h||chosen;kept.hidden=!chosen;use.hidden=!h||chosen;
   budget.replaceChildren();
-  const label=document.createElement('strong');label.textContent=h?'House-only estimate':'Running budget';budget.append(label);
+  const label=document.createElement('strong');label.textContent=h?`${h.name} · House-only estimate`:'Running budget';budget.append(label);
+  use.setAttribute('aria-label',h?`Keep ${h.name} for this visit`:'Keep for this visit');
   budget.append(h?` ${h.range.map(v=>currency.format(v)).join('–')}`:' No design yet');
   canvas.setAttribute('aria-label',h?`3D ${h.name} concept on the mapped terrain`:'3D terrain and mapped lot boundary');
   models.forEach((m,i)=>{m.visible=i===active;choiceButtons[i]?.setAttribute('aria-pressed',String(i===active));});

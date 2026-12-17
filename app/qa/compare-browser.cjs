@@ -51,7 +51,8 @@ const {PNG}=require('pngjs');
  if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${process.env.QA_SHOTS}/${name}-concept.png`});}
  await click('#lot-compare-link');assert.ok(await p.locator('#lot-compare-title').evaluate(e=>e===document.activeElement));
  const left=await compare.getByRole('button').first().boundingBox();const rowHeader=await compare.getByRole('rowheader').first().boundingBox();assert.ok(left.x>=rowHeader.x+rowHeader.width,'Opening compare must show the first concept unobscured');
- if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/${name}-compare.png`});
+ assert.match(await p.locator('#lot-budget').innerText(),new RegExp(await buttons.last().innerText()));
+ if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/${name}-compare.png`,fullPage:name==='desktop'});
  await click('#lot-use');assert.ok(await p.locator('#lot-house-kept').isVisible());await click('#lot-undo');
  assert.match(await p.locator('#lot-budget').innerText(),/No design yet/);
  assert.equal(await p.locator('#lot-only').getAttribute('aria-pressed'),'true');
