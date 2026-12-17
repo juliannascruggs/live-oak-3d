@@ -87,7 +87,7 @@ async function main(){
   await p.locator('#surface').selectOption('exterior');
   const finish=await p.locator('#finish option').evaluateAll((options,original)=>options.find(o=>!['custom',original].includes(o.value)).value,before.finishes.exterior.key);
   await p.locator('#finish').selectOption(finish);
-  await click('#material-form button[type="submit"]');
+  await p.getByRole('button',{name:'Apply material',exact:true})[touch?'tap':'click']();
   const edited=await model();
   assert.equal(edited.finishes.exterior.key,finish);
   assert.notEqual(edited.finishes.exterior.key,before.finishes.exterior.key);
@@ -96,6 +96,23 @@ async function main(){
   await click('#plan-toggle');
   assert.match(await p.locator('#plan-job-state').textContent(),/You can keep editing/);
   assert.equal(await sink(p).count(),0,'concept appeared before the finish edit');
+  await p.locator('#plan-level').selectOption('1');
+  const wall=await map(p).locator('[data-cuttable]').evaluateAll(lines=>{
+   const l=lines.sort((a,b)=>+b.dataset.length-+a.dataset.length)[0];
+   return [(l.x1.baseVal.value+l.x2.baseVal.value)/2,(l.y1.baseVal.value+l.y2.baseVal.value)/2];
+  });
+  await paint(p,touch,...wall);
+  await p.locator('#plan-request').fill('Put a door here');
+  await click('#plan-send');
+  const door=map(p).locator('[data-plan-opening=door]');
+  await door.waitFor({state:'attached'});
+  const opening=(await state(p))[0].find(o=>o.openingType==='door');
+  assert.equal(opening.w,32);assert.equal(opening.h,80);
+  const span=await door.evaluate(l=>Math.hypot(l.x2.baseVal.value-l.x1.baseVal.value,l.y2.baseVal.value-l.y1.baseVal.value));
+  assert.ok(Math.abs(span*12-32)<.01);
+  assert.match(await p.locator('#plan-toggle').textContent(),/designing/);
+  await p.locator('#plan-level').selectOption('0');
+  assert.match(await p.locator('#plan-job-state').textContent(),/You can keep editing/);
   if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/area-working-${touch?'ipad':'desktop'}.png`});
   await p.evaluate(()=>window.qaReleaseArea());
   await sink(p).waitFor({state:'attached'});
@@ -106,12 +123,13 @@ async function main(){
   assert.equal(kept[1],afterEdit[1]+1);
   assert.ok(kept[0].some(o=>o.conceptPiece==='sink'&&o.color==='#b89567'));
   assert.deepEqual((await model()).finishes,edited.finishes);
+  assert.deepEqual(kept[0].find(o=>o.openingType==='door'),opening);
   if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/area-kept-${touch?'ipad':'desktop'}.png`});
   await click('#plan-undo');
   assert.deepEqual(await state(p),afterEdit);
   assert.deepEqual((await model()).finishes,edited.finishes);
   assert.ok((await model()).camera.every((v,i)=>Math.abs(v-before.camera[i])<1e-6));
-  console.log(`${touch?'iPad-size WebKit':'Desktop Chromium'}: applied a finish while the real worker result was pending; Keep and Undo affected only the concept.`);
+  console.log(`${touch?'iPad-size WebKit':'Desktop Chromium'}: applied an exterior finish and measured an upstairs 32-inch door while the real worker result was pending; Keep and Undo affected only the concept.`);
  }
  await concurrent(first,false);
  await concurrent(second,true);
