@@ -11,6 +11,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
  try{
  const page=await browser.newPage(ipad?{...devices['iPad Pro 11'],deviceScaleFactor:1}:{viewport:{width:1440,height:900}});
  page.setDefaultTimeout(15000);
+ await page.addInitScript(()=>sessionStorage.setItem('designease-design-scratch','off'));
  const errors=[],blocked=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>['GET','HEAD','OPTIONS'].includes(r.request().method())||studioRequest(r.request())?r.continue():(blocked.push(new URL(r.request().url()).pathname),r.abort()));
  // Observe the production renderer. No test-only setters or synthetic selection events.
