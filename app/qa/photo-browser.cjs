@@ -26,10 +26,11 @@ for(const [name, engine, viewport] of [['desktop',chromium,{viewport:{width:1440
   await p.locator('#lot-preview[data-ready=true]').waitFor({timeout:90000});
   assert.equal(await get('photo-start').isVisible(),false);
   await get('propose').click();await get('photo-start').waitFor({timeout:5000});
+  assert.match(await get('photo-start').innerText(),/AI rendering/);
   if(process.env.QA_FIXTURE){
    behavior='wait';await get('photo-start').click();assert.match(await get('photo-message').innerText(),/about 40 seconds/);
    await get('photo-cancel').click();assert.match(await get('photo-message').innerText(),/canceled/);
-   behavior='fail';await get('photo-start').click();await p.getByText('Couldn’t make a photo', {exact:false}).waitFor();
+   behavior='fail';await get('photo-start').click();await p.getByText('Couldn’t make an AI rendering', {exact:false}).waitFor();
    assert.equal(await get('photo-image').isVisible(),false);
    behavior='success';
   }

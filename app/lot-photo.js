@@ -16,7 +16,7 @@ export function lotPhoto(renderer,scene,camera,canvas,current,showModel){
   button.hidden=compare.hidden=!house;
   button.disabled=compare.disabled=pending;
   bar.hidden=!house;
-  compare.textContent=own&&revision===version?'Show photo':'Photo view';
+  compare.textContent=own&&revision===version?'Show AI rendering':'AI rendering';
   model.hidden=photo.hidden=download.hidden=!own;
   cancel.hidden=!pending;
   if(own&&!pending)message.textContent='Concept rendering — illustrative'+(result.warning?' · Shape may differ from the model':'')+(revision!==version?' · Out of date':'');
@@ -24,7 +24,7 @@ export function lotPhoto(renderer,scene,camera,canvas,current,showModel){
   view(showing&&own);
  }
  function invalidate(){version++;if(controller&&requestHouse!==current())stop('');if(showing)view(false);sync();}
- function stop(text='Photo view canceled. Your 3D view is unchanged.'){
+ function stop(text='AI rendering canceled. Your 3D view is unchanged.'){
   if(!controller)return;
   const active=controller;controller=null;active.abort();sync();message.textContent=text;
  }
@@ -32,7 +32,7 @@ export function lotPhoto(renderer,scene,camera,canvas,current,showModel){
   const house=current();if(!house||controller)return;
   if(result?.house===house&&revision===version){view(true);return;}
   const active=new AbortController();controller=active;const {signal}=active;
-  const captureVersion=version;requestHouse=house;sync();message.textContent='Making your photo · about 40 seconds';
+  const captureVersion=version;requestHouse=house;sync();message.textContent='Making your AI rendering · about 40 seconds';
   view(false);
   const timer=setTimeout(()=>active.abort(),130000);
   try{
@@ -44,7 +44,7 @@ export function lotPhoto(renderer,scene,camera,canvas,current,showModel){
    const input=await new Promise(resolve=>frame.toBlob(resolve,'image/png'));
    if(!input||input.size>2000000)throw Error('This view is too large to send.');
    const reply=await fetch(API,{method:'POST',headers:{'Content-Type':'image/png','X-Concept-Style':house.kind},body:await input.arrayBuffer(),signal});
-   if(reply.status===429)throw Error('Photo view is busy or at its limit. Try again later.');
+   if(reply.status===429)throw Error('AI rendering is busy or at its limit. Try again later.');
    if(!reply.ok)throw Error();
    const {id}=await reply.json();if(!/^[a-f0-9]{32}$/.test(id))throw Error();
    for(let count=0;count<60;count++){
@@ -63,7 +63,7 @@ export function lotPhoto(renderer,scene,camera,canvas,current,showModel){
    }
    throw Error();
   }catch(err){
-   if(controller===active){controller=null;sync();message.textContent=err.message?.startsWith('Photo view is busy')?err.message:'Couldn’t make a photo from this view. Your 3D model is unchanged. Try again.';button.focus({preventScroll:true});}
+   if(controller===active){controller=null;sync();message.textContent=err.message?.startsWith('AI rendering is busy')?err.message:'Couldn’t make an AI rendering from this view. Your 3D model is unchanged. Try again.';button.focus({preventScroll:true});}
   }finally{clearTimeout(timer);}
  }
  button.onclick=start;
