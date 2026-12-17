@@ -46,6 +46,7 @@ def journey(browser, url, phone=False, shots=None):
     page.locator('#ki-catalog > summary').click()
     page.fill('#ki-search','walnut slab')
     page.locator('#ki-products summary').first.click()
+    page.locator('#ki-products .ki-size-list li').nth(10).wait_for(state='attached')
     assert page.locator('#ki-products .ki-size-list li').count() > 10
     assert 'Seen' in page.locator('#ki-products .ki-size-list').inner_text()
     page.locator('#ki-catalog > summary').click()
@@ -99,7 +100,7 @@ if __name__ == '__main__':
         shots.mkdir(parents=True, exist_ok=True)
     with serve(APP) as url, sync_playwright() as p:
         if '--phone-only' not in sys.argv:
-            browser = p.chromium.launch(args=['--enable-webgl'])
+            browser = p.chromium.launch(channel='chromium', args=['--enable-webgl'])
             journey(browser,url,shots=shots)
             browser.close()
         if '--desktop-only' not in sys.argv:

@@ -7,6 +7,7 @@ const meshes=()=>p.evaluate(()=>{const entries=[];qaScene.traverse(m=>{if(m.visi
 const before=await meshes(); a.ok(before.length>=2);
 const points=await p.evaluate(()=>[18,17,23,24].map(x=>qaProject(x,1.9,-19.199))); const hit=[];for(const pt of points)hit.push(await p.evaluate(pt=>qaHit(...pt)?.name,pt));const i=hit.findIndex(n=>n?.includes('Back base cabinets')); a.ok(i>=0,JSON.stringify(hit)); await p.mouse.click(...points[i]);
 await p.click('#selected-ace');await p.fill('#ace-request','make it 4 inches shallower');await p.click('#ace-submit');
+await p.waitForFunction(()=>/depth/.test(document.querySelector('#ace-result').textContent));
 const after=await meshes(); a.equal(after.length,before.length);after.forEach((r,i)=>{a.equal(r[0],before[i][0]);a.ok(Math.abs(r[1]-before[i][1])<1e-5,'wall moved');a.ok(Math.abs(r[2]-before[i][2]+4/12)<1e-5,'front did not move by four inches');});
 const state=await p.evaluate(()=>localStorage.getItem('live-oak-design-v1'));await p.reload();await p.waitForFunction(()=>window.qaEditView); const restored=await meshes();a.deepEqual(restored,after);a.deepEqual(JSON.parse(await p.evaluate(()=>localStorage.getItem('live-oak-design-v1'))),JSON.parse(state));
 await p.click('#ground');await p.evaluate(()=>qaEditView([19,7,-10],[20,2.1,-20]));if(process.env.QA_SHOT)await p.screenshot({path:process.env.QA_SHOT});console.log('PASS Tell Ace: back-run cabinets and counters both moved back four inches at the front only, including after reload');

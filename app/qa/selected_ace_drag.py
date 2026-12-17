@@ -22,6 +22,7 @@ def journey(page, touch, shots=None):
     tab('add')
     page.locator('#ground').click()
     page.evaluate('o=>qaEditView([o.x,8,o.z+.5],[o.x,o.h/12,o.z])',obj)
+    tab('objects')
     page.locator('#object-list').select_option('')
     page.evaluate('scrollTo(0,0)')
     page.locator('#viewport canvas').scroll_into_view_if_needed()

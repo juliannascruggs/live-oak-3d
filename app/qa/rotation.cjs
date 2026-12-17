@@ -42,7 +42,7 @@ if(process.env.QA_ROTATED)await p.screenshot({path:process.env.QA_ROTATED});
 await p.click('#selected-ace');
 assert.equal(await p.locator('#ace-selection').innerText(),'Selected: Kitchen island');
 await p.fill('#ace-request','rotate this 45 degrees');await p.click('#ace-submit');
-assert.match(await p.locator('#ace-result').innerText(),/Rotated Kitchen island 45°/);
+await p.waitForFunction(()=>/Rotated Kitchen island 45°/.test(document.querySelector('#ace-result').textContent));
 assert.notDeepEqual((await vector())[1],turned);
 await p.click('#ace-undo');
 assert.ok((await vector())[1].every((v,i)=>Math.abs(v-turned[i])<1e-5));
