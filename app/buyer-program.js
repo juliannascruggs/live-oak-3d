@@ -30,8 +30,8 @@ export function budgetVerdict(total,p){
  if(p.cap===null||p.cap===undefined)return 'No budget target';
  if(p.land===null||p.land===undefined)return `${money(p.cap)} all-in target · add land price to compare`;
  const target=money(p.cap),delta=money(Math.abs(p.cap-total.likely));
- if(total.low>p.cap)return `Over ${target} target even at low estimate`;
- if(total.high<=p.cap)return `Priced scope below ${target} · ${delta} at likely`;
- if(total.likely>p.cap)return `Likely ${delta} over ${target} target`;
- return `Likely ${delta} below ${target} · high exceeds target`;
+ if(total.low>p.cap)return `Low estimate over ${target}, before unpriced work`;
+ if(total.high<=p.cap)return `High estimate below ${target}, before unpriced work`;
+ if(total.likely>p.cap)return `Midpoint ${delta} over ${target}, before unpriced work`;
+ return `Midpoint ${delta} below ${target}; high estimate over target, before unpriced work`;
 }

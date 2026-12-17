@@ -303,7 +303,7 @@ export function showLot(bundle,back,kept){
   el('lot-mode').textContent=h?`${chosen?'EDITING':'HOUSE CONCEPT'} · ${h.name.toUpperCase()}`:'TERRAIN ONLY';
   if(h)panel.dataset.house='';else delete panel.dataset.house;
   choices.hidden=!houses.length;review.hidden=!h;
-  el('lot-cost-scope').textContent=program?'Whole-project totals include the house (with finishes), site work, water and sewer, permits, design and contingency. '+(program.land!==null?'Your entered land price is included.':'Land is not priced; enter a price to compare against your all-in budget.')+' Open the breakdown for unpriced work and other exclusions.':'House only excludes site work, utilities, permits, design fees, land and contingency. Whole project adds site work, water and sewer lines, permits, design fees and contingency; it still excludes land, electric and gas service, survey and tree work.';
+  el('lot-cost-scope').textContent=program?'Priced estimate includes the house (with finishes), site work, water and sewer, permits, design and contingency. '+(program.land!==null?'Your entered land price is included.':'Land is not priced; enter a price to compare against your all-in budget.')+' Open the breakdown for unpriced work and other exclusions.':'House only excludes site work, utilities, permits, design fees, land and contingency. Whole project adds site work, water and sewer lines, permits, design fees and contingency; it still excludes land, electric and gas service, survey and tree work.';
   panel.toggleAttribute('data-program-study',!!program);
   budget.replaceChildren();
   const label=document.createElement('strong');label.textContent=h?`${h.name} · House-only estimate`:'Running budget';budget.append(label);
@@ -341,8 +341,8 @@ export function showLot(bundle,back,kept){
   const head=thead.insertRow();
   function header(row,label,scope){const th=document.createElement('th');th.scope=scope;th.textContent=label;row.append(th);return th;}
   header(head,'Concept','col');
-  const rows=['House-only estimate','Whole project','Privacy','Outdoor space','Slope fit'].map(label=>{const row=tbody.insertRow();header(row,label,'row');return row;});
-  const programRow=program?tbody.insertRow():null;if(programRow)header(programRow,'Program fit','row');
+  const rows=['House-only estimate',program?'Priced project estimate':'Whole project','Privacy','Outdoor space','Slope fit'].map(label=>{const row=tbody.insertRow();header(row,label,'row');return row;});
+  const programRow=program?tbody.insertRow():null;if(programRow)header(programRow,'Program allowance','row');
   table.style.setProperty('--compare-width',`${92+houses.length*190}px`);
   // All thumbnails use the same lot camera, scale and light, without carrying its pose into the live 3D view.
   group.updateMatrixWorld(true);
@@ -364,7 +364,7 @@ export function showLot(bundle,back,kept){
    rows[0].insertCell().textContent=h.range.map(v=>currency.format(v)).join('–');
    const rate=document.createElement('small');rate.textContent=`$${h.rate.join('–$')}/sq ft · ${number.format(h.sqft)} sq ft base + roof and covered entry allowances`+(h.look?`; ${lookNote(h)}`:'');rows[0].lastElementChild.append(rate);
    const p=budgetFor(i),cell=rows[1].insertCell();cell.textContent=totalText(p.total);
-   const why=document.createElement('small');why.textContent=`${program?.land!=null?'Includes entered land price':'Land not priced'}${p.unpriced.some(l=>l.startsWith('Existing structures'))?' · demolition not priced':''}`;cell.append(why);
+   const why=document.createElement('small');why.textContent=`${program?.land!=null?'Includes entered land price':'Land not priced'}${p.unpriced.some(l=>l.startsWith('Existing structures'))?' · excludes demolition':''}${program?' · excludes power, gas, survey and tree work':''}`;cell.append(why);
    if(program){const verdict=document.createElement('small');verdict.className='lot-fit-line';verdict.textContent=`Likely ${money(p.total.likely)} · ${budgetVerdict(p.total,program)}`;cell.append(verdict);
     const fitCell=programRow.insertCell();fitCell.textContent=programLine(h);const detail=document.createElement('small');
     detail.textContent=`${h.height.toFixed(1)} ft tall · ${Math.ceil(h.metrics.roof)} sq ft screened building cover · ${Math.ceil(h.metrics.impervious)} sq ft screened impervious${rules.gross?` · ${Math.ceil(h.metrics.gross)} sq ft screened gross floor area`:''}. Room layouts not drawn.`;fitCell.append(detail);

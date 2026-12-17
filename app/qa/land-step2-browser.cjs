@@ -44,7 +44,7 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright')
   assert.ok(Date.now()-started<20000);
   assert.match(await p.locator('#lot-zoning').innerText(),/City of Austin zoning: SF-[123]/);
   const cells=row=>p.getByRole('row',{name:row}).getByRole('cell');
-  const rows=await cells(/^Whole project/).allTextContents();assert.ok(rows.length>=3,rows.join('\n'));
+  const rows=await cells(/^Priced project estimate/).allTextContents();assert.ok(rows.length>=3,rows.join('\n'));
   assert.ok(new Set(rows).size>=3);
   assert.match(await p.locator('#lot-cost-scope').innerText(),/entered land price is included/);
   const initialNext=await p.locator('#lot-refine-open').boundingBox();
@@ -67,7 +67,7 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright')
   for(const h of design.houses){assert.ok(h.height<=design.rules.height);assert.ok(h.metrics.roof<=design.rules.coverage*design.bundle.site.lot_area_sqft);assert.ok(h.metrics.impervious<=design.rules.impervious*design.bundle.site.lot_area_sqft);if(design.rules.gross)assert.ok(h.metrics.gross<=design.rules.gross);}
   await p.reload({waitUntil:'domcontentloaded'});
   await p.locator('#lot-preview[data-ready=true]').waitFor({timeout:25000});
-  assert.deepEqual(await cells(/^Whole project/).allTextContents(),rows);
+  assert.deepEqual(await cells(/^Priced project estimate/).allTextContents(),rows);
   assert.deepEqual(errors,[]);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   if(process.env.QA_SHOT){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:process.env.QA_SHOT});await click('lot-compare-link');await p.screenshot({path:process.env.QA_SHOT.replace('.png','-compare.png')});}
