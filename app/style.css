@@ -728,7 +728,7 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
 #view > .viewtop{top:64px}
 #view #walk-drop-marker{position:fixed;transform:translate(-50%,-50%);width:28px;height:28px;border:2px dashed #9f4033;border-radius:50%;background:#fff9;pointer-events:none;z-index:20}
 #view #walk-drop-marker[data-good=true]{border-style:solid;border-color:#286447;background:#c4e9ccaa}
-#fly-height{position:absolute;right:12px;bottom:145px;gap:4px;z-index:2}
+#fly-height{position:absolute;left:50%;transform:translateX(-50%);bottom:88px;gap:4px;z-index:2}
 #fly-height button{min-height:44px;min-width:44px}
 #view.island-plan #view-switch,#view:has(#pt-bloom-unplaced:not([hidden])) #view-switch{visibility:hidden}
 @media(max-width:740px){
