@@ -97,7 +97,9 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
  await submit("There's no wall here",/Removed.*partition/);assert.deepEqual(await walls(),wallBefore.filter(l=>!target(l)));
  await click('plan-undo');await click('plan-clear');
  await select([[40.5,-13.1],[41.7,-13.1]]);await select([[36.8,-7.1],[38.3,-7.1]]);
- await select([[36.9,-2.5],[40.8,-2.5]]);
+ // A stroke grazing adjacent rooms is not a series of explicit room taps.
+ const extra=await map.evaluate(s=>[[36.9,-2.5],[40.8,-2.5]].map(([x,z])=>new DOMPoint(x,z).matrixTransform(s.getScreenCTM()).toJSON()));
+ await page.mouse.move(extra[0].x,extra[0].y);await page.mouse.down();await page.mouse.move(extra[1].x,extra[1].y,{steps:8});await page.mouse.up();
  await submit('these areas are incorrect and should just be open',/Opened 2 areas/);
  assert.deepEqual(await walls(),wallBefore.filter(l=>!target(l)));
  assert.equal((await labels()).filter(s=>s==='Closet').length,0);
