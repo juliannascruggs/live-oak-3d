@@ -138,8 +138,8 @@ class Jobs:
             events=[t for t in self.clients.get(ip,[]) if t>now-600]
             if len(events)>=LIMIT or (ip not in self.clients and len(self.clients)>=2048): return None,'rate'
             self.clients[ip]=events+[now]; self.clients.move_to_end(ip)
-            while self.cache and next(iter(self.cache.values()))[1]<=now:
-                self.records.pop(self.cache.popitem(last=False)[1][0],None)
+            for key in [k for k,(_,until) in self.cache.items() if until<=now]:
+                self.records.pop(self.cache.pop(key)[0],None)
             if addr in self.cache: return self.cache[addr][0],False
             if self.active:
                 return (self.active[0],False) if self.active[1]==addr else (None,'busy')
