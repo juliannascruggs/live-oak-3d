@@ -10,6 +10,7 @@ async function run(touch){
  const browser=await (touch?webkit:chromium).launch(touch?{}:{channel:'chromium'});
  try{
  const ctx=await browser.newContext({viewport:{width:touch?1180:1440,height:touch?820:960},isMobile:touch,hasTouch:touch,serviceWorkers:'block'});
+ await ctx.addInitScript(()=>sessionStorage.setItem('designease-design-scratch','off'));
  const denied=[],errors=[];
  await ctx.route('**/*',r=>{const q=r.request();if(['GET','HEAD','OPTIONS'].includes(q.method())||studioRequest(q))return r.continue();denied.push(new URL(q.url()).pathname);return r.abort();});
  const p=await ctx.newPage();p.setDefaultTimeout(5500);p.on('pageerror',e=>errors.push(e.message));

@@ -12,6 +12,7 @@ const distance=(a,b)=>Math.hypot(...a.map((n,i)=>n-b[i]));
  let failures=0;
  try{
  const context=await browser.newContext({viewport,hasTouch:touch,isMobile:touch,serviceWorkers:'block'});
+ await context.addInitScript(()=>sessionStorage.setItem('designease-design-scratch','off'));
  await context.route('**/*',r=>r.request().method()==='GET'||studioRequest(r.request())?r.continue():r.abort());
  const page=await context.newPage();page.setDefaultTimeout(7000);
  const press=s=>touch?page.locator(s).tap():page.locator(s).click();
