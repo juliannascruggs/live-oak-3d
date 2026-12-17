@@ -33,7 +33,12 @@ export function ownerAce({$,base,prepare,result,prefix='ace'}) {
     await new Promise(resolve=>setTimeout(resolve,450));if(!discarded)job=await call('status',{id});
    }
    if(discarded)return;
-   if(job.status!=='ready')throw Error(job.status==='failed'?'Ace couldn’t find a supported change for this request. Nothing changed.':'Ace didn’t finish the preview in time.');
+   if(job.status==='needs_review'){
+    const next={scope:prefix==='plan'?'Paint the exact room or wall and describe one change to it.':'Select the item and say what should change, including any size or direction.',layout:'That layout needs a design review. For a smaller edit, mark one room or wall at a time.',capability:'Ace can’t build that change in the editor yet. Try a smaller edit to one marked area or object.'};
+    message((next[job.reason]??next.capability)+' Your request was saved for Ace to review, and you can edit it below.');
+    return;
+   }
+   if(job.status!=='ready')throw Error(job.status==='failed'?'Ace couldn’t prepare a safe preview. Try one change at a time.':'Ace didn’t finish the preview in time. Try again.');
    const draft=prepare(job.plan,request);
    summary.textContent=draft.label;image.src=draft.image;image.hidden=false;keep.disabled=false;
    message('Preview ready · nothing saved yet');

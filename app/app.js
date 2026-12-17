@@ -51,7 +51,7 @@ import {inside, touches, touchedWall} from './plan-area.js';
 import {roomCorrectionIntent,planRoomCorrection,planRoomName} from './plan-room-corrections.js';
 import {planGeometry} from './plan-geometry.js';
 import {wireDesignTools} from './design-ui.js';
-import {editContext,stageSceneEdits} from './instant-edits.js';
+import {editContext,stageSceneEdits,originalPositionIntent,stageOriginalPosition,ORIGINAL_ISLAND} from './instant-edits.js';
 import {viewBookmarks} from './view-bookmarks.js';
 import {addMeasuredSite,measuredTerrain,terrainHeight} from './site-terrain.js';
 import {applyPhotoFinishes,generatedFinishTargets,legacyFinishTargets,fetchPhotoFinishes} from './photo-finish.js';
@@ -600,7 +600,7 @@ $('glb').onclick=async()=>{
  try{const bytes=await exportGLB(root,design,stripHiddenSources);download(new Blob([bytes],{type:'model/gltf-binary'}),G?'house-design.glb':'900-w-live-oak.glb');status('Model downloaded.');}
  catch(error){console.error(error);status('Could not export the model. Try again after product images finish loading.');}finally{$('glb').disabled=false;}
 };
-const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,islandCommand:text=>islandWords(text),selectedAce,localCabinetFit,localRoomCorrection,instantContext,applyInstant,prepareOwnerAce,ownerContext,ownerBaseline,ownerWorkArea,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),contextShop:text=>openShopText(text),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
+const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,islandCommand:text=>islandWords(text),selectedAce,localCabinetFit,localRoomCorrection,localRestorePosition,instantContext,applyInstant,prepareOwnerAce,ownerContext,ownerBaseline,ownerWorkArea,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),contextShop:text=>openShopText(text),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
 // Resolve a selected body or countertop to its wall-backed run, never to the island.
 function instantRows(){
  root.updateMatrixWorld(true);
@@ -688,6 +688,17 @@ function stageOwner(plan,request,initial){
   const op=fitted.get(original)??original;
   const r=rows.get(op.id), item=next.objects.find(o=>`object:${o.id}`===op.id), face=faces.get(op.id);
   const bounded=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
+  if(op.op==='restore_position'){
+   if(ops.length!==1||!selected.has(op.id)||face)throw Error('Select the entire kitchen island to restore its original position.');
+   Object.assign(next,stageOriginalPosition(next,op.id));labels.push('Restored the kitchen island to its original position');continue;
+  }
+  if(op.op==='correct_room'){
+   if(ops.length!==1||!area||op.id!=='area')throw Error('Paint or tap the rooms to correct.');
+   const intent=roomCorrectionIntent(op.action==='label'?`relabel this as ${op.label}`:op.action==='merge'?'merge these rooms':op.label==='closet'?'remove these closets':'make this open space');
+   if(!intent||intent.kind!==op.action)throw Error('Name the room type or mark the area to open.');
+   const {ops:batch,label}=planRoomCorrection(intent,{area:area.ink,rooms:rooms.filter(r=>r.level===area.level),walls:currentPlan()[area.level].walls,reviewed:reviewedRoomCorrections,nameOf:roomName,isDeleted:id=>next.surfaceOps.some(o=>o.target===id&&o.kind==='delete')});
+   next.surfaceOps=cleanOps([...next.surfaceOps,...batch.map(o=>({...o,id:uuid()}))]);labels.push(label);continue;
+  }
   if(op.op==='place'||op.op==='add_object'){
    const type=ownerTypes[op.type]??op.type;
    if(!Object.hasOwn(library,type)||fixedToRoof({type})||!([op.w,op.d,op.h].every(n=>bounded(n,1,240)))||!/^#[a-f0-9]{6}$/i.test(op.color)||next.objects.length>=250||typeof op.label!=='string'||!op.label.trim()||op.label.length>60)throw Error('That fixture cannot be placed.');
@@ -763,6 +774,7 @@ function stageOwner(plan,request,initial){
 function prepareOwnerAce(plan,request){
  const ops=plan.ops??[plan], targets=new Set(ops.map(o=>o.id));
  const baseline=request.baseline;
+ const roomEdit=ops.some(o=>o.op==='correct_room');
  const relevant=(snapshot,current)=>{
   const values=(s)=>{
    const nearPaint=o=>request.paint&&o.level===request.paint.level&&touches(request.paint.ink,[o.x,o.z],Math.hypot(o.w,o.d)/24);
@@ -770,7 +782,7 @@ function prepareOwnerAce(plan,request){
    const physical=new Set([...targets,...touchedObjects.map(o=>`object:${o.id}`)]);
    const cabin=new Set([...targets].map(id=>fitLayout(id)?.id).filter(Boolean));
    const wall=new Set([...targets,...(request.paint?.walls??[]).map(w=>w.id)]);
-   return [s.house,touchedObjects,s.directEdits.filter(o=>physical.has(o.target)),s.surfaceOps.filter(o=>wall.has(o.target)),[...cabin].map(id=>s.cabinets[id])];
+   return [s.house,roomEdit?s.surfaceOps:null,touchedObjects,s.directEdits.filter(o=>physical.has(o.target)),s.surfaceOps.filter(o=>wall.has(o.target)),[...cabin].map(id=>s.cabinets[id])];
   };
   return JSON.stringify(values(snapshot))===JSON.stringify(values(current));
  };
@@ -1489,11 +1501,25 @@ function planBloom(){
 function currentPlan(){
  return planGeometry(levels,floorY,{review(w){if(!G&&w.modelPartition==="Partition 569"&&w.id){w.correction=[w.id];w.opens=["room:0:r0_7"]; }},edited:surfaceModel.displayRows(),placed:[...design.objects.flatMap(o=>{const node=nodes.get(o.id);return Number.isInteger(o.level)&&node?[{id:`object:${o.id}`,name:o.label,level:o.level,node}]:[];}),...planBloom()]});
 }
+function commitCorrection(next,label){
+ const previous=design,before=history.json().cursor,selection=direct.selection();
+ if(loadBusy||baked.enabled)throw Error('Switch back to the editable model first.');
+ try{design=next;redraw();if(!history.record(label,saveDesign))throw Error('The edit could not be saved. Try again.');}
+ catch(err){design=previous;direct.select(selection,false);redraw();throw err;}
+ const token=history.token();return {saved:true,message:label,undo:()=>undoAce(before,token)};
+}
 function commitPlanEdit(op,label){
- const before=history.json().cursor;
- design.surfaceOps=cleanOps([...design.surfaceOps,...[op].flat().map(o=>({...o,id:uuid()}))]);
- redraw();const saved=persist(label),token=history.token();
- return {saved,message:saved?label:`${label} · Could not save`,undo:()=>undoAce(before,token)};
+ return commitCorrection({...design,surfaceOps:cleanOps([...design.surfaceOps,...[op].flat().map(o=>({...o,id:uuid()}))])},label);
+}
+function localRestorePosition(text){
+ const intent=originalPositionIntent(text);if(!intent)return null;
+ const subjects=direct.selectedSubjects();
+ if(!intent.named&&(!subjects.length||subjects.length!==1||subjects[0].face))return {message:'Select the whole kitchen island to restore its position.'};
+ try{
+  const next=stageOriginalPosition(design,intent.named?ORIGINAL_ISLAND:subjects[0].id);
+  if(next.directEdits.length===design.directEdits.length)return {saved:true,message:'The kitchen island is already in its original position.'};
+  return commitCorrection(next,'Restored the kitchen island to its original position');
+ }catch(err){return {message:err.message};}
 }
 function localRoomCorrection(text){
  const intent=roomCorrectionIntent(text),s=direct.subject();

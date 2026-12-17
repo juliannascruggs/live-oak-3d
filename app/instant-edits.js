@@ -1,3 +1,14 @@
+export const ORIGINAL_ISLAND='0:cabinet:island';
+export function originalPositionIntent(input){
+ const text=input.toLowerCase().trim().replace(/[.!?]+$/,'').replace(/^please\s+/,'');
+ const match=text.match(/^(?:put|move|restore|return|reset) (it|this|(?:the |this )?(?:kitchen )?island)(?: back(?: (?:to (?:its |the )?original (?:position|location|floor ?plan)|where it was(?: (?:in|on) the original floor ?plan)?))?| to (?:its |the )?original (?:position|location|floor ?plan))$/);
+ return match?{named:/island/.test(match[1])}:/^undo (?:the |last )move$/.test(text)?{named:false}:null;
+}
+export function stageOriginalPosition(state,id){
+ if(id!==ORIGINAL_ISLAND)throw Error('I don’t have an original floor-plan position for that selection. Select the built-in kitchen island or give me a new position.');
+ return {...state,directEdits:state.directEdits.filter(o=>o.target!==id||!['move','rotate'].includes(o.kind))};
+}
+
 const clip=(s,n)=>String(s||'unknown').slice(0,n);
 const round=v=>Math.round(v*1000)/1000;
 export function editContext(text,rows,selected){

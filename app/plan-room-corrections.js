@@ -12,8 +12,11 @@ const change=re(String.raw`(?:make|change|correct|reclassify) ${subject}(?: (?:i
 const describe=re(String.raw`${predicate} ${category}`);
 const plural=new Map(Object.entries({closets:'closet',pantries:'pantry',bathrooms:'bathroom',baths:'bath',hallways:'hallway',corridors:'corridor',bedrooms:'bedroom',kitchens:'kitchen',rooms:'room',mudrooms:'mudroom',foyers:'foyer',entries:'entry',offices:'office'}));
 function canonical(s){return s.split(' ').map(w=>plural.get(w)??w).join(' ').replace(/^(?:open area|open plan)$/,'open space').replace(/^bath$/,'bathroom');}
+const openRequest=re(String.raw`(?:(?:make|leave) ${subject} (?:just )?open|${subject} (?:(?:is|are) (?:incorrect|wrong) and )?(?:should (?:just )?be|(?:is|are) supposed to be) (?:just )?open(?: (?:space|area|plan))?)`);
+const removeClosets=re(String.raw`(?:remove|delete) (?:these|this|the) (?:walk-in |coat )?closets?`);
 export function roomCorrectionIntent(input){
  const text=input.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim().replace(/^please[ ,]+/,'').replace(/[,;.! ]+(?:please )?fix (?:it|this)[.!? ]*$/,'').replace(/[.!? ]+$/,'');
+ if(openRequest.test(text)||removeClosets.test(text))return {kind:'open',label:'open space',from:removeClosets.test(text)?'closet':null};
  const correction=text.match(negate);
  const positive=correction?null:text.match(rename)??text.match(change)??text.match(describe);
  if(correction||positive){const label=canonical(correction?.[2]??positive[1]);return {kind:label==='open space'&&!text.match(rename)?'open':'label',label,from:correction&&canonical(correction[1])};}
@@ -48,7 +51,13 @@ export function planRoomCorrection(intent,{area,rooms,walls,reviewed=[],nameOf=r
   if(!ops.length)throw Error(blocked);
   return {ops,label:intent.kind==='door'?'Removed the marked door':'Removed the marked partition'};
  }
- const targets=selectedRooms(area,rooms,intent.from);
+ const reviewedIds=new Set([...reviewed.flatMap(r=>r.rooms),...eligible.flatMap(w=>w.opens??[])]);
+ let targets=selectedRooms(area,rooms,intent.from);
+ if(intent.kind==='open'&&!intent.from&&area.strokes.length&&targets.some(r=>reviewedIds.has(roomId(r)))){
+  // Broad ink over circulation can graze a kitchen, stair or other neighboring floor.
+  // Explicitly tapped rooms still require a review; never silently skip those.
+  targets=targets.filter(r=>reviewedIds.has(roomId(r))||area.rooms.some(s=>roomId(s)===roomId(r)));
+ }
  if(!targets.length)throw Error(intent.from?`Paint or tap the ${intent.from} you want to correct. Nothing changed.`:'Paint inside or tap the room you want to correct. Nothing changed.');
  const ids=new Set(targets.map(roomId));
  const approved=reviewed.filter(r=>r.rooms.every(id=>ids.has(id)));

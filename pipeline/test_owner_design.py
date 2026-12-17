@@ -52,3 +52,25 @@ class DesignFallback(unittest.TestCase):
                 return PLAN
             self.assertTrue(q.work(overlap,lane='eval'))
             q.db.close()
+
+    def test_room_and_original_position_are_scoped(self):
+        area = {**CONTEXT,'area':{'polygon':[[0,0],[1,0],[0,1]]}}
+        room = {'op':'correct_room','id':'area','action':'open','label':''}
+        self.assertEqual(validate_plan({'ops':[room]},area),{'ops':[room]})
+        island = {'op':'restore_position','id':'0:cabinet:island'}
+        self.assertEqual(validate_plan({'ops':[island]}, {**CONTEXT,'selection':[{'id':island['id']}]}),{'ops':[island]})
+        for op, ctx in [(room,CONTEXT),(island,CONTEXT),({**room,'action':'delete'},area),({**room,'label':'kitchen'},area)]:
+            with self.assertRaises(ValueError): validate_plan({'ops':[op]},ctx)
+        with self.assertRaises(ValueError): validate_plan({'ops':[room,room]},area)
+
+    def test_unsupported_request_has_a_follow_up_state_and_reason(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            q=Queue(Path(tmp)/'test.db',b'x'*32,b'test')
+            device=q.verify(q.unlock('test','local'))
+            ident=str(uuid4())
+            q.submit(device,dict(id=ident,scene='900-w-live-oak-st',context=CONTEXT))
+            q.work(lambda _: {'needs':'scope'})
+            self.assertEqual(q.status(device,ident),{'id':ident,'status':'needs_review','reason':'scope'})
+            q.cancel(device,ident)
+            self.assertEqual(q.status(device,ident)['status'],'needs_review')
+            q.db.close()

@@ -97,6 +97,12 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
  await submit("There's no wall here",/Removed.*partition/);assert.deepEqual(await walls(),wallBefore.filter(l=>!target(l)));
  await click('plan-undo');await click('plan-clear');
  await select([[40.5,-13.1],[41.7,-13.1]]);await select([[36.8,-7.1],[38.3,-7.1]]);
+ await select([[36.9,-2.5],[40.8,-2.5]]);
+ await submit('these areas are incorrect and should just be open',/Opened 2 areas/);
+ assert.deepEqual(await walls(),wallBefore.filter(l=>!target(l)));
+ assert.equal((await labels()).filter(s=>s==='Closet').length,0);
+ if(beforeExport){const expected={...beforeExport};delete expected['Partition 569'];assert.deepEqual(await exportMeshes(),expected);}
+ await click('plan-undo');assert.deepEqual(await walls(),wallBefore);assert.equal((await labels()).filter(s=>s==='Closet').length,2);
  await submit('Make these open space',/Opened 2 areas/);
  await click('plan-clear');await select([[42.96,-6],[42.96,-5.5]]);
  await submit("There's no wall here",/didn’t remove|did not remove/i);assert.equal(await q('plan-request').inputValue(),"There's no wall here");

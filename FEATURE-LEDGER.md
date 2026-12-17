@@ -113,3 +113,7 @@ Superseded asks not counted as open: CubiCasa/Polycam capture for Live Oak (repl
 - **LIVE**: Pages `6616d92`, source `bf852b5`, HTML SHA-256 `c64b64a901bae33b690568eaeae4b7b33d50b1db4b5fc0eac6358720a538c5e5`. Roof, Shop and Match a look decisions show both actions beside the preview and estimate; discard distinguishes previously applied but unsaved edits. Kept designs and lower controls fit in the checked viewport states.
 - Final review: 0 blockers across 30 screens for the exact package. 21/21 focused checks and 29/29 editor regressions; approved exterior unchanged. Verified real Kinney lookup, decision, apply, keep, reload and reopen on live desktop. Live WebKit attempts timed out at navigation or before lot readiness; staged WebKit passed at 390×844 and 375×667.
 - Ace’s opt-in publish check rejected a bulleted blocker and a stale artifact digest; no change to anyone else’s publish path. Follow-up polish: simplify estimate labels and preview copy and improve 3D context labeling without changing the decision flow.
+
+### Tell Ace unresolved owner requests
+
+When triaging Tell Ace, review the private owner queue with `python3 pipeline/owner_ace_review.py <owner.sqlite3>`. It shows authenticated, non-evaluation requests the planner could not safely express. Use the request ID and target context to implement and test a model change; a review entry is not completion. Do not publish request contents or delete owner queue rows.

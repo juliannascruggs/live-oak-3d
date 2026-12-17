@@ -158,7 +158,7 @@ export function wireDesignTools(ctx){
  $('ace-form').onsubmit=async e=>{
   e.preventDefault();const input=$('ace-request'),text=input.value.trim();if(!text||sending||busy||pending)return;
   const local=ctx.contextShop?.(text);if(local){if(local===true){input.value='';$('ace-delivery').textContent='';result('');}else result(local);return;}
-  const correction=ctx.localRoomCorrection?.(text);
+  const correction=ctx.localRestorePosition?.(text)??ctx.localRoomCorrection?.(text);
   if(correction){
    $('ace-delivery').textContent='';$('ace-choices').hidden=true;result(correction.message);
    const undo=$('ace-undo');undo.hidden=!correction.undo;undo.onclick=()=>{undo.hidden=true;result(correction.undo()?'Edit undone.':'Use History to undo an earlier edit.');};
@@ -195,7 +195,9 @@ export function wireDesignTools(ctx){
     if(response.ok)answer=await response.json();
    }catch{/* Authenticated fallback is independent of the instant provider response. */}
    if(!answer?.ops?.length||answer.ops[0]?.op==='reply'){fallback();return;}
-   const edit=ctx.applyInstant(answer.ops,request);
+   if(ctx.historyToken()!==request.token){result('The design or selection changed. Your request is still here; submit it again to use the current selection.');return;}
+   let edit;
+   try{edit=ctx.applyInstant(answer.ops,request);}catch{fallback();return;}
    if(!edit.ok){fallback();return;}
    const undo=$('ace-undo');undo.hidden=!edit.changed;
    undo.onclick=()=>{undo.hidden=true;result(edit.undo?.()?'Undid the edit.':'Use History to undo an earlier edit.');};

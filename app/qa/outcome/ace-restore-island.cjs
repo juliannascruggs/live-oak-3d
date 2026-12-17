@@ -1,0 +1,30 @@
+const {assert,glb,single}=require('./harness.cjs');
+module.exports=single(module,async h=>{
+ const {p,l,click,frame,editor,saved,view}=h;await editor();
+ const xy=await frame([19.2,8,-7],[19.2,2.5,-14]);
+ const pick=async()=>{await p.mouse.click(...await xy([18.7,3.045,-13.4]));assert.match(await l('#selection-label').innerText(),/Kitchen island/);};
+ const meshes=async()=>{
+  await h.tab('files');
+  const {nodes}=glb(await h.download('#glb'));
+  await click('#tool-close');
+  const island=nodes.filter(n=>/^(Island counter|Island sink)$/.test(n.name));
+  assert.equal(island.length,2);return island;
+ };
+ const original=await meshes();await pick();
+ await p.keyboard.press('Shift+ArrowRight');
+ await click('#rotate');
+ const moved=await meshes();assert.notDeepEqual(moved,original,'Fixture must move the actual island assembly');
+ assert.match(await l('#selection-label').innerText(),/Kitchen island/);
+ const cam=(await view()).camera,before=await saved();
+ assert.ok(before.directEdits.some(o=>o.target==='0:cabinet:island'&&o.kind==='move'));
+ assert.ok(before.directEdits.some(o=>o.target==='0:cabinet:island'&&o.kind==='rotate'));
+ await click('#selected-ace');
+ await l('#ace-request').fill('put the island back where it was in the original floorplan.');await click('#ace-submit');
+ assert.match(await l('#ace-result').innerText(),/Restored the kitchen island to its original position/);
+ const after=await saved();assert.equal(after.history.cursor,before.history.cursor+1);assert.deepEqual((await view()).camera,cam);
+ assert.deepEqual(after.directEdits,before.directEdits.filter(o=>o.target!=='0:cabinet:island'||!['move','rotate'].includes(o.kind)));
+ await click('#ace-undo');assert.deepEqual((await saved()).directEdits,before.directEdits);assert.deepEqual(await meshes(),moved);
+ await p.keyboard.press(process.platform==='darwin'?'Meta+Shift+z':'Control+Shift+z');assert.deepEqual((await saved()).directEdits,after.directEdits);assert.deepEqual(await meshes(),original);
+ await h.reload();assert.deepEqual(await meshes(),original);
+ return 'Selected the real island, moved and rotated it, restored countertop and sink to their exact exported original transforms; one History step, static camera, exact Undo/Redo and reload.';
+});

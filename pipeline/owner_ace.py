@@ -16,7 +16,10 @@ FINISHES = 'oak white walnut concrete terrazzo marble steel plaster'.split()
 TYPES = 'box chair furniture cabinet island lounge outdoor bench shelf hooks sink toilet dishwasher partition pendant'.split()
 
 # Values are editor data only. No tool names, paths, or arbitrary properties.
+NEEDS = ('scope', 'capability', 'layout')
 FIELDS = {
+    'restore_position': {},
+    'correct_room': {'action':['open','merge','label'],'label':'optional-label'},
     'rename_object': {'label':'label'}, 'move':{'delta_in':'vector'},
     'rotate':{'deg':(-360,360)}, 'resize':dict.fromkeys(('w','d','h'),(1,600)),
     'delete':{}, 'duplicate':{'offset':'horizontal'},
@@ -43,6 +46,7 @@ def field(v, rule):
     if rule in ('vector','horizontal'): return vector(v,3,-600,600) and (rule!='horizontal' or v[1]==0)
     if rule=='point': return vector(v,2,-10000,10000)
     if rule=='color': return type(v) is str and bool(re.fullmatch(r'#[a-fA-F0-9]{6}',v))
+    if rule=='optional-label' and v=='': return True
     return type(v) is str and 1<=len(v.strip())<=60 and all(ord(c)>=32 and ord(c)!=127 for c in v)
 
 
@@ -63,8 +67,12 @@ def validate_plan(plan, context):
         if kind=='set_finish' and 'color' in op: rules=FIELDS['paint']
         if rules is None or set(op)!={'op','id',*rules} or type(op['id']) is not str or op['id'] not in ids or not all(field(op[k],r) for k,r in rules.items()):
             raise ValueError('Invalid operation')
-        if (kind=='place') != (op['id']=='area') or (area and kind not in ('place','add_opening')):
+        if (kind in ('place','correct_room')) != (op['id']=='area') or (area and kind not in ('place','add_opening','correct_room')):
             raise ValueError('Invalid area operation')
+        if kind=='correct_room' and (len(plan['ops'])!=1 or (op['action']=='label' and not op['label'].strip()) or (op['action']!='label' and op['label'] not in (('', 'closet') if op['action']=='open' else ('',)))):
+            raise ValueError('Invalid room correction')
+        if kind=='restore_position' and (len(plan['ops'])!=1 or op['id']!='0:cabinet:island' or op['id'] not in selected):
+            raise ValueError('Invalid original-position target')
         if kind=='place':
             x,z=op['at']; p=area['polygon']
             if not (min(a[0] for a in p)<=x<=max(a[0] for a in p) and min(a[1] for a in p)<=z<=max(a[1] for a in p)):
@@ -186,7 +194,7 @@ class Queue:
         row = self.db.execute('SELECT status,plan FROM jobs WHERE id=? AND device=?',(ident,device)).fetchone()
         if not row:
             raise LookupError
-        return {'id':ident,'status':row[0], **({'plan':json.loads(row[1])} if row[0]=='ready' else {})}
+        return {'id':ident,'status':row[0], **({'plan':json.loads(row[1])} if row[0]=='ready' else {'reason':row[1]} if row[0]=='needs_review' else {})}
 
     def ack(self, device, ident, success=True):
         self.status(device,ident)
@@ -214,8 +222,13 @@ class Queue:
                 return False
             self.db.execute("UPDATE jobs SET status='running' WHERE id=?",(row[0],))
         try:
-            c = json.loads(row[1]); proposal = validate_plan(run(c),c)
-            state, result = 'ready', json.dumps(proposal)
+            c = json.loads(row[1]); proposal = run(c)
+            if proposal == {}:
+                state, result = 'needs_review', 'capability'
+            elif type(proposal) is dict and set(proposal)=={'needs'} and proposal['needs'] in NEEDS:
+                state, result = 'needs_review', proposal['needs']
+            else:
+                state, result = 'ready', json.dumps(validate_plan(proposal,c))
         except Exception:
             state, result = 'failed', None
         with self.db:

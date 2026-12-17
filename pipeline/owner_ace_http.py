@@ -10,7 +10,7 @@ import subprocess
 import threading
 import urllib.request
 
-from owner_ace import FIELDS, Queue, validate_plan
+from owner_ace import FIELDS, NEEDS, Queue, validate_plan
 from area_feedback import feedback
 
 ROUTE = '/house3d-api/owner-ace'
@@ -21,7 +21,7 @@ def plan(context):
     # Share the existing server-side provider resolver, not the public inbox.
     from interpret import key, URL
     schema = {name:{'id':'exact scene ID',**fields} for name, fields in FIELDS.items()}
-    prompt = ("You are the DesignEase model editor. Return either {\"ops\":[...]} or {} if the entire request cannot be safely represented. "
+    prompt = ("You are the DesignEase model editor. Return either {\"ops\":[...]} or {\"needs\":\"scope|capability|layout\"} (one value) when the full request cannot be safely represented. Use scope for a missing target or detail, layout for requests needing larger structural design, else capability. "
               "Each array member is an object such as {\"op\":\"rotate\",\"id\":\"object:example\",\"deg\":45}, with an op discriminator string and exactly the fields in this schema: " + json.dumps(schema,separators=(',',':')) +
               ". A numeric pair in the schema is a min/max range. All dimensions, deltas and offsets are inches. "
               "All coordinates in bbox are feet [minX,minY,minZ,maxX,maxY,maxZ]. Y is up. "
@@ -31,7 +31,7 @@ def plan(context):
               "Never change a target described as unchanged. For swaps use two deltas computed from the original bbox centers. For width/depth/height use current dims and preserve unspecified dimensions. "
               "add_object offsets are from the anchor bounds center; it adds a schematic object at the same level, not a retailer model. Choose a label, dimensions and hex. "
               "add_opening only on a selected row with a wall field [length,height,depth] in inches; offset_in is measured along it from its midpoint. "
-              "For painted areas, use place operations with id area and absolute at:[x,z] in feet, sized to fit the polygon and not overlap obstacles [minX,minZ,maxX,maxZ] or other pieces. lift is inches above floor; normally 0. Leave usable aisle space. A mudroom needs a bench and raised hooks. A pantry needs storage. A dirty kitchen needs a sink, prep counter and dishwasher. A half bath concept needs three partitions, an access gap, and a toilet and sink inside. Use area wall selection and add_opening for opening requests. A door/open passage starts at sill 0; a typical door is 32x80; a typical window 36x42 with sill 36. "
+              "For existing room corrections use one correct_room op with id area: action open (label empty or closet to restrict to closets), merge (empty label), or label (new room type). Never use it to substitute for a requested redesign. The editor checks reviewed boundaries and protected walls. For original floor-plan position of the selected built-in island, use one restore_position op with its exact ID, never a guessed delta. For painted areas, use place operations with id area and absolute at:[x,z] in feet, sized to fit the polygon and not overlap obstacles [minX,minZ,maxX,maxZ] or other pieces. lift is inches above floor; normally 0. Leave usable aisle space. A mudroom needs a bench and raised hooks. A pantry needs storage. A dirty kitchen needs a sink, prep counter and dishwasher. A half bath concept needs three partitions, an access gap, and a toilet and sink inside. Use area wall selection and add_opening for opening requests. A door/open passage starts at sill 0; a typical door is 32x80; a typical window 36x42 with sill 36. "
               "cabinet_depth is an absolute depth for a wall-backed base run; when asked to deepen just its counter use counter_flush with the desired overhang instead, only if expressible. "
               "Only rename when explicitly asked. Material key mapping: white oak = white, oak = oak, warm plaster = plaster, black steel = steel. Prefer a finish key for a named supported material and paint for colors. Do not replace a requested material with approximate paint. "
               "One to eight ops. No extra fields, explanations, URLs, code, invented IDs, structural changes, or partial substitutes. "
@@ -47,7 +47,7 @@ def plan(context):
                 data=json.loads(reply.read(150000))
             choice=data['choices'][0]
             proposal=json.loads(choice['message']['content'])
-            if proposal == {}: return proposal
+            if proposal == {} or (type(proposal) is dict and set(proposal)=={'needs'} and proposal['needs'] in NEEDS): return proposal
             return validate_plan(proposal,context)
         except (ValueError, KeyError, IndexError, TypeError, OSError) as exc:
             print('Owner Ace planner response:',type(exc).__name__,getattr(exc,'code',''),flush=True)
