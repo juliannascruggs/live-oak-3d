@@ -458,7 +458,7 @@ for (const device of ['desktop','ipad','phone']) {
    await checkLayout(page,['#pt-bloom-unplaced']);
    const clear=await page.evaluate(()=>{
     const r=s=>document.querySelector(s).getBoundingClientRect();
-    return r('#pt-bloom-unplaced').top>=r('.viewtop').bottom&&r('#reset').top-r('#pt-bloom-unplaced').bottom>=60;
+    return r('.viewtop').height===0&&r('.viewbottom').height===0&&r('#view').bottom-r('#pt-bloom-unplaced').bottom>=60;
    });
    assert(clear,'Leave unobstructed canvas room for the whole palette preview');
   };
@@ -478,7 +478,6 @@ for (const device of ['desktop','ipad','phone']) {
   await press('#pt-compare'); assert.equal(await originalVisible(),false,'After must display the preview again');
   await checkUnplaced();
   await checkLayout(page,['#pt-compare','#pt-apply','#pt-cancel']);
-  if(device==='phone') await checkPhoneCameraHud(page);
   await shot('point-bloom-preview');
   await press('#pt-apply');
   assert.equal(await text(page,'#pt-status'),'Colors saved to the Bloom idea.');

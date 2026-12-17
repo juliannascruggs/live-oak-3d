@@ -439,8 +439,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     if(!talkReview||!model)return false;
     const label=$('pt-bloom-unplaced'), rect=canvas.getBoundingClientRect();
     const w=rect.width,h=rect.height;
-    const top=Math.max(8,$('view').querySelector('.viewtop').getBoundingClientRect().bottom-rect.top+8);
-    const bottom=Math.min(h-8,$('reset').getBoundingClientRect().top-rect.top-8);
+    const top=8,bottom=h-8;
     label.style.top=`${top}px`;
     const upper=top+label.offsetHeight+6, lower=Math.max(upper+1,bottom);
     if(talkMaterials.size&&!talkMaterials.has(model.getObjectByName('Planter'))){

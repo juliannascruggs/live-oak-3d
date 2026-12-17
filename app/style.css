@@ -253,3 +253,9 @@ nav:has(#tool-close[hidden])+.panels #status{margin-top:4px}
 }
 
 @media(max-width:740px){.viewbottom span{white-space:normal;text-overflow:clip}}
+
+/* Isolated Bloom review is not the room; restore the normal HUD on exit. */
+#view:has(#pt-bloom-unplaced:not([hidden])) :is(.viewtop,.viewbottom){display:none}
+#selected-panel>.add-row:not(.face-arrows){display:flex;flex-wrap:wrap}
+#selected-panel>.add-row:not(.face-arrows)>button{padding-inline:10px;white-space:nowrap}
+main:has(#point-talk:not([hidden])) #point-talk-open{display:none}
