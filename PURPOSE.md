@@ -105,3 +105,5 @@ Julianna's own words, kept and added to and never rewritten away. Newest clarifi
 - Before any publish: `git -C site log -1 -- index.html` → find its source commit, and `git merge-base --is-ancestor <that source> HEAD` must succeed. If not, merge first.
 - After publish: live page must still contain "Propose houses", "Base height (inches)", Shop this, and no password screen (designease.org is passwordless).
 - 2026-12-17 signature architecture release: verified prior Pages root `6050aa5` matched source `5347b93` and that source was already an ancestor of `main` (`b5291a0`). Merged `de-arch` (`f5362a0`) into that line, shipped source `662bcb5` → Pages `edcf368`, and verified live SHA-256 `868786ffe96352a3980d7c3436a7bd27717d547baac9cda9365bdb9c7a503aad`. The previously approved Live Oak exterior is unchanged.
+
+- Release ancestry receipt: Pages `44f1735` packaged source `71bbef4`, descended from `662bcb5` (prior live editor) and preserving unrelated Pages comparison updates.
