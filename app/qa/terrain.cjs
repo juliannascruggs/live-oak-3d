@@ -57,10 +57,10 @@ const api='https://api.designease.org/house3d-api/scene';
     }
    };
    await checkFrame();
-   const row=page.getByRole('group',{name:'House concepts'});
+   const row=page.locator('#lot-preview');
    const lot=row.getByRole('button',{name:'Lot only',exact:true});
    if(name==='desktop')await lot.hover();
-   const style=await row.locator('button').evaluateAll(bs=>bs.map(b=>{const s=getComputedStyle(b);return [b.getAttribute('aria-pressed'),s.backgroundColor,s.borderColor];}));
+   const style=await row.locator('#lot-only,#lot-choices button').evaluateAll(bs=>bs.map(b=>{const s=getComputedStyle(b);return [b.getAttribute('aria-pressed'),s.backgroundColor,s.borderColor];}));
    assert.deepEqual(style.map(s=>s[0]),['false','true','false','false']);
    if(JSON.stringify(style[0])!==JSON.stringify(style[2]))checks.push('Lot only looks selected while inactive');
    if(checks.length)throw Error(checks.join('; '));
@@ -76,14 +76,14 @@ const api='https://api.designease.org/house3d-api/scene';
    await shot('kinney-section');
    await street.click();assert.equal(await street.getAttribute('aria-pressed'),'true');assert.deepEqual(await canvas.screenshot(),hero);
   }
-  assert.equal(await page.locator('#lot-choices button').count(),4);
+  assert.equal(await page.locator('#lot-choices button').count(),3);
   const rendered=[],ranges=[];
   for(const [i,concept] of names.entries()){
    const choice=page.getByRole('button',{name:concept,exact:true});await choice.click();
    assert.equal(await choice.getAttribute('aria-pressed'),'true');
    assert.match(await canvas.getAttribute('aria-label'),new RegExp(concept));
    const useBox=await page.locator('#lot-use').boundingBox();assert.ok(useBox.y>=0&&useBox.y+useBox.height<=params.viewport.height);
-   const text=await budget.innerText();assert.match(text,/\$[\d,]+–\$[\d,]+ · House only · estimate/);ranges.push(text);
+   const text=await budget.innerText();assert.match(text,/House-only estimate \$[\d,]+–\$[\d,]+/);ranges.push(text);
    const dims=await choice.boundingBox();assert.ok(dims.height>=44);
    rendered.push((await canvas.screenshot()).toString('base64'));await page.evaluate(()=>scrollTo(0,0));await shot(`concept-${i+1}`);
   }

@@ -74,6 +74,6 @@ export function kinneySplit({site,front:edge,u,n,world,fits,inside,area}){
  if(footprint/area>.4)return null;
  return {kind:'kinney-split',name:'Kinney Split House',u,n,origin,w:W,d:R,sx:1,sy:1,base:front.floor,front,rear,roofOutline,
   door:{x:doorX,y:0,floor:front.floor,facing:n.map(v=>-v)},entry,landing,inside:interior,streetY,walk,walkRows,section,width,pitch,height:rear.floor+H+pitch-Math.min(...front.grade.map(p=>p[2])),wallHeight:H,
-  stories:1,sqft,footprint,coverage:footprint/area,outline:rect(0,-porch,W,R),grade:[...front.grade,...rear.grade],range:[Math.floor(sqft*300/5000)*5000,Math.ceil(sqft*500/5000)*5000],
+  stories:1,sqft,footprint,coverage:footprint/area,outline:rect(0,-porch,W,R),grade:[...front.grade,...rear.grade],
   note:'The walk follows the slope, then steps onto a sheltered porch. Inside, the living room rises with the lot behind the low street gable.'};
 }

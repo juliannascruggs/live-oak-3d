@@ -7,10 +7,10 @@ export function makeContext(c,site){
  const group=new T.Group(),dem=site.terrain;
  const z=p=>terrainHeight(dem,...p);
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:1,...extra});
- const neighbor=mat('#c0b8ad'),unknown=mat('#d0c4ae'),road=mat('#414953',{side:T.DoubleSide}),walk=mat('#c6b9a1',{side:T.DoubleSide});
+ const neighbor=mat('#c0b8ad'),unknown=mat('#d0c4ae'),road=mat('#414953',{side:T.DoubleSide}),walk=mat('#dbceb5',{side:T.DoubleSide}),edgeMark=mat('#aca18c',{side:T.DoubleSide});
  const tree=mat('#47755b',{transparent:true,opacity:.83}),trunk=mat('#475746');
  const add=(geometry,material,role)=>{const m=new T.Mesh(geometry,material);m.userData.role=role;group.add(m);return m;};
- const counts={buildings:0,trees:0,street:0};
+ const counts={buildings:0,trees:0,street:0,pavement:0};
  for(const {ring,height} of c.buildings){
   const ground=ring.map(z).filter(Number.isFinite);if(!ground.length)continue;
   const shape=new T.Shape(ring.map(p=>new T.Vector2(...p)));
@@ -24,10 +24,12 @@ export function makeContext(c,site){
  }
  function ribbon(a,b,material,role){
   let prior=null;const verts=[];
-  for(let i=0,n=Math.max(1,Math.ceil(Math.hypot(a[1][0]-a[0][0],a[1][1]-a[0][1])/2));i<=n;i++){
-   const pair=[a,b].map(([p,q])=>{const xy=p.map((v,j)=>v+(q[j]-v)*i/n),h=z(xy);return h===null?null:[...xy,h+(role==='mapped-pavement'?.10:.16)];});
-   if(prior?.every(Boolean)&&pair.every(Boolean))verts.push(...prior[0],...prior[1],...pair[0],...pair[0],...prior[1],...pair[1]);
-   prior=pair;
+  const cross=Math.max(1,Math.ceil(Math.max(...a.map((p,i)=>Math.hypot(p[0]-b[i][0],p[1]-b[i][1])))/.75));
+  for(let i=0,n=Math.max(1,Math.ceil(Math.hypot(a[1][0]-a[0][0],a[1][1]-a[0][1])/.75));i<=n;i++){
+   const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+   const row=Array.from({length:cross+1},(_,k)=>{const xy=lerp(lerp(...a,i/n),lerp(...b,i/n),k/cross),h=z(xy);return h===null?null:[...xy,h+(role==='mapped-pavement'?.10:.16)];});
+   for(let k=1;prior&&k<=cross;k++){const a=prior[k-1],b=prior[k],c=row[k-1],d=row[k];if(a&&b&&c&&d)verts.push(...a,...b,...c,...c,...b,...d);}
+   prior=row;
   }
   if(!verts.length)return false;
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.computeVertexNormals();add(geo,material,role).receiveShadow=true;return true;
@@ -42,8 +44,10 @@ export function makeContext(c,site){
     const ns=ends.map(p=>nearest(p,c.street.centerline));
     if(ns.some(x=>!x.point||x.distance<2||x.distance>48)||Math.hypot(ns[1].point[0]-ns[0].point[0],ns[1].point[1]-ns[0].point[1])<.6)continue;
     const offsets=ends.map((p,k)=>p.map((v,l)=>v+(v-ns[k].point[l])/ns[k].distance*3));
-    if(ribbon(ends,ns.map(x=>x.point),road,'mapped-pavement'))counts.street++;
-    ribbon(ends,offsets,walk,'schematic-edge-band');
+    if(ribbon(ends,ns.map(x=>x.point),road,'mapped-pavement')){counts.street++;counts.pavement++;}
+    const rim=ends.map((p,k)=>p.map((v,l)=>v+(offsets[k][l]-v)*.12));
+    ribbon(ends,rim,edgeMark,'mapped-street-edge');
+    ribbon(rim,offsets,walk,'schematic-edge-band');
    }else if(j%2===0){
     if(ribbon(ends,ends.map(([x,y])=>[x-dy/length,y+dx/length]),road,'mapped-centerline'))counts.street++;
    }
