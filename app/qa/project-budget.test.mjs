@@ -95,3 +95,30 @@ test('match a look finish allowance flows into the changes line',async()=>{
  const l=projectBudget(site,next,{base:h,changes:['Matched look']}).lines.find(l=>l.id==='changes');
  assert.ok(l.low>0&&l.high>l.low);assert.match(l.basis,/matched-look/);
 });
+test('Shop this picks are their own priced lines; apply moves the total by exactly that line; undo restores it',async()=>{
+ const {projectBudget,site,h}=await setup('1208');const {shopItemLine}=await import(url);const {calculate,RATES,TAX}=await import('../estimate.js');const {shopProduct}=await import('../shop-catalog.js');
+ const before=projectBudget(site,h);
+ const p=shopProduct('HD-LWD7575-003'),withFloor={...h,shop:{floor:{id:p.id}}};
+ const after=projectBudget(site,withFloor,{base:h,changes:[]});
+ const l=after.lines.find(x=>x.id==='shop:floor');assert.ok(l,'floor line missing');assert.equal(l.group,'Construction');assert.ok(l.priced);
+ const r=calculate({qty:h.sqft,waste:10,coverage:p.coverage,minCases:0,price:p.casePrice,laborQty:h.sqft,rate:null},TAX);
+ assert.equal(l.low,Math.floor(r.material+r.salesTax+h.sqft*RATES.floor[2]));assert.equal(l.high,Math.ceil(r.material+r.salesTax+h.sqft*RATES.floor[4]));
+ assert.match(l.basis,/cases × \$176\.36/);assert.equal(l.source,p.url);
+ assert.equal(after.total.low-before.total.low,l.low);assert.equal(after.total.high-before.total.high,l.high);
+ const idx=after.lines.findIndex(x=>x.id==='changes');assert.equal(after.lines[idx+1].id,'shop:floor','sits in the changes-you-applied section');
+ assert.deepEqual(projectBudget(site,h),before,'undo (house without the pick) restores exactly');
+ // Tile: installation unknown → stays partial, never priced as $0 labor silently.
+ const tile=shopItemLine('floor',{id:'NDIMGRA1224'},h);assert.ok(tile.partial);assert.match(tile.basis,/installation not priced/);
+ assert.ok(projectBudget(site,{...h,shop:{floor:{id:'NDIMGRA1224'}}}).unpriced.some(u=>/installation/.test(u)));
+ // Unknown product: Not priced, never $0.
+ const gone=projectBudget(site,{...h,shop:{floor:{id:'nope'}}});const g=gone.lines.find(x=>x.id==='shop:floor');
+ assert.equal(g.priced,false);assert.equal(g.low,null);assert.match(g.basis,/^Not priced/);assert.deepEqual(gone.total,before.total);
+ // Range is its own line too.
+ const range=projectBudget(site,{...withFloor,shop:{floor:{id:p.id},range:{id:'DF36650/S/P'}}});const rl=range.lines.find(x=>x.id==='shop:range');
+ assert.ok(rl.priced);assert.equal(rl.low,Math.floor(12940*(1+TAX/100)+250));assert.equal(range.total.low-after.total.low,rl.low);
+});
+test('changes row names applied Shop this picks instead of saying none applied',async()=>{
+ const {projectBudget,site,h}=await setup('1208');
+ const c=projectBudget(site,{...h,shop:{floor:{id:'HD-LWD7575-003'}}}).lines.find(l=>l.id==='changes');
+ assert.doesNotMatch(c.basis,/None applied yet/);assert.match(c.basis,/Applied from Shop this: MSI XL Lyon Valley White Oak/);
+});

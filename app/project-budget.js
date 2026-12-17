@@ -3,6 +3,8 @@
 // the source id on each line points there. Planning allowances, not bids.
 import {nearest} from './lot-context.js';
 import {terrainHeight} from './site-terrain.js';
+import {calculate,RATES as COST,TAX} from './estimate.js';
+import {shopProduct} from './shop-catalog.js';
 
 export const SOURCES={
  house:{name:'Austin custom-builder ranges (Mission Home Builders; Levesque & Co., 2025–26)',url:'https://www.missionhomebuilders.com/cost-to-build-custom-home-austin'},
@@ -80,6 +82,29 @@ function slopeUnderHouse(site,h){
   if(m!==null&&(!best||m>best.z))best={z:m,len:Math.hypot(b[0]-a[0],b[1]-a[1])};});
  return best&&{drop,len:best.len};
 }
+// Shop this picks on a proposed house: one line each in "changes you applied", priced with the
+// same case math, 10% waste, installation benchmark and materials tax as the editor's estimate.
+// Kept out of the design-fee and contingency base so the total moves by exactly this line.
+export const SHOP_KINDS=['floor','range'];
+const cents=v=>'$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+export function shopItemLine(kind,item,h,tax=TAX){
+ const p=shopProduct(item?.id),noun=kind==='floor'?'Floor':'Range';
+ const base={id:`shop:${kind}`,label:`${noun} from Shop this${p?`: ${p.brand} ${p.name}`:''} · added to estimate`,group:'Construction',shop:true,kind,product:p?.id??null,source:p?.url??''};
+ const price=p&&(kind==='floor'?p.casePrice:p.price);
+ if(!p||p.kind!==kind||!Number.isFinite(price))return {...base,low:null,high:null,priced:false,basis:'Not priced: no verified price for this product.'};
+ let r,labor,basis;
+ if(kind==='floor'){
+  r=calculate({qty:h.sqft,waste:10,coverage:p.coverage,minCases:p.minCases??0,price:p.casePrice,laborQty:h.sqft,rate:null},tax);
+  labor=p.tile?null:[h.sqft*COST.floor[2],h.sqft*COST.floor[4]];
+  basis=`${fmt(h.sqft)} conditioned sq ft + 10% waste → ${r.buyQty} cases × ${cents(p.casePrice)} = ${cents(r.material)} materials, ${tax}% tax ${cents(r.salesTax)}, ${labor?`installation $${COST.floor[2].toFixed(2)}–$${COST.floor[4].toFixed(2)}/sq ft`:'installation not priced'}. ${p.retailer}, checked ${p.checked_at}. Added on top of the standard finishes in the house line, no credit taken.`;
+ }else{
+  r=calculate({qty:1,waste:0,coverage:0,price:p.price,laborQty:1,rate:null},tax);
+  labor=[COST.range[2],COST.range[4]];
+  basis=`${p.priceKind??'Price'} ${cents(p.price)}, ${tax}% tax ${cents(r.salesTax)}, installation ${cents(COST.range[2])} with existing hookups. ${p.retailer}, checked ${p.checked_at}.`;
+ }
+ const known=r.material+r.salesTax;
+ return {...base,low:Math.floor(known+(labor?labor[0]:0)),high:Math.ceil(known+(labor?labor[1]:0)),priced:true,partial:!labor,basis};
+}
 const line=(id,label,range,basis,extra={})=>({id,label,low:range?range[0]:null,high:range?range[1]:null,priced:!!range,basis,source:SOURCES[extra.source??id]?.url??'',...extra});
 // base: the concept as first proposed; changes: labels of applied edits, oldest first.
 export function projectBudget(site,h,{base=h,changes=[]}={}){
@@ -87,7 +112,9 @@ export function projectBudget(site,h,{base=h,changes=[]}={}){
  lines.push(line('house','House construction',base.range,`${base.name} as proposed: ${fmt(base.sqft)} conditioned sq ft × $${base.rate.join('–$')}/sq ft plus ${money(base.range.map((v,i)=>v-base.sqft*base.rate[i])).map(v=>'$'+fmt(Math.max(0,v))).join('–')} for roof, porch, garage and finishes, rounded out to $5,000.`,{group:'Construction'}));
  const delta=[h.range[0]-base.range[0],h.range[1]-base.range[1]];
  const looked=!!h.look;
- lines.push(line('changes','Finishes & changes you applied',delta,changes.length?`${changes.join(', ')}. Change in the house estimate${looked?', including the matched-look finish allowance':''}.`:'None applied yet. Match a look and Tell it what to change update this line.',{group:'Construction',source:'house',delta:true}));
+ const picks=SHOP_KINDS.filter(k=>h.shop?.[k]).map(k=>shopProduct(h.shop[k].id)).map((p,i)=>p?`${p.brand} ${p.name}`:'unpriced pick');
+ lines.push(line('changes','Finishes & changes you applied',delta,changes.length?`${changes.join(', ')}. Change in the house estimate${looked?', including the matched-look finish allowance':''}.`:picks.length?`No change to the house estimate. Applied from Shop this: ${picks.join(', ')} (own ${picks.length===1?'line':'lines'} below).`:'None applied yet. Match a look, Tell it what to change and Shop this update this section.',{group:'Construction',source:'house',delta:true}));
+ for(const kind of SHOP_KINDS)if(h.shop?.[kind])lines.push(shopItemLine(kind,h.shop[kind],h));
  const street=streetReference(site),go=arrival(h);
  const reach=street&&nearest(go.point,street.paths).distance;
  const where=street?.mode==='edge'?'mapped street edge':street?.mode==='centerline'?'mapped street centerline (pavement edge unverified)':'street point from the address lookup';
@@ -102,10 +129,10 @@ export function projectBudget(site,h,{base=h,changes=[]}={}){
  if(existing.length)lines.push(line('demolition','Demolition',money([demo*RATES.demolition[0],demo*RATES.demolition[1]]),`${existing.length} existing ${existing.length===1?'structure':'structures'} on the City footprint map (${existing.map(e=>e.source).filter(Boolean).join(', ')||'date not supplied'}), ${fmt(demo)} sq ft at $${RATES.demolition.join('–$')}/sq ft. Asbestos not included.`,{group:'Site work'}));
  lines.push(line('permits','City permits & review',money(permitFees(h.sqft,{driveway:!!drive,demolition:existing.length>0})),`City of Austin fees (Oct 2026) for a ${fmt(h.sqft)} sq ft new home: plan review, inspections${drive?', driveway review':''}${existing.length?', demolition permit':''}; high end adds fire and tree review.`,{group:'Permits & fees'}));
  lines.push(line('tap','Water & wastewater connection',money(RATES.tap),'Austin Water impact, meter and tap fees for one new meter; plat date can change this.',{group:'Permits & fees'}));
- const build=[0,1].map(i=>lines.filter(l=>l.priced&&(l.group==='Construction'||l.group==='Site work')).reduce((sum,l)=>sum+(i?l.high:l.low),0));
+ const build=[0,1].map(i=>lines.filter(l=>l.priced&&!l.shop&&(l.group==='Construction'||l.group==='Site work')).reduce((sum,l)=>sum+(i?l.high:l.low),0));
  lines.push(line('design','Design fees',money([build[0]*RATES.design[0],build[1]*RATES.design[1]]),`Architect ${RATES.design.map(v=>v*100).join('–')}% of construction and site work (typical for custom homes).`,{group:'Design & contingency'}));
  lines.push(line('contingency','Contingency',money([build[0]*RATES.contingency[0],build[1]*RATES.contingency[1]]),`${RATES.contingency.map(v=>v*100).join('–')}% of construction and site work, typical for a custom build on your own lot; go higher on sloped lots.`,{group:'Design & contingency'}));
  const priced=lines.filter(l=>l.priced);
  const total={low:priced.reduce((a,l)=>a+l.low,0),high:priced.reduce((a,l)=>a+l.high,0)};
- return {lines,total,unpriced:lines.filter(l=>!l.priced).map(l=>l.label),excluded:['Land','Electric & gas service','Survey & engineering','Tree work','Landscaping','Furniture',...(existing.length?[]:['Demolition (no building on this lot in the City footprint map)'])]};
+ return {lines,total,unpriced:[...lines.filter(l=>!l.priced).map(l=>l.label),...lines.filter(l=>l.partial).map(l=>`${l.label} installation`)],excluded:['Land','Electric & gas service','Survey & engineering','Tree work','Landscaping','Furniture',...(existing.length?[]:['Demolition (no building on this lot in the City footprint map)'])]};
 }

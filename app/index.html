@@ -21,7 +21,7 @@
  <div id="lot-viewport"><div id="lot-section" hidden></div><img id="lot-photo-image" alt="AI concept rendering of the selected house" hidden><p id="lot-photo-disclosure" hidden>AI concept rendering · Not a photo of the property · Lot, slope and neighbors are approximate</p><p id="lot-gesture-hint" aria-hidden="true" hidden>Drag to rotate · tap a part to change it</p></div>
  <div id="lot-next" class="lot-controls" hidden><button class="primary" id="lot-refine-open" type="button" aria-expanded="false" aria-controls="lot-refine-form">Edit this house</button><button id="lot-try" type="button">Try another design</button></div>
  <section id="lot-refine" aria-label="Tell it what to change" hidden>
-  <div class="lot-controls"><button id="lot-look-open" type="button" aria-expanded="false" aria-controls="lot-look-panel">Match a look</button><span id="lot-refine-target" aria-live="polite"></span></div>
+  <div class="lot-controls"><button id="lot-look-open" type="button" aria-expanded="false" aria-controls="lot-look-panel">Match a look</button><button id="lot-shop-open" type="button" aria-expanded="false" aria-controls="lot-shop-panel">Shop this</button><span id="lot-refine-target" aria-live="polite"></span></div>
   <form id="lot-refine-form" hidden>
    <label for="lot-refine-text">What should change?</label>
    <textarea id="lot-refine-text" rows="2" maxlength="180" aria-describedby="lot-refine-hint" placeholder="Make it a flat roof"></textarea>
@@ -34,6 +34,7 @@
    <ul id="lot-look-list"></ul><div class="lot-controls"><button type="button" id="lot-look-read">Read photos</button><button type="button" id="lot-look-cancel" hidden>Cancel</button></div><p id="lot-look-status" role="status"></p></div>
    <div id="lot-look-review" hidden><strong id="lot-look-heading" tabindex="-1">AI read of your reference</strong><p id="lot-look-receipt"></p><p>Edit before applying. Roof shape, landscape and mood guide the AI rendering only; they don’t change the model or estimate.</p><div id="lot-look-chips"></div><button class="primary" id="lot-look-preview" type="button">Preview look &amp; estimate</button><button type="button" id="lot-look-replace">Use different photos</button></div>
   </section>
+  <section id="lot-shop-panel" aria-labelledby="lot-shop-heading" hidden><strong id="lot-shop-heading" tabindex="-1">Shop this house</strong><p>Pick a floor or range. Each pick previews as its own line in the whole-project budget. Design only; no purchase.</p><ul id="lot-shop-list"></ul></section>
   <p id="lot-refine-status" role="status"></p>
   <div id="lot-refine-decision" class="lot-controls" hidden><button class="primary" id="lot-refine-apply" type="button">Apply change</button><button id="lot-refine-discard" type="button">Discard preview</button></div>
   <button id="lot-refine-undo" type="button" hidden>Undo last change</button>
