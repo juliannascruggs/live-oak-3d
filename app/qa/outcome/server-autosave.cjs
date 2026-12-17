@@ -10,7 +10,6 @@ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const proof=process.env.QA_SEED_FILE;
 const key='live-oak-design-v1';
 const expected=proof?JSON.parse(fs.readFileSync(proof,'utf8')):null;
-const platform=process.platform==='darwin'?'Meta':'Control';
 (async()=>{
  const browser=await chromium.launch({channel:'chromium'});
  let expectedHash;
@@ -77,11 +76,18 @@ const platform=process.platform==='darwin'?'Meta':'Control';
   await cdp.send('Storage.clearDataForOrigin',{origin:new URL(base).origin,storageTypes:'all'});
   await p.close();const reset=await open(first);
   assert.equal((await state(reset)).objects.find(o=>o.label===label)?.label,label);
-  await q.locator('#viewport canvas').click({position:{x:10,y:10}});
- await q.keyboard.press(`${platform}+z`);await q.getByText('Saved to studio',{exact:true}).waitFor();
- const undone=await state(q);assert(!undone.objects.some(o=>o.label===label));
- await q.keyboard.press(`${platform}+Shift+z`);await q.getByText('Saved to studio',{exact:true}).waitFor();
- assert((await state(q)).objects.some(o=>o.label===label));
+  async function jump(name) {
+   const tab=q.locator('[data-tab=history-panel]');
+   if(!await tab.isVisible()){if(!await q.locator('#tool-directory').isVisible())await q.locator('#tool-toggle').click();if(!await tab.isVisible())await q.locator('[aria-controls="group-project"]').click();}
+   await tab.click();await q.locator('#history-list').getByRole('button',{name,exact:true}).click();
+   await q.getByText('Saved to studio',{exact:true}).waitFor();await q.locator('#tool-close').click();
+  }
+  const reopened=await state(q);
+  const added=reopened.history.entries.findIndex(e=>e.label===`Added ${label}`);assert(added>0,'Reopened History contains the specific edit');
+  await jump(reopened.history.entries[added-1].label);
+  assert(!(await state(q)).objects.some(o=>o.label===label));
+  await jump(`Added ${label}`);
+  assert((await state(q)).objects.some(o=>o.label===label));
  console.log('PASS automatic edit save, separate empty browser, reset/re-unlock, and restored History Undo/Redo.');
  }finally{await browser.close();}
 })().catch(err=>{console.error(err.message);process.exitCode=1;});
