@@ -27,7 +27,7 @@ const url='https://designease.org/';
    const root=await p.goto(url,{waitUntil:'domcontentloaded',timeout:120000});
    const sha=crypto.createHash('sha256').update(await root.body()).digest('hex');
    assert.equal(await $('#password').count(),0,'password screen');
-   await $('#scene-address').fill((process.env.QA_ADDRESS_ID==='1805'?'1805 Barbara St':'1208 Kinney Ave'));await tap('#scene-form button[type=submit]');
+   await $('#scene-address').fill((process.env.QA_ADDRESS_ID==='1805'?'1805 Barbara St':'301 W 2nd St'));await tap('#scene-form button[type=submit]');
    await p.waitForFunction(()=>document.querySelector('#lot-preview')?.dataset.ready==='true'||/unavailable|couldn|not find|outside/i.test(document.querySelector('#scene-status')?.innerText||''),null,{timeout:120000});
    assert.ok(await $('#lot-preview').isVisible(),'lookup failed: '+await $('#scene-status').innerText());
    const lookupMs=Date.now()-t0;

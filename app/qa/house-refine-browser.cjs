@@ -19,7 +19,7 @@ for(const [name,engine,device] of [['desktop',chromium,{viewport:{width:1440,hei
  }
  await page.goto(url,{waitUntil:'domcontentloaded'});
  assert.equal(await page.locator('#password').count(),0);
- await page.locator('#scene-address').fill('1208 Kinney Ave');await page.locator('#scene-form button[type=submit]').click();
+ await page.locator('#scene-address').fill('301 W 2nd St');await page.locator('#scene-form button[type=submit]').click();
  await page.waitForFunction(()=>document.querySelector('#lot-preview').dataset.ready==='true'||document.querySelector('#scene-status')?.innerText.includes('temporarily unavailable'),null,{timeout:90000});
  assert.ok(await get('preview').isVisible(),await page.locator('#scene-status').innerText());
  await get('propose').click();

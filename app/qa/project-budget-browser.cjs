@@ -1,4 +1,4 @@
-// Whole-project budget journey: Kinney + Barbara, desktop Chromium, iPhone 13 WebKit, 375x667 WebKit.
+// Whole-project budget journey: two parcels, desktop Chromium, iPhone 13 WebKit, 375x667 WebKit.
 // QA_URL = page under test. QA_STAGE = serve this HTML at https://designease.org/ (staged bytes on the real origin).
 // QA_FIXTURES = dir with 1208.json/1805.json recorded lookups (omit for a REAL live lookup). QA_SHOTS = screenshot dir.
 const assert=require('node:assert/strict');
@@ -8,17 +8,17 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright')
 const url=process.env.QA_URL||'https://designease.org/';
 const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
 (async()=>{
- const cases=[['desktop',chromium,{viewport:{width:1440,height:900}},'1208 Kinney Ave'],['phone',webkit,devices['iPhone 13'],'1805 Barbara St'],['small-phone',webkit,{...devices['iPhone SE'],viewport:{width:375,height:667}},'1208 Kinney Ave']];
+ const cases=[['desktop',chromium,{viewport:{width:1440,height:900}},'301 W 2nd St'],['phone',webkit,devices['iPhone 13'],'1805 Barbara St'],['small-phone',webkit,{...devices['iPhone SE'],viewport:{width:375,height:667}},'301 W 2nd St']];
  const only=process.env.QA_ONLY;let ran=0;
  for(const [name,engine,opts,addr0] of cases){
   if(only&&!only.split(',').includes(name))continue;
-  for(const address of process.env.QA_BOTH?['1208 Kinney Ave','1805 Barbara St']:[addr0]){
+  for(const address of process.env.QA_BOTH?['301 W 2nd St','1805 Barbara St']:[addr0]){
   const b=await engine.launch(engine===chromium?{channel:'chromium'}:{});
   try{
    const p=await b.newPage(opts),errors=[];p.on('pageerror',e=>errors.push(e.message));
    const tap=(s)=>p.locator(s).click({timeout:8000});
    if(process.env.QA_STAGE)await p.route(url,r=>r.fulfill({path:process.env.QA_STAGE,contentType:'text/html'}));
-   if(process.env.QA_FIXTURES){const id=address.slice(0,4);const ready=JSON.parse(fs.readFileSync(`${process.env.QA_FIXTURES}/${id}.json`));
+   if(process.env.QA_FIXTURES){const id=address==='301 W 2nd St'?1208:1805;const ready=JSON.parse(fs.readFileSync(`${process.env.QA_FIXTURES}/${id}.json`));
     await p.route('https://api.designease.org/house3d-api/scene**',r=>{const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};const m=r.request().method();return r.fulfill(m==='OPTIONS'?{status:204,headers}:m==='POST'?{status:202,headers,json:{lookup:'a'.repeat(32)}}:{headers,json:ready});});}
    const t0=Date.now();
    await p.goto(url,{waitUntil:'domcontentloaded'});
@@ -52,7 +52,7 @@ const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
    const drive=rows.find(r=>r.id==='driveway');assert.match(drive.basis,/ft from the mapped street (edge|centerline)/);
    const total=await p.locator('#lot-project-total').innerText();assert.deepEqual(money(total),[pl,ph]);
    assert.match(await p.locator('#lot-project-excluded').innerText(),/Not included: Land/);
-   if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${process.env.QA_SHOTS}/budget-${name}-${address.slice(0,4)}-open.png`,fullPage:false});}
+   if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${process.env.QA_SHOTS}/budget-${name}-${address==='301 W 2nd St'?1208:1805}-open.png`,fullPage:false});}
    // Change: preview shows a separate whole-project preview and leaves committed total alone; apply moves it; undo restores exactly.
    const committed=async()=>[await bar.innerText(),await p.locator('#lot-project-total').innerText(),(await table.getByRole('row',{name:/Whole project/}).allTextContents()).join('|')];
    const before=await committed();
@@ -63,13 +63,13 @@ const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
    const prev=await p.locator('#lot-refine-status').innerText();assert.match(prev,/Preview: Flat roof[\s\S]*Whole project would be \$[\d,]+–\$[\d,]+ \(now \$[\d,]+–\$[\d,]+\)[\s\S]*Not applied/);
    assert.deepEqual(await committed(),base,'preview must not change the committed total');
    assert.match(await p.locator('#lot-project-preview').innerText(),/^Preview, not applied: whole project \$/);
-   if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/budget-${name}-${address.slice(0,4)}-preview.png`});
+   if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/budget-${name}-${address==='301 W 2nd St'?1208:1805}-preview.png`});
    await tap('#lot-refine-apply');
    const after=await committed();assert.notDeepEqual(after[1],base[1],'apply must move the whole-project total');
    assert.match(await p.locator('#lot-refine-status').innerText(),/Applied: Flat roof[\s\S]*Whole project \$/);
    const ch=await p.locator('#lot-project-table tr[data-line=changes]').innerText();assert.match(ch,/Flat roof/);assert.doesNotMatch(ch,/No change/);
    assert.equal(await p.locator('#lot-project-preview').isVisible(),false);
-   if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${process.env.QA_SHOTS}/budget-${name}-${address.slice(0,4)}-applied.png`});}
+   if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${process.env.QA_SHOTS}/budget-${name}-${address==='301 W 2nd St'?1208:1805}-applied.png`});}
    await tap('#lot-refine-undo');
    assert.deepEqual(await committed(),base,'undo must restore the whole-project total, panel and Compare row exactly');
    // Shop this: a floor pick previews as its own line, Apply adds exactly that line, Undo restores to the cent.
@@ -83,7 +83,7 @@ const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
    assert.deepEqual(await committed(),base,'shop preview must not change the committed total');
    assert.match(await p.locator('#lot-project-preview').innerText(),/^Not applied yet\nAdds .*\nProject total if added \$/);
    const baseTotal=money(base[1]);assert.deepEqual([cl,ch2],baseTotal);assert.deepEqual([nl-cl,nh-ch2],quoted,'preview total moves by exactly the shop line');
-   if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/shop-budget-${name}-${address.slice(0,4)}-preview.png`});
+   if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/shop-budget-${name}-${address==='301 W 2nd St'?1208:1805}-preview.png`});
    assert.equal(await p.locator('#lot-refine-apply').innerText(),'Add to estimate');
    await tap('#lot-refine-apply');
    const shopped=await committed();assert.deepEqual(money(shopped[1]),[nl,nh],'apply moves the whole-project total to the previewed total');
@@ -93,16 +93,16 @@ const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
    const adj=(arr)=>arr.some((v,i)=>v===nl&&arr[i+1]===nh);
    assert.ok(adj(money(shopped[2])),'Compare Whole project row reflects the pick: '+shopped[2]);
    assert.ok(adj(money(shopped[0])),'pinned whole-project total includes the pick: '+shopped[0]);
-   if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${process.env.QA_SHOTS}/shop-budget-${name}-${address.slice(0,4)}-applied-top.png`});
+   if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${process.env.QA_SHOTS}/shop-budget-${name}-${address==='301 W 2nd St'?1208:1805}-applied-top.png`});
     await p.evaluate(()=>{const s=document.getElementById('lot-refine');scrollBy(0,s.getBoundingClientRect().top-document.getElementById('lot-budget-bar').getBoundingClientRect().bottom-8);});
-    await p.screenshot({path:`${process.env.QA_SHOTS}/shop-budget-${name}-${address.slice(0,4)}-applied.png`});
-    await p.locator('#lot-project-table tr[data-line="shop:floor"]').scrollIntoViewIfNeeded();await p.screenshot({path:`${process.env.QA_SHOTS}/shop-budget-${name}-${address.slice(0,4)}-applied-line.png`});}
+    await p.screenshot({path:`${process.env.QA_SHOTS}/shop-budget-${name}-${address==='301 W 2nd St'?1208:1805}-applied.png`});
+    await p.locator('#lot-project-table tr[data-line="shop:floor"]').scrollIntoViewIfNeeded();await p.screenshot({path:`${process.env.QA_SHOTS}/shop-budget-${name}-${address==='301 W 2nd St'?1208:1805}-applied-line.png`});}
    await tap('#lot-refine-undo');
    assert.deepEqual(await committed(),base,'undo after Shop this restores the whole-project total, panel and Compare row exactly');
    assert.match(await p.locator('#lot-refine-status').innerText(),/^Undid:.*\nNew project total \$/);
    assert.doesNotMatch(await p.locator('#lot-refine-status').innerText(),/Adds /);
    console.log(`SHOP ${name} ${address}: before ${base[1]} · preview ${nl}-${nh} · applied ${shopped[1]} · undo ${(await committed())[1]} · line ${quoted.join('-')}`);
-   if(process.env.QA_SHOTS){await p.locator('#lot-refine-status').scrollIntoViewIfNeeded();await p.screenshot({path:`${process.env.QA_SHOTS}/shop-budget-${name}-${address.slice(0,4)}-undone.png`});}
+   if(process.env.QA_SHOTS){await p.locator('#lot-refine-status').scrollIntoViewIfNeeded();await p.screenshot({path:`${process.env.QA_SHOTS}/shop-budget-${name}-${address==='301 W 2nd St'?1208:1805}-undone.png`});}
    // A range goes through the same receipt, but adds one appliance rather than floor coverage.
    await tap('#lot-shop-open');
    const range=p.locator('#lot-shop-list li',{hasText:'Range ·'}).first();

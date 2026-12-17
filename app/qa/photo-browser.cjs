@@ -22,7 +22,7 @@ for(const [name, engine, viewport] of [['desktop',chromium,{viewport:{width:1440
   p.on('response',async r=>{if(/\/photo\/[a-f0-9]{32}$/.test(r.url())){const data=await r.json().catch(()=>({}));if(data.status==='ready')score=data.score;}});
   if(process.env.QA_STAGE)await p.route('https://designease.org/',r=>r.fulfill({path:process.env.QA_STAGE,contentType:'text/html'}));
   await p.goto(process.env.QA_URL,{waitUntil:'domcontentloaded'});assert.equal(await p.locator('#password').count(),0);
-  await p.locator('#scene-address').fill('1208 Kinney Ave');await p.locator('#scene-form button[type=submit]').click();
+  await p.locator('#scene-address').fill('301 W 2nd St');await p.locator('#scene-form button[type=submit]').click();
   await p.locator('#lot-preview[data-ready=true]').waitFor({timeout:90000});
   assert.equal(await get('photo-start').isVisible(),false);
   await get('propose').click();await get('photo-start').waitFor({timeout:5000});

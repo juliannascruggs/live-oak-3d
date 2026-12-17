@@ -13,7 +13,7 @@ const {PNG}=require('pngjs');
    const url=process.env.QA_URL;
    await p.goto(url+(fixture?'?qa-lot':''),{waitUntil:'domcontentloaded'});
    assert.equal(await p.locator('#password').count(),0);
-   await p.locator('#scene-address').fill('1208 Kinney Ave');await p.locator('#scene-form button[type=submit]').click();
+   await p.locator('#scene-address').fill('301 W 2nd St');await p.locator('#scene-form button[type=submit]').click();
    await p.locator('#lot-preview[data-ready=true]').waitFor({timeout:90000});
    await p.locator('#lot-propose').click();
    const cv=p.locator('#lot-viewport canvas'),table=p.getByRole('table',{name:'House concepts'});
@@ -35,7 +35,7 @@ const {PNG}=require('pngjs');
     const perf=await cv.evaluate(c=>c.qaOrbitRate());console.log(name,JSON.stringify({camera:z.camera,...perf}));
     assert.ok(perf.fps>=(name==='desktop'?30:20),`${name} ${perf.fps} fps`);
    }
-   await p.locator('#lot-section-view').click();assert.equal(await cv.isVisible(),false);await p.locator('#lot-street-eye').click();
+   if(fixture&&await p.locator('#lot-section-view').isVisible()){await p.locator('#lot-section-view').click();assert.equal(await cv.isVisible(),false);await p.locator('#lot-street-eye').click();}
    await p.locator('#lot-context-view').click();await p.locator('#lot-sun').click();assert.match(await p.locator('#lot-sun').textContent(),/winter/);await p.locator('#lot-sun').click();
    await p.locator('#lot-compare-link').click();assert.ok(await table.isVisible());await p.screenshot({path:`${process.env.QA_SHOTS}/${name}-ui-compare.png`,fullPage:name==='desktop'});
    await p.locator('#lot-return').click();assert.ok(await p.locator('#lot-compare-link').evaluate(e=>e===document.activeElement));

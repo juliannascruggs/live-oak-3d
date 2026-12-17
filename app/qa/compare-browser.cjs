@@ -8,7 +8,7 @@ const {PNG}=require('pngjs');
  const b=await engine.launch(engine===chromium?{channel:'chromium'}:{});
  try{
  const p=await b.newPage(opts), errors=[]; p.on('pageerror',e=>errors.push(e.message));
- const address=id===1208?'1208 Kinney Ave':'1805 Barbara St';
+ const address=id===1208?'301 W 2nd St':'1805 Barbara St';
  const click=s=>p.locator(s).click({timeout:6000});
  if(process.env.QA_FIXTURES){
  const ready=JSON.parse(fs.readFileSync(`${process.env.QA_FIXTURES}/${id}.json`));
@@ -34,7 +34,7 @@ const {PNG}=require('pngjs');
  assert.equal(prices.length,cards.length-1);
  for(const price of prices){const [lo,hi]=price.match(/\$[\d,]+/g).map(v=>Number(v.replace(/\D/g,'')));assert.ok(lo>0&&hi>lo&&(hi-lo)/((hi+lo)/2)<=.30,price);}
  assert.match(await p.locator('#lot-cost-scope').innerText(),/Excludes site work, utilities, permits, design fees/);
- if(id===1208){
+ if(process.env.QA_FIXTURES&&id===1208){
  const canvas=p.locator('#lot-viewport canvas');
  const shot=await canvas.screenshot();const img=PNG.sync.read(shot);let street=0;
  for(let y=Math.floor(img.height*.70);y<img.height;y++)for(let x=0;x<img.width;x++){

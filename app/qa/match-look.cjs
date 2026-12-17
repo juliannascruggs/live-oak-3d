@@ -14,7 +14,7 @@ for(const [name,engine,device] of [['desktop',chromium,{viewport:{width:1440,hei
  const read={cladding:'brick',roof:'metal',frames:'black',trim:'cedar',roofCharacter:'flat',landscape:'native grasses',mood:'dark-dramatic',palette:[{name:'Brick red',hex:'#ad5948'},{name:'Dark oak',hex:'#68412a'},{name:'Ink',hex:'#232625'}]};
  if(!process.env.QA_REAL) await page.route('https://api.designease.org/house3d-api/photo**',r=>{const headers={'Access-Control-Allow-Origin':url.slice(0,-1),'Access-Control-Allow-Headers':'Content-Type, X-Concept-Style','Access-Control-Allow-Methods':'POST,GET,OPTIONS'};const req=r.request();if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});if(req.method()==='POST'){assert.equal(req.postDataJSON().length,1);return r.fulfill({status:202,headers,json:{id:'b'.repeat(32)}});}return r.fulfill({headers,json:{status:'reference',look:read}});});
  await page.goto(url,{waitUntil:'domcontentloaded'});
- await page.locator('#scene-address').fill('1208 Kinney Ave');await page.locator('#scene-form button[type=submit]').click();
+ await page.locator('#scene-address').fill('301 W 2nd St');await page.locator('#scene-form button[type=submit]').click();
  await page.waitForFunction(()=>document.querySelector('#lot-preview').dataset.ready==='true',{},{timeout:90000});
  await get('propose').click();await get('compare-link').click();await get('choices').getByRole('button',{name:'Stack House',exact:true}).click();await get('return').click();
  assert.ok(await get('look-open').isVisible(),'Match a look is missing');

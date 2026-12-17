@@ -15,9 +15,9 @@ const phone=process.env.QA_PHONE==='1';
   const root=await p.goto(URL,{waitUntil:'domcontentloaded',timeout:120000});
   const digest=sha(await root.body()); console.log('HTML:',digest);assert.equal(digest,process.env.QA_SHA256);
   assert.equal(await $('input[type=password]').count(),0);
-  await $('#scene-address').fill('1208 Kinney Ave');await $('#scene-form button[type=submit]').click();
+  await $('#scene-address').fill('301 W 2nd St');await $('#scene-form button[type=submit]').click();
   await $('#lot-preview[data-ready=true]').waitFor({timeout:90000});
-  assert.match(await lot('address').innerText(),/1208 Kinney/i);
+  assert.match(await lot('address').innerText(),/^301 W 2nd St/i);
   const canvas=$('#lot-viewport canvas');
   const render=async()=>{await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));return canvas.screenshot({timeout:15000});};
   if(!process.env.QA_SKIP_OUTLINE){

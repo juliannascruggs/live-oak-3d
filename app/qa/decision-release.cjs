@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright');
 const origin='https://designease.org';
-const cases={desktop:[chromium,{viewport:{width:1440,height:900}},'1208 Kinney Ave'],phone:[webkit,{...devices['iPhone 13'],viewport:{width:390,height:844}},'4509 Avenue D'],small:[webkit,{...devices['iPhone SE'],viewport:{width:375,height:667}},'1208 Kinney Ave']};
+const cases={desktop:[chromium,{viewport:{width:1440,height:900}},'301 W 2nd St'],phone:[webkit,{...devices['iPhone 13'],viewport:{width:390,height:844}},'4509 Avenue D'],small:[webkit,{...devices['iPhone SE'],viewport:{width:375,height:667}},'301 W 2nd St']};
 const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'POST,GET,OPTIONS'};
 (async()=>{
  let pass=0,fail=0;

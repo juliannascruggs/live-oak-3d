@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const url=process.env.QA_URL,out=process.env.QA_SHOTS,fixtures=process.env.QA_FIXTURES;
 (async()=>{
  if(out)mkdirSync(out,{recursive:true});
- for(const [name,engine,profile,address,id] of [['desktop',chromium,{viewport:{width:1440,height:900}},'1208 Kinney Ave',1208],['phone',webkit,devices['iPhone 13'],'1805 Barbara St',1805]]){
+ for(const [name,engine,profile,address,id] of [['desktop',chromium,{viewport:{width:1440,height:900}},'301 W 2nd St',1208],['phone',webkit,devices['iPhone 13'],'1805 Barbara St',1805]]){
  const browser=await engine.launch(name==='desktop'?{channel:'chromium'}:{});
  try{
  const page=await browser.newPage(profile),errors=[];page.on('pageerror',e=>errors.push(e.message));

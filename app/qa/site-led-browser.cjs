@@ -8,7 +8,7 @@ const mode=process.env.QA_MODE||'staged',dir=process.env.QA_SHOTS,origin='https:
  if(process.env.QA_FIXTURE){const ready=JSON.parse(fs.readFileSync(`${__dirname}/budget-fixtures/${id}.json`));const headers={'Access-Control-Allow-Origin':'https://designease.org','Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
   await p.route('https://api.designease.org/house3d-api/scene**',r=>{const method=r.request().method();return r.fulfill(method==='OPTIONS'?{status:204,headers}:{headers,status:method==='POST'?202:200,json:method==='POST'?{lookup:'a'.repeat(32)}:ready});});}
  const res=await p.goto(origin,{waitUntil:'domcontentloaded',timeout:120000});const sha=crypto.createHash('sha256').update(await res.body()).digest('hex');if(process.env.QA_DIGEST)assert.equal(sha,process.env.QA_DIGEST);
- assert.equal(await $('#password').count(),0);await $('#scene-address').fill(id==='1208'?'1208 Kinney Ave':'1805 Barbara St');await tap('#scene-form button[type=submit]');await $('#lot-preview[data-ready=true]').waitFor({timeout:90000});await tap('#lot-propose');
+ assert.equal(await $('#password').count(),0);await $('#scene-address').fill(id==='1208'?'301 W 2nd St':'1805 Barbara St');await tap('#scene-form button[type=submit]');await $('#lot-preview[data-ready=true]').waitFor({timeout:90000});await tap('#lot-propose');
  const canvas=$('#lot-viewport canvas');
  const names=['Hill Country Modern','Courtyard L','Stack House'];
  for(const [i,name] of names.entries()){

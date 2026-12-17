@@ -26,11 +26,11 @@ const api='https://api.designease.org/house3d-api/scene';
  await page.goto(process.env.QA_KINNEY&&!process.env.QA_LIVE?new URL('?qa-lot',base).href:base);await page.locator('#scene-form button[type=submit]').waitFor();await shot('entry');
  const input=page.locator('#scene-address'), submit=page.locator('#scene-form button[type=submit]');
  const start=Date.now();
- const address=process.env.QA_ADDRESS||(process.env.QA_LIVE&&name==='phone'?'1805 Barbara St':process.env.QA_LIVE||process.env.QA_REAL_FIXTURE?'1208 Kinney Ave':'1504 Princeton Ave');
+ const address=process.env.QA_ADDRESS||(process.env.QA_LIVE&&name==='phone'?'1805 Barbara St':process.env.QA_LIVE?'301 W 2nd St':process.env.QA_REAL_FIXTURE?mock.bundle.site.address:'1504 Princeton Ave');
  await input.fill(address);await submit.click();
  if(!process.env.QA_LIVE){await page.getByText('Finding the lot…',{exact:true}).waitFor();await shot('progress');await page.getByText('Pulling ground elevation…',{exact:true}).waitFor();}
  await page.locator('#lot-preview[data-ready=true]').waitFor({timeout:75000});
- assert.ok((await page.locator('#lot-address').innerText()).startsWith(address));
+ assert.ok((await page.locator('#lot-address').innerText()).toLowerCase().startsWith(address.toLowerCase()));
  assert.match(await page.locator('#lot-facts').innerText(),/[\d,]+ sq ft[\s\S]+[\d.]+ ft/);
  assert.match(await page.locator('#lot-preview').innerText(),/No design yet/);
  const canvas=page.locator('#lot-viewport canvas'), box=await canvas.boundingBox();assert.ok(box.width>270&&box.height>220);
