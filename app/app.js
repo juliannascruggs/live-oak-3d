@@ -47,6 +47,7 @@ import {wireCabinetStudio} from './cabinet-studio.js';
 import {wireWallStudio} from './wall-studio.js';
 import {findScene,sceneKey,sceneParts,sceneURL,showScenes} from './scenes.js';
 import {wirePlan} from './plan-ui.js';
+import {inside, touches, touchedWall} from './plan-area.js';
 import {planGeometry} from './plan-geometry.js';
 import {wireDesignTools} from './design-ui.js';
 import {editContext,stageSceneEdits} from './instant-edits.js';
@@ -141,10 +142,11 @@ $('realistic').onclick=()=>{if(baked.enabled)$('baked-view').click();quality.tog
 const camera=new T.PerspectiveCamera(42,1,.08,350), orbit=new OrbitControls(camera,canvas);orbit.enableDamping=true;orbit.minDistance=3;orbit.maxDistance=200;orbit.maxPolarAngle=Math.PI*.49;orbit.target.set(...home[1]);camera.position.set(...home[0]);orbit.update();
 const obstacles=l=>G?G.obstacles(l):walkObstacles(l);
 const library={cabinet:['Cabinet',30,24,36,'#a8977d'],island:['Island',72,36,36,'#a8977d'],appliance:['Oven 30in',30,25,33,'#454a48'],furniture:['Furniture block',72,32,30,'#b58160'],deck:['Roof deck',216,144,4,'#ac804f'],extstairs:['Exterior stair',42,390,300,'#444a44'],lounge:['Lounge chair',31,70,18,'#e0cfb3'],outdoor:['Outdoor kitchen',72,27,38,'#6d7264'],tub:['Hot tub',96,96,36,'#685449'],tree:['Tree',120,120,94,'#688457'],plant:['Plant',24,24,18,'#688457'],fence:['Fence run',144,4,55,'#8e7657'],liveoak:['Existing live oak',286,265,218,'#688457']};
+for(const type of ['bench','shelf','hooks','sink','toilet','dishwasher','partition','pendant'])library[type]=[type,24,18,30,'#e9e4d8'];
 const uuid=()=>globalThis.crypto?.randomUUID?.()??`item-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 function definition(type,x,z,level){const [label,w,d,h,color]=library[type];return {id:uuid(),type,label,w,d,h,color,x:snap(x),z:snap(z),level,turn:0};}
 let design={version:1,finishes:structuredClone(finishDefaults),objects:[],scoped:{},cabinets:{},removed:[],requests:[],productDetails:{},estimate:cleanEstimate(),estimateLines:{},surfaceOps:[],directEdits:[],house:houseKey()};
-let pointTalk, shopThis, planUI;
+let pointTalk, shopThis, planUI, planData;
 let mode='orbit',floor='both',active=null,measuring=false,front=false,selected=null,points=[], yaw=0,pitch=0,walkLevel=0;
 let nodes=new Map(),activeTextures=new Map(),surfaceSources=new Map(),imageCache=new Map();
 const ray=new T.Raycaster(), v2=new T.Vector2(), joy=new T.Vector2(), keys=new Set();
@@ -228,7 +230,7 @@ function refreshDesignFinishes(){
   const f=o.finish,mat=paint(m,f,`object/${o.id}`);if(mat)m.material=mat;}});
  surfaceModel.sync();direct.sync();refreshWalkColliders();
 }
-function position(o){const n=nodes.get(o.id);n.position.set(o.x,objectY(o),o.z);n.rotation.y=o.turn*Math.PI/2+(o.sculpt?.yaw??0);
+function position(o){const n=nodes.get(o.id);n.position.set(o.x,objectY(o)+(o.liftIn??0)/12,o.z);n.rotation.y=o.turn*Math.PI/2+(o.sculpt?.yaw??0);
  if(o.type==='extstairs'){const {x,z,yaw}=roofDesign.stairs;n.position.set(x,stairBase(roofDesign,grade,deckY()),z);n.rotation.y=yaw;}}
 function fixedToRoof(o){return ['deck','extstairs'].includes(o?.type);}
 function visible(o){return o.type==='deck'||o.level==='roof'?floor==='both':Number.isInteger(o.level)&&!isGround(o.level)?floor!=='ground':true;}
@@ -514,6 +516,7 @@ function validate(d){
   if(!o||!Object.hasOwn(library,o.type)||!['yard','roof',...levels.map((_,i)=>i)].includes(o.level)||typeof o.id!=='string'||o.id.length>100||ids.has(o.id)||typeof o.label!=='string'||o.label.length>60||!/^#[0-9a-f]{6}$/i.test(o.color)||!numeric(o.x,-1e6,1e6)||!numeric(o.z,-1e6,1e6)||![o.w,o.d,o.h].every(n=>numeric(n,1,1560))||![0,1,2,3].includes(o.turn))throw Error('Invalid object settings.');ids.add(o.id);
   if(o.type==='deck'&&(o.level!=='roof'||!numeric(o.lift,4,60)||!['glass','steel','cable'].includes(o.rail)||o.w<36||o.d<36))throw Error('Invalid roof deck.');
   const fields=['id','type','label','level','w','d','h','color','x','z','turn',...(o.type==='deck'?['rail','lift']:[])];const item=Object.fromEntries(fields.map(k=>[k,o[k]]));
+  if(o.liftIn!==undefined){if(!Number.isInteger(o.level)||!numeric(o.liftIn,0,110))throw Error('Invalid fixture height.');item.liftIn=o.liftIn;}
   if(o.sculpt!==undefined){if(o.type!=='island'||!Number.isInteger(o.level))throw Error('Invalid sculpted island placement.');const spec=cleanIsland(o.sculpt);Object.assign(item,{sculpt:spec,w:spec.w/IN,d:spec.d/IN,h:spec.h/IN});}
   if(o.productUrl){if(!webURL(o.productUrl))throw Error('Invalid product link.');item.productUrl=webURL(o.productUrl);}
   if(o.shopId&&o.type==='appliance'&&shopProduct(o.shopId)?.kind==='range')item.shopId=o.shopId;
@@ -586,13 +589,14 @@ $('glb').onclick=async()=>{
  try{const bytes=await exportGLB(root,design,stripHiddenSources);download(new Blob([bytes],{type:'model/gltf-binary'}),G?'house-design.glb':'900-w-live-oak.glb');status('Model downloaded.');}
  catch(error){console.error(error);status('Could not export the model. Try again after product images finish loading.');}finally{$('glb').disabled=false;}
 };
-const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,islandCommand:text=>islandWords(text),selectedAce,localCabinetFit,instantContext,applyInstant,applyOwnerAce,ownerWorkArea,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),contextShop:text=>openShopText(text),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
+const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,islandCommand:text=>islandWords(text),selectedAce,localCabinetFit,instantContext,applyInstant,prepareOwnerAce,ownerContext,ownerWorkArea,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),contextShop:text=>openShopText(text),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
 // Resolve a selected body or countertop to its wall-backed run, never to the island.
 function instantRows(){
  root.updateMatrixWorld(true);
  return direct.editableRows().filter(r=>/^[A-Za-z0-9_:.@/ \-]+$/.test(r.id)&&r.id.length<=120).map(r=>{
   const u=r.parts[0]?.userData??{}, item=design.objects.find(o=>`object:${o.id}`===r.id), box=r.box;
-  return {id:r.id,name:r.name,kind:item?.type??(u.wallSolid?'wall':u.cabinet?'cabinet':u.kind??r.name.split(' ')[0]),bbox:[...box.min.toArray(),...box.max.toArray()],dims:item?[item.w,item.d,item.h]:[(box.max.x-box.min.x)*12,(box.max.z-box.min.z)*12,(box.max.y-box.min.y)*12],finish:item?.finish?.key??item?.color??direct.finishName({id:r.id})??'original',level:u.designLevel,movable:!roomFloors.has(r.id)&&!u.wallSolid&&!u.openingId&&!fixedToRoof(item)};
+  const wall=r.parts.map(m=>planData?.flatMap(p=>p.walls).find(w=>w.id===m.userData.surfaceId&&w.cuttable&&w.active())).find(Boolean);
+  return {wall,id:r.id,name:r.name,kind:item?.type??(u.wallSolid?'wall':u.cabinet?'cabinet':u.kind??r.name.split(' ')[0]),bbox:[...box.min.toArray(),...box.max.toArray()],dims:item?[item.w,item.d,item.h]:[(box.max.x-box.min.x)*12,(box.max.z-box.min.z)*12,(box.max.y-box.min.y)*12],finish:item?.finish?.key??item?.color??direct.finishName({id:r.id})??'original',level:u.designLevel,movable:!roomFloors.has(r.id)&&!u.wallSolid&&!u.openingId&&!fixedToRoof(item)};
  });
 }
 function instantContext(text){const subjects=direct.selectedSubjects();return {payload:editContext(text,instantRows(),subjects),token:history.token(),subjects};}
@@ -607,17 +611,127 @@ function ownerWorkArea(request){
  $('viewport').dataset.aceWorkArea='true';
  return ()=>{for(const guide of overlays){guide.removeFromParent();guide.geometry.dispose();guide.material.dispose();}delete $('viewport').dataset.aceWorkArea;};
 }
-function applyOwnerAce(plan,request){
- if(loadBusy||baked.enabled)throw Error('The design is busy. Try again.');
- const item=design.objects.find(o=>`object:${o.id}`===plan?.id);
- if(plan?.op!=='rename_object'||!item||!request.payload.selection.some(r=>r.id===plan.id)||typeof plan.label!=='string'||!/^[^\x00-\x1f\x7f]{1,60}$/u.test(plan.label)||!plan.label.trim())throw Error('Ace could not apply this edit.');
- const original=request.payload.selection.find(r=>r.id===plan.id);
- if(item.label!==original.name)throw Error('That object was renamed while Ace was working. Nothing was overwritten.');
- const old=item.label,label=plan.label.trim();
- if(old===label)return {changed:false,message:`Already named ${label}.`};
- const before=history.json().cursor;
- item.label=label;redraw();const saved=persist(`Renamed ${old} to ${label}`),token=history.token();
- return {changed:true,saved,message:`Renamed ${old} to ${label}.`,undo:()=>undoAce(before,token)};
+function ownerContext(request){
+ const v=camera.getWorldDirection(new T.Vector3());v.y=0;if(v.lengthSq()<1e-8)v.set(0,0,-1);v.normalize();
+ const a=xBearingDeg*Math.PI/180, rows=new Map(instantRows().map(r=>[r.id,r]));
+ const unique=list=>[...new Map(list.map(r=>[r.id,r])).values()].map(r=>{
+  const c=rows.get(r.id),w=c?.wall;return {...r,...(w?{wall:[w.length*12,w.height*12,w.depth*12]}:{})};
+ });
+ return {...request.payload,selection:unique(request.payload.selection),axes:{right:[-v.z,v.x],forward:[v.x,v.z],east:[Math.sin(a),Math.cos(a)],north:[Math.cos(a),-Math.sin(a)]}};
+}
+const ownerTypes={box:'furniture',chair:'lounge'};
+function stageOwner(plan,request,initial){
+ const area=request.paint, next=structuredClone(initial), labels=[], rows=new Map(instantRows().map(r=>[r.id,r]));
+ const selected=new Set(request.payload.selection.map(r=>r.id)), admitted=new Set([...selected,...request.payload.nearby.map(r=>r.id)]);
+ const ops=plan?.ops??(plan?.op==='rename_object'?[plan]:[]);
+ if(!Array.isArray(ops)||!ops.length||ops.length>8)throw Error('Ace did not find a usable design change.');
+ const faces=new Map((request.subjects??[]).map(s=>[s.id,s.face]));
+ const used=[], planned=[];
+ for(const op of ops){
+  const r=rows.get(op.id), item=next.objects.find(o=>`object:${o.id}`===op.id), face=faces.get(op.id);
+  const bounded=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
+  if(op.op==='place'||op.op==='add_object'){
+   const type=ownerTypes[op.type]??op.type;
+   if(!Object.hasOwn(library,type)||fixedToRoof({type})||!([op.w,op.d,op.h].every(n=>bounded(n,1,240)))||!/^#[a-f0-9]{6}$/i.test(op.color)||next.objects.length>=250||typeof op.label!=='string'||!op.label.trim()||op.label.length>60)throw Error('That fixture cannot be placed.');
+   const lev=area?.level??(Number.isInteger(r?.level)?r.level:null),outline=P.floors[lev]?.outline;
+   if(!outline||(!area&&(!r||!admitted.has(op.id)))||(area&&op.id!=='area'))throw Error('Select a floor-level anchor first.');
+   const center=area?op.at:[(r.bbox[0]+r.bbox[3])/2+op.offset[0]/12,(r.bbox[2]+r.bbox[5])/2+op.offset[2]/12];
+   const lift=area?op.lift:0;
+   if(!center?.every(x=>bounded(x,-10000,10000))||!bounded(lift,0,110))throw Error('Invalid fixture position.');
+   const fit=(x,z)=>{
+    const left=x-op.w/24, right=x+op.w/24, top=z-op.d/24, bottom=z+op.d/24;
+    const nx=Math.max(2,Math.ceil(op.w/4)),nz=Math.max(2,Math.ceil(op.d/4));
+    for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
+     const p=[left+(right-left)*i/nx,top+(bottom-top)*j/nz];
+     if(!inside(p,outline)||(area&&!touches(area.ink,p)))return false;
+    }
+    const b=[left,top,right,bottom,lift/12,(lift+op.h)/12];
+    const obstacles=area?[...area.obstacles,...used]:[];
+    if(obstacles.some(v=>b[0]<v[2]-.02&&b[2]>v[0]+.02&&b[1]<v[3]-.02&&b[3]>v[1]+.02&&b[4]<v[5]-.02&&b[5]>v[4]+.02))return false;
+    return b;
+   };
+   let [x,z]=center.map(snap), b=fit(x,z);
+   // Small adjustment for schematic fixtures only; preserve exact offsets and partition groups.
+   if(!b&&area&&!ops.some(o=>o.type==='partition')){
+    const offsets=[];for(let i=-12;i<=12;i++)for(let j=-12;j<=12;j++)offsets.push([i,j]);
+    offsets.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));
+    for(const [i,j] of offsets){const xx=snap(x+i/4),zz=snap(z+j/4);b=fit(xx,zz);if(b){x=xx;z=zz;break;}}
+   }
+   if(!b)throw Error(`${op.label} won’t fit in the available space. Paint a larger clear area.`);
+   used.push(b);const o=definition(type,x,z,lev);Object.assign(o,{w:op.w,d:op.d,h:op.h,color:op.color,label:op.label,...(lift?{liftIn:lift}:{})});next.objects.push(o);planned.push(o);labels.push(`added ${o.label}`);continue;
+  }
+  if((!r||!admitted.has(op.id))&&op.op!=='add_opening')throw Error('That target is no longer available.');
+  if(op.op==='add_opening'){
+   const w=area?.walls.find(w=>w.id===op.id)??r?.wall;
+   if(!selected.has(op.id)||!w?.cuttable||!w.active()||face||!['door','window','opening'].includes(op.kind)||!bounded(op.w,18,72)||!bounded(op.h,18,94)||!bounded(op.sill,0,72)||!bounded(op.offset_in,-240,240)||(op.kind!=='window'&&op.sill!==0))throw Error('Select a clear, editable interior wall.');
+   const t=op.offset_in/12, half=op.w/24, prior=next.surfaceOps.filter(o=>o.target===w.id);
+   if(Math.abs(t)+half>=w.length/2-.05||(op.sill+op.h)/12>=w.height-.05||prior.some(o=>!['opening','finish','label'].includes(o.kind)||o.kind==='opening'&&Math.abs(t-o.station)<half+o.w/24+.05))throw Error('The opening crosses a wall edge or existing opening.');
+   if(area&&![-half,0,half].every(d=>{const u=.5+(t+d)/w.length;return touches(area.ink,w.a.map((v,i)=>v+(w.b[i]-v)*u),w.depth/2);}))throw Error('Paint across the full width of the proposed opening.');
+   next.surfaceOps.push({id:uuid(),target:w.id,kind:'opening',openingType:op.kind,w:op.w,h:op.h,sill:op.sill,station:t});labels.push(`added ${op.w} in ${op.kind}`);continue;
+  }
+  if(op.op==='rename_object'){
+   if(!item||!selected.has(op.id)||face||typeof op.label!=='string'||!op.label.trim()||op.label.length>60||/[\x00-\x1f\x7f]/.test(op.label))throw Error('Select the placed object to rename.');
+   labels.push(`renamed ${item.label} to ${op.label}`);item.label=op.label;continue;
+  }
+  if(['fit_run_to_wall','counter_flush','cabinet_depth'].includes(op.op)){
+   const fit=fitLayout(r.id);if(!fit||face)throw Error('Select a wall-backed base cabinet or counter.');
+   const c=next.cabinets[fit.id]??={};
+   if(op.op==='cabinet_depth'&&bounded(op.depth_in,8,48))c.d=op.depth_in;
+   else if(op.op==='counter_flush'&&bounded(op.overhang_in,0,6))c.overhangIn=op.overhang_in;
+   else if(op.op==='fit_run_to_wall'){
+    if(next.objects.some(o=>o.module?.run===fit.id)||next.directEdits.some(o=>['move','rotate','delete'].includes(o.kind)&&fit.modules.some(m=>moduleTarget(m.id)===o.target)))throw Error('Restore the continuous run before fitting it.');
+    const span=fit.wallSpan??clearWallSpan(fit);if(!span)throw Error('No clear span between walls.');c.wallSpan=span;
+   }else throw Error('That cabinet dimension is not supported.');
+   labels.push(`${fit.run.label}: ${op.op==='cabinet_depth'?`${op.depth_in} in deep`:op.op==='counter_flush'?`${op.overhang_in} in overhang`:'wall to wall'}`);continue;
+  }
+  if(['move','rotate','delete','duplicate','resize'].includes(op.op)&&(!item||fixedToRoof(item)||item.replaces||face))throw Error(`This edit needs a movable placed object, not ${r.name}.`);
+  if(op.op==='move'&&item){
+   const [dx,,dz]=op.delta_in??[];const poly=P.floors[item.level]?.outline;
+   const box=r.bbox;
+   if(poly&&[[box[0],box[2]],[box[0],box[5]],[box[3],box[2]],[box[3],box[5]]].some(([x,z])=>!inside([x+dx/12,z+dz/12],poly)))throw Error(`${r.name} would leave this floor.`);
+  }
+  if(op.op==='duplicate'){
+   if(!item||!Array.isArray(op.offset)||op.offset.length!==3||op.offset[1]!==0||!op.offset.every(v=>bounded(v,-600,600))||next.objects.length>=250)throw Error('Invalid copy offset.');
+   const [dx,,dz]=op.offset, copy={...structuredClone(item),id:uuid(),label:`${item.label.slice(0,54)} copy`,x:(r.bbox[0]+r.bbox[3])/2+dx/12,z:(r.bbox[2]+r.bbox[5])/2+dz/12};
+   const outline=P.floors[copy.level]?.outline;if(outline&&!inside([copy.x,copy.z],outline))throw Error('The copy leaves the floor.');
+   next.objects.push(copy);labels.push(`duplicated ${r.name}`);continue;
+  }
+  const resolved=op.op==='paint'?{...op,op:'set_finish'}:op;
+  const staged=stageSceneEdits([resolved],{state:next,rows:[r],palette,definition,uuid,faces});
+  Object.assign(next,staged.next);if(op.op==='delete')rows.delete(op.id);labels.push(staged.label);
+ }
+ validate(next);return {next,label:labels.join('; '),planned};
+}
+function prepareOwnerAce(plan,request){
+ const check=()=>{
+  if(loadBusy||baked.enabled||request.token!==history.token()||(!request.paint&&JSON.stringify(direct.selectedSubjects())!==JSON.stringify(request.subjects)))throw Error('The selection or design changed. Nothing was overwritten. Submit again to preview the current design.');
+ };
+ check();const old=design,{next,label,planned}=stageOwner(plan,request,old),before=history.json().cursor;
+ if(JSON.stringify(modelState(next))===JSON.stringify(modelState(old)))throw Error('That change is already in the design.');
+ // Render on the real model, snapshot, and restore in the same JS turn. Nothing is saved until Keep.
+ let image;
+ const previewCamera=camera.clone(), sel=direct.selection();
+ const proposedTargets=[...new Set((plan.ops??[plan]).map(o=>o.id))];
+ try{
+  design=next;redraw();
+  if(request.paint||planned.length||proposedTargets.length){
+   const boxes=new T.Box3();
+   for(const o of planned){const b=direct.box('object:'+o.id);if(b)boxes.union(b);}
+   for(const id of proposedTargets){const b=direct.box(id);if(b&&!b.isEmpty())boxes.union(b);}
+   if(request.paint&&boxes.isEmpty()){const [x,z]=request.paint.ink.anchor,y=floorY(request.paint.level);boxes.expandByPoint(new T.Vector3(x-3,y,z-3));boxes.expandByPoint(new T.Vector3(x+3,y+8,z+3));}
+   if(!boxes.isEmpty()){
+    const mid=boxes.getCenter(new T.Vector3()), size=boxes.getSize(new T.Vector3()), distance=Math.max(6,size.length()*1.5);
+    previewCamera.position.copy(mid).addScaledVector(new T.Vector3(1,.95,1).normalize(),distance);previewCamera.lookAt(mid);previewCamera.updateMatrixWorld(true);
+   }
+  }
+  renderer.render(scene,previewCamera);image=canvas.toDataURL('image/jpeg',.77);
+ }finally{design=old;direct.select(sel,false);redraw();renderer.render(scene,camera);}
+ return {label,image,pieces:planned,commit(){
+  check();try{design=next;redraw();}catch(err){design=old;redraw();throw err;}
+  const saved=history.record(label,saveDesign);if(!saved){design=old;direct.select(sel,false);redraw();throw Error('This browser couldn’t save the edit. Nothing was changed.');}
+  pointTalk?.cancel();shopThis?.invalidate();shopThis?.refresh();renderEstimate();
+  const token=history.token();return {changed:true,saved:true,message:label,undo:()=>undoAce(before,token)};
+ }};
 }
 function applyInstant(ops, request){
  if(loadBusy||baked.enabled||request.token!==history.token()||JSON.stringify(direct.selectedSubjects())!==JSON.stringify(request.subjects))throw Error('The selection or design changed. Try again.');
@@ -1270,7 +1384,8 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
  window.qaFloor=f=>{floor=f;visibility();};
  window.qaTop=(f,cx,cz,h)=>{floor=f;visibility();roof.visible=false;levels[0].visible=f!=='upper';camera.fov=40;camera.updateProjectionMatrix();camera.position.set(cx,h,cz+.01);camera.up.set(0,0,-1);camera.lookAt(cx,0,cz);orbit.enabled=false;mode='photo';renderer.render(scene,camera);};
 }
-planUI=wirePlan({$,outlines:P.floors.map(f=>f.outline),rooms,geometry:planGeometry(levels,floorY,m=>direct.hidden(m)||design.surfaceOps.some(o=>o.target===m.userData.surfaceId&&o.kind==='delete')),ops:()=>design.surfaceOps,openTab:tab,canEdit:()=>!loadBusy&&!baked.enabled,
+planData=planGeometry(levels,floorY,m=>direct.hidden(m)||design.surfaceOps.some(o=>o.target===m.userData.surfaceId&&o.kind==='delete'));
+planUI=wirePlan({$,outlines:P.floors.map(f=>f.outline),rooms,geometry:planData,prepareOwner:prepareOwnerAce,makeRequest:planOwnerContext,ops:()=>design.surfaceOps,openTab:tab,canEdit:()=>!loadBusy&&!baked.enabled,
  commit(op,label){const before=history.json().cursor,id=uuid();design.surfaceOps=cleanOps([...design.surfaceOps,{...op,id}]);redraw();const saved=persist(label),token=history.token();return {message:saved?label:`${label} · Could not save`,undo:()=>undoAce(before,token)};}});
 scopes();redraw();materialForm();objectForm();queueView();history.start();
 try{const saved=localStorage.getItem(key);if(saved)await restore(saved);}catch{/* Storage can be disabled. */}
