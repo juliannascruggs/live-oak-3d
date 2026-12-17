@@ -6,7 +6,7 @@ const {PNG}=require('pngjs');
  const fixture=process.env.QA_FIXTURE&&fs.readFileSync(process.env.QA_FIXTURE);
  for(const [name,engine,opts] of [['desktop',chromium,{viewport:{width:1440,height:900}}],['phone',webkit,devices['iPhone 13']]]){
   if(process.env.QA_DESKTOP_ONLY&&name!=='desktop')continue;
-  const b=await engine.launch(engine===chromium?{channel:'chromium'}:{});
+  const b=await engine.launch(engine===chromium?{channel:'chromium',args:fixture?['--disable-frame-rate-limit','--disable-gpu-vsync']:[]}:{});
   try{
    const p=await b.newPage(opts),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',e=>{if(e.type()==='error'&&/WEBGL|THREE|shader/i.test(e.text()))errors.push(e.text());});
    if(fixture)await p.route('https://api.designease.org/house3d-api/scene**',r=>{const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'POST,GET,OPTIONS'};const method=r.request().method();return r.fulfill(method==='OPTIONS'?{status:204,headers}:{status:method==='POST'?202:200,headers,contentType:'application/json',body:method==='POST'?'{"lookup":"00000000000000000000000000000000"}':fixture.toString()});});

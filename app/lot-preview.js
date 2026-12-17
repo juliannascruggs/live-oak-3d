@@ -1,4 +1,4 @@
-import {conceptGrasses,finish,frameHero,lookQuality,makeConceptSky} from './concept-look.js';
+import {batchFinishMeshes,conceptGrasses,finish,frameHero,lookQuality,makeConceptSky} from './concept-look.js';
 import {houseTradeoffs} from './house-comparison.js';
 import {siteContext,nearest} from './lot-context.js';
 import {makeContext,placeStudySun} from './lot-context-scene.js';
@@ -29,6 +29,7 @@ export function showLot({house,site},back){
   if(o.userData.role==='mapped-pavement'){styled.add(o.material);finish(o.material,'asphalt');}
   if(o.userData.role==='mapped-street-edge'){styled.add(o.material);finish(o.material,'paving');}
  });
+ batchFinishMeshes(context.group,new Set(["mapped-pavement","mapped-street-edge","mapped-centerline","mapped-building","recorded-tree"]));
  const span=Math.max(size.x,size.y,size.z),camera=new T.PerspectiveCamera(37,1,span*.001,span*30);
  scene.add(new T.HemisphereLight('#e0ecff','#8b7758',1.25));
  const sun=new T.DirectionalLight('#fff2dc',2.25);sun.position.copy(center).add(new T.Vector3(-.5,.95,-.4).multiplyScalar(span));sun.target.position.copy(center);scene.add(sun,sun.target);
@@ -45,8 +46,15 @@ export function showLot({house,site},back){
  scene.environment=sky.reflection.texture;scene.environmentIntensity=.39;
  scene.fog=new T.Fog('#c7d6dc',span*.55,span*1.8);
  const controls=new OrbitControls(camera,renderer.domElement);controls.enablePan=false;controls.minDistance=span*.5;controls.maxDistance=span*7;controls.maxPolarAngle=Math.PI*.48;
- let pending=null,frames=0;
+ let pending=null,frames=0,restoreQuality=null,interacting=false,userOrbit=false;
+ controls.addEventListener("start",()=>{userOrbit=true;});controls.addEventListener("end",()=>{userOrbit=false;});
  const render=()=>{if(pending===null)pending=requestAnimationFrame(()=>{pending=null;renderer.render(scene,camera);frames++;});};
+ const interactiveRender=()=>{
+  if(!interacting){interacting=true;renderer.setPixelRatio(Math.min(quality.dpr,.65));}
+  clearTimeout(restoreQuality);
+  restoreQuality=setTimeout(()=>{interacting=false;renderer.setPixelRatio(quality.dpr);render();},140);
+  render();
+ };
  let surroundings=false;
  const siteView=()=>{
   surroundings=true;siteButton.setAttribute('aria-pressed','true');street.setAttribute('aria-pressed','false');
@@ -130,7 +138,7 @@ export function showLot({house,site},back){
  sunLabel();sunButton.onclick=()=>{season=season==='summer'?'winter':'summer';solar();sunLabel();render();};
  viewport.nextElementSibling.after(info);if(c.sun)el('lot-reset').after(sunButton);if(c.street.paths.length||context.counts.buildings||context.counts.trees)el('lot-reset').after(siteButton);
  const close=()=>{
-  if(pending!==null)cancelAnimationFrame(pending);
+  if(pending!==null)cancelAnimationFrame(pending);clearTimeout(restoreQuality);
   info.remove();sunButton.remove();siteButton.remove();
   observer.disconnect();controls.dispose();group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});sky.dispose();sun.shadow.dispose();renderer.dispose();
   canvas.remove();section.replaceChildren();panel.hidden=true;delete panel.dataset.ready;back(lost);
@@ -141,11 +149,12 @@ export function showLot({house,site},back){
   const start=performance.now(), count=frames, position=camera.position.clone();
   const offset=position.clone().sub(controls.target), axis=new T.Vector3(0,1,0);
   for(let i=0;i<40;i++){
-   camera.position.copy(controls.target).add(offset.clone().applyAxisAngle(axis,(i+1)*.003));controls.update();render();
+   camera.position.copy(controls.target).add(offset.clone().applyAxisAngle(axis,(i+1)*.003));controls.update();interactiveRender();
    await new Promise(requestAnimationFrame);
+   renderer.getContext().finish();
   }
   const fps=(frames-count)*1000/(performance.now()-start);
-  camera.position.copy(position);controls.update();render();return {fps,frames:frames-count};
+  camera.position.copy(position);controls.update();render();return {fps,frames:frames-count,calls:renderer.info.render.calls,backend:renderer.getContext().getParameter(renderer.getContext().getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL??renderer.getContext().RENDERER)};
  };
  canvas.qaStreetFrame=()=>{
   const model=models[active],p=new T.Vector3(),result={roof:[],approach:[],frames,camera:[camera.position.toArray(),controls.target.toArray(),camera.fov]};
@@ -162,7 +171,7 @@ export function showLot({house,site},back){
  }
  canvas.setAttribute('aria-label','3D terrain and mapped lot boundary');canvas.setAttribute('role','img');
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;close();},{once:true});
- controls.addEventListener('change',render);outline.onclick=()=>{line.visible=!line.visible;outline.setAttribute('aria-pressed',String(line.visible));outline.textContent=`Lot outline: ${line.visible?'On':'Off'}`;render();};
+ controls.addEventListener('change',()=>{if(userOrbit)interactiveRender();else render();});outline.onclick=()=>{line.visible=!line.visible;outline.setAttribute('aria-pressed',String(line.visible));outline.textContent=`Lot outline: ${line.visible?'On':'Off'}`;render();};
  const propose=el('lot-propose'),choices=el('lot-choices'),budget=el('lot-budget'),review=el('lot-house-review'),kept=el('lot-house-kept'),message=el('lot-proposal-message'),assumptions=el('lot-assumptions');
  const lotOnly=el('lot-only'),compareLink=el('lot-compare-link');
  const table=choices.querySelector('table');let choiceButtons=[];
@@ -241,7 +250,7 @@ export function showLot({house,site},back){
   if(!plan.houses.length){message.hidden=false;message.textContent='No concept fit this lot under these assumptions. No house or cost was added.';message.tabIndex=-1;message.focus();sync();return;}
   houses=plan.houses;
   models=houses.map(h=>{
-   const m=houseMassing(h,site.terrain);group.add(m);
+   const m=houseMassing(h,site.terrain);batchFinishMeshes(m,new Set(["grade-walk","window","privacy-window","entry-step","interior-step"]));group.add(m);
    if(h.kind==='kinney-split'){
     // Small proposed tufts flank the modeled approach, not the mapped street/verge.
     const plants=[];

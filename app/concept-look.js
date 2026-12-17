@@ -1,4 +1,25 @@
 import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+
+// Keep semantic meshes addressable for the comparison and section; batch anonymous finish pieces.
+export function batchFinishMeshes(group, allowed=new Set()){
+ const buckets=new Map();
+ for(const o of group.children){
+  if(!o.isMesh||o.isInstancedMesh||o.name||(o.userData.role&&!allowed.has(o.userData.role)))continue;
+  const key=[o.material.id,o.userData.role,Object.keys(o.geometry.attributes).sort().join(),o.castShadow,o.receiveShadow].join(':');
+  if(!buckets.has(key))buckets.set(key,[]);
+  buckets.get(key).push(o);
+ }
+ for(const list of buckets.values()){
+  if(list.length<2)continue;
+  const pieces=list.map(o=>{o.updateMatrix();return (o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(o.matrix);});
+  const geo=mergeGeometries(pieces);pieces.forEach(g=>g.dispose());
+  if(!geo)continue;
+  const o=new T.Mesh(geo,list[0].material);o.userData={...list[0].userData};o.castShadow=list[0].castShadow;o.receiveShadow=list[0].receiveShadow;
+  for(const child of list){group.remove(child);child.geometry.dispose();}
+  group.add(o);
+ }
+}
 
 export const finishProfiles={
  limestone:{roughness:.88,detail:.24,scale:5.5},wood:{roughness:.66,detail:.33,scale:4.5},
