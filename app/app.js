@@ -857,7 +857,8 @@ shopThis=wireShopThis({$,target:selectedShopFloor,revision:()=>history.token(),t
   if(!imageCache.has(url))imageCache.set(url,catalogFloorTexture(p));
   const before=estimateData(), after=estimateData(state), row=after.find(r=>r.id.startsWith(`finish:product:${p.id}:`));
   const order=calculate({qty:target.area,waste:10,coverage:offer.coverage,minCases:offer.minCases,price:offer.price,rate:null},0);
-  return {state,scenario:floorScenario(before,after),order,incomplete:row.incomplete};
+  const a=totals(before), b=totals(after);
+  return {state,scenario:floorScenario(before,after),order,incomplete:row.incomplete, changes:[b.material-a.material,b.labor-a.labor,b.salesTax-a.salesTax]};
  },
  preview(staged){
   const kept=design;try{if(staged)design=staged.state;refreshDesignFinishes();visibility();}

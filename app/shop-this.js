@@ -55,14 +55,14 @@ export function wireShopThis({$,target,stage,preview,commit,undo,revision,tax}){
  function choose(p){
   try{
    clear();const next=stage(room,p);if(!next)throw Error('This finish is already applied to the selected floor.');
-   const {scenario:s,order}=next, signed=`${s.delta<0?'−':'+'}${usd(Math.abs(s.delta))}`;
+   const {scenario:s,order}=next, signed=n=>`${n<0?'−':'+'}${usd(Math.abs(n))}`;
    proposal={...next,token:revision(),p};preview(proposal);shown=true;
    $('shop-this-name').textContent=p.name;
    $('shop-this-cost').textContent=`${order.buyQty} ${order.buyQty===1?'case':'cases'} × ${usd(order.price)} = ${usd(order.material)} materials · ${p.coverage} sq ft/case · 10% waste`;
-   $('shop-this-assumptions').textContent=`${p.tile?'Installation not priced':`Installation benchmark ${usd(RATES.floor[3])}/sq ft`} · ${tax()}% materials tax. Delivery and removal excluded. Representative finish. Applies to design only; no purchase.`;
+   $('shop-this-assumptions').textContent=`${p.tile?'Installation not priced':`Installation benchmark ${usd(RATES.floor[3])}/sq ft`} · ${tax()}% materials tax. Room area shown rounded. Change in priced subtotal: ${signed(next.changes[0])} materials, ${signed(next.changes[1])} labor, ${signed(next.changes[2])} tax. Accounts for shared cases and existing Estimate settings. Delivery and removal excluded. Representative finish. Applies to design only; no purchase.`;
    const link=$('shop-this-source');link.href=p.url;link.textContent=`${p.retailer} ↗ · Checked ${p.checked_at}`;
    $('shop-this-current').setAttribute('aria-pressed','false');$('shop-this-preview').setAttribute('aria-pressed','true');
-   bar.textContent=`If applied ${usd(s.after)} (${signed})${s.unknown?` · ${s.unknown} not fully priced`:''}`;
+   bar.textContent=`If applied ${usd(s.after)} (${signed(s.delta)})${s.unknown?` · ${s.unknown} not fully priced`:''}`;
    bar.hidden=review.hidden=false;results.hidden=true;
    apply.textContent=next.incomplete?'Apply with price unknown':'Apply to floor';
    say('');$('shop-this-view-state').textContent='Preview · not applied';panel.parentElement.scrollTop=0;$('shop-this-name').focus({preventScroll:true});
