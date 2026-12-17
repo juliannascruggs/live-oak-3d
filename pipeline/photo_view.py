@@ -37,11 +37,16 @@ class Limit(Exception): pass
 
 
 def parse_image(raw, formats=('PNG',)):
-    if not 0 < len(raw) <= (LIMIT if formats == ('PNG',) else 9_000_000):
+    upload = formats == ('PNG',)
+    if not 0 < len(raw) <= (LIMIT if upload else 9_000_000):
         raise ValueError('Image size')
+    # The editor upload stays bounded at 2048 per side. The image provider can
+    # return wider aspect-matched frames; cap both edge and total decode cost.
+    side_limit = 2048 if upload else 4096
     try:
         with Image.open(BytesIO(raw), formats=formats) as im:
-            if not (256 <= im.width <= 2048 and 256 <= im.height <= 2048 and not getattr(im, 'is_animated', False)):
+            if not (256 <= im.width <= side_limit and 256 <= im.height <= side_limit
+                    and im.width * im.height <= 2048**2 and not getattr(im, 'is_animated', False)):
                 raise ValueError('Image dimensions')
             return im.convert('RGB')
     except (OSError, Image.DecompressionBombError) as exc:

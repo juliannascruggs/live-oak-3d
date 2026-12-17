@@ -25,6 +25,21 @@ class PhotoTest(unittest.TestCase):
         for data in [b'broken', b'x'*(LIMIT+1)]:
             with self.assertRaises(ValueError): parse_image(data)
 
+    def test_provider_panorama_is_accepted_without_relaxing_upload_limits(self):
+        for size in [(2170, 725), (725, 2170), (3072, 1024)]:
+            with self.subTest(size=size):
+                raw = BytesIO()
+                Image.new('RGB', size).save(raw, 'PNG')
+                data = raw.getvalue()
+                self.assertEqual(parse_image(data, ('PNG','JPEG','WEBP')).size, size)
+                with self.assertRaisesRegex(ValueError, 'dimensions'):
+                    parse_image(data)
+        for size in [(4097, 725), (3072, 3072)]:
+            raw = BytesIO()
+            Image.new('RGB', size).save(raw, 'PNG')
+            with self.assertRaisesRegex(ValueError, 'dimensions'):
+                parse_image(raw.getvalue(), ('PNG','JPEG','WEBP'))
+
     def test_aligned_does_not_retry(self):
         calls = []
         def edit(im, deadline, retry):
