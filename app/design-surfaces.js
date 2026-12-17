@@ -20,6 +20,7 @@ export function catalog(root,levels,rooms){
  }));
  for(const run of cabinets.values()){
   const primary=run.parts.find(p=>p.role==='body')||run.parts[0];
+  run.backAnchored=primary.m.userData.cabinet?.wallBack===true;
   run.d=primary.size[primary.axis]*12;run.h=primary.size[primary.vertical]*12;
  }
  // Scope is assigned in world coordinates; partitions get separate room-facing finishes.
@@ -59,6 +60,12 @@ export function cabinetGeometry(run,spec){
   m.position.copy(pos);m.scale.copy(scale);
   m.position[axis]=primary.pos[axis]+(pos[axis]-primary.pos[axis])*dr;
   m.scale[axis]*=dr;
+  if(run.backAnchored&&axis===primary.axis){
+   // Keep the wall side fixed and translate the front by the actual cabinet-depth difference.
+   const front=axis==='x'?-1:1, change=(spec?.d??run.d)/12-run.d/12;
+   m.position[axis]=pos[axis]+front*change/2;
+   m.scale[axis]=scale[axis]*(size[axis]+change)/size[axis];
+  }
   if(role==='top'||role==='linkedTop')m.position[vertical]=base+(pos[vertical]-base-size[vertical]/2)*hr+size[vertical]/2;
   else {m.position[vertical]=base+(pos[vertical]-base)*hr;m.scale[vertical]*=hr;}
  }

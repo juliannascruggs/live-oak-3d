@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build/public-work build/public-site
+ln -sfn "$HOME/.hermes/projects/live-oak-3d/build/node_modules" build/public-work/node_modules
+cp app/*.js build/public-work/
+cp -R app/data build/public-work/
+(cd build/public-work && "$HOME/.hermes/hermes-agent/node_modules/.bin/esbuild" app.js --bundle --format=esm --minify --outfile=bundle.mjs --log-level=warning)
+node --check build/public-work/bundle.mjs
+python3 build/assemble_page.py build/public-work/bundle.mjs build/public-site/index.html
+python3 build/check_public_package.py build/public-site/index.html

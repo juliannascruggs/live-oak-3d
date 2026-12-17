@@ -1,6 +1,8 @@
 import defaults from './scene-index.js';
 
+const terrainAPI='https://api.designease.org/house3d-api/scene';
 const registry='design-studio-scenes-v1';
+const publicSite=!!document.querySelector('meta[name="designease-public"]');
 const idPattern=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const sceneKey=id=>id==='900-w-live-oak-st'?'live-oak-design-v1':`design-scene:${id}`;
 const longWords='north south east west street avenue road drive lane court circle place terrace boulevard trail parkway apartment unit building'.split(' ');
@@ -34,6 +36,10 @@ export function showScenes($, notice=''){
  document.querySelector('main').hidden=true;$('scene-selector').hidden=false;
  document.querySelector('h1').textContent='Scenes';document.title='Scenes · Design Studio';
  document.querySelector('.edition').textContent='AUSTIN, TX';status.textContent=notice;
+ if(publicSite){$('scene-form-heading').textContent='Preview an Austin lot';$('lot-intro').hidden=false;form.querySelector('button').textContent='See lot in 3D';}
+ const invalid=$('scene-address-error'), submit=form.querySelector('button'), cancel=$('lot-cancel');
+ const addressError=message=>{invalid.textContent=message;invalid.hidden=!message;if(message)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');if(publicSite)submit.disabled=!!message;};
+ if(publicSite)submit.disabled=!input.value.trim();
  const tag=(type,text)=>{const el=document.createElement(type);el.textContent=text;return el;};
  function render(){
   const rows=[...new Set([...defaults.map(s=>s.id),...Object.keys(read())])].map(findScene).filter(Boolean);
@@ -41,7 +47,8 @@ export function showScenes($, notice=''){
    const li=tag('li',''), text=tag('div',''), open=tag('a',row.name||row.address);
    open.href=sceneURL(row.id);text.append(open);
    if(row.name)text.append(tag('small',row.address));
-   if(row.generated)text.append(tag('small','Permit-based preview'));
+   if(row.generated)text.append(tag('small',publicSite?'Saved on this browser · preview requires the private scene service':'Permit-based preview'));
+   if(publicSite&&row.job)open.removeAttribute('href');
    const actions=tag('div','');actions.className='scene-actions';
    for(const action of ['Rename','Delete']){
     const b=tag('button',action);b.type='button';b.onclick=()=>manage(row,action);actions.append(b);
@@ -66,6 +73,7 @@ export function showScenes($, notice=''){
  const suggestions=$('scene-addresses');let timer, query;
  function options(values){suggestions.replaceChildren(...[...new Set(values)].map(s=>new Option(s,s)));}
  input.addEventListener('input',()=>{
+  if(publicSite){addressError('');submit.disabled=!input.value.trim();}
   clearTimeout(timer);query?.abort();const value=input.value.trim(), id=addressId(value);
   const matches=defaults.filter(s=>s.id.startsWith(id)).map(s=>s.address);options(matches);
   const parsed=id.match(/^(\d+)-([a-z][a-z0-9-]{1,})$/);if(!parsed)return;
@@ -94,12 +102,49 @@ export function showScenes($, notice=''){
   }session(null);}catch{status.textContent='Scene service unavailable. Existing saved scenes are still listed.';}
   finally{busy(false);}
  }
+ async function publicTerrain(address){
+  if(form.querySelector('button').disabled)return;
+  if(address.length>120||!/^[A-Za-z0-9 ,.\-'#]+$/.test(address)||/,\s*(?!Austin\b|#|Apt\b|Unit\b|Bldg\b|TX\b|Texas\b|[0-9]{5}\b)[A-Za-z]/i.test(address)){
+   status.textContent='';addressError('Enter an Austin street number and name, not an address in another city.');input.focus();return;
+  }
+  clearTimeout(timer);query?.abort();busy(true);status.textContent='Finding the lot…';
+  const current=new AbortController(), timeout=AbortSignal.timeout(68000);
+  const signal=AbortSignal.any([current.signal,timeout]);
+  cancel.hidden=false;cancel.onclick=()=>current.abort();submit.hidden=true;
+  const offline='Lot data is temporarily unavailable. Try again in a minute.';
+  try{
+   let response=await fetch(terrainAPI,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',signal,body:JSON.stringify({address})});
+   let data=await response.json();
+   if(!response.ok){status.textContent=data.state==='failed'?data.message:offline;return;}
+   if(!/^[a-f0-9]{32}$/.test(data.lookup))throw Error('bad lookup');
+   const url=`${terrainAPI}/${data.lookup}`;
+   while(!signal.aborted){
+    response=await fetch(url,{cache:'no-store',credentials:'omit',signal});data=await response.json();
+    if(data.state==='failed'){status.textContent=data.message;return;}
+    if(!response.ok)throw Error('lookup unavailable');
+    if(data.state==='ready'){
+     status.textContent='Loading the 3D preview…';
+     try{
+      const {showLot}=await import('./lot-preview.js');
+      showLot(data.bundle,lost=>{$('scene-selector').hidden=false;status.textContent=lost?'The 3D view was interrupted. Try opening the lot again.':'';input.focus();});
+      status.textContent='';
+     }catch{status.textContent='This browser couldn’t open the 3D view. Try again in another browser.';}
+     return;
+    }
+    status.textContent=data.state==='elevation'?'Pulling ground elevation…':'Finding the lot…';
+    await new Promise(resolve=>setTimeout(resolve,1300));
+   }
+   status.textContent='The lot took too long to load. Try again in a minute.';
+  }catch{status.textContent=current.signal.aborted?'Search canceled. Change the address or try again.':timeout.aborted?'The lot took too long to load. Try again in a minute.':offline;}
+  finally{busy(false);cancel.hidden=true;submit.hidden=false;if(current.signal.aborted)input.focus();}
+ }
  form.addEventListener('submit',async e=>{
   e.preventDefault();const address=input.value.trim(), id=addressId(address);
   if(!/^\d+[a-z]?-[a-z0-9]/.test(id)){status.textContent='Enter an Austin street number and name.';return;}
   const existing=findScene(id);
-  if(existing){location.assign(sceneURL(id));return;}
+  if(existing&&!(publicSite&&existing.job)){location.assign(sceneURL(id));return;}
   if(defaultScene(id)){try{save(id,{deleted:false});location.assign(sceneURL(id));}catch{status.textContent='This browser could not restore the scene.';}return;}
+  if(publicSite){await publicTerrain(address);return;}
   busy(true);status.textContent='Starting scene…';stages.hidden=true;
   try{
    const r=await fetch('./api/scene',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address})});
@@ -107,5 +152,5 @@ export function showScenes($, notice=''){
    session(job.id);await watch(job.id);
   }catch{status.textContent='New addresses need the scene service. You can still open saved scenes.';busy(false);}
  });
- render();const pending=session();if(pending)watch(pending);
+ render();const pending=session();if(pending&&!publicSite)watch(pending);
 }

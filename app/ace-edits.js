@@ -5,9 +5,17 @@ const normalized=s=>s.toLowerCase().replace(/\bmaster\b/g,'primary').replace(/\b
 const has=(s,term)=>` ${s.replace(/[.!?]+/g,' ')} `.includes(` ${term} `);
 const kind=/\b(cabinets?|cupboards?|built[- ]ins?|counters?|countertops?|islands?|vanit(?:y|ies)|desks?|tubs?|toilets?|sofas?|couches?|rugs?|tables?|chairs?|walls?|windows?|doors?|shelves|shelf|benches|bench|dressers?|refrigerators?|fridges?|ovens?|ranges?|washers?|dryers?)\b/i;
 const category=s=>s.replace(/cupboards?|built[- ]ins?/g,'cabinet').replace(/countertops?/g,'counter').replace(/vanities/g,'vanity').replace(/couches?|couch/g,'sofa').replace(/shelves/g,'shelf').replace(/benches/g,'bench').replace(/refrigerators?/g,'fridge').replace(/s$/,'');
+export function parseRotation(raw){
+ const m=raw.trim().toLowerCase().replace(/[.!?]+$/,'').match(/^(?:(?:can|could|would) you )?(?:please )?(?:rotate|turn|spin)(?: (.*?))?(?: (?:by )?(-?\d+(?:\.\d+)?)\s*(?:degrees?|°)?)?(?: (clockwise|counterclockwise|anticlockwise))?$/);
+ if(!m)return null;
+ const noun=m[1]??'', degrees=(m[2]==null?90:Number(m[2]))*(m[3]&&m[3]!=='clockwise'?-1:1);
+ return Math.abs(degrees)>0&&Math.abs(degrees)<=360?{kind:'rotate',noun,degrees}:null;
+}
 export function parseObjectEdit(raw,palette){
  if(/https?:\/\//i.test(raw)||/\b(?:don['’]t|do not|never|except|unless|without|instead of deleting)\b/i.test(raw)||/\b(?:and|then)\s+(?:remove|delete|paint|move|change)\b/i.test(raw))return null;
  const text=normalized(raw).replace(/\b(\d+)\.(?=\s|$)/g,'$1');
+ const rotation=parseRotation(raw), targetKind=rotation?.noun.match(kind)?.[1];
+ if(targetKind)return {...rotation,text,category:category(targetKind)};
  const remove=/(?:^|\.\s+|^please )(?:please )?(?:delete|remove|get rid of|take out)\b/.test(text)||/^(?:can|could|would) you (?:please )?(?:delete|remove|get rid of|take out)\b/.test(text);
  const verb=text.match(/^(?:(?:can|could|would) you )?(?:please )?(move|shift|slide|make|set|paint|change|resize)\b/);
  const describe=!remove&&!verb&&/^the .+ is (?:under|below|beneath)\b/.test(text);

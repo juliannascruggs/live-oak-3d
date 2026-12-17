@@ -1,19 +1,25 @@
 import {exportGLB} from './unreal-package.js';
 
 export function wireUnrealRender({$, T, root, design, prune, camera, baked, rooms, floorY, outlines}) {
-  const button=$('render-unreal'), auth=$('render-auth'), password=$('render-password');
+  const button=$('render-unreal');
   const image=$('render-image'), download=$('render-download'), status=$('render-status');
   const base=document.querySelector('meta[name="unreal-render-api"]')?.content || '/house3d-api';
-  const bake=$('render-baked');
-  let secret='', imageURL, quality='high';
+  let imageURL;
+  const quality='high';
   async function request(path, options={}) {
     const res=await fetch(base+path,{...options,cache:'no-store',credentials:'omit',redirect:'error',
-      signal:AbortSignal.timeout(75_000),headers:{...options.headers,Authorization:'Bearer '+secret}});
-    if(!res.ok){const error=new Error();error.code=res.status;throw error;}
+      signal:AbortSignal.timeout(75_000)});
+    if(!res.ok){
+      const state=res.status===503?await res.json().catch(()=>null):null;
+      const reason=state?.message??state?.error;
+      const busy=res.status===409||res.status===429||(res.status===503&&(state?.status==='busy'||reason==='Unreal is busy — try again in a minute'));
+      const error=new Error(busy?'Unreal is busy — try again in a minute':'Unreal rendering is offline right now');
+      error.renderStatus=true;throw error;
+    }
     return res;
   }
   async function render() {
-    button.disabled=true;bake.disabled=true; auth.hidden=true;
+    button.disabled=true;
     status.textContent='Preparing your design…';
     try {
       if (base !== '/house3d-api') await request('/health');
@@ -39,20 +45,14 @@ export function wireUnrealRender({$, T, root, design, prune, camera, baked, room
           status.textContent='Unreal render ready.';return;
         }
         const state=await res.json();
-        if(state.status==='failed'){status.textContent=state.message;return;}
+        if(state.status==='failed')throw Error('Render failed');
         status.textContent=quality==='baked'?'Baking daylight on the MacBook…':'Rendering on the MacBook…';
         await new Promise(resolve=>setTimeout(resolve,1300));
       }
-      status.textContent='The render is taking too long. Try again in a moment.';
+      throw Error('Render timed out');
     }catch(error){
-      if(error.code===401){secret='';auth.hidden=false;password.focus();status.textContent='Enter your studio password to render.';}
-      else if(error.code===429||error.code===409)status.textContent='The renderer is busy. Try again in a moment.';
-      else if(error.code===413)status.textContent='This design is too large to send to Unreal.';
-      else if(error.code===422)status.textContent='Unreal could not read this design or camera view.';
-      else status.textContent='Could not reach the Unreal renderer. The render bridge may be offline. Try again in a moment.';
-    }finally{button.disabled=false;bake.disabled=false;}
+      status.textContent=error.renderStatus?error.message:'Unreal rendering is offline right now';
+    }finally{button.disabled=false;}
   }
-  const start=q=>{quality=q;if(secret)void render();else{auth.hidden=false;password.focus();}};
-  button.onclick=()=>start('high');bake.onclick=()=>start('baked');
-  auth.onsubmit=event=>{event.preventDefault();secret=password.value;password.value='';void render();};
+  button.onclick=()=>void render();
 }
