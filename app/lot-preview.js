@@ -527,7 +527,7 @@ export function showLot(bundle,back,kept){
   const head=low<0&&high<0?'Saves':low>=0&&high>=0?'Adds':'Change';
   const basis=line?.creditSource?' after standard floor credit':'';
   const rows=undo?[]:[!line?.priced&&!low&&!high?'Adds: price unknown':`${head} ${changes}${basis}`];
-  rows.push(`New project total ${totalText(after)}`);
+  rows.push(`${/^Not applied yet|Not applied yet\./.test(label)?'Project total if added':'New project total'} ${totalText(after)}`);
   if(!undo&&line?.partial)rows.push('Installation not priced');
   node.append(...rows.map(value=>Object.assign(document.createElement('span'),{className:'shop-price-line',textContent:value})));
  }
@@ -601,5 +601,5 @@ export function showLot(bundle,back,kept){
  };
  el('lot-reset').onclick=reset;el('lot-back').onclick=close;
  el('scene-selector').hidden=true;panel.hidden=false;viewport.append(canvas);resize();reset();observer.observe(viewport);
- if(kept)loadProposals(kept.design);else sync();panel.dataset.ready='true';title.focus({preventScroll:true});window.scrollTo(0,0);
+ if(kept)loadProposals(kept.design);else sync();panel.dataset.ready='true';if(!kept)title.focus({preventScroll:true});window.scrollTo(0,0);
 }
