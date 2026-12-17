@@ -394,17 +394,6 @@
    "src": "photo 001: one large dark-framed window, primary wing"
   },
   {
-   "id": "pe_west_8",
-   "level": 1,
-   "wall": "w1_36",
-   "kind": "window",
-   "at": 15.84,
-   "w": 2.8,
-   "sill": 3.8,
-   "head": 7.5,
-   "src": "permit elevation west"
-  },
-  {
    "id": "pe_east_9",
    "level": 1,
    "wall": "w1_34",
