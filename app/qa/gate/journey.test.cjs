@@ -635,6 +635,9 @@ for(const device of ['desktop','ipad','phone']) test(`Shop this single floor: ${
  const snapshot=()=>page.evaluate(()=>({design:qaDesign(),camera:qaCamera(),storage:localStorage.getItem('live-oak-design-v1')}));
  const before=await snapshot(), oldBudget=await text(page,'#budget-total');
  await press('#shop-this-open');await waitText(page,'#shop-this-target','floor');await shot('shop-catalog');
+ const pixels=PNG.sync.read(await page.locator('#viewport canvas').screenshot({timeout:15000}));
+ const colors=new Set();for(let i=0;i<pixels.data.length;i+=40)colors.add(pixels.data.readUInt32BE(i));
+ assert(colors.size>200,'Catalog must show model pixels, not a blank canvas');
  await press('#shop-this-results button:first-of-type >> nth=0');
  await waitText(page,'#budget-shop-preview','If applied');
  assert.match(await text(page,'#shop-this-cost'),/cases?.*\$/s);
@@ -651,7 +654,7 @@ for(const device of ['desktop','ipad','phone']) test(`Shop this single floor: ${
   assert.equal(afterHistory.cursor,beforeHistory.cursor+1);
   const projected=await text(page,'#budget-total');
   await page.reload();await h.ready();await waitText(page,'#budget-total',projected);
-  assert(await page.evaluate(()=>qaFloorFinishCheck()));await shot('shop-reopened');
+  assert(await page.evaluate(()=>qaFloorFinishCheck()));await press('#ground');await page.evaluate(()=>qaEditView([28,88,-10.9],[28,0,-11]));await shot('shop-reopened');
   await press('#running-budget');await waitText(page,'#estimate-totals',projected);
   for(const [format,sel] of [['csv','#estimate-csv'],['xlsx','#estimate-xlsx']]){
    const download=page.waitForEvent('download');await press(sel);const file=await download;

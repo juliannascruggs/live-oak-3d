@@ -91,7 +91,7 @@ export function wireShopThis({$,target,stage,preview,commit,undo,revision,tax}){
   const current=target();if(!current)return false;
   close();room=current;launcher=opener;panel.hidden=false;query.value=text;
   $('shop-this-target').textContent=`${room.name} · ${number(room.area)} sq ft`;
-  search();panel.parentElement.scrollTop=0;$('shop-this-heading').focus({preventScroll:true});return true;
+  search();panel.closest('.workspace').scrollTop=0;panel.parentElement.scrollTop=0;$('shop-this-heading').focus({preventScroll:true});return true;
  }
  return {open,close,refresh,invalidate};
 }
