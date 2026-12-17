@@ -31,7 +31,7 @@ const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
    await tap('#lot-propose');
    const bar=p.locator('#lot-budget');
    await p.locator('#lot-budget-project').waitFor();
-   const firstBar=await bar.innerText();assert.match(firstBar,/House-only estimate \$[\d,]+–\$[\d,]+[\s\S]*Whole project \$[\d,]+–\$[\d,]+/);
+   const firstBar=await bar.innerText();assert.match(firstBar,/House-only estimate \$[\d,]+–\$[\d,]+[\s\S]*Whole-project estimate \$[\d,]+–\$[\d,]+[\s\S]*Not counting land, power and gas hookups, survey · See breakdown/);
    const [hl,hh,pl,ph]=money(firstBar);assert.ok(pl>hl&&ph>hh,'whole project must exceed house only');
    // Compare: one Whole project cell per concept, each > its house-only cell.
    const table=p.getByRole('table',{name:'House concepts'});
@@ -41,7 +41,8 @@ const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
    whole.forEach((w,i)=>{const [a,b2]=money(w),[c,d]=money(est[i]);assert.ok(a>c&&b2>d,`${w} vs ${est[i]}`);assert.match(w,/House, site work, permits, design and contingency/);});
    // Breakdown panel: every required line, ranges or "Not priced", never $0 for unknowns.
    const panel=p.locator('#lot-project');assert.ok(await panel.isVisible());
-   await p.locator('#lot-project summary').click();
+   await p.locator('#lot-budget-see').click();assert.equal(await panel.evaluate(d=>d.open),true,'See breakdown must open the breakdown');assert.equal(await p.locator('#lot-budget-see').innerText(),'Hide breakdown');
+   const top=await p.evaluate(()=>[document.getElementById('lot-project').getBoundingClientRect().top,document.getElementById('lot-budget-bar').getBoundingClientRect().bottom]);assert.ok(top[0]>=top[1]-1,`breakdown lands under the pinned card ${top}`);
    const rows=await p.locator('#lot-project-table tbody tr[data-line]').evaluateAll(rs=>rs.map(r=>({id:r.dataset.line,label:r.querySelector('th').firstChild.textContent,value:r.querySelector('td').innerText,basis:r.querySelector('small').innerText,src:r.querySelector('small a')?.href||''})));
    for(const id of ['house','changes','grading','retaining','driveway','utilities','permits','tap','design','contingency'])assert.ok(rows.some(r=>r.id===id),`missing line ${id}`);
    for(const r of rows){assert.ok(r.basis.length>12,r.id);assert.ok(r.value==='Not priced'||r.value==='No change'||/\$[\d,]+/.test(r.value),`${r.id}: ${r.value}`);assert.ok(!/^\$0$/.test(r.value),`${r.id} shows bare $0`);if(r.value!=='Not priced')assert.match(r.src,/^https:\/\//,`${r.id} source link`);}

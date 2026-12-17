@@ -216,7 +216,7 @@ export function showLot({house,site},back){
   const label=document.createElement('strong');label.textContent=h?`${h.name} · House-only estimate`:'Running budget';budget.append(label);
   use.setAttribute('aria-label',h?`Keep ${h.name} for this visit`:'Keep for this visit');
   budget.append(h?` ${h.range.map(v=>currency.format(v)).join('–')}`:' No design yet');
-  if(h){const p=budgetFor(active),total=document.createElement('span');total.id='lot-budget-project';total.textContent=`Whole project ${totalText(p.total)}`;budget.append(total);}
+  if(h){const p=budgetFor(active),total=document.createElement('span');total.id='lot-budget-project';const amt=document.createElement('span');amt.className='lot-money';amt.textContent=totalText(p.total);total.append('Whole-project estimate ',amt);const ex=document.createElement('small');ex.id='lot-budget-excludes';ex.textContent='Not counting land, power and gas hookups, survey · ';const see=document.createElement('a');see.href='#lot-project';see.id='lot-budget-see';see.textContent=projectPanel.open?'Hide breakdown':'See breakdown';see.setAttribute('aria-controls','lot-project');see.setAttribute('aria-expanded',String(projectPanel.open));see.onclick=e=>{e.preventDefault();if(projectPanel.open){projectPanel.open=false;return;}projectPanel.open=true;projectPanel.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});projectPanel.querySelector('summary').focus({preventScroll:true});};ex.append(see);total.append(ex);budget.append(total);}
   drawProject();
   canvas.setAttribute('aria-label',h?`3D ${h.name} concept on the mapped terrain`:'3D terrain and mapped lot boundary');
   sun.shadow.needsUpdate=true;
@@ -320,7 +320,9 @@ export function showLot({house,site},back){
   const past=history[i]??[],base=past.length?past[0].before:house;
   return projectBudget(site,house,{base,changes:[...past.map(x=>x.label),...(extra?[extra]:[])]});
  }
+ const barBox=el('lot-budget-bar');if(window.ResizeObserver)new ResizeObserver(()=>el('lot-preview').style.setProperty('--lot-bar-h',`${Math.ceil(barBox.getBoundingClientRect().height)+12}px`)).observe(barBox);
  const projectPanel=el('lot-project'),projectTable=el('lot-project-table'),projectPreview=el('lot-project-preview');
+ projectPanel.addEventListener('toggle',()=>{const see=el('lot-budget-see');if(see){see.textContent=projectPanel.open?'Hide breakdown':'See breakdown';see.setAttribute('aria-expanded',String(projectPanel.open));}});
  function drawProject(){
   const h=houses[active];projectPanel.hidden=!h;if(!h)return;
   const p=budgetFor(active),body=projectTable.tBodies[0];body.replaceChildren();let group='';
@@ -330,10 +332,10 @@ export function showLot({house,site},back){
    const basis=document.createElement('small');basis.textContent=l.basis+' ';
    if(l.source){const a=document.createElement('a');Object.assign(a,{href:l.source,target:'_blank',rel:'noopener noreferrer',textContent:'Source ↗'});basis.append(a);}
    th.append(basis);row.append(th);
-   const td=row.insertCell();td.textContent=!l.priced?'Not priced':l.delta?(l.low===0&&l.high===0?'No change':spread(l.low,l.high)):`${currency.format(l.low)}–${currency.format(l.high)}`;
+   const td=row.insertCell();td.textContent=!l.priced?'Not priced':l.delta?(l.low===0&&l.high===0?'No change':spread(l.low,l.high)):`${currency.format(l.low)}–\u2060${currency.format(l.high)}`;
   }
   el('lot-project-total').textContent=totalText(p.total);
-  el('lot-project-summary').textContent=`Whole project ${totalText(p.total)} · ${p.lines.filter(l=>l.priced).length} lines${p.unpriced.length?` · ${p.unpriced.length} not priced`:''}`;
+  el('lot-project-summary').textContent=`Whole-project breakdown · ${p.lines.filter(l=>l.priced).length} lines${p.unpriced.length?` · ${p.unpriced.length} not priced`:''}`;
   el('lot-project-excluded').textContent=`Not included: ${p.excluded.join(', ')}.`;
   if(draft&&draft.index===active){const next=budgetFor(active,draft.house,draft.label);projectPreview.hidden=false;projectPreview.textContent=`Preview, not applied: whole project ${totalText(next.total)} (${spread(next.total.low-p.total.low,next.total.high-p.total.high)}).`;}
   else{projectPreview.hidden=true;projectPreview.textContent='';}
