@@ -66,8 +66,9 @@ def journey(page, shots=True):
     first = sig(); page.locator('.bl-thumb').nth(1).click(); page.wait_for_timeout(300)
     assert st(page)['cur'] == 1 and sig() != first, 'thumbnail 2 did not swap'
     inside = page.evaluate('''async()=>{const T=await import('three');const p=qaBloomPiece(),s=qaBloom(),b=s.box,inv=new T.Matrix4().fromArray(s.frameInverse);
-      let worst=0;p.updateMatrixWorld(true);p.traverse(o=>{if(!o.isMesh||o.parent?.name==='Light positions')return;const bb=new T.Box3().setFromObject(o,true).applyMatrix4(inv);
-       worst=Math.max(worst,-bb.min.x,bb.max.x-b.W,-bb.min.y,bb.max.y-b.H,-bb.min.z,bb.max.z-b.D);});return worst;}''')
+      let worst=0;p.updateMatrixWorld(true);p.traverse(o=>{if(!o.isMesh||o.parent?.name==='Light positions')return;const bb=new T.Box3(),v=new T.Vector3(),pa=o.geometry.attributes.position,m=inv.clone().multiply(o.matrixWorld);for(let k=0;k<pa.count;k++)bb.expandByPoint(v.fromBufferAttribute(pa,k).applyMatrix4(m));
+       const ov=Math.max(-bb.min.x,bb.max.x-b.W,-bb.min.y,bb.max.y-b.H,-bb.min.z,bb.max.z-b.D);if(ov>worst){worst=ov;window._who=o.name+' '+[bb.min.x,bb.min.y,bb.min.z,bb.max.x,bb.max.y,bb.max.z].map(v=>v.toFixed(2))+' box '+[b.W,b.H,b.D].map(v=>v.toFixed(2));}});return worst;}''')
+    print('B4 worst piece', page.evaluate('window._who'))
     print('B4 worst overshoot ft', round(inside, 3)); assert inside < .35, inside
     # B5: per-idea settings persist across switching.
     page.locator('.bl-thumb').nth(0).click(); page.wait_for_timeout(300)
@@ -104,16 +105,25 @@ def journey(page, shots=True):
     fl = st(page)['ideas'][0]['s']['flowers']; assert all(abs(fl[str(i)]['fadeAt'] - .9) < .01 for i in s_c), fl
     if shots: page.screenshot(path=OUT / 'bloom-2-select.png')
     page.keyboard.press('Escape'); page.wait_for_timeout(100); assert st(page)['sel'] == [] and page.locator('#bl-scope').text_content() == 'Whole bloom'
-    # B7: planter settings.
-    page.locator('#bl-planter').select_option('cylinder'); page.wait_for_timeout(200); assert st(page)['ideas'][0]['s']['planter']['shape'] == 'cylinder'
+    # B7: black steel base = full box footprint; owner types its height in inches.
+    page.locator('#bl-planter-h').fill('24'); page.locator('#bl-planter-h').dispatch_event('change'); page.wait_for_timeout(400)
+    assert st(page)['ideas'][0]['s']['planter'] == {'heightIn': 24}
+    base = page.evaluate('''async()=>{const T=await import('three');const s=qaBloom(),inv=new T.Matrix4().fromArray(s.frameInverse);let b=null;qaBloomPiece().updateMatrixWorld(true);
+      qaBloomPiece().traverse(o=>{if(o.name==='Black steel base'){const bb=new T.Box3(),v=new T.Vector3(),pa=o.geometry.attributes.position,m=inv.clone().multiply(o.matrixWorld);for(let k=0;k<pa.count;k++)bb.expandByPoint(v.fromBufferAttribute(pa,k).applyMatrix4(m));b={min:bb.min.toArray(),max:bb.max.toArray(),color:'#'+o.material.color.getHexString()};}});return {b,box:s.box};}''')
+    bb, bx = base['b'], base['box']; print('B7 base', [round(v, 2) for v in bb['min']], [round(v, 2) for v in bb['max']], bb['color'], 'box', round(bx['W'], 2), round(bx['D'], 2))
+    assert abs(bb['min'][0]) < .02 and abs(bb['max'][0] - bx['W']) < .02 and abs(bb['min'][2]) < .02 and abs(bb['max'][2] - bx['D']) < .02, 'base must fill the box footprint'
+    assert abs(bb['min'][1]) < .02 and abs(bb['max'][1] - 2) < .02, 'base must be 24 in tall from the floor'
+    assert bb['color'] in ('#161617',), bb['color']
+    assert page.evaluate("()=>{let n=0;qaBloomPiece().traverse(o=>{if(o.name==='Planter')n++});return n}") == 0, 'no vase/planter left'
     # B8: Generate model → zip of pieces + build sheet.
     assert page.locator('#bl-made').is_hidden()
     with page.expect_download(timeout=90000) as dl: page.locator('#bl-generate').click()
     z = zipfile.ZipFile(io.BytesIO(open(dl.value.path(), 'rb').read())); names = z.namelist()
-    made = st(page)['made']; kinds = {k: sum(n.startswith(f'pieces/{k}') for n in names) for k in ('stem', 'flower', 'leaf', 'planter')}
+    made = st(page)['made']; kinds = {k: sum(n.startswith(f'pieces/{k}') for n in names) for k in ('stem', 'flower', 'leaf')}
     print('B8 files', len(names), kinds, 'lights', made['shop']['lights'], 'parts $', round(made['shop']['total'], 2))
     for r in made['shop']['rows']: print('   ', r['qty'], '×', r['name'])
-    assert all(kinds[k] > 0 for k in ('stem', 'flower', 'planter')) and 'build-sheet.html' in names
+    assert all(kinds[k] > 0 for k in ('stem', 'flower')) and 'build-sheet.html' in names and 'steel-base.txt' in names
+    print('B8 base', z.read('steel-base.txt').decode()[:120])
     too_big = [r for r in made['rows'] if not r['fits']]; print('B8 pieces over 240 mm:', len(too_big), [(r['name'], r['mm']) for r in too_big][:6]); assert not too_big
     stl = z.read(next(n for n in names if n.startswith('pieces/stem'))); tri = struct.unpack('<I', stl[80:84])[0]; assert tri > 50 and len(stl) == 84 + tri * 50
     assert made['shop']['lights'] == st(page)['lit']
