@@ -75,7 +75,7 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2,uppe
  const backFit=(front)=>[back-front,(front+back)/2];
  const sideFit=(front)=>[side-front,(front+side)/2];
  const modules=(mesh,kind,axis,turn)=>{
-  return Object.assign(mesh.userData.cabinet,{modules:kind,axis,turn});
+  return Object.assign(mesh.userData.cabinet,{modules:kind,axis,turn,wallBack:true});
  };
  const cabinetBack=(g,name,w,h,front,x,y,mat,src,finish)=>{const [depth,d]=backFit(front);return put(g,name,w,h,depth,x,y,d,mat,src,finish);};
  const cabinetSide=(g,name,front,h,depth,y,d,mat,src,finish)=>{const [w,x]=sideFit(front);return put(g,name,w,h,depth,x,y,d,mat,src,finish);};

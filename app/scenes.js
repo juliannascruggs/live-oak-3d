@@ -1,6 +1,7 @@
 import defaults from './scene-index.js';
 
 const registry='design-studio-scenes-v1';
+const publicSite=!!document.querySelector('meta[name="designease-public"]');
 const idPattern=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const sceneKey=id=>id==='900-w-live-oak-st'?'live-oak-design-v1':`design-scene:${id}`;
 const longWords='north south east west street avenue road drive lane court circle place terrace boulevard trail parkway apartment unit building'.split(' ');
@@ -41,7 +42,8 @@ export function showScenes($, notice=''){
    const li=tag('li',''), text=tag('div',''), open=tag('a',row.name||row.address);
    open.href=sceneURL(row.id);text.append(open);
    if(row.name)text.append(tag('small',row.address));
-   if(row.generated)text.append(tag('small','Permit-based preview'));
+   if(row.generated)text.append(tag('small',publicSite?'Saved on this browser · preview requires the private scene service':'Permit-based preview'));
+   if(publicSite&&row.job)open.removeAttribute('href');
    const actions=tag('div','');actions.className='scene-actions';
    for(const action of ['Rename','Delete']){
     const b=tag('button',action);b.type='button';b.onclick=()=>manage(row,action);actions.append(b);
@@ -100,6 +102,7 @@ export function showScenes($, notice=''){
   const existing=findScene(id);
   if(existing){location.assign(sceneURL(id));return;}
   if(defaultScene(id)){try{save(id,{deleted:false});location.assign(sceneURL(id));}catch{status.textContent='This browser could not restore the scene.';}return;}
+  if(publicSite){status.textContent='New address generation is not available in the public editor.';return;}
   busy(true);status.textContent='Starting scene…';stages.hidden=true;
   try{
    const r=await fetch('./api/scene',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address})});
@@ -107,5 +110,5 @@ export function showScenes($, notice=''){
    session(job.id);await watch(job.id);
   }catch{status.textContent='New addresses need the scene service. You can still open saved scenes.';busy(false);}
  });
- render();const pending=session();if(pending)watch(pending);
+ render();const pending=session();if(pending&&!publicSite)watch(pending);
 }

@@ -37,22 +37,15 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
  const panel=$('point-talk'), input=$('pt-input'), mic=$('pt-mic'), feedback=$('pt-message'), confirmation=$('pt-status'), targets=$('pt-targets');
  const entry=document.querySelector('nav [data-tab="ace"]'), compare=$('pt-compare'), review=$('pt-review'), previewButton=$('pt-preview');
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
- const apply=$('pt-apply'), badge=$('pt-view-state'), objectLabel=$('pt-object-label');
- const tools=[...$('selection-tools').querySelectorAll('button')];
+ const apply=$('pt-apply'), badge=$('pt-view-state');
+ const tools=[...$('selected-panel').querySelectorAll('button')];
  const nav=[...document.querySelectorAll('nav button')];
  const sidebar=$('pt-sidebar'), historyList=$('pt-sidebar-history'), records=[];
  let subject=[], bloomMode=false, proposal=null, receipt=null, voice=null, previousNav, previousScroll, launcher, showingBefore=false;
  let lit=null, labelTimer=0, labelFrame=0;
- function clearSpotlight(){clearTimeout(labelTimer);cancelAnimationFrame(labelFrame);objectLabel.hidden=true;highlight(null);lit=null;}
+ function clearSpotlight(){clearTimeout(labelTimer);cancelAnimationFrame(labelFrame);highlight(null);lit=null;}
  function spotlight(s){
-  clearSpotlight();lit=s.id;highlight(lit);objectLabel.textContent=s.name;
-  const position=()=>{
-   const p=highlightPoint(s.id);
-   objectLabel.hidden=!p;
-   if(p){objectLabel.style.left=`${p.x}px`;objectLabel.style.top=`${p.y}px`;}
-   labelFrame=requestAnimationFrame(position);
-  };
-  position();labelTimer=setTimeout(()=>{objectLabel.hidden=true;cancelAnimationFrame(labelFrame);},1500);
+  clearSpotlight();lit=s.id;highlight(lit);labelTimer=setTimeout(clearSpotlight,1500);
  }
  function paintSidebar(){
   $('pt-sidebar-title').textContent=bloomMode?'Bloom color changes':'Design changes';
@@ -95,7 +88,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   $('pt-form').hidden=!!receipt?.bloom&&!pending;
   $('pt-form').querySelector('label').textContent=bloomMode?'Describe new colors':'Describe a change';
   $('pt-clear').hidden=pending||bloomMode||subject.length<2;
-  for(const button of tools)button.disabled=pending;
+  for(const button of tools)if(button.id!=='rotate')button.disabled=pending;
   compare.setAttribute('aria-pressed',String(!showingBefore));
   $('pt-before').setAttribute('aria-pressed',String(showingBefore));
   $('pt-before').setAttribute('aria-label',bloomMode?'Original colors':'Before');
@@ -131,7 +124,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   panel.hidden=sidebar.hidden=false;nav.forEach(b=>b.setAttribute('aria-pressed',String(b===entry)));entry.setAttribute('aria-expanded','true');sidebar.parentElement.scrollTop=0;
   mic.disabled=!subject.length;
   say(subject.length?'':'Select something in the 3D view to start.');
-  if(!useBloom){$('selection-tools').scrollIntoView({block:'start'});frameSelection();}
+  if(!useBloom){panel.scrollIntoView({block:'nearest'});}
   if(!matchMedia('(pointer:coarse)').matches)input.focus({preventScroll:true});
  }
  function close(restoreFocus=false){

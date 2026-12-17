@@ -70,6 +70,11 @@ async function withStudio(device, work) {
       if (req.url().startsWith(cdn) && safeRead && /^[-/\w.]+\.js$/.test(req.url().slice(cdn.length)) && !u.pathname.includes('..')) {
         return r.fulfill({path:path.join(three,req.url().slice(cdn.length)),contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'}});
       }
+      if(u.origin==='https://api.designease.org' && u.pathname==='/house3d-api/requests' && req.method()==='POST'){
+        assert.equal(req.postDataJSON().selected,'Kitchen island');
+        simulated.push('Ace receipt fixture');
+        return r.fulfill({status:200,json:{receipt:1},headers:{'Access-Control-Allow-Origin':'*'}});
+      }
       if (u.origin===origin && safeRead && !u.pathname.startsWith('/api/')) return r.continue();
       // Same-origin, inert error response; this does not prove the live service.
       if (u.origin===origin && u.pathname==='/api/scene' && req.method()==='POST') {
@@ -93,7 +98,16 @@ async function withStudio(device, work) {
     page.on('response',r=>{
       if(r.status()>=400 && r.url().startsWith(origin) && new URL(r.url()).pathname!=='/api/scene') problems.push(`HTTP ${r.status()} ${new URL(r.url()).pathname}`);
     });
-    const press = sel => touch ? page.locator(sel).tap() : page.locator(sel).click();
+    const click = sel => touch ? page.locator(sel).tap() : page.locator(sel).click();
+    const press = async sel => {
+      const loc=page.locator(sel), option=await loc.count()===1 && await loc.evaluate(e=>e.closest('.tool-items')?.id);
+      if(option && !await loc.isVisible()){
+        if(!await page.locator('#tool-directory').isVisible())await click('#tool-toggle');
+        if(!await page.locator('#'+option).isVisible())await click(`[aria-controls="${option}"]`);
+      }
+      await click(sel);
+      if(touch&&sel==='#pt-add')await page.locator('#viewport canvas').scrollIntoViewIfNeeded();
+    };
     const point = ([x,y]) => touch ? page.touchscreen.tap(x,y) : page.mouse.click(x,y);
     const shown = async sel => page.locator(sel).waitFor({state:'visible'});
     const checkText = async () => assert(!badText.test(await page.locator('body').innerText()),'Raw error in rendered page');

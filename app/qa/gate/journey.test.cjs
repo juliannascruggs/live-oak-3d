@@ -25,9 +25,9 @@ for (const device of ['desktop','ipad','phone']) {
       await waitText(page,'#scene-status','Enter an Austin street number');
       await page.locator('#scene-address').fill('999999 Gate Fixture Way');
       await press('#scene-form button');
-      await waitText(page,'#scene-status','Scene service unavailable');
+      await waitText(page,'#scene-status','New address generation is not available in the public editor.');
       assert.equal(await page.locator('#scene-address').inputValue(),'999999 Gate Fixture Way');
-      assert.equal(simulated.filter(x=>x==='scene service offline').length,1);
+      assert.equal(simulated.filter(x=>x==='scene service offline').length,0);
     }
     const start=performance.now();
     await press('#scene-list a[href*="scene=900-w-live-oak-st"]');
@@ -56,7 +56,7 @@ for (const device of ['desktop','ipad','phone']) {
     await press('#walk'); assert.equal(await page.locator('#walk').getAttribute('aria-pressed'),'true');
     if(device!=='desktop') for(const s of ['#walk-look','#joystick']) await shown(s);
     await press('#orbit');
-    const tabs=await page.locator('nav [data-tab]:visible').evaluateAll(xs=>xs.map(x=>x.dataset.tab));
+    const tabs=await page.locator('nav [data-tab]:not([hidden])').evaluateAll(xs=>xs.map(x=>x.dataset.tab));
     for(const tab of available) assert(tabs.includes(tab),`Lost tool: ${tab}`);
     for(const tab of tabs) {
       await press(`nav [data-tab="${tab}"]`); await shown(`#${tab}`); await checkText();
@@ -69,6 +69,10 @@ for (const device of ['desktop','ipad','phone']) {
     const src=await readFile(uxAuditPath,'utf8');
     const script=src.split('AUDIT_JS = r"""')[1]?.split('"""')[0];
     assert(script,'Could not load the shared ux_audit.py measurements');
+    // The general auditor does not clip rectangles to the inner scrollport.
+    // Measure the house-first layout at its scroll origin; checkBudgetEdge
+    // separately exercises the budget with the workspace scrolled.
+    if(device==='phone')await page.locator('.workspace').evaluate(e=>{e.scrollTop=0;});
     const ux=await page.evaluate(script);
     console.log(`${device} ux_audit: ${JSON.stringify({tapBelow44:ux.tap.length,textBelow16:ux.small.length,textBelow12:ux.tiny.length,contrast:ux.contrast.length,overlap:ux.overlap.length,filled:ux.primaries.length,width:ux.docW,viewport:ux.vw,tapExamples:ux.tap,tiny:ux.tiny,filledExamples:ux.primaries,contrastExamples:ux.contrast.slice(0,3)})}`);
     const issues=[];
@@ -77,7 +81,7 @@ for (const device of ['desktop','ipad','phone']) {
     if(device!=='desktop'&&ux.tap.length)issues.push(`${ux.tap.length} targets below 44px`);
     if(device!=='desktop'&&ux.tiny.length)issues.push(`${ux.tiny.length} text runs below 12px`);
     if(ux.contrast.length)issues.push(`${ux.contrast.length} contrast flags`);
-    if(ux.overlap.length)issues.push(`${ux.overlap.length} overlaps`);
+    if(ux.overlap.length)issues.push(`${ux.overlap.length} overlaps: ${JSON.stringify(ux.overlap)}`);
     // The generic fill heuristic also counts the approved camera/floor state
     // indicators. They aren't calls to action; keep them in every other audit.
     const viewStates=await page.locator('.viewtop .seg button[aria-pressed=true]:visible').allInnerTexts();
@@ -249,11 +253,11 @@ for (const device of ['desktop','ipad','phone']) {
     }
     await open(h);
     // Report independent defects in the same run instead of masking layout with the money failure.
-    const initial = await Promise.allSettled([checkMoney(page,'$0'),checkLayout(page,['#orbit','#reset',...(device==='ipad'?['#swatch']:[])])]);
+    const initial = await Promise.allSettled([checkMoney(page,'$0'),checkLayout(page,['#orbit','#reset','#tool-toggle'])]);
     assert.deepEqual(initial.flatMap(r=>r.status==='rejected'?[r.reason.message]:[]),[]);
     await shot('budget-load');
     for (const tab of ['bloom','shop','floor-studio','add']) {
-      await press(`[data-tab=${tab}]`);await checkMoney(page,'$0');await checkLayout(page,[`[data-tab=${tab}]`]);
+      await press(`[data-tab=${tab}]`);await checkMoney(page,'$0');await checkLayout(page);
     }
     await page.locator('#object-type').selectOption('furniture');
     await page.locator('#object-label').fill('Gate fixture chair');await press('#object-form button');
@@ -337,7 +341,7 @@ for (const device of ['desktop','ipad','phone']) {
   assert.deepEqual(await page.evaluate(()=>qaDesign()),model,'Preview changed committed model');
   const review=await page.evaluate(()=>{
    const panel=document.querySelector('#point-talk'), input=document.querySelector('#pt-input');
-   const t=document.querySelector('#selection-tools').getBoundingClientRect(),
+   const t=document.querySelector('#selected-panel').getBoundingClientRect(),
     c=document.querySelector('#viewport canvas').getBoundingClientRect();
    return {draft:input.value,editable:!!input.getClientRects().length&&!input.readOnly&&panel.contains(input),
     visibleEntries:[...document.querySelectorAll('button')].filter(b=>b.textContent.trim()==='Tell Ace'&&!b.disabled&&b.checkVisibility({visibilityProperty:true})).length,
@@ -353,7 +357,7 @@ for (const device of ['desktop','ipad','phone']) {
    if(!/^Price unknown — you can apply this edit; unpriced items aren’t in the estimate\.$/.test(cost.textContent)||apply.textContent!=='Apply change')failures.push('Unknown price and subtotal exclusion must be explicit next to Apply');
    if(visible('pt-close')||visible('pt-clear')||$('pt-cancel').textContent!=='Discard preview')failures.push('Preview must have one clear discard action');
    if(!visible('pt-sidebar')||visible('surface-scope')||document.querySelector('nav [aria-pressed=true]:not([data-tab=ace])'))failures.push('Tell Ace summary must replace Materials and be the only active sidebar tool');
-   if(![...document.querySelectorAll('#selection-tools button:not([hidden])')].filter(b=>b.getClientRects().length).every(b=>b.disabled))failures.push('Selection tools must be disabled during preview');
+   if(![...document.querySelectorAll('#selected-panel button:not([hidden])')].filter(b=>b.getClientRects().length).every(b=>b.disabled))failures.push('Selection tools must be disabled during preview');
    return failures;
   });
   if(!review.editable||review.draft!=='make this walnut') failures.push('Request must stay visible and editable');
@@ -384,7 +388,7 @@ for (const device of ['desktop','ipad','phone']) {
   }
   assert.deepEqual(failures,[]);
   await checkLayout(page,['#pt-input','#pt-view-state','#pt-cost','#pt-apply','#pt-cancel','#pt-targets']);
-  assert.equal(await page.locator('#selection-tools').isVisible(),false,'Pending preview must leave room for the canvas');
+  assert.equal(await page.locator('#selected-panel').isVisible(),false,'Pending preview must leave room for the canvas');
   assert(await page.locator('#pt-preview').isVisible(),'Update preview must be visible when the request is unchanged');
   assert(await page.locator('#pt-preview').isDisabled(),'Unchanged request must not regenerate the preview');
   await waitText(page,'#pt-draft-hint','Edit the request to update');
@@ -418,7 +422,7 @@ for (const device of ['desktop','ipad','phone']) {
    if($('running-budget').innerText.includes('$0')||!$('budget-summary').innerText.startsWith('1 item not priced yet'))issues.push('Lead with missing pricing and do not display a zero subtotal for unpriced edits');
    if(!$('point-talk').firstElementChild.contains($('pt-status'))||$('pt-status').getBoundingClientRect().bottom>$('pt-input').getBoundingClientRect().top)issues.push('Applied receipt must be the top line above the composer');
    if($('pt-input').value||!$('pt-preview').disabled||$('pt-status').textContent!=='Applied: Kitchen island → Walnut'||$('pt-undo').textContent!=='Undo this change'||$('pt-close').textContent!=='Close panel')issues.push('Applied state must confirm the change and require a new request');
-   const outlines=qaScene.getObjectByName('Selection highlight').children;
+   const outlines=qaScene.getObjectByName('Selection highlight').children.filter(x=>x.userData.target);
    if(outlines.length!==1||outlines[0].isMesh)issues.push('Island must show one mesh-following edge highlight, not a tinted plane');
    if($('objects').getClientRects().length)issues.push('Tell Ace must not show the conflicting placed-object editor');
    return issues;
@@ -517,11 +521,10 @@ for(const device of ['desktop','ipad','phone']) test(`Point + talk wall and mult
   await waitText(page,'#pt-targets',bLabel);
  await press('#pt-add');await point(Object.fromEntries(await find())[a2]);await waitText(page,'#pt-targets',aLabel);
   const locator=page.locator('.pt-locate').first();
-  const markState=()=>page.evaluate(()=>qaScene.getObjectByName('Selection highlight').children.map(m=>m.material.opacity));
+  const markState=()=>page.evaluate(()=>qaScene.getObjectByName('Selection highlight').children.filter(m=>m.userData.target).map(m=>m.material.opacity));
   await press('.pt-locate:first-child >> nth=0');
-  await waitText(page,'#pt-object-label',bLabel);
   assert.deepEqual(await markState(),[1,.2]);
-  await page.locator('#pt-object-label').waitFor({state:'hidden'});
+  assert.equal(await page.locator('#pt-object-label').count(),0,'No floating object label');
   assert(await locator.isVisible());
  assert.equal(await page.locator('#pt-targets .pt-chip').count(),2);
  assert(await page.locator('#pt-targets').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Selected target names are clipped sideways');
@@ -541,8 +544,8 @@ for(const device of ['desktop','ipad','phone']) test(`Point + talk wall and mult
  await press('#pt-targets .pt-chip:last-child .pt-remove');
  assert.deepEqual(await page.evaluate(()=>qaPointTargets()),[keep],'Removing a chip must not clear other selected targets');
  await press('#pt-targets .pt-chip:last-child .pt-remove');await waitText(page,'#pt-message','Select something');await press('#pt-close');
- assert(await page.locator('#surface-scope').isVisible(),'Close should restore Materials');
- assert(await page.locator('#objects').isVisible(),'Close should restore placed-object tools');
+ assert(await page.locator('#point-talk').isHidden(),'Close restores the editor');
+ assert(await page.locator('#surface-scope').isHidden(),'Close restores the house-first state');
 }));
 
 test('Walk, pointing plus words, History and local save', {timeout:100_000},()=>withStudio('desktop',async h=>{
@@ -561,6 +564,7 @@ test('Walk, pointing plus words, History and local save', {timeout:100_000},()=>
   await point(hit);await waitText(page,'#selection-label','Kitchen island');
   const camera=await page.evaluate(()=>qaCamera());
   await page.locator('#ace-request').fill('delete this');await press('#ace-submit');
+  await waitText(page,'#ace-delivery','Sent to Ace.');
   await page.waitForFunction(()=>!qaScene.getObjectByName('Island counter').visible);
   assert.equal(await page.locator('#ace-request').inputValue(),'');
   assert.deepEqual(await page.evaluate(()=>qaCamera()),camera,'Edit moved the camera');
@@ -570,7 +574,8 @@ test('Walk, pointing plus words, History and local save', {timeout:100_000},()=>
   await press('[data-tab=ace]'); await page.locator('#ace-request').fill('delete this');
   // History resets selection; point at the island again before the second edit.
   await page.locator('#viewport canvas').scrollIntoViewIfNeeded();await point(hit);
-  await press('#ace-submit');await page.waitForFunction(()=>!qaScene.getObjectByName('Island counter').visible);
+  await press('#ace-submit');await waitText(page,'#ace-delivery','Sent to Ace.');
+  await page.waitForFunction(()=>!qaScene.getObjectByName('Island counter').visible);
   await press('[data-tab=files]');await press('#save');await page.reload();await h.ready();
   assert.equal(await page.evaluate(()=>qaScene.getObjectByName('Island counter').visible),false,'Saved edit was lost on reload');
   await shot('history-save');
