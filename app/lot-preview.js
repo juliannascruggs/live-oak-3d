@@ -9,6 +9,9 @@ import {siteContext,nearest} from './lot-context.js';
 import {makeContext,placeStudySun} from './lot-context-scene.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {Line2} from 'three/addons/lines/Line2.js';
+import {LineGeometry} from 'three/addons/lines/LineGeometry.js';
+import {LineMaterial} from 'three/addons/lines/LineMaterial.js';
 import {addMeasuredSite,terrainHeight} from './site-terrain.js';
 import {showKinneySection} from './kinney-section.js';
 import {proposeHouses,refineHouse} from './house-concepts.js';
@@ -26,7 +29,14 @@ export function showLot(bundle,back,kept){
  const panel=el('lot-preview'), viewport=el('lot-viewport');
  const scene=new T.Scene();scene.background=new T.Color('#e9eee6');
  const group=new T.Group();group.rotation.x=-Math.PI/2;scene.add(group);
- const line=addMeasuredSite(T,group,site,site.terrain);line.visible=true;line.material.color.set('#412c14');
+ const parcel=addMeasuredSite(T,group,site,site.terrain);
+ // At the default lot camera, scene fog washes the one-pixel WebGL line
+ // into the terrain. Draw the same mapped path as a screen-width guide.
+ const path=Array.from(parcel.geometry.attributes.position.array);
+ const line=new Line2(new LineGeometry().setPositions([...path,...path.slice(0,3)]),
+  new LineMaterial({color:'#412c14',linewidth:3,fog:false,toneMapped:false,depthWrite:false}));
+ group.remove(parcel);parcel.geometry.dispose();parcel.material.dispose();
+ line.renderOrder=1;group.add(line);
  // Size the view to the mapped lot plus surrounding terrain, preserving 1:1 height.
  const bounds=new T.Box3().setFromObject(group),size=bounds.getSize(new T.Vector3()), center=bounds.getCenter(new T.Vector3());
  const c=siteContext(site), context=makeContext(c,site);group.add(context.group);
