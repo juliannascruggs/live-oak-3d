@@ -462,7 +462,8 @@
  ],
  "openings_remove": [
   "o0_18",
-  "o0_19"
+  "o0_19",
+  "o1_3"
  ],
  "siding_zones": [
   {
@@ -578,37 +579,34 @@
  ],
  "upper_override": {
   "o1_5": {
-   "w": 11.0,
+   "w": 10.9,
    "head": 7.6,
    "sill": 3.6,
    "split": [
-    8,
-    3
-   ]
+    7.8,
+    3.1
+   ],
+   "at": 6.29
   },
   "o1_6": {
-   "w": 6.0,
+   "w": 5.8,
    "head": 7.6,
    "sill": 3.6,
    "split": [
     6
-   ]
+   ],
+   "at": 21.29
   },
   "o1_4": {
-   "w": 7.0,
+   "w": 9.6,
    "head": 7.6,
    "sill": 1.6,
    "split": [
-    7
-   ]
-  },
-  "o1_3": {
-   "w": 3.0,
-   "head": 7.6,
-   "sill": 1.6,
-   "split": [
-    3
-   ]
+    6.9,
+    2.7
+   ],
+   "at": 4.88,
+   "note": "ends ~0.8 ft short of the corner (start nudged 0.45 ft, within registration error) so the wall keeps a jamb (photo 000: ~60%% of the face)"
   }
  },
  "furnish": [
