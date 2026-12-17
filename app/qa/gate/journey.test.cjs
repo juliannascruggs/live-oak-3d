@@ -633,6 +633,8 @@ for(const issue of ['outline','cost','phone controls']) test(`Shop review: ${iss
  const [hit]=await page.evaluate(()=>qaFloorPoints());assert(hit,'No floor to select');await point(hit.slice(1));
  await press('#shop-this-open');await waitText(page,'#shop-this-target','floor');
  const canvas=page.locator('#viewport canvas');
+ const rooms=(await import('../../legacy-rooms.js')).default;
+ const room=rooms.floors[0].rooms.find(r=>`room:0:${r.id}`===hit[0]);assert(room);
  const outline=async()=>{
   const image=PNG.sync.read(await canvas.screenshot());
   let bright=0;
@@ -647,9 +649,22 @@ for(const issue of ['outline','cost','phone controls']) test(`Shop review: ${iss
    }).map(e=>e.id);
   });
   assert.deepEqual(overlap,[],'Phone view controls must stay outside the canvas');
-  assert(await page.evaluate(()=>{const c=document.querySelector('#viewport canvas'),r=c.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===c;}),'Phone canvas center must be tappable');
+  assert(await page.evaluate(poly=>{
+   let a=0,x=0,z=0;
+   poly.forEach(([u,v],i)=>{const [s,t]=poly[(i+1)%poly.length],c=u*t-s*v;a+=c;x+=(u+s)*c;z+=(v+t)*c;});
+   const point=qaProject(x/(3*a),0,z/(3*a));
+   return document.elementFromPoint(...point)===document.querySelector('#viewport canvas');
+  },room.poly),'Projected floor center must be visible and tappable');
  };
- if(issue==='outline')await outline();if(issue==='phone controls')await controls();
+ if(issue==='outline'){
+  await outline();
+  const edges=await page.evaluate(()=>qaScene.getObjectByName('Shop floor boundary').children.map(line=>Array.from({length:line.geometry.attributes.instanceStart.count},(_,i)=>{
+   const p=line.geometry.attributes.instanceStart;return [p.getX(i),p.getZ(i)];
+  })));
+  assert.equal(edges.length,2);
+  assert.deepEqual(edges,[room.poly,room.poly].map(poly=>poly.map(p=>p.map(Math.fround))),'Outline must trace only the selected room polygon');
+ }
+ if(issue==='phone controls')await controls();
  await press('#shop-this-results button >> nth=0');
  if(issue==='outline'){
   await outline();await press('#shop-this-apply');await waitText(page,'#shop-this-status','Applied');await outline();
@@ -680,6 +695,10 @@ for(const device of ['desktop','ipad','phone']) test(`Shop this single floor: ${
  assert(colors.size>200,'Catalog must show model pixels, not a blank canvas');
  await press('#shop-this-results button:first-of-type >> nth=0');
  await waitText(page,'#budget-shop-preview','If applied');
+ if(device==='phone') {
+  const visible=await page.evaluate(()=>{const [x,y]=qaProject(16.398,0,-10.626);return document.elementFromPoint(x,y)===document.querySelector('#viewport canvas');});
+  assert(visible,'Kitchen floor center remains visible in phone preview');
+ }
  assert.match(await text(page,'#shop-this-cost'),/cases?.*\$/s);
  assert.deepEqual(await snapshot(),before,'Preview must not persist or move camera');
  await checkLayout(page,['#shop-this-close','#shop-this-apply','#budget-shop-preview']);
