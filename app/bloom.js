@@ -17,7 +17,7 @@ export const PURPLE = '#8b5cf6';
 
 // Settings for one idea. Flower-level edits live in `flowers[i]`.
 export const ideaDefaults = (i = 0) => ({seed: i + 1, style: STYLE_ORDER[i % STYLE_ORDER.length], palette: STYLES[STYLE_ORDER[i % STYLE_ORDER.length]].palette ?? 'quartz', upright: .5,
-  fadeAt: .62, fadeLen: .35, lights: null, light: '#ffd9a0', planter: {shape: 'urn', color: 'bone', height: .16, width: 1}, flowers: {}});
+  fadeAt: .62, fadeLen: .35, lights: null, light: '#ffd9a0', planter: {heightIn: 18}, flowers: {}});
 
 // One petal lying along +X, width across Z, cupping toward +Y. Indexed grid (solidify relies on it).
 function petal(len, wid, cup = .25, curl = .35, seg = 7) {
@@ -159,6 +159,7 @@ export function plastic(color, glow = 0, glowColor = color) {
   mats.set(key, m);
   return m;
 }
+const STEEL = new T.MeshStandardMaterial({color: '#161617', metalness: .65, roughness: .42, name: 'Black steel base'});
 const planterMats = new Map();
 function planterMaterial(color) {
   if (!planterMats.has(color)) planterMats.set(color, new T.MeshStandardMaterial({color, roughness: .85, name: `Printed planter ${color}`}));
@@ -169,8 +170,9 @@ function planterMaterial(color) {
 export function plan(box, s, back = true) {
   const {W, H, D} = box, st = STYLES[s.style] ?? STYLES.abundant, R = rng(s.seed * 9973 + 17);
   const up = clamp(s.upright, 0, 1), pl = s.planter;
-  const baseH = clamp(H * pl.height, .3, Math.max(.3, H * .45)), baseR = clamp(Math.min(W * .24, D * .42) * pl.width, .22, Math.min(W, D) / 2 - .02);
-  const G = new T.Vector3(W / 2, baseH, back ? clamp(D * .42, baseR, D - baseR * .6) : D / 2);
+  // Base: black steel, always the full W x D of the drawn box; only its height is chosen (inches).
+  const baseH = clamp((pl.heightIn ?? 18) / 12, 1 / 12, Math.max(1 / 12, H - 1)), baseR = Math.min(W, D) / 2;
+  const G = new T.Vector3(W / 2, baseH, D / 2);
   const r0 = clamp(Math.min(W, H * .8, D * 2.6) * .115, .2, 2.4);
   const n = Math.round(clamp(st.density * 22 * clamp(W * H / 30, .7, 3.4), 8, 90));
   const tMax = lerp(1.38, .42, up), side = R() < .5 ? -1 : 1;
@@ -200,7 +202,7 @@ export function plan(box, s, back = true) {
     }
     blooms.forEach(keep);
   }
-  return {box: {W, H, D}, back, G, baseH, baseR, r0, stemR: clamp(r0 * .07, .045, .18), blooms};
+  return {box: {W, H, D}, back, G, baseH, baseR, baseW: W, baseD: D, r0, stemR: clamp(r0 * .07, .045, .18), blooms};
 }
 
 // Which flowers carry a light: forced on/off per flower, then the biggest front-most up to the counter.
@@ -238,14 +240,11 @@ export function build(box, s, back = true) {
   const R = rng(s.seed * 31 + 7), up = new T.Vector3(0, 1, 0), front = new T.Vector3(0, 0, 1);
   const stems = [], seats = [];
   // Planter (houses the controller and power).
-  const shape = PLANTERS[s.planter.shape] ?? PLANTERS.urn, prof = [new T.Vector2(0, 0)];
-  for (let i = 0; i <= 12; i++) { const t = i / 12; prof.push(new T.Vector2(P.baseR * shape.profile(t), P.baseH * t)); }
-  prof.push(new T.Vector2(0, P.baseH * .97));
-  const planter = new T.Mesh(new T.LatheGeometry(prof, 48), planterMaterial(PLANTER_COLORS[s.planter.color] ?? s.planter.color));
-  planter.position.set(P.G.x, 0, P.G.z); planter.name = 'Planter'; planter.userData.bloom = {role: 'planter'}; g.add(planter);
+  const planter = new T.Mesh(new T.BoxGeometry(P.baseW, P.baseH, P.baseD).translate(P.baseW / 2, P.baseH / 2, P.baseD / 2), STEEL);
+  planter.name = 'Black steel base'; planter.userData.bloom = {role: 'planter'}; g.add(planter);
   P.blooms.forEach((b, i) => {
     const on = lit.has(i), color = s.flowers[i]?.color ?? pal.byType?.[b.type] ?? pal.petals[i % pal.petals.length], glowCol = s.flowers[i]?.light ?? s.light;
-    const start = P.G.clone().add(new T.Vector3((R() - .5) * P.baseR, 0, (R() - .5) * P.baseR * .6));
+    const start = P.G.clone().add(new T.Vector3((R() - .5) * P.baseW * .6, 0, (R() - .5) * P.baseD * .5));
     const L = start.distanceTo(b.p);
     const c1 = start.clone().add(up.clone().multiplyScalar(L * .45));
     const c2 = b.p.clone().lerp(start, .25).add(up.clone().multiplyScalar(L * (.12 + (1 - s.upright) * .25)));
@@ -279,7 +278,7 @@ export function build(box, s, back = true) {
   const accentMesh = (geo, color, name, role, milk = .15) => { const pa = new Float32Array(geo.attributes.position.count).fill(-1); geo.setAttribute('path', new T.BufferAttribute(pa, 1)); geo.setAttribute('milk', new T.BufferAttribute(new Float32Array(pa.length).fill(milk), 1));
     const m = new T.Mesh(geo, plastic(color)); m.name = name; m.userData.bloom = {role}; g.add(m); return m; };
   for (let k = 0; k < (st.twigs ?? 0); k++) {
-    const s0 = P.G.clone().add(new T.Vector3((RA() - .5) * P.baseR, 0, (RA() - .5) * P.baseR * .5)), top = P.box.H * lerp(.72, .97, RA()), sway = (RA() - .5) * P.box.W * .7, ph = RA() * 6, pts = [];
+    const s0 = P.G.clone().add(new T.Vector3((RA() - .5) * P.baseW * .5, 0, (RA() - .5) * P.baseD * .4)), top = P.box.H * lerp(.72, .97, RA()), sway = (RA() - .5) * P.box.W * .7, ph = RA() * 6, pts = [];
     for (let j = 0; j <= 10; j++) { const t = j / 10; pts.push(new T.Vector3(s0.x + sway * t * t + Math.sin(ph + t * 5) * .15 * t, lerp(s0.y, top, t), s0.z + Math.cos(ph + t * 4) * .1 * t + (P.back ? .08 * t : 0))); }
     const end = pts[pts.length - 1], cr = lerp(.18, .35, RA()), dirx = sway >= 0 ? 1 : -1; // tendril curl at the tip
     for (let j = 1; j <= 10; j++) { const a = j / 10 * Math.PI * 1.6, rr = cr * (1 - j / 14); pts.push(new T.Vector3(end.x + dirx * (Math.sin(a) * rr), end.y + (1 - Math.cos(a)) * rr * .9 - (j > 6 ? .05 * (j - 6) : 0), end.z + Math.sin(a * .5) * .06)); }
@@ -290,7 +289,7 @@ export function build(box, s, back = true) {
   }
   for (let k = 0; k < (st.vines ?? 0) * 2; k++) {
     const a = P.back ? lerp(.08, .92, (k + RA() * .8) / (st.vines * 2)) * Math.PI : (k / (st.vines * 2) + RA() * .2) * Math.PI * 2, dir = new T.Vector3(Math.cos(a), 0, Math.sin(a));
-    const rim = P.G.clone().add(dir.clone().multiplyScalar(P.baseR * .9)), reach = lerp(.35, .7, RA());
+    const rim = P.G.clone().add(dir.clone().multiplyScalar(.97 * Math.min(P.baseW / 2 / Math.max(Math.abs(dir.x), 1e-3), P.baseD / 2 / Math.max(Math.abs(dir.z), 1e-3)))), reach = lerp(.35, .7, RA());
     const pts = [rim.clone().add(new T.Vector3(0, -.02, 0)), rim.clone().add(dir.clone().multiplyScalar(reach * .45)).add(new T.Vector3(0, .12, 0)),
       rim.clone().add(dir.clone().multiplyScalar(reach * .8)).setY(P.baseH * .6), rim.clone().add(dir.clone().multiplyScalar(reach)).setY(Math.max(.06, P.baseH * lerp(0, .15, RA())))].map(inBox);
     const curve = new T.CatmullRomCurve3(pts), rad = Math.max(P.stemR * .3, .016);

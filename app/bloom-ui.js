@@ -170,7 +170,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
 
   // ---- dialog ----
   const fill = (id, obj, lab = v => v.label) => $(id).replaceChildren(...Object.entries(obj).map(([k, v]) => new Option(lab(v, k), k)));
-  fill('bl-style', STYLES); fill('bl-palette', PALETTES); fill('bl-planter', PLANTERS); fill('bl-planter-color', PLANTER_COLORS, (_, k) => k[0].toUpperCase() + k.slice(1));
+  fill('bl-style', STYLES); fill('bl-palette', PALETTES); 
   function target() { // what the sliders edit: selected flowers, or the whole bloom
     const it = idea(); if (!it) return null;
     if (!sel.size) return {get: k => it.s[k], set: (k, v) => { it.s[k] = v; for (const f of Object.values(it.s.flowers)) delete f[k]; }};
@@ -181,7 +181,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     const s = it.s, n = piece?.userData.bloom.plan.blooms.length ?? plan(box, s, isBacked()).blooms.length;
     $('bl-title').textContent = `Idea ${cur + 1} · ${STYLES[s.style].label}`;
     $('bl-style').value = s.style; $('bl-palette').value = s.palette; $('bl-upright').value = Math.round(s.upright * 100);
-    $('bl-planter').value = s.planter.shape; $('bl-planter-color').value = s.planter.color; $('bl-planter-h').value = Math.round(s.planter.height * 100); $('bl-planter-w').value = Math.round(s.planter.width * 100);
+    $('bl-planter-h').value = Math.round(s.planter.heightIn ?? 18);
     $('bl-lights').max = n; $('bl-lights').value = s.lights == null ? n : Math.min(s.lights, n);
     $('bl-light-n').textContent = piece ? piece.userData.bloom.lit.length : $('bl-lights').value;
     renderSelectionDialog();
@@ -224,8 +224,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   $('bl-sel-lit').onclick = onIdea(it => { const lit = new Set(piece.userData.bloom.lit), on = ![...sel].every(i => lit.has(i)); for (const i of sel) (it.s.flowers[i] ??= {}).lit = on; });
   $('bl-scope-clear').onclick = () => { sel.clear(); drawSel(); };
   $('bl-show-lights').onchange = () => { const m = piece?.getObjectByName('Light positions'); if (m) m.visible = $('bl-show-lights').checked; };
-  for (const [id, k, f] of [['bl-planter', 'shape', v => v], ['bl-planter-color', 'color', v => v], ['bl-planter-h', 'height', v => v / 100], ['bl-planter-w', 'width', v => v / 100]])
-    $(id).onchange = onIdea(it => { it.s.planter[k] = f($(id).value); });
+  $('bl-planter-h').onchange = onIdea(it => { const v = Math.round(Number($('bl-planter-h').value)); if (v > 0) it.s.planter = {heightIn: Math.min(96, v)}; });
   for (const b of document.querySelectorAll('[data-bl-paint]')) b.onclick = () => { paintMode = b.dataset.blPaint; for (const x of document.querySelectorAll('[data-bl-paint]')) x.setAttribute('aria-pressed', String(x === b)); };
   $('bl-size-form').onsubmit = e => {
     e.preventDefault(); if (!box) return;
@@ -362,25 +361,9 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
         add(`flower-${id}-centre`, center, `Flower ${b.flower + 1} centre: milky, holds the light, presses onto the spine`);
       } else if (b.role === 'leaf') add(`leaf-${String(b.flower + 1).padStart(2, '0')}`, solidify(o.geometry.clone().deleteAttribute('milk').deleteAttribute('path'), PETAL_MM / S), `Leaf on stem ${b.flower + 1}`);
     });
-    // Planter: wall sections (split by height and around), floor wedges, lid ring with stem holes.
-    const shape = PLANTERS[it.s.planter.shape], R = P.baseR, H = P.baseH, wall = 3 / S, rOut = y => R * shape.profile(clamp(y / H, 0, 1));
-    // Split every ring into sections whose straight-line size fits the printer.
-    const fit = BED_MM * .9 / S, sections = r => Math.max(1, Math.ceil(Math.PI / Math.asin(Math.min(1, fit / (2 * r)))));
-    const up = Math.max(1, Math.ceil(H / fit)), around = sections(Math.max(...Array.from({length: 13}, (_, k) => rOut(k / 12 * H))));
-    for (let a = 0; a < around; a++) for (let v = 0; v < up; v++)
-      add(`planter-wall-${v + 1}-${a + 1}`, annulus(rOut, wall, v / up * H, (v + 1) / up * H, a / around * Math.PI * 2, (a + 1) / around * Math.PI * 2), `Planter wall, ring ${v + 1}, section ${a + 1} of ${around}`);
-    // Floor and lid: concentric bands, each cut into sections that fit.
-    const disc = (name, what, r0, y0, y1) => {
-      const bands = Math.max(1, Math.ceil(r0 / fit));
-      for (let k = 0; k < bands; k++) {
-        const ro = r0 * (k + 1) / bands, ri = k ? r0 * k / bands : .001 / S, n = k ? sections(ro) : Math.max(sections(ro), ro > fit / 2 ? 2 : 1);
-        for (let a = 0; a < n; a++) add(`${name}-${k + 1}-${a + 1}`, annulus(() => ro, ro - ri, y0, y1, a / n * Math.PI * 2, (a + 1) / n * Math.PI * 2, 1, 16), `${what}, band ${k + 1}, section ${a + 1} of ${n}`);
-      }
-    };
-    disc('planter-floor', 'Planter floor', rOut(0), 0, wall);
-    disc('planter-lid', 'Planter lid (drill a stem hole at each stem\'s mark)', rOut(H) * .96, H * .92, H * .92 + 4 / S);
     const shop = shopping(P, stems, PARTS);
     const sheet = buildSheet(it, P, stems, rows, shop);
+    files['steel-base.txt'] = strToU8(sheet.base);
     files['build-sheet.html'] = strToU8(sheet.html); files['build-sheet.txt'] = strToU8(sheet.txt);
     const zip = zipSync(files, {level: 6});
     download(new Blob([zip], {type: 'application/zip'}), `bloom-idea-${cur + 1}-pieces.zip`);
@@ -398,22 +381,23 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   function buildSheet(it, P, stems, rows, shop) {
     const s = it.s, inch = v => `${Math.round(v * 12)} in`, money = v => `$${v.toFixed(2)}`, esc = t => String(t).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
     const counts = {stem: rows.filter(r => r.name.startsWith('stem')).length, flower: rows.filter(r => r.name.startsWith('flower')).length, leaf: rows.filter(r => r.name.startsWith('leaf')).length, planter: rows.filter(r => r.name.startsWith('planter')).length, accent: rows.filter(r => /^(twig|vine)/.test(r.name)).length};
-    const fade = `Milky at the planter, turning to clear colour ${Math.round(s.fadeAt * 100)}% of the way up each stem, over ${Math.round(s.fadeLen * 100)}% of its length.`;
+    const baseTxt = `Black steel base: ${inch(P.baseW)} wide × ${inch(P.baseD)} deep × ${inch(P.baseH)} tall, the full footprint of the bloom box. Made by a local metal fabricator (get a quote): welded steel box, matte black powder coat, removable top plate with one hole per stem (positions on the base drawing). The light controller and power supply sit inside it; add a small vent and a cord exit at the back.`;
+    const fade = `Milky at the base, turning to clear colour ${Math.round(s.fadeAt * 100)}% of the way up each stem, over ${Math.round(s.fadeLen * 100)}% of its length.`;
     const txt = [`BLOOM — idea ${cur + 1} build sheet`, '', `Size: ${inch(box.W)} wide × ${inch(box.H)} tall × ${inch(box.D)} deep`, `Style: ${STYLES[s.style].label} · Colours: ${PALETTES[s.palette].label}`,
-      `Printed pieces: ${rows.length} (${counts.stem} stem, ${counts.flower} flower, ${counts.leaf} leaf, ${counts.planter} planter${counts.accent ? `, ${counts.accent} twig and vine` : ''}). Every piece is ${BED_MM} mm or less unless marked.`, fade, '',
+      `Printed pieces: ${rows.length} (${counts.stem} stem, ${counts.flower} flower, ${counts.leaf} leaf, ${counts.accent ? `, ${counts.accent} twig and vine` : ''}). Every piece is ${BED_MM} mm or less unless marked.`, fade, '', 'BASE', baseTxt, '',
       'SHOPPING LIST', ...shop.rows.map(r => `${r.qty} × ${r.part.name} — ${money(r.part.each)} each — ${r.note}\n   ${r.part.url}\n   ${r.part.why}`), `Parts total about ${money(shop.total)} before tax and shipping. Printing is quoted separately by the print service.`, '',
       'HOW TO PRINT', ...MAKING.print.map(x => `• ${x}`), MAKING.plastic, '', 'HOW IT GOES TOGETHER', ...MAKING.assembly.map((x, i) => `${i + 1}. ${x}`), '', MAKING.click, '', `Repair: ${MAKING.repair}`, `Moving it: ${MAKING.transport}`, '', `Test first: ${MAKING.risk}`, '',
       'PIECES', ...rows.map(r => `${r.name}.stl — ${r.what} — ${r.mm.join(' × ')} mm${r.fits ? '' : ' — LARGER THAN THE PRINTER, print at a service bureau or split'}`), '',
       'Planning file. Petals are 1.6 mm thick; have the print service check thin areas before printing. Have an electrician look over the power and wiring before install.'].join('\n');
     const html = `<!doctype html><meta charset="utf-8"><title>Bloom idea ${cur + 1} build sheet</title><style>body{font:15px/1.5 Georgia,serif;max-width:860px;margin:32px auto;padding:0 20px;color:#2a2530}h1{font-weight:400}h2{font:600 12px system-ui;letter-spacing:.12em;color:#6d4bd1;margin-top:28px}table{border-collapse:collapse;width:100%;font:13px system-ui}td,th{border-bottom:1px solid #e5e0ec;padding:6px 4px;text-align:left;vertical-align:top}.warn{color:#a3361f}</style>
 <h1>Bloom · idea ${cur + 1}</h1><p>${inch(box.W)} wide × ${inch(box.H)} tall × ${inch(box.D)} deep · ${esc(STYLES[s.style].label)} · ${esc(PALETTES[s.palette].label)}<br>${rows.length} printed pieces · ${shop.lights} lights · ${esc(fade)}</p>
-<h2>SHOPPING LIST</h2><table><tr><th>Qty</th><th>Part</th><th>Each</th><th>Why</th></tr>${shop.rows.map(r => `<tr><td>${r.qty}</td><td><a href="${r.part.url}">${esc(r.part.name)}</a><br><small>${esc(r.note)}</small></td><td>${money(r.part.each)}</td><td>${esc(r.part.why)}</td></tr>`).join('')}</table><p>Parts total about <b>${money(shop.total)}</b> before tax and shipping. Printing is quoted separately.</p>
+<h2>BASE</h2><p>${esc(baseTxt)}</p><h2>SHOPPING LIST</h2><table><tr><th>Qty</th><th>Part</th><th>Each</th><th>Why</th></tr>${shop.rows.map(r => `<tr><td>${r.qty}</td><td><a href="${r.part.url}">${esc(r.part.name)}</a><br><small>${esc(r.note)}</small></td><td>${money(r.part.each)}</td><td>${esc(r.part.why)}</td></tr>`).join('')}</table><p>Parts total about <b>${money(shop.total)}</b> before tax and shipping. Printing is quoted separately.</p>
 <h2>HOW TO PRINT</h2><ul>${MAKING.print.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>${esc(MAKING.plastic)}</p>
 <h2>HOW IT GOES TOGETHER</h2><ol>${MAKING.assembly.map(x => `<li>${esc(x)}</li>`).join('')}</ol><p>${esc(MAKING.click)}</p><p><b>Repair:</b> ${esc(MAKING.repair)}<br><b>Moving it:</b> ${esc(MAKING.transport)}</p><p class="warn"><b>Test first:</b> ${esc(MAKING.risk)}</p>
 <h2>PIECES (${rows.length})</h2><table><tr><th>File</th><th>What</th><th>Size (mm)</th></tr>${rows.map(r => `<tr><td>${esc(r.name)}.stl</td><td>${esc(r.what)}</td><td class="${r.fits ? '' : 'warn'}">${r.mm.join(' × ')}${r.fits ? '' : ' (too big for a desktop printer)'}</td></tr>`).join('')}</table>
 <p><small>Planning file. Petals are 1.6 mm thick; have the print service check thin areas. Have an electrician look over the power and wiring before install.</small></p>`;
-    const summary = `<p class="eyebrow">MODEL MADE</p><p><b>${rows.length} printable pieces</b> (${counts.stem} stem, ${counts.flower} flower, ${counts.leaf} leaf, ${counts.planter} planter) and a shopping list for <b>${shop.lights} lights</b>, about <b>${money(shop.total)}</b> in parts. The download has every piece and the build sheet.</p><button id="bl-sheet-dl" type="button">Open build sheet</button>`;
-    return {txt, html, summary};
+    const summary = `<p class="eyebrow">MODEL MADE</p><p><b>${rows.length} printable pieces</b> (${counts.stem} stem, ${counts.flower} flower, ${counts.leaf} leaf) plus a black steel base to have made, and a shopping list for <b>${shop.lights} lights</b>, about <b>${money(shop.total)}</b> in parts. The download has every piece and the build sheet.</p><button id="bl-sheet-dl" type="button">Open build sheet</button>`;
+    return {txt, html, summary, base: baseTxt};
   }
 
   // ---- persistence ----
@@ -424,7 +408,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (s?.box) {
       box = {...s.box, u: new T.Vector3(...s.box.u), n: new T.Vector3(...s.box.n)}; setFrame();
-      ideas = (s.ideas ?? []).map(x => ({s: {...ideaDefaults(), ...x.s}, thumb: x.thumb, state: x.thumb ? 'done' : 'queued'})); cur = Math.min(s.cur ?? 0, ideas.length - 1);
+      ideas = (s.ideas ?? []).map(x => { const st = {...ideaDefaults(), ...x.s}; const old = st.planter?.heightIn == null; if (old) st.planter = {heightIn: 18}; return {s: st, thumb: old ? null : x.thumb, state: !old && x.thumb ? 'done' : 'queued'}; }); cur = Math.min(s.cur ?? 0, ideas.length - 1);
       step = s.step === 'studio' && ideas.length ? 'studio' : 'ready';
     }
   } catch { /* fresh start */ }
