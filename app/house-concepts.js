@@ -3,6 +3,13 @@ import {terrainHeight} from './site-terrain.js';
 import {foundationStations} from './graded-terrain.js';
 
 import {kinneySplit} from './kinney-split.js';
+import {siteLed} from './site-led.js';
+
+function finishConcept(h,{terrain,fits,lot,context}){
+ const response=responseFor(h,context);
+ const design=siteLed(h,{terrain,fits,inside:ring=>ring.every(p=>inside(p,lot))&&ring.every((p,i)=>lot.every((a,j)=>segmentDist(p,ring[(i+1)%ring.length],a,lot[(j+1)%lot.length])>.25)),clear:(ring,r)=>treeDistance(ring,context.trees)>=r,response});
+ return {...h,...houseCost(h),response,...design};
+}
 
 import {houseCost} from './house-comparison.js';
 const families=[
@@ -105,7 +112,7 @@ export function proposeHouses(site){
  if(!estimated){try{split=kinneySplit({site:{lot,terrain,streetPoint,address},front,u,n,world,fits,inside,area:Math.abs(area2)/2});}catch{/* Keep ordinary concepts if pilot data is incomplete. */}}
  if(split&&treeDistance(split.outline,context.trees)<8)split=null;
  const options=split?[split,...houses.filter(h=>h.kind!=='porch').reverse()]:context.trees.length||context.street.paths.length?houses:houses.length===3?houses:[];
- return {houses:options.map(h=>({...h,...houseCost(h),response:responseFor(h,context)})),cells,estimated};
+ return {houses:options.map(h=>finishConcept(h,layout)),cells,estimated};
 }
 
 // Bounded local commands. Never interpret an unmatched fragment as permission to edit.
@@ -140,6 +147,12 @@ export function refineHouse(site,h,text,point){
   next.porchDepth=Math.min(h.d*h.sy*.45,(h.porchDepth??9*h.sy)+3);label='Deeper covered porch';
  }else if(/^(?:add (?:a )?(?:one-car )?garage|remove (?:the )?garage)$/.test(say)){
   next.garage=say.startsWith('add');label=next.garage?'Add a one-car garage':'Remove the garage';
+  }else if(/^(?:deeper overhang|(?:make )?(?:the )?overhang deeper)$/.test(say)){
+  if(!h.shadeCanopy)return no('There is no sun-facing overhang to deepen on this concept.');
+  next.overhangDepth=Math.min(7,h.shadeCanopy.depth+1.5);label='Deeper overhang';
+ }else if(/^remove (?:the )?terrace$/.test(say)){
+  if(!h.terrace?.length)return no('This concept has no terrace to remove.');
+  next.terraceOff=true;label='Remove the terrace';
  }else return no(help);
  if(h.kind==='kinney-split'&&(move||resize))return no('This split-level study is fitted to this slope. Choose Stack House or Courtyard L to move or resize a house.');
  if(JSON.stringify(next)===JSON.stringify(h))return no('This concept already has that change.');
@@ -173,5 +186,7 @@ export function refineHouse(site,h,text,point){
   next.garageGrade=grade;next.garageBase=Math.max(...zs)+.12;next.footprint+=264;next.coverage=next.footprint/(Math.abs(area2)/2);
  }else{delete next.garageBase;delete next.garageGrade;}
  if(next.coverage>.4||next.height>32)return no('That change exceeds the concept’s 40% lot coverage or 32 ft height assumption.');
- return {label,house:{...next,...houseCost(next),response:responseFor(next,context)}};
+ const house=finishConcept(next,layout);
+ if(label==='Deeper overhang'&&!(house.shadeCanopy?.depth>h.shadeCanopy.depth))return no('A deeper overhang does not fit within the estimated setbacks and mapped tree clearance.');
+ return {label,house};
 }

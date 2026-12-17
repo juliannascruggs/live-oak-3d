@@ -25,6 +25,7 @@ export function houseMassing(h,dem){
  }
  const glass=mat('#435862',{},'glass'),glass2=mat('#34474d',{},'glass');
  const paving=mat('#ac9e87',{},'paving'),gravel=mat('#9b8e79',{},'paving');
+ const ground=(x,y)=>{if(!dem)return null;const z=terrainHeight(dem,h.origin[0]+x*h.u[0]+y*h.n[0],h.origin[1]+x*h.u[1]+y*h.n[1]);return z===null?null:z-h.base;};
  const plants=[];
  function mesh(geo,m,role){const o=new T.Mesh(geo,m);if(role)o.userData.role=role;o.castShadow=true;o.receiveShadow=true;g.add(o);return o;}
  function box(x,y,z,w,d,k,m,role){if(Math.min(w,d,k)<=.002)return;const o=mesh(new T.BoxGeometry(w,d,k),m,role);o.position.set(x+w/2,y+d/2,z+k/2);return o;}
@@ -96,6 +97,34 @@ export function houseMassing(h,dem){
  function arrivalEdge(x,y,z,w,d,k,m,material){
   box(x,y,z,w,d,k,m,'arrival-edge').userData.finish=material;
  }
+ function siteWorks(){
+  for(const {x,y,w,d,z,grade} of h.terrace??[]){
+   box(x,y,z-.14,w,d,.14,paving,'terrace');
+   for(let i=0;i<grade.length;i++){
+    const a=grade[i],b=grade[(i+1)%grade.length];
+    skin([a,b,[b[0],b[1],z-.13],[a[0],a[1],z-.13]],stone,'terrace');
+   }
+   const court=h.kind==='court',split=h.kind==='kinney-split';
+   const end=court?y+d-.9:y+.3, run=split?Math.min(5,w-.7):Math.min(4.8,w-.6);
+   box(x+.3,end,z,run,.58,1.32,stone,'terrace');
+   box(x+.22,end-.04,z+1.32,run+.16,.68,.14,wood,'terrace');
+   plant(x+w-.95,y+.85,.63,1);
+  }
+  const s=h.shadeCanopy;
+  if(s){
+   const {x,y,w,d,z,face}=s;
+   const courtBack=h.kind==='court'&&face==='back';
+   if(!courtBack){
+    box(x,y,z,w,d,.23,metal,'overhang');
+    box(x+.025,y+.025,z-.12,w-.05,d-.05,.12,wood,'overhang');
+    const side=face==='left'||face==='right', count=Math.max(2,Math.ceil((side?d:w)/4));
+    for(let i=0;i<=count;i++){
+     const t=.14+(i/count)*(side?d-.4:w-.4);
+     box(x+(side?0:t),y+(side?t:0),z-.25,side?w:.11,side?.11:d,.14,trim,'overhang');
+    }
+   }
+  }
+ }
  const win=(u,w,s=2.3,k=4.8)=>[u,w,s,k,'window'];
  const door=(u,w)=>[u,w,.14,7.45,'door'];
  const wide=u=>win(u,.31,.32,7.35);
@@ -130,7 +159,7 @@ export function houseMassing(h,dem){
    }
    for(let j=0;j<grade.length;j++){
     const [p,q]=[grade[j],grade[(j+1)%grade.length]].map(([e,n,t])=>{const s=e-h.origin[0],r=n-h.origin[1];return [s*h.u[0]+r*h.u[1],s*h.n[0]+r*h.n[1],Math.min(t-h.base-.03,z-.13)];});
-    infill([p,q,[q[0],q[1],z],[p[0],p[1],z]],stone);
+    infill([p,q,[q[0],q[1],z],[p[0],p[1],z]],stone).userData.role='plinth';
    }
    const end=i?b+.85:b-.04,start=i?a-.85:-.85;
    panel(-.85,start,ridge,end,roof,'x','offset-ridge');
@@ -151,7 +180,7 @@ export function houseMassing(h,dem){
    const low=flight.low-h.base-(role==='entry-step'?.65:.15);
    box(x,step.y,low,h.width,step.depth,step.top-h.base-low,paver,role);
   }
-  garage();return g;
+  siteWorks();garage();const planting=conceptGrasses(plants);if(planting)g.add(planting);return g;
  }
  function garage(){
   if(!h.garage)return;
@@ -168,8 +197,8 @@ export function houseMassing(h,dem){
  for(const [x,y,z] of h.grade){const a=x-h.origin[0],b=y-h.origin[1];const px=a*h.u[0]+b*h.u[1],py=a*h.n[0]+b*h.n[1];verts.push(px,py,z-h.base-.01,px,py,0);}
  for(let i=0;i<h.grade.length;i++){const a=i*2,b=((i+1)%h.grade.length)*2;faces.push(a,b,a+1,b,b+1,a+1);}
  const f=new T.BufferGeometry();f.setAttribute('position',new T.Float32BufferAttribute(verts,3));f.setIndex(faces);f.computeVertexNormals();
- const stem=mesh(f,finish(mat('#b2a185',{side:T.DoubleSide}),'limestone'));stem.name='Terrain-contact foundation';
- const ground=(x,y)=>{if(!dem)return null;const z=terrainHeight(dem,h.origin[0]+x*h.u[0]+y*h.n[0],h.origin[1]+x*h.u[1]+y*h.n[1]);return z===null?null:z-h.base;};
+ const stem=mesh(f,finish(mat('#b2a185',{side:T.DoubleSide}),'limestone'));stem.name='Terrain-contact foundation';stem.userData.role='plinth';
+
  function steps(x,y,w,landing){
   const low=ground(x+w/2,y-2);if(low===null||low>landing-.17)return;
   const count=Math.min(9,Math.ceil((landing-low)/.57));
@@ -210,7 +239,7 @@ export function houseMassing(h,dem){
   // The return is on the living side, not across the walking axis.
   wall(recess,depth,depth,0,10,'left',stone);
   box(0,depth,0,W,D-depth,.16,paving);box(recess,0,0,W-recess,depth,.16,paving);
-  if(h.stories===1){panel(-.85,-.85,W+.85,D+.85,()=>10.24,'flat','flat-roof');garage();return g;}
+  if(h.stories===1){panel(-.85,-.85,W+.85,D+.85,()=>10.24,'flat','flat-roof');siteWorks();garage();return g;}
   const [ux,uy,uw,ud]=h.levels[1],x=ux*h.sx,y=uy*h.sy,w=uw*h.sx,d=ud*h.sy;
   const top=X=>19.48+(h.flatRoof?0:(X-(x-.85))/(w+1.7)*2.48),end=x+w;
   const H=9.15, lounge=w*.65, jamb=end-lounge;
@@ -248,6 +277,7 @@ export function houseMassing(h,dem){
   wall(0,D,D-depth,0,10,'left',stone,[win(.18,.13),win(.48,.14,4.4,2.65),win(.79,.18)]);
   box(0,depth,0,W,back-depth,.16,paving);box(recess,0,0,W-recess,depth,.16,paving);box(0,back,0,leg,D-back,.16,paving);
   const e=.85,fold=(x,y)=>h.flatRoof?10.28:10.28+3.62*(y+e)/(bar+2*e)-.12*(x+e)/(W+2*e);
+  const extra=h.shadeCanopy?.face==='back'?Math.max(0,h.shadeCanopy.depth-h.courtShade-e):0;
   panel(-e,-e,W+e,bar+e,fold,h.flatRoof?'flat':'y',h.flatRoof?'flat-roof':'court-fold');
   for(const [x,end] of [[0,bar],[W,back]])infill([[x,0,10],[x,end,10],[x,end,fold(x,end)-.17],[x,0,fold(x,0)-.17]],stone);
   infill([[0,0,10],[W,0,10],[W,0,fold(W,0)-.17],[0,0,fold(0,0)-.17]],stone);
@@ -257,17 +287,14 @@ export function houseMassing(h,dem){
   for(let i=0;i<=5;i++){
    const x=leg+(W-leg)*i/5;box(x-.044,back,10,.088,.16,fold(x,back)-10.18,trim);
   }
+  if(h.shadeCanopy?.face==='back'){
+   const t=h.shadeCanopy,y=bar+e;
+   skin([[t.x,back,fold(t.x,back)-.242],[t.x,y+extra,fold(t.x,y+extra)-.242],[t.x+t.w,y+extra,fold(t.x+t.w,y+extra)-.242],[t.x+t.w,back,fold(t.x+t.w,back)-.242]],wood,'overhang');
+   if(extra>.005)panel(t.x,y,t.x+t.w,y+extra,fold,h.flatRoof?'flat':'y','court-fold');
+  }
   // The roof continues above the court glazing instead of hiding it behind slats.
   box(W-.53,bar-.15,.14,.25,.31,fold(W,bar)-.4,trim);
   panel(-.85,bar,leg+.85,D+.85,()=>10.25,'flat');
-  // Terrace and seat wall make the garden side a room, not leftover lawn.
-  const minX=leg+.34,maxX=W-.4,minY=back+.20,maxY=D-.45;
-  for(let j=0;j<5;j++)for(let i=0;i<5;i++){
-   const w=(maxX-minX)/5,d=(maxY-minY)/5,x=minX+i*w,y=minY+j*d,b=ground(x+w*.5,y+d*.5);
-   if(b!==null)box(x,y,Math.min(b-.24,-.32),w-.055,d-.055,.145-Math.min(b-.24,-.32),paving);
-  }
-  box(leg+.4,maxY-.85,.14,W-leg-3.4,.78,1.53,stone);
-  box(leg+.4,maxY-1.01,1.61,W-leg-3.4,1.05,.15,wood);
   for(let i=0;i<5;i++)plant(W-.61,bar+(D-bar)*(.13+i*.14),.64+(i%3)*.2,i);
  }else{
   const p=h.porchDepth??9*h.sy,ridge=W*.35;
@@ -303,7 +330,7 @@ export function houseMassing(h,dem){
   wall(x,px+d,d,z,H,'left',wood,[win(.50,.36,1.94,5.4)]);
   panel(x-.4,px-.4,x+w+.4,px+d+.4,()=>z+H+.27,'flat','upper-roof');
  }
- garage();
+ siteWorks();garage();
  const planting=conceptGrasses(plants);if(planting)g.add(planting);
  return g;
 }

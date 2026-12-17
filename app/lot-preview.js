@@ -290,7 +290,7 @@ export function showLot({house,site},back){
   buildComparison();active=0;sync();resize();reset();flashParts();compareLink.focus({preventScroll:true});window.scrollTo(0,0);
  };
  function makeModel(h){
-   const m=houseMassing(h,site.terrain);batchFinishMeshes(m,new Set(["grade-walk","window","privacy-window","entry-step","interior-step"]));group.add(m);
+   const m=houseMassing(h,site.terrain);batchFinishMeshes(m,new Set(["grade-walk","window","privacy-window","entry-step","interior-step","plinth","terrace","overhang"]));group.add(m);
    if(h.kind==='kinney-split'){
     // Small proposed tufts flank the modeled approach, not the mapped street/verge.
     const plants=[];
@@ -363,7 +363,7 @@ export function showLot({house,site},back){
   if(mesh){highlight.geometry=mesh.geometry;highlight.matrix.copy(mesh.matrixWorld);highlight.matrixWorldNeedsUpdate=true;}
   render();
  };
- const partName=role=>({'roof':'Roof','roof-skin':'Roof','street-entry':'Door','door-detail':'Door','entry-landing':'Porch','upper-floor':'Upper floor','garage':'Garage','court-soffit':'Courtyard terrace','window':'Windows','privacy-window':'Windows','wall':'Walls','porch':'Porch','concept-plant':'Landscaping'})[role];
+ const partName=role=>({'roof':'Roof','roof-skin':'Roof','plinth':'Stone plinth','terrace':'Terrace','overhang':'Overhang','street-entry':'Door','door-detail':'Door','entry-landing':'Porch','upper-floor':'Upper floor','garage':'Garage','court-soffit':'Courtyard terrace','window':'Windows','privacy-window':'Windows','wall':'Walls','porch':'Porch','concept-plant':'Landscaping'})[role];
  const partRay=new T.Raycaster(),partNdc=new T.Vector2();
  function pickPart(x,y){
   partRay.setFromCamera(partNdc.set(x*2-1,1-y*2),camera);
@@ -411,7 +411,7 @@ export function showLot({house,site},back){
    if(pickPart(x,y)?.name==='Lot spot'){if(!byPart.has('Lot spot'))byPart.set('Lot spot',[]);byPart.get('Lot spot').push([x,y]);}
   }
   const placed=[];
-  for(const name of ['Roof','Door','Windows','Walls','Porch','Courtyard terrace','Garage','Landscaping','Lot spot']){
+  for(const name of ['Roof','Door','Windows','Walls','Porch','Stone plinth','Terrace','Overhang','Courtyard terrace','Garage','Landscaping','Lot spot']){
    const point=byPart.get(name)?.sort((a,b)=>Math.abs(a[0]-.5)-Math.abs(b[0]-.5)).find(([x,y])=>placed.every(p=>Math.abs(x-p.x)*viewport.clientWidth>(name.length+p.name.length)*3.6+25||Math.abs(y-p.y)*viewport.clientHeight>25));
    if(!point)continue;
    const [x,y]=point,s=document.createElement('span');s.dataset.part=name;s.textContent=name;

@@ -115,6 +115,11 @@ const line=(id,label,range,basis,{source=id,...extra}={})=>({id,label,low:range?
 export function projectBudget(site,h,{base=h,changes=[]}={}){
  const lines=[];
  lines.push(line('house','House construction',base.range,`${base.name} as proposed: ${fmt(base.sqft)} conditioned sq ft × $${base.rate.join('–$')}/sq ft plus ${money(base.range.map((v,i)=>v-base.sqft*base.rate[i])).map(v=>'$'+fmt(Math.max(0,v))).join('–')} for roof, porch, garage and finishes, rounded out to $5,000.`,{group:'Construction'}));
+ // Additional outdoor construction stays out of conditioned square footage.
+ const sArea=h.shadeCanopy?h.shadeCanopy.w*h.shadeCanopy.d:0;
+ const tArea=h.terrace?.reduce((sum,t)=>sum+t.w*t.d,0)??0;
+ if(sArea)lines.push(line('overhang','Deep shade overhang',money([sArea*55,sArea*95]),`${fmt(sArea)} sq ft at $55–$95/sq ft, conceptual roof, soffit and support allowance.`,{group:'Construction',source:'overhang'}));
+ if(tArea)lines.push(line('terrace','Stepped terrace',money([tArea*30,tArea*65]),`${fmt(tArea)} sq ft at $30–$65/sq ft, conceptual paving and low seat wall allowance. Structural retaining, if needed, is separate.`,{group:'Site work',source:'terrace'}));
  const delta=[h.range[0]-base.range[0],h.range[1]-base.range[1]];
  const looked=!!h.look;
  const picks=SHOP_KINDS.filter(k=>h.shop?.[k]).map(k=>shopProduct(h.shop[k].id)).map((p,i)=>p?`${p.brand} ${p.name}`:'unpriced pick');
