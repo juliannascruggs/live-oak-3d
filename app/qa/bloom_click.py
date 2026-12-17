@@ -4,6 +4,16 @@ from design_tool import open_editor
 from design_tool_outdoor import serve, APP
 OUT = APP.parent / 'build/quick'
 
+
+def open_bloom(page, tap=False):
+    """Bloom now lives in Tools > Bloom; open the menu and group first when they are closed."""
+    act = (lambda l: l.tap()) if tap else (lambda l: l.click())
+    if not page.locator('[data-tab=bloom]').is_visible():
+        if page.locator('#tool-toggle').is_visible() and page.locator('#tool-toggle').get_attribute('aria-expanded') != 'true': act(page.locator('#tool-toggle'))
+        g = page.locator('[data-tools=bloom]')
+        if g.count() and g.get_attribute('aria-expanded') != 'true': act(g)
+    act(page.locator('[data-tab=bloom]'))
+
 def st(page): return page.evaluate('qaBloom()')
 
 def find(page, test):
@@ -18,7 +28,7 @@ if __name__ == '__main__':
         page.set_default_timeout(90000)
         page.evaluate('localStorage.removeItem("bloom-v1")')
         page.locator('#ground').click()
-        page.locator('[data-tab=bloom]').click(); page.wait_for_timeout(300)
+        open_bloom(page); page.wait_for_timeout(300)
         s = st(page); print('C0 tab opened, step =', s['step']); assert s['step'] == 'draw'
         page.evaluate('qaEditView([10,25,5],[18,0,-15])'); page.wait_for_timeout(300)
         f = find(page, 'floor'); assert f, 'no floor'

@@ -7,6 +7,16 @@ from design_tool_outdoor import serve, APP
 
 OUT = APP.parent / 'build/quick'
 
+
+def open_bloom(page, tap=False):
+    """Bloom now lives in Tools > Bloom; open the menu and group first when they are closed."""
+    act = (lambda l: l.tap()) if tap else (lambda l: l.click())
+    if not page.locator('[data-tab=bloom]').is_visible():
+        if page.locator('#tool-toggle').is_visible() and page.locator('#tool-toggle').get_attribute('aria-expanded') != 'true': act(page.locator('#tool-toggle'))
+        g = page.locator('[data-tools=bloom]')
+        if g.count() and g.get_attribute('aria-expanded') != 'true': act(g)
+    act(page.locator('[data-tab=bloom]'))
+
 def touch_drag(cdp, a, b, steps=12):
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': a[0], 'y': a[1]}]})
     for i in range(1, steps + 1):
@@ -33,7 +43,7 @@ if __name__ == '__main__':
         page.evaluate('localStorage.removeItem("bloom-v1")')
         cdp = ctx.new_cdp_session(page)
         page.locator('#ground').tap()
-        page.locator('[data-tab=bloom]').tap()
+        open_bloom(page, tap=True)
         page.evaluate('qaEditView([10,25,5],[18,0,-15])'); page.wait_for_timeout(300)
         page.locator('#bl-draw').tap()
         f = page.evaluate('''()=>{const c=document.querySelector('#viewport canvas').getBoundingClientRect();

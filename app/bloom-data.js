@@ -2,27 +2,40 @@
 // knowledge base (print technology, plastics, real parts). House-agnostic.
 // Styles are parameter sets; new bouquet references add new entries here.
 
+// Dec 16 2026 trend research (Rebecca Louise Law, Jeff Leatham, Thierry Boutemy, Met Gala 2025/2026 florals, Native Poppy,
+// DRIFT, Azuma Makoto, Tiffany pond lily, Kim Da-jung). Each style builds its SILHOUETTE first (form), then places
+// species-true flowers on it, with buds and half-open heads mixed in and only a share of heads lit.
 export const STYLES = {
+  plume: {label: 'Orchid plume (Boutemy, Bottega Veneta)', form: 'plume', mix: {orchid: .85, blossom: .15}, density: 1, leaves: 0, lean: 0, palette: 'blush', lightShare: .14, wood: '#4a3a30'},
+  branch: {label: 'Ink-wash branch (Seoul, ikebana line)', form: 'branch', mix: {blossom: .9, cosmos: .1}, density: 1.4, leaves: 0, lean: 0, palette: 'ink', lightShare: .12, wood: '#2b2421'},
+  wisteria: {label: 'Wisteria canopy (Met Gala 2026)', form: 'wisteria', mix: {raceme: 1}, density: 1, leaves: 0, lean: 0, palette: 'wisteria', lightShare: .12, wood: '#4b3b31'},
+  cascade: {label: 'Monochrome cascade (Jeff Leatham)', form: 'cascade', mix: {orchid: .7, peony: .3}, density: 1, leaves: 0, lean: 0, palette: 'amethyst', lightShare: .16, wood: '#3a2a35'},
+  rise: {label: 'Narcissus constellation (Met Gala 2025)', form: 'rise', mix: {narcissus: .85, tulip: .15}, density: 1.1, leaves: .35, lean: 0, palette: 'narcissus', lightShare: .15},
+  giant: {label: 'Giant blooms (Grand Palais, Loewe)', form: 'giant', oversize: 2.2, mix: {tulip: .4, peony: .35, poppy: .25}, density: 1, leaves: .6, lean: 0, palette: 'calyx', lightShare: .5},
+  drift: {label: 'Meadow drift (Native Poppy)', form: 'drift', mix: {cosmos: .35, allium: .15, ruffle: .2, lace: .18, tulip: .12}, crest: 'allium', density: 1, leaves: .5, lean: 0, palette: 'meadow', lightShare: .12},
+  peony: {label: 'Old-master peonies', form: 'clusters', mix: {peony: .7, ruffle: .18, lace: .12}, density: 1, leaves: .7, lean: 0, palette: 'dutch', lightShare: .2},
+  tulips: {label: 'Massed tulips, one colour', form: 'clusters', mix: {tulip: 1}, density: 1.2, leaves: .9, lean: .15, palette: 'tulip', lightShare: .2},
   // From Julianna's reference photo (Dec 14 2026): a low lush mound of hydrangea, poppies and ruffled roses,
   // airy lace flowers on tall thin stems above, bare curling twigs, ivy vines spilling over the edge.
   garden: {label: 'Lush garden (your photo)', mix: {hydrangea: .3, poppy: .2, ruffle: .22, lace: .16, spray: .12}, density: 1.7, leaves: 1, lean: .2,
-    low: .55, tall: ['lace'], twigs: 5, vines: 4, palette: 'studio'},
-  abundant: {label: 'Abundant, old-master', mix: {cup: .45, star: .15, orb: .15, spray: .25}, density: 1.2, leaves: .6, lean: .25},
-  ikebana: {label: 'Ikebana line', mix: {cup: .25, star: .4, calla: .35}, density: .55, leaves: .35, lean: .85},
-  meadow: {label: 'Wild meadow', mix: {spray: .45, star: .25, orb: .3}, density: 1.05, leaves: .5, lean: .45},
-  mass: {label: 'One bloom, massed', mix: {cup: 1}, density: 1.3, leaves: .2, lean: .15},
-  tropical: {label: 'Tropical', mix: {calla: .4, star: .35, orb: .1, spray: .15}, density: .8, leaves: 1, lean: .5},
+    low: .55, tall: ['lace'], twigs: 5, vines: 4, palette: 'studio', lightShare: .2},
 };
 export const STYLE_ORDER = Object.keys(STYLES);
 
 export const PALETTES = {
+  blush: {label: 'Blush orchid', petals: ['#e3adc4', '#c97a9e', '#f0c9d6', '#9b597d'], centers: '#fff1d6', leaves: '#65705a'},
+  ink: {label: 'Ink and blush', petals: ['#e58fa3', '#f2b8c4', '#d8708a', '#f7d3da'], centers: '#fff4dc', leaves: '#6a6156'},
+  wisteria: {label: 'Wisteria lilac', petals: ['#b49ad6', '#9479c4', '#d6c3ea', '#8463b8'], centers: '#fbf3ff', leaves: '#78866e'},
+  amethyst: {label: 'Monochrome amethyst', petals: ['#f2d8ee', '#daa7dc', '#ac6bb0', '#6f3c77'], centers: '#ffe3f6', leaves: '#441f49'},
+  narcissus: {label: 'Narcissus gold', petals: ['#f3c443', '#f7d678', '#e9a92a', '#fbf1d8'], centers: '#e0701f', leaves: '#4f5a3c'},
+  calyx: {label: 'Coral calyx', petals: ['#efdcc7', '#f0aa97', '#da7688', '#9166a1'], centers: '#fff0c8', leaves: '#747e66'},
+  meadow: {label: 'Soft meadow', petals: ['#ede4ce', '#d9a5ad', '#d8bc76', '#8d8aab'], centers: '#f7e7a8', leaves: '#727b58'},
+  dutch: {label: 'Dutch old master', petals: ['#f3ccd5', '#cc718b', '#f1af82', '#aa4f53', '#f6efe4'], centers: '#ffe3a8', leaves: '#748768'},
+  tulip: {label: 'Parrot tulip coral', petals: ['#f08155', '#f6b49a', '#d9573a', '#fbe1d3'], centers: '#ffd27a', leaves: '#6f8a5a'},
   studio: {label: 'Studio garden (your photo)', petals: ['#ff8a6b', '#ffb733', '#f4ecd6', '#ff5b3a', '#e9a6c9'], byType: {hydrangea: '#cfe0a4', lace: '#f5f1e2'}, centers: '#ffe9a8', leaves: '#55803f'},
-  quartz: {label: 'Rose quartz and amber', petals: ['#ee7f9e', '#f5a77a', '#d95c86'], centers: '#ffb347', leaves: '#a5d6b6'},
-  seaglass: {label: 'Sea glass', petals: ['#33c4b8', '#4f9fe0', '#7fdcc0'], centers: '#e8fbff', leaves: '#2fa88f'},
-  orchid: {label: 'Ultraviolet orchid', petals: ['#b48cf2', '#e08ff0', '#8d86f5'], centers: '#ffd1f7', leaves: '#a9c8e8'},
-  ember: {label: 'Ember', petals: ['#ff7a3d', '#ffb03b', '#e8483b'], centers: '#ffe6a3', leaves: '#c9d98f'},
   moon: {label: 'Moonlit white', petals: ['#f4f1ea', '#e8eef5', '#fdf6e9'], centers: '#ffe9b8', leaves: '#d9e7dd'},
-  garden: {label: 'Botanical brights', petals: ['#ff6f91', '#ffc75f', '#c34a8f'], centers: '#fff1a8', leaves: '#5fbf77'},
+  seaglass: {label: 'Sea glass', petals: ['#33c4b8', '#4f9fe0', '#7fdcc0'], centers: '#e8fbff', leaves: '#2fa88f'},
+  quartz: {label: 'Rose quartz and amber', petals: ['#ee7f9e', '#f5a77a', '#d95c86'], centers: '#ffb347', leaves: '#a5d6b6'},
 };
 
 export const PLANTERS = {
