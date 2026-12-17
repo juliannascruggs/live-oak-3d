@@ -593,7 +593,7 @@ const direct=directSelection({root,levels,roof,placed,canvas,camera,ray:eventRay
 });
 const history=editHistory({list:$('history-list'),capture:()=>structuredClone({design:modelState(design),selection:direct.selection(),floorSelection:floorStudio.selection()}),
  apply:s=>{direct.reset();surfaceSources.clear();design={...s.design,requests:design.requests,productDetails:design.productDetails};direct.select(s.selection,false);floorStudio.restore(s.floorSelection??[]);redraw();materialForm();},save:saveDesign});
-const estimateData=()=>estimateRows(design,{modules:sourceModules,rooms,finishDefaults,finishLabel:f=>palette[f.key]?.[0]??f.key,floorArea:r=>area(r.poly)});
+const estimateData=()=>estimateRows(design,{modules:sourceModules,rooms,finishDefaults,finishLabel:f=>palette[f.key]?.[0]??f.key,floorArea:r=>area(r.poly),cabinetStudio:cabStudio?.estimate()});
 const renderEstimate=wireEstimate({$,design:()=>design,collect:estimateData,persist,download});
 const shop=wireShop({$,rooms,design:()=>design,tab,status,
  applyRange(p){
@@ -643,7 +643,7 @@ async function applyFloor(p,targets,layout){
 if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('legacy-surfaces'))document.querySelector('[data-tab=edit-surfaces]').hidden=false;
 var bloom=wireBloom({$,scene,root,camera,orbit,canvas,renderer,ray:eventRay,visible:isVisible,status,download});
 window.qaBloom=()=>bloom.qa();window.qaBloomPiece=()=>bloom.piece();
-var cabStudio=wireCabinetStudio({$,scene,root,camera,orbit,canvas,ray:eventRay,visible:isVisible,status,download,queue});window.qaCabStudio=()=>cabStudio.qa();window.qaCabBox=(s,r,m)=>cabStudio.boxCenter(s,r,m);
+var cabStudio=wireCabinetStudio({$,scene,root,camera,orbit,canvas,ray:eventRay,visible:isVisible,status,download,queue,projectKey:key,onChange:renderEstimate});window.qaCabStudio=()=>cabStudio.qa();window.qaCabBox=(s,r,m)=>cabStudio.boxCenter(s,r,m);
 var wallStudio=wireWallStudio({$,scene,root,camera,orbit,canvas,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!baked.enabled&&$('edit-surfaces').hidden,status,queue,download});window.qaWall=()=>wallStudio.qa();window.qaWallFx=v=>wallStudio.toggleFx(v);
 let walkColliders,walkWorld;
 function entries(){

@@ -50,6 +50,16 @@ test('pantry leaves size hinges by each door and combine packs across the run', 
   for (const sku of ['71B3550','173L6100','563H5330B','T51.1901 L','T51.1901 R']) assert.ok(result.rows.some(r=>r.sku===sku), sku);
 });
 
+test('parametric fronts preserve the catalog envelope for every profile', async () => {
+  const {makeFront} = await import('../kitchen-front.js');
+  const T = await import('../../build/node_modules/three/build/three.module.js');
+  for (const style of ['slab','shaker','skinny_shaker','fluted','framed_glass','integrated_pull']) {
+    const g = makeFront(T, {w:24,h:30}, {actualWidthIn:23.875,actualHeightIn:29.875,thicknessIn:.75}, style, {});
+    const size = new T.Box3().setFromObject(g).getSize(new T.Vector3()).toArray().map(x=>x*12);
+    size.forEach((v,i)=>assert.ok(Math.abs(v-[23.875,29.875,.75][i])<.125, `${style}: ${size}`));
+  }
+});
+
 test('trade links describe the seller’s program without deducting conditional discounts', async () => {
   const {tradeFor} = await import('../kitchen-hardware.js');
   assert.match(tradeFor('Woodworker Express').application_url, /woodworkerexpress\.com/);

@@ -35,7 +35,7 @@ export function cleanLines(data){
   return [[id,{...fields,unit:r.unit}]];
  }));
 }
-export function estimateRows(design,{modules,rooms,floorArea,finishDefaults,finishLabel}){
+export function estimateRows(design,{modules,rooms,floorArea,finishDefaults,finishLabel,cabinetStudio=[]}){
  const settings=design.estimate??cleanEstimate(), rows=new Map();
  const push=(id,r)=>{
   const product=design.productDetails?.[r.url]??{}, benchmark=RATES[r.benchmark], override=settings.overrides[id]??{};
@@ -82,6 +82,7 @@ export function estimateRows(design,{modules,rooms,floorArea,finishDefaults,fini
   const id=`floor:room:${r.level}:${r.id}`;
   if(deleted.has(id)||design.surfaceOps?.some(o=>o.kind==="delete"&&o.target===id))push(`demo:${id}`,{category:"Demolition",item:`Remove ${r.name} flooring`,qty:floorArea(r),unit:"sq ft",price:0,benchmark:"floorDemo"});
  }
+ for(const {id,...row} of cabinetStudio)push(id,row);
  for(const [id,r] of Object.entries(design.estimateLines??{}))push(id,r);
  return [...rows.values()].sort((a,b)=>a.category.localeCompare(b.category));
 }

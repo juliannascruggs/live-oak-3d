@@ -2,6 +2,10 @@
 // want in plain words, and it fills the section with boxes and fronts that are real,
 // buyable sizes from the researched catalog (cabinet-catalog.js). Tap any box to change
 // it. "Make cabinet plan" downloads every box, front, drawer and part with links.
+import {wireKitchenIdeas} from './kitchen-ideas-ui.js';
+import {chooseIdeaLine, ideaOptions} from './kitchen-ideas.js';
+import {specHardware, tradeFor, hardwareProduct} from './kitchen-hardware.js';
+import {makeFront} from './kitchen-front.js';
 import * as T from 'three';
 import {zipSync, strToU8} from 'three/addons/libs/fflate.module.js';
 import {loadCatalog, HEIGHTS, DEPTHS, CFGS, ACCESSORIES, COUNTER_IN, UPPER_AT_IN, rowFrame, rowsFor, boxFor, validWidths, fillWidths, frontSlots, frontsOf, frontPrice, frontsBuyable, money} from './cabinet-catalog.js';
@@ -51,7 +55,9 @@ export function pickLine(cat, {style = 'shaker', tier, custom, plywood} = {}) {
   return tier === 'premium' ? 'semihandmade-white-supermatte-shaker' : tier === 'matte' ? 'ikea-axstad-matte-white' : 'ikea-enkoping-white-wood-effect';
 }
 
-export function wireCabinetStudio({$, scene, root, camera, orbit, canvas, ray, visible, status, download, queue}) {
+export function wireCabinetStudio({$, scene, root, camera, orbit, canvas, ray, visible, status, download, queue, projectKey, onChange}) {
+  const storage = projectKey && projectKey !== 'live-oak-design-v1' ? `${KEY}:${projectKey}` : KEY;
+  let ideasUI, beforeIdea = null;
   let cat = null, sections = [], cur = -1, picked = null, step = 'idle', drag = null;
   const world = new T.Group(); world.name = 'Cabinet studio'; scene.add(world);
   const ghost = new T.Group(); ghost.name = 'Cabinet section guide'; scene.add(ghost);
@@ -60,7 +66,41 @@ export function wireCabinetStudio({$, scene, root, camera, orbit, canvas, ray, v
   const sec = () => sections[cur];
   const hitRoot = e => ray(e).intersectObject(root, true).find(h => visible(h.object) && h.face);
   const wn = h => h.face.normal.clone().transformDirection(h.object.matrixWorld).normalize();
-  const ready = loadCatalog().then(c => { cat = c; fillSelects(); restore(); }).catch(e => { say('Could not load the cabinet catalog.'); console.error(e); });
+  const ready = loadCatalog().then(c => { cat = c; fillSelects(); restore(); ideasUI = wireKitchenIdeas({$,cat,target:ideaTarget,apply:applyIdea,undo:undoIdea,canUndo:()=>!!beforeIdea,pickLine:useLine}); }).catch(e => { say('Could not load the cabinet catalog.'); console.error(e); });
+
+  function ideaIndices() { return $('ki-scope').value === 'all' || !sec() ? sections.map((_,i)=>i) : [cur]; }
+  function ideaTarget() {
+    const ids=ideaIndices();
+    return {ready:ids.length>0,label:!ids.length?'Draw a cabinet section below to apply an idea.':ids.length===1?`Applies to section ${ids[0]+1} only.`:`Applies to ${ids.length} cabinet sections.`};
+  }
+  $('ki-scope').onchange=()=>ideasUI?.sync();
+  function applyIdea(idea) {
+    const ids=ideaIndices(), choices=ids.map(i=>chooseIdeaLine(cat,idea,sections[i]));
+    if (!ids.length || choices.some(c=>!c)) return 'No matching front sizes for this selection. Try a different idea or adjust the section.';
+    beforeIdea=structuredClone({sections,cur});
+    const look=ideaOptions(cat,idea);
+    for(const [idx,i] of ids.entries()) {
+      const s=sections[i], {line,keep}=choices[idx];
+      s.line=line.id; s.idea=idea.id; s.ideaName=idea.name; s.color=look.color; s.counterColor=look.counterColor;
+      s.pull=line.style==='integrated_pull'?'':look.pull||'BP36557BBR';
+      s.counterLabel=s.island?idea.materials.island:idea.materials.counter;
+      s.counterUrl=look.stock?.url??''; s.counterSeen=look.stock?.seen??'';
+      if(!keep)layout(s);
+    }
+    picked=null;syncForm();render();save();
+    const names=[...new Set(choices.map(c=>c.line.label))].join(', ');
+    return `Applied ${idea.name} · ${names}${choices.some(c=>!c.keep)?' · section re-filled with listed sizes':''}.`;
+  }
+  function undoIdea() {
+    if(!beforeIdea)return false;
+    ({sections,cur}=beforeIdea); beforeIdea=null; picked=null;syncForm();render();save();return true;
+  }
+  function useLine(id) {
+    if(!sec())return 'Draw a cabinet section first, then choose its fronts.';
+    editSec(s=>{s.line=id;delete s.color;});
+    return `Section ${cur+1} uses ${cat.lines[id].label}.`;
+  }
+  function invalidateIdeaUndo(){beforeIdea=null;ideasUI?.sync();}
 
   // ---------- layout ----------
   function frameOf(s) { const u = new T.Vector3(...s.u), n = new T.Vector3(...s.n), m = new T.Matrix4().makeBasis(u, new T.Vector3(0, 1, 0), n); m.setPosition(new T.Vector3(...s.o)); return m; }
@@ -75,13 +115,13 @@ export function wireCabinetStudio({$, scene, root, camera, orbit, canvas, ray, v
     s.system = sys; s.rows_ = {};
     for (const row of rowsFor(s)) {
       const fr = rowFrame(sys, row, s); if (!fr) continue;
-      const anyCfg = row === 'base' ? 'doors' : 'doors';
-      let ws = validWidths(cat, sys, row, fr, line, anyCfg);
-      if (row === 'base' && s.cfg !== 'doors') ws = ws.filter(w => frontsBuyable(line, 'base', w, fr.h, 'd1') || frontsBuyable(line, 'base', w, fr.h, 'd3'));
+      const doorWidths = validWidths(cat, sys, row, fr, line, 'doors');
+      const cfg = row==='base' ? s.cfg : 'doors';
+      const ws = cfg==='mix' ? doorWidths : validWidths(cat,sys,row,fr,line,cfg);
       if (!ws.length) { s.rows_[row] = {fr, mods: [], filler: s.len, none: true}; continue; }
       let reserve = [];
-      if (row === 'base' && s.trash) { const tw = [18, 15].find(w => ws.includes(w)); if (tw) reserve.push({w: tw, acc: 'trash'}); }
-      if (row === 'base' && s.sink) { const sw = [36, 30].find(w => ws.includes(w)); if (sw) reserve.push({w: sw, acc: 'sink'}); }
+      if (row === 'base' && s.trash && fr.d>=23) { const tw = [18, 15].find(w => doorWidths.includes(w) && w<=s.len); if (tw) reserve.push({w: tw, acc: 'trash'}); }
+      if (row === 'base' && s.sink) { const sw = [36, 30].find(w => doorWidths.includes(w) && w + reserve.reduce((a,r)=>a+r.w,0)<=s.len); if (sw) reserve.push({w: sw, acc: 'sink'}); }
       if (row === 'tall' && s.pantry) { const pw = [18, 15].find(w => ws.includes(w)); if (pw) reserve.push({w: pw, acc: 'pantry'}); }
       const base = row !== 'base' && s.rows_.base && !s.rows_.base.none && s.rows_.base.mods.every(m => ws.includes(m.w)) && (row === 'wall' || row === 'top') ? s.rows_.base.mods.map(m => m.w) : null;
       let widths, filler;
@@ -101,28 +141,38 @@ export function wireCabinetStudio({$, scene, root, camera, orbit, canvas, ray, v
   const fillerOf = (s, row) => { const r = rowOf(s, row); return r ? Math.round((s.len - r.mods.reduce((a, m) => a + m.w, 0)) * 8) / 8 : 0; };
 
   // ---------- 3D ----------
+  const lineColors = {'natural oak':'#9e7854','brown':'#78543c','deep green':'#4f5942','gray-green':'#767d69','dark gray-brown':'#635853'};
   function mats(s) {
-    const line = cat.lines[s.line], col = s.color || (line.quote ? '#7d8b78' : /wood/.test(line.color) ? '#f1ece2' : '#f4f3ef');
-    return {front: new T.MeshStandardMaterial({color: col, roughness: .72}), box: new T.MeshStandardMaterial({color: '#e9e7e1', roughness: .8}), dark: new T.MeshStandardMaterial({color: '#2b2b2b', roughness: .5, metalness: .2}),
-      metal: new T.MeshStandardMaterial({color: s.pullColor || '#b8b2a6', roughness: .35, metalness: .85}), counter: new T.MeshStandardMaterial({color: '#e4e0d8', roughness: .4}), gap: new T.MeshBasicMaterial({color: PURPLE, transparent: true, opacity: .12, depthWrite: false})};
+    const line = cat.lines[s.line], col = s.color || lineColors[line.color] || (/walnut/i.test(line.label)?'#6c442e':line.trend?'#a88868':line.quote?'#7d8b78':'#f4f3ef');
+    const pull=hardwareProduct(s.pull), finish=pull?.attributes?.finish ?? '';
+    const pullColor=/brass/i.test(finish)?'#ad8a55':/black|bronze/i.test(finish)?'#483d36':'#b8b6ae';
+    const metal = /stainless/i.test(line.label), brushed = /stainless|steel|mirror/i.test(s.counterLabel??'');
+    return {front:new T.MeshStandardMaterial({color:metal?'#b0b3b4':col,roughness:/gloss/.test(line.label)?.24:metal?.36:.68,metalness:metal?.75:0}), box:new T.MeshStandardMaterial({color:'#e9e7e1',roughness:.8}), dark:new T.MeshStandardMaterial({color:'#2b2b2b',roughness:.5}),
+      metal:new T.MeshStandardMaterial({color:pullColor,roughness:.35,metalness:.85}), counter:new T.MeshStandardMaterial({color:s.counterColor||'#e4e0d8',roughness:brushed?.3:.45,metalness:brushed?.6:0}), gap:new T.MeshBasicMaterial({color:PURPLE,transparent:true,opacity:.12,depthWrite:false})};
   }
   const bx = (g, w, h, d, x, y, z, m, name) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; if (name) o.name = name; g.add(o); return o; };
-  function front(g, f, x0, y0, z, M, style, horiz) {
-    const W = f.w * IN - .125 * IN, H = f.h * IN - .125 * IN, t = .75 * IN, cx = x0 + f.w * IN / 2, cy = y0 + f.h * IN / 2;
-    bx(g, W, H, t, cx, cy, z + t / 2, M.front);
-    if (style === 'shaker') { const r = 2.25 * IN, e = .2 * IN; // raised frame
-      bx(g, W, r, e, cx, cy + H / 2 - r / 2, z + t + e / 2, M.front); bx(g, W, r, e, cx, cy - H / 2 + r / 2, z + t + e / 2, M.front);
-      bx(g, r, H - 2 * r, e, cx - W / 2 + r / 2, cy, z + t + e / 2, M.front); bx(g, r, H - 2 * r, e, cx + W / 2 - r / 2, cy, z + t + e / 2, M.front); }
-    const pl = Math.min(8, f.w * .4) * IN, pz = z + t + .9 * IN;
-    if (horiz) bx(g, pl, .45 * IN, .45 * IN, cx, cy + H / 2 - Math.min(3, f.h / 2) * IN, pz, M.metal);
-    else bx(g, .45 * IN, Math.min(8, f.h * .3) * IN, .45 * IN, f.side === 'r' ? cx - W / 2 + 1.6 * IN : cx + W / 2 - 1.6 * IN, cy, pz, M.metal);
+  function front(g,f,x0,y0,z,M,line,pull,horiz) {
+    const product=frontPrice(line,f), gFront=makeFront(T,f,product,line.style,M), cx=x0+f.w*IN/2, cy=y0+f.h*IN/2;
+    gFront.position.set(cx,cy,z);g.add(gFront);
+    if(!pull || line.style==='integrated_pull')return;
+    const attrs=hardwareProduct(pull)?.attributes;
+    const lng=Math.min(horiz?f.w*.82:f.h*.82,attrs?.overallLengthIn ?? (attrs?.holeCentersMm?.[0] ? attrs.holeCentersMm[0]/25.4+.75 : (attrs?.holeCentersIn?.[0]??1)+.75))*IN;
+    const pz=z+((product?.thicknessIn??.75)+(attrs?.projectionIn??.95)/2)*IN;
+    if(horiz)bx(g,lng,.45*IN,.45*IN,cx,cy+Math.max(0,f.h/2-2)*IN,pz,M.metal,'Pull');
+    else bx(g,.45*IN,lng,.45*IN,cx+(f.side==='r'?-1:1)*(f.w/2-1.6)*IN,cy,pz,M.metal,'Pull');
+  }
+  function dispose(group) {
+    const materials=new Set();
+    group.traverse(o=>{o.geometry?.dispose();if(o.material)materials.add(o.material);});
+    for(const m of materials)m.dispose();
+    group.clear();
   }
   function render() {
-    world.clear();
+    dispose(world);
     for (const [si, s] of sections.entries()) {
       if (!s.rows_) continue;
       const g = new T.Group(); g.name = `Cabinet section ${si + 1}`; g.matrixAutoUpdate = false; g.matrix.copy(frameOf(s)); world.add(g);
-      const M = mats(s), line = cat.lines[s.line], style = line.style === 'slab' ? 'slab' : 'shaker', off = s.depth === 'deep' ? 6 * IN : 0;
+      const M = mats(s), line = cat.lines[s.line], off = s.depth === 'deep' ? 6 * IN : 0;
       for (const [row, R] of Object.entries(s.rows_)) {
         if (R.none) continue;
         const fr = R.fr, y0 = row === 'base' || row === 'tall' ? fr.legs * IN : row === 'wall' ? UPPER_AT_IN * IN : row === 'top' ? (UPPER_AT_IN + rowFrame(s.system, 'wall', s).h) * IN : (rowFrame(s.system, 'tall', s).h + rowFrame(s.system, 'tall', s).legs) * IN;
@@ -135,11 +185,11 @@ export function wireCabinetStudio({$, scene, root, camera, orbit, canvas, ray, v
           let y = y0 + fr.h * IN;
           for (const slot of frontSlots(row === 'top' || row === 'ttop' ? 'wall' : row, m.w, fr.h, m.cfg)) {
             y -= slot.h * IN; let fx = x;
-            slot.items.forEach((f, k) => { front(mg, {...f, side: slot.items.length > 1 && k === 1 ? 'r' : 'l'}, fx, y, zb + D, M, style, f.kind === 'drawer_front' || m.acc === 'trash'); fx += f.w * IN; });
+            slot.items.forEach((f, k) => { front(mg, {...f, side: slot.items.length > 1 && k === 1 ? 'r' : 'l'}, fx, y, zb + D, M, line, s.pull, f.kind === 'drawer_front' || m.acc === 'trash'); fx += f.w * IN; });
           }
           x += m.w * IN;
         }
-        if (row === 'base') bx(g, s.len * IN, COUNTER_IN * IN, D + (1 + .75) * IN, s.len * IN / 2, (fr.legs + fr.h + COUNTER_IN / 2) * IN, zb + (D + 1.75 * IN) / 2, M.counter, 'Countertop');
+        if (row === 'base' && R.mods.length) bx(g, s.len * IN, COUNTER_IN * IN, D + 1.75 * IN, s.len * IN / 2, (fr.legs + fr.h + COUNTER_IN / 2) * IN, zb + (D + 1.75 * IN) / 2, M.counter, s.island?'Island top':'Countertop');
         const fl = fillerOf(s, row);
         if (fl > 0) for (const fx of [fl / 4, s.len - fl / 4]) bx(g, fl / 2 * IN, fr.h * IN, .75 * IN, fx * IN, y0 + fr.h * IN / 2, zb + D + .375 * IN, M.front, 'Filler strip');
       }
@@ -147,17 +197,18 @@ export function wireCabinetStudio({$, scene, root, camera, orbit, canvas, ray, v
     drawPick(); drawGhost();
   }
   function drawPick() {
-    world.getObjectByName('Cabinet pick')?.removeFromParent();
+    const previous=world.getObjectByName('Cabinet pick'); if(previous){dispose(previous);previous.removeFromParent();}
     if (!picked) return; const s = sections[picked.si]; const g = world.children[picked.si]; if (!s || !g) return;
     const mg = g.children.find(c => c.userData.cab && c.userData.cab.row === picked.row && c.userData.cab.mi === picked.mi); if (!mg) return;
     g.updateMatrixWorld(true); const b = new T.Box3().setFromObject(mg); const h = new T.Box3Helper(b.expandByScalar(.03), PURPLE); h.name = 'Cabinet pick'; h.material.depthTest = false; h.renderOrder = 30; world.add(h);
   }
   function drawGhost() {
-    ghost.clear(); const s = drag?.s ?? (step !== 'idle' ? sec() : null); if (!s || !active()) return;
+    dispose(ghost); const s = drag?.s ?? (step !== 'idle' ? sec() : null); if (!s || !active()) return;
     const g = new T.Group(); g.matrixAutoUpdate = false; g.matrix.copy(frameOf(s)); ghost.add(g);
     const H = (s.height === 'counter' ? (s.rows >= 2 ? s.ceil - 6 : 36) : s.height === 'pantry' ? 84.5 : s.ceil) * IN, D = (s.depth === 'top' ? 15 : s.depth === 'deep' ? 30 : 24) * IN;
     const geo = new T.BoxGeometry(s.len * IN, H, D).translate(s.len * IN / 2, H / 2, D / 2);
-    const e = new T.LineSegments(new T.EdgesGeometry(geo), new T.LineBasicMaterial({color: PURPLE, depthTest: false, transparent: true, opacity: .9})); e.renderOrder = 25; g.add(e);
+    const edges=new T.EdgesGeometry(geo); geo.dispose();
+    const e = new T.LineSegments(edges, new T.LineBasicMaterial({color: PURPLE, depthTest: false, transparent: true, opacity: .9})); e.renderOrder = 25; g.add(e);
   }
   function frameView(s) {
     const m = frameOf(s), c = new T.Vector3(s.len * IN / 2, 4, 1).applyMatrix4(m), n = new T.Vector3(...s.n), u = new T.Vector3(...s.u);
@@ -166,34 +217,28 @@ export function wireCabinetStudio({$, scene, root, camera, orbit, canvas, ray, v
 
   // ---------- pricing / plan ----------
   function bom(s) {
-    const line = cat.lines[s.line], rows = [], warn = [], pull = cat.hardware.find(h => h.sku === s.pull) ?? null;
-    const hinge = cat.hardware.find(h => h.sku === (s.system === 'ikea' ? '805.248.82' : '71B3550'));
-    let doors = 0, drawers = 0, fronts = 0;
+    const line = cat.lines[s.line], rows = [], warn = [];
+    let doors = 0, drawers = 0;
     for (const [row, R] of Object.entries(s.rows_ ?? {})) {
       if (R.none) { warn.push(`${ROW_LABEL[row]} row: no buyable boxes for these settings in ${line.label}.`); continue; }
       for (const [mi, m] of R.mods.entries()) {
         const tag = `${ROW_LABEL[row]} ${mi + 1}`;
         if (m.cfg === 'gap') { rows.push({group: 'Open space', tag, item: `${m.w} in opening for an appliance`, qty: 1, each: null, url: ''}); continue; }
         const b = boxFor(cat, s.system, row, m.w, R.fr);
-        rows.push({group: 'Boxes', tag, item: b ? b.desc : `${m.w} × ${R.fr.d} × ${R.fr.h} in box`, sku: b?.sku ?? '', qty: 1, each: b?.usd ?? null, url: b?.url ?? '', size: `${m.w} W × ${R.fr.d} D × ${R.fr.h} H`});
+        rows.push({group: 'Boxes', tag, item: b ? b.desc : `${m.w} × ${R.fr.d} × ${R.fr.h} in box`, sku: b?.sku ?? '', qty: 1, each: b?.usd ?? null, url: b?.url ?? '', seen:b?.seen, supplier:s.system==='ikea'?'IKEA':'27estore', size: `${m.w} W × ${R.fr.d} D × ${R.fr.h} H`});
         if (!b) warn.push(`${tag}: no listed box at ${m.w} in.`);
         for (const slot of frontSlots(row === 'top' || row === 'ttop' ? 'wall' : row, m.w, R.fr.h, m.cfg)) for (const f of slot.items) {
-          const p = frontPrice(line, f); fronts++;
+          const p = frontPrice(line, f);
           if (f.kind === 'door') doors++; else drawers++;
-          rows.push({group: 'Fronts', tag, item: p ? p.desc : `${line.label} ${f.kind === 'door' ? 'door' : 'drawer front'} ${f.w} × ${f.h} in${line.quote ? ' (made to size, quote)' : ''}`, sku: p?.sku ?? '', qty: 1, each: p?.usd ?? null, url: p?.url ?? line.url ?? '', size: `${f.w} × ${f.h}`});
+          rows.push({group: 'Fronts', tag, item: p ? p.desc : `${line.label} ${f.kind === 'door' ? 'door' : 'drawer front'} ${f.w} × ${f.h} in${line.quote ? ' (made to size, quote)' : ''}`, sku: p?.sku ?? '', qty: 1, each: p?.usd ?? null, url: p?.url ?? line.url ?? '', supplier:line.maker, seen:p?.seen, size: `${f.w} × ${f.h}`});
         }
-        if (m.acc !== 'none') { const sku = ACCESSORIES[m.acc].widths[m.w]; const h = cat.hardware.find(x => x.sku === sku);
-          rows.push({group: 'Inserts', tag, item: h ? `${h.brand} ${h.name}` : ACCESSORIES[m.acc].label, sku: sku ?? '', qty: 1, each: h?.priceUsd ?? null, url: h?.url ?? '', supplier: h?.supplier}); }
-        if (['d1', 'd2', 'd3', 'd4'].includes(m.cfg)) { const n = m.cfg === 'd1' ? 1 : m.cfg === 'd2' ? 2 : m.cfg === 'd3' ? 3 : 4;
-          const kit = s.system === 'ikea' && m.w === 24 && R.fr.d === 24 ? cat.hardware.find(x => x.sku === '102.656.79') : null;
-          rows.push({group: 'Drawers', tag, item: s.system === 'ikea' ? `IKEA MAXIMERA drawer for ${m.w} × ${R.fr.d} box (heights to match fronts)` : `Drawer box + Blum TANDEM slides, ${m.w} in box`, qty: n, each: kit?.priceUsd ?? null, url: kit?.url ?? 'https://www.ikea.com/us/en/cat/maximera-drawers-39181/'}); }
       }
       const fl = fillerOf(s, row); if (fl > 0) rows.push({group: 'Fillers', tag: ROW_LABEL[row], item: `Filler strips, ${fl} in total (cut from a matching cover panel)`, qty: 1, each: null, url: ''});
       if (fl < 0) warn.push(`${ROW_LABEL[row]} row is ${-fl} in longer than the section.`);
     }
-    const hingeN = Math.ceil(rows.filter(r => r.group === 'Fronts' && / door|Door/.test(r.item)).reduce((a, r) => a + (parseFloat((r.size || '').split('×')[1]) >= 50 ? 3 : 2), 0));
-    if (hingeN && hinge) rows.push({group: 'Hardware', tag: 'all', item: `${hinge.brand} ${hinge.name}`, sku: hinge.sku, qty: s.system === 'ikea' ? Math.ceil(hingeN / 2) : hingeN, each: hinge.priceUsd, url: hinge.url, note: `${hingeN} hinges`});
-    if (pull) rows.push({group: 'Hardware', tag: 'all', item: `${pull.brand} ${pull.name}`, sku: pull.sku, qty: fronts - rows.filter(r => r.group === 'Inserts' && /trash/i.test(r.item)).length * 0, each: pull.priceUsd, url: pull.url});
+    const hardware=specHardware(s,line);rows.push(...hardware.rows);warn.push(...hardware.warnings);
+    const base=s.rows_?.base;
+    if(s.counterLabel && base?.mods.length) rows.push({group:s.island?'Island':'Counter',tag:'Worktop',item:s.counterLabel,qty:1,each:null,url:s.counterUrl,seen:s.counterSeen,size:`${s.len} W × ${base.fr.d+1.75} D × ${COUNTER_IN} thick`,note:'Finish preview only. Quote fabrication and installed dimensions; linked stock is a starting point, not a ready-to-order top.'});
     if (s.rows_?.base || s.rows_?.tall) rows.push({group: 'Hardware', tag: 'all', item: s.system === 'ikea' ? 'Legs and toe kick for SEKTION (count from IKEA planner)' : 'Leveling legs and toe kick', qty: 1, each: null, url: s.system === 'ikea' ? 'https://www.ikea.com/us/en/cat/legs-plinths-39191/' : ''});
     if (s.depth === 'deep') rows.push({group: 'Hardware', tag: 'base', item: '6 in wall spacer rail behind boxes (2×4 ripped, site-built) for the extra-deep top', qty: 1, each: null, url: ''});
     const priced = rows.filter(r => r.each != null), total = priced.reduce((a, r) => a + r.each * r.qty, 0);
@@ -204,25 +249,34 @@ export function wireCabinetStudio({$, scene, root, camera, orbit, canvas, ray, v
     const b = bom(s), boxes = b.rows.filter(r => r.group === 'Boxes').length, line = cat.lines[s.line];
     $('cs-total').innerHTML = `<b>${boxes} boxes</b>, ${b.doors} doors, ${b.drawers} drawer fronts · about <b>${money(b.total)}</b> in listed parts${b.unpriced ? ` + ${b.unpriced} items to price` : ''}${line.quote ? ' · fronts are made to size, priced by quote' : ''}${b.warn.length ? `<br><span class="cs-warn">${b.warn.join('<br>')}</span>` : ''}`;
   }
+  const dollars = n => n.toLocaleString('en-US',{style:'currency',currency:'USD'});
   function plan() {
     const all = sections.filter(s => s.rows_).map((s, i) => ({s, i, b: bom(s)})); if (!all.length) { say('Draw a section first.'); return; }
     const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-    const csv = [['Section', 'Group', 'Where', 'Item', 'Size (in)', 'SKU', 'Qty', 'Each USD', 'Line USD', 'Link']];
-    let html = `<!doctype html><meta charset="utf-8"><title>Cabinet plan</title><style>body{font:14px/1.45 system-ui;max-width:980px;margin:28px auto;padding:0 18px;color:#24342d}h1{font-weight:500}h2{margin-top:30px;border-bottom:1px solid #ccd;padding-bottom:4px}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #e3e3e3;padding:5px 6px;text-align:left;vertical-align:top}.n{text-align:right;white-space:nowrap}.w{color:#a33}.row{font-family:ui-monospace,monospace;font-size:12px;background:#f6f4ff;padding:6px 8px;border-radius:6px}</style><h1>Cabinet plan</h1><p>Every box and front below is a listed product size (prices seen ${esc(cat.updated)}). Check stock and delivery for your ZIP before ordering. Items marked "to price" are not in the price list.</p>`;
+    const csv = [['Section','Seller','Group','Where','Item','Size','SKU','Order qty','Order unit','Each USD','Line USD','Product link','Seen','Notes','Trade program','Trade application']];
+    let html = `<!doctype html><meta charset="utf-8"><title>Cabinet plan</title><style>body{font:14px/1.45 system-ui;max-width:980px;margin:28px auto;padding:0 18px;color:#24342d}h1{font-weight:500}h2{margin-top:30px;border-bottom:1px solid #ccd;padding-bottom:4px}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #e3e3e3;padding:5px 6px;text-align:left;vertical-align:top}.n{text-align:right;white-space:nowrap}.w{color:#a33}.row{font-family:ui-monospace,monospace;font-size:12px;background:#f6f4ff;padding:6px 8px;border-radius:6px}</style><h1>Cabinet plan</h1><p>Dated catalog prices, not live quotes. Confirm clear openings, door boring, freight and availability before ordering. Trade savings are not deducted.</p>`;
     let grand = 0;
     for (const {s, i, b} of all) {
       const line = cat.lines[s.line]; grand += b.total;
-      html += `<h2>Section ${i + 1}: ${(s.len / 12).toFixed(1)} ft · ${esc(HEIGHTS[s.height])} · ${esc(DEPTHS[s.depth])}</h2><p>Fronts: <b>${esc(line.maker)} ${esc(line.label)}</b> (${esc(line.style)})${line.quote ? ` — made to size, lead time ${esc(line.lead)}` : ''}. Boxes: ${s.system === 'ikea' ? 'IKEA SEKTION' : '27estore'}.</p>`;
+      html += `<h2>Section ${i + 1}: ${(s.len / 12).toFixed(1)} ft · ${esc(HEIGHTS[s.height])} · ${esc(DEPTHS[s.depth])}${s.island?' · Island':''}</h2>${s.ideaName?`<p>Kitchen idea: ${esc(s.ideaName)}</p>`:''}<p>Fronts: <b>${esc(line.maker)} ${esc(line.label)}</b> (${esc(line.style)})${line.quote ? ` — made to size, lead time ${esc(line.lead)}` : ''}. Boxes: ${s.system === 'ikea' ? 'IKEA SEKTION' : '27estore'}.</p>`;
       for (const [row, R] of Object.entries(s.rows_)) if (!R.none) html += `<p class="row">${ROW_LABEL[row]} (${R.fr.h} in tall boxes, ${R.fr.d} in deep): ${R.mods.map((m, k) => `[${k + 1}: ${m.w}" ${CFGS[m.cfg]}${m.acc !== 'none' ? ', ' + ACCESSORIES[m.acc].label : ''}]`).join(' ')}${fillerOf(s, row) ? ` + ${fillerOf(s, row)}" filler` : ''}</p>`;
       if (b.warn.length) html += `<p class="w">${b.warn.map(esc).join('<br>')}</p>`;
-      html += `<table><tr><th>Group</th><th>Where</th><th>Item</th><th>Size</th><th class="n">Qty</th><th class="n">Each</th><th class="n">Line</th></tr>`;
-      for (const r of b.rows) { const tot = r.each != null ? r.each * r.qty : null;
-        html += `<tr><td>${esc(r.group)}</td><td>${esc(r.tag)}</td><td>${r.url ? `<a href="${esc(r.url)}">${esc(r.item)}</a>` : esc(r.item)}${r.sku ? `<br><small>${esc(r.sku)}${r.supplier ? ' · ' + esc(r.supplier) : ''}</small>` : ''}</td><td>${esc(r.size ?? '')}</td><td class="n">${r.qty}</td><td class="n">${r.each != null ? money(r.each) : 'to price'}</td><td class="n">${tot != null ? money(tot) : '—'}</td></tr>`;
-        csv.push([i + 1, r.group, r.tag, r.item, r.size ?? '', r.sku ?? '', r.qty, r.each ?? '', tot ?? '', r.url ?? '']); }
-      html += `</table><p><b>Listed parts: ${money(b.total)}</b>${b.unpriced ? ` + ${b.unpriced} items to price` : ''}. Countertop, delivery, tax and installation not included.</p>`;
+      const sellers = new Map();
+      for(const r of b.rows) {const key=r.supplier || 'Confirm supplier'; if(!sellers.has(key))sellers.set(key,[]); sellers.get(key).push(r);}
+      for(const [seller,items] of sellers) {
+        const trade=tradeFor(seller);
+        html+=`<h3>${esc(seller)}</h3>${trade?`<p><a href="${esc(trade.application_url)}">Trade program: ${esc(trade.program)} — apply or view terms</a><br>${esc(trade.discount)} ${esc(trade.eligibility)}</p>`:''}<table><tr><th>Group</th><th>Where</th><th>Item</th><th>Size</th><th>Order qty</th><th>Each</th><th>Line</th></tr>`;
+        for (const r of items) {
+          const tot=r.each!=null&&r.qty!=null ? r.each*r.qty : null;
+          html+=`<tr><td>${esc(r.group)}</td><td>${esc(r.tag)}</td><td>${r.url?`<a href="${esc(r.url)}">${esc(r.item)}</a>`:esc(r.item)}<br><small>${esc([r.sku,r.seen&&`Seen ${r.seen}`,r.note].filter(Boolean).join(' · '))}</small></td><td>${esc(r.size)}</td><td>${esc(r.qty??'Confirm')}${r.unit?' '+esc(r.unit):''}</td><td>${r.each!=null?dollars(r.each):'To price'}</td><td>${tot!=null?dollars(tot):'—'}</td></tr>`;
+          csv.push([i+1,seller,r.group,r.tag,r.item,r.size??'',r.sku??'',r.qty??'',r.unit??'',r.each??'',tot?.toFixed(2)??'',r.url??'',r.seen??'',r.note??'',trade?.program??'',trade?.application_url??'']);
+        }
+        html+='</table>';
+      }
+      html+=`<p><b>Listed parts: ${dollars(b.total)}</b>${b.unpriced?` + ${b.unpriced} items to confirm or price`:''}. Fabrication, delivery, tax and installation excluded.</p>`;
     }
-    html += `<h2>Total listed parts: ${money(grand)}</h2>`;
-    const files = {'cabinet-plan.html': strToU8(html), 'cabinet-shopping-list.csv': strToU8(csv.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n')), 'cabinet-plan.json': strToU8(JSON.stringify(sections.map(({rows_, ...s}) => ({...s, rows: rows_})), null, 1))};
+    html += `<h2>Total listed parts: ${dollars(grand)}</h2>`;
+    const files = {'cabinet-plan.html': strToU8(html), 'cabinet-shopping-list.csv': strToU8(csv.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n')), 'cabinet-plan.json': strToU8(JSON.stringify(all.map(({s:{rows_,...s},b})=>({...s,rows:rows_,shoppingList:b.rows,warnings:b.warn})),null,1))};
     download(new Blob([zipSync(files)], {type: 'application/zip'}), 'cabinet-plan.zip');
     $('cs-made').hidden = false; $('cs-made').innerHTML = `<b>Plan made:</b> ${all.length} section${all.length > 1 ? 's' : ''}, about ${money(grand)} in listed parts. Downloaded as a plan page and shopping list.`;
     lastPlan = {sections: all.length, total: grand, rows: all.reduce((a, x) => a + x.b.rows.length, 0)}; say('Cabinet plan downloaded.');
@@ -233,18 +287,23 @@ export function wireCabinetStudio({$, scene, root, camera, orbit, canvas, ray, v
   function fillSelects() {
     const opt = (el, obj) => $(el).replaceChildren(...Object.entries(obj).map(([k, v]) => new Option(v, k)));
     opt('cs-height', HEIGHTS); opt('cs-depth', DEPTHS); opt('cs-cfg', Object.fromEntries(Object.entries(CFGS).filter(([k]) => k !== 'gap').concat([['mix', 'Mix: drawer stacks at the ends']]))); opt('cs-rows', {1: '1 row', 2: '2 rows', 3: '3 rows'});
-    const groups = {shaker: 'Shaker', slab: 'Slab'}, sel = $('cs-line'); sel.replaceChildren();
-    for (const [st, lab] of Object.entries(groups)) { const og = document.createElement('optgroup'); og.label = lab; for (const l of Object.values(cat.lines).filter(l => l.style === st)) og.append(new Option(`${l.maker}: ${l.label.replace(/ \(.+\)$/, '')}`, l.id)); sel.append(og); }
+    const sel=$('cs-line');sel.replaceChildren();
+    for(const [label,lines] of [['Trend fronts',Object.values(cat.lines).filter(l=>l.trend)],['Classic & made-to-size',Object.values(cat.lines).filter(l=>!l.trend)]]) {
+      const group=document.createElement('optgroup');group.label=label;
+      for(const l of lines)group.append(new Option(`${l.maker}: ${l.label}`,l.id));sel.append(group);
+    }
     $('cs-pull').replaceChildren(...cat.hardware.filter(h => h.kind === 'pull' || h.kind === 'knob').filter(h => !/U1$/.test(h.sku)).map(h => new Option(`${h.name} — ${money(h.priceUsd)}`, h.sku)));
     $('cs-mod-acc').replaceChildren(...Object.entries(ACCESSORIES).map(([k, v]) => new Option(v.label, k)));
     $('cs-mod-cfg').replaceChildren(...Object.entries(CFGS).map(([k, v]) => new Option(v, k)));
   }
   function syncForm() {
-    const s = sec(); $('cs-form').hidden = !s; $('cs-list').replaceChildren(...sections.map((x, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = `Section ${i + 1} · ${(x.len / 12).toFixed(1)} ft`; b.setAttribute('aria-pressed', String(i === cur)); b.onclick = () => { cur = i; picked = null; syncForm(); render(); frameView(x); }; return b; }));
+    const s = sec(); $('cs-form').hidden = !s; ideasUI?.sync(); $('cs-list').replaceChildren(...sections.map((x, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = `Section ${i + 1} · ${(x.len / 12).toFixed(1)} ft`; b.setAttribute('aria-pressed', String(i === cur)); b.onclick = () => { cur = i; picked = null; syncForm(); render(); frameView(x); }; return b; }));
     if (!s) { $('cs-mod').hidden = true; return; }
     $('cs-height').value = s.height; $('cs-depth').value = s.depth; $('cs-rows').value = String(s.rows); $('cs-cfg').value = s.cfg; $('cs-line').value = s.line; $('cs-pull').value = s.pull; $('cs-trash').checked = !!s.trash; $('cs-len').value = Math.round(s.len * 8) / 8;
+    $('ki-section-kind').value=s.island?'island':'run';
     $('cs-rows').disabled = s.height !== 'counter';
     const line = cat.lines[s.line]; $('cs-line-note').innerHTML = line.quote ? `Made to any size and colour by ${line.maker}. Priced by quote; lead time ${line.lead}. <a href="${line.url}" target="_blank" rel="noopener">Their site</a>` : `${line.maker} · ${line.materials.join(', ')} · ${line.color}. Real stock sizes only.`;
+    $('cs-line-note').append(document.createTextNode(' Shape built from catalog size; fit preview where exact part dimensions aren’t published.'));
     syncMod(); summary();
   }
   function syncMod() {
@@ -258,15 +317,16 @@ export function wireCabinetStudio({$, scene, root, camera, orbit, canvas, ray, v
     for (const o of $('cs-mod-acc').options) o.disabled = o.value !== 'none' && (ACCESSORIES[o.value].row !== p.row || !ACCESSORIES[o.value].widths[m.w]);
     const fl = fillerOf(s, p.row); $('cs-mod-fit').textContent = fl < 0 ? `This row is now ${-fl} in too long for the section.` : fl >= 3 ? `${fl} in left over in this row: add a box or widen one.` : fl > 0 ? `${fl} in of filler strips.` : 'Row fits exactly.';
   }
-  function editSec(fn, relayout = true) { const s = sec(); if (!s) return; fn(s); if (relayout) layout(s); picked = null; syncForm(); render(); save(); }
-  function editMod(fn) { const s = sec(); if (!s || !picked) return; const m = s.rows_[picked.row].mods[picked.mi]; fn(m, s.rows_[picked.row]); syncForm(); render(); save(); }
+  function editSec(fn, relayout = true) { const s = sec(); if (!s) return; invalidateIdeaUndo(); fn(s); if (relayout) layout(s); picked = null; syncForm(); render(); save(); }
+  function editMod(fn) { const s = sec(); if (!s || !picked) return; invalidateIdeaUndo(); const m = s.rows_[picked.row].mods[picked.mi]; fn(m, s.rows_[picked.row]); syncForm(); render(); save(); }
 
   $('cs-draw').onclick = () => { step = 'draw'; picked = null; $('cs-draw').setAttribute('aria-pressed', 'true'); orbit.enabled = false; say('Drag along the floor or a wall where the cabinets go. The drag sets the length.'); };
-  for (const [id, key, num] of [['cs-height', 'height'], ['cs-depth', 'depth'], ['cs-rows', 'rows', 1], ['cs-cfg', 'cfg'], ['cs-line', 'line'], ['cs-pull', 'pull']]) $(id).onchange = e => editSec(s => { s[key] = num ? +e.target.value : e.target.value; }, key !== 'pull');
+  for (const [id, key, num] of [['cs-height', 'height'], ['cs-depth', 'depth'], ['cs-rows', 'rows', 1], ['cs-cfg', 'cfg'], ['cs-line', 'line'], ['cs-pull', 'pull']]) $(id).onchange = e => editSec(s => { s[key] = num ? +e.target.value : e.target.value; if(key==='line')delete s.color; }, key !== 'pull');
+  $('ki-section-kind').onchange=e=>editSec(s=>{s.island=e.target.value==='island';if(s.island){s.height='counter';s.rows=1;}},true);
   $('cs-trash').onchange = e => editSec(s => { s.trash = e.target.checked; });
   $('cs-len').onchange = e => editSec(s => { s.len = Math.max(9, Math.min(600, +e.target.value || s.len)); });
   $('cs-regen').onclick = () => editSec(() => {});
-  $('cs-delete').onclick = () => { if (!sec()) return; sections.splice(cur, 1); cur = sections.length - 1; picked = null; syncForm(); render(); save(); say('Section removed.'); };
+  $('cs-delete').onclick = () => { if (!sec()) return; invalidateIdeaUndo(); sections.splice(cur, 1); cur = sections.length - 1; picked = null; syncForm(); render(); save(); say('Section removed.'); };
   $('cs-mod-w').onchange = e => editMod(m => { m.w = +e.target.value; });
   $('cs-mod-cfg').onchange = e => editMod(m => { m.cfg = e.target.value; });
   $('cs-mod-acc').onchange = e => editMod(m => { m.acc = e.target.value; if (m.acc !== 'none') m.cfg = ACCESSORIES[m.acc].cfg; });
@@ -335,23 +395,24 @@ export function wireCabinetStudio({$, scene, root, camera, orbit, canvas, ray, v
     if (!d.s || d.s.len < 9) { drawGhost(); say('Drag a longer line (at least 9 in).'); return; }
     const s = d.s, mid = new T.Vector3(...s.o).add(new T.Vector3(...s.u).multiplyScalar(s.len * IN / 2)).add(new T.Vector3(...s.n).multiplyScalar(1));
     s.ceil = ceilingAbove(mid); if (pending) { for (const k of ['height', 'depth', 'rows', 'cfg', 'trash', 'pantry', 'sink']) if (pending[k] !== undefined) s[k] = pending[k]; if (pending.style || pending.tier || pending.custom) s.line = pickLine(cat, {style: pending.style, tier: pending.tier, custom: pending.custom, plywood: pending.plywood}); pending = null; }
-    sections.push(s); cur = sections.length - 1; layout(s); picked = null; syncForm(); render(); frameView(s); save();
+    invalidateIdeaUndo(); sections.push(s); cur = sections.length - 1; layout(s); picked = null; syncForm(); render(); frameView(s); save();
     say(`Filled ${(s.len / 12).toFixed(1)} ft with real boxes. Tap any box to change it, or tell me what you want.`); e.stopImmediatePropagation();
   }, true);
   addEventListener('keydown', e => { if (!active() || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return; if (e.key === 'Escape') { picked = null; syncForm(); drawPick(); if (step === 'draw') { step = 'idle'; orbit.enabled = true; $('cs-draw').setAttribute('aria-pressed', 'false'); drawGhost(); } } if ((e.key === 'Delete' || e.key === 'Backspace') && picked) { e.preventDefault(); $('cs-mod-del').click(); } });
 
   // ---------- persistence ----------
-  function save() { try { localStorage.setItem(KEY, JSON.stringify({cur, sections: sections.map(({rows_, ...s}) => ({...s, mods: Object.fromEntries(Object.entries(rows_ ?? {}).map(([k, r]) => [k, r.mods]))}))})); } catch { /* storage off */ } }
+  function save() { try { localStorage.setItem(storage, JSON.stringify({cur, sections: sections.map(({rows_, ...s}) => ({...s, mods: Object.fromEntries(Object.entries(rows_ ?? {}).map(([k, r]) => [k, r.mods]))}))})); } catch { /* storage off */ } onChange?.(); }
   function restore() {
-    try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d?.sections) { sections = d.sections.filter(s => cat.lines[s.line]).map(({mods, ...s}) => { layout(s); for (const [k, m] of Object.entries(mods ?? {})) if (s.rows_[k] && !s.rows_[k].none) s.rows_[k].mods = m; return s; }); cur = Math.min(d.cur ?? 0, sections.length - 1); } } catch { sections = []; }
-    syncForm(); render();
+    try { const d = JSON.parse(localStorage.getItem(storage) || 'null'); if (d?.sections) { sections = d.sections.filter(s => cat.lines[s.line]).map(({mods, ...s}) => { layout(s); for (const [k, m] of Object.entries(mods ?? {})) if (s.rows_[k] && !s.rows_[k].none) s.rows_[k].mods = m; return s; }); cur = Math.min(d.cur ?? 0, sections.length - 1); } } catch { sections = []; }
+    syncForm(); render(); onChange?.();
   }
 
   return {
     busy: () => active(),
     tabShown: () => { ghost.visible = active(); drawGhost(); if (!active() && step === 'draw') { step = 'idle'; orbit.enabled = true; } },
     ready,
-    qa: () => ({step, cur, picked, lastPlan, sections: sections.map(s => ({len: s.len, height: s.height, depth: s.depth, rows: s.rows, line: s.line, system: s.system, ceil: s.ceil, cfg: s.cfg,
+    estimate: () => sections.flatMap((s,i)=>bom(s).rows.filter(r=>r.group!=='Open space').map((r,j)=>({id:`cabinet-studio:${i}:${r.group}:${r.sku||r.tag}:${j}`,category:'Cabinets',item:`Section ${i+1} · ${r.item}`,qty:r.qty??1,unit:r.unit??'ea',price:r.each,url:r.url,source:r.url,date:r.seen,benchmark:r.group==='Boxes'?'cabinet':undefined}))),
+    qa: () => ({step, cur, picked, lastPlan, sections: sections.map(s => ({len: s.len, height: s.height, depth: s.depth, rows: s.rows, idea:s.idea, color:s.color, counterColor:s.counterColor, meshColors:world.children[sections.indexOf(s)]?.children.flatMap(g=>g.name==='Countertop'||g.name==='Island top'?[g.material.color.getHexString()]:g.children.filter(x=>x.name==='Parametric front').slice(0,1).map(x=>x.children[0].material.color.getHexString())), line: s.line, system: s.system, ceil: s.ceil, cfg: s.cfg,
       rowsOut: Object.fromEntries(Object.entries(s.rows_ ?? {}).map(([k, r]) => [k, {h: r.fr.h, d: r.fr.d, widths: r.mods.map(m => m.w), cfgs: r.mods.map(m => m.cfg), accs: r.mods.map(m => m.acc), filler: fillerOf(s, k), none: !!r.none}])), bom: (() => { const b = bom(s); return {total: b.total, unpriced: b.unpriced, warn: b.warn, n: b.rows.length, boxes: b.rows.filter(r => r.group === 'Boxes').map(r => [r.sku, r.each]), fronts: b.rows.filter(r => r.group === 'Fronts').map(r => [r.size, r.each])}; })()}))}),
     boxCenter: (si, row, mi) => { const g = world.children[si]; const mg = g?.children.find(c => c.userData.cab?.row === row && c.userData.cab?.mi === mi); if (!mg) return null; g.updateMatrixWorld(true); return new T.Box3().setFromObject(mg).getCenter(new T.Vector3()).toArray(); },
   };
