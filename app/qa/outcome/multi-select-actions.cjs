@@ -67,7 +67,7 @@ async function run(touch){
  const prompt=async text=>{await click('#selected-ace');await l('#ace-request').fill(text);await click('#ace-submit');await p.waitForFunction(()=>!document.querySelector('#ace-submit').disabled);return l('#ace-result').textContent();};
  const turn=async (kind)=>{
   await l('#tool-close').isVisible()&&await click('#tool-close');
-  if(kind==='Walk'){await click('#walk');close(pose.eye,await view());}
+  if(kind==='Walk'||kind==='Fly-through'){await click(kind==='Walk'?'#walk':'#fly');close(pose.eye,await view());}
   else {await tab('project','files');if(!await l('#files details').getAttribute('open').then(x=>x!==null))await click('#files details summary');await click('#view-bookmarks button:text-is("QA spawn")');await click('#tool-close');}
  };
  const fpos=boxes.map(center);
@@ -100,7 +100,7 @@ async function run(touch){
  const faceHint=async()=>l('#selection-action-hint').textContent();
  const panel=s=>async()=>{await click(s);return l('#selection-action-result').textContent();};
  await undo(); // Restore the initial face pair after the red/green smoke.
- for(const mode of ['Walk','Orbit','Top-down 3D']){
+ for(const mode of ['Walk','Orbit','Fly-through','Top-down 3D']){
   try{
    if(process.env.MODE&&process.env.MODE!==mode)continue;
    await turn(mode);

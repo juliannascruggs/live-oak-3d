@@ -285,7 +285,7 @@ function syncWalk(dt){
  if(walkLevel&&floor==='ground')setFloor('cut');
 }
 const resetLookPad=lookPad($('walk-look'),steerLook);
-const resetFlyGesture=walkInput(canvas,{enabled:()=>mode==='fly'&&!measuring,look:steerLook,step:(_,z)=>camera.translateZ(z),tap:e=>direct.selectAt(e)});
+const resetFlyGesture=walkInput(canvas,{enabled:()=>mode==='fly'&&!planUI?.open()&&!measuring&&!bloom?.busy()&&!cabStudio?.busy(),look:steerLook,step:(_,z)=>camera.translateZ(z),ignore:e=>direct.hitsRotateHandle(e),tap:e=>direct.selectAt(e)});
 function stepWalk(x,z){
  tickWalk();walkTarget=null;velocity.set(0,0);
  walkWorld.advance(feet,Math.cos(yaw)*x+Math.sin(yaw)*z,Math.cos(yaw)*z-Math.sin(yaw)*x);syncWalk(.05);
@@ -365,13 +365,16 @@ const flyingKeys=['e','q','pageup','pagedown'];
 window.addEventListener('keydown',e=>{const key=e.key.toLowerCase();if((mode==='walk'||mode==='fly')&&!planUI?.open()&&!measuring&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.defaultPrevented&&(movement.includes(key)||mode==='fly'&&flyingKeys.includes(key))&&!e.target.isContentEditable&&!['INPUT','SELECT','TEXTAREA','BUTTON'].includes(e.target.tagName)){if(key!=='shift')e.preventDefault();if(!keys.has(key)){tickWalk();keys.add(key);}}});window.addEventListener('keyup',e=>{const key=e.key.toLowerCase();if(keys.has(key)){tickWalk();keys.delete(key);}});window.addEventListener('blur',()=>{keys.clear();joy.set(0,0);resetWalkInput();walkClock=performance.now();});
 $('orbit').onclick=()=>{showFront(false);orbitMode(true);if(floor==='ground')setFloor('both');};
 function startFly(){
+ const entry=walkWorld?.spawn();
+ if(!entry){status('No clear front-door starting point for Fly-through.');return;}
  island?.closeIfBusy();showFront(false);orbit.enabled=false;mode='fly';measuring=false;clearPoints();keys.clear();joy.set(0,0);resetWalkInput();
- const rotation=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');yaw=rotation.y;pitch=rotation.x;look();
+ setFloor('cut');
+ camera.position.set(entry[0],entry[1]+eyeHeight,entry[2]);yaw=entry[3];pitch=-.05;look();
  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
  const touch=navigator.maxTouchPoints>0||matchMedia('(any-pointer: coarse)').matches;
  $('joystick').hidden=false;$('walk-look').hidden=!touch;$('fly-height').hidden=!touch;
  for(const id of ['orbit','fly','walk'])$(id).setAttribute('aria-pressed',String(id==='fly'));
- $('view-hint').textContent=touch?'Left pad: fly · Right pad: look · Up / Down':'Drag or scroll to look · WASD or arrows · E / Q for height';
+ $('view-hint').textContent=touch?'Fly-through · Move · Look · Up / Down':'Fly-through · Drag to look · WASD / arrows · E rise / Q sink';
  floorStudio.render();canvas.focus({preventScroll:true});
 }
 $('fly').onclick=startFly;
@@ -428,7 +431,7 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])peg.addEven
  startWalk(walkWorld.openHeading(pose));
 });
 peg.onclick=()=>{if(!ignorePegClick)walk();};
-$('reset').onclick=()=>{island?.closeIfBusy();if(mode==='walk')walk();else if(mode==='fly'){focusView(...home);startFly();}else if(front)showFrontView();else focusView(...home);};
+$('reset').onclick=()=>{island?.closeIfBusy();if(mode==='walk')walk();else if(mode==='fly')startFly();else if(front)showFrontView();else focusView(...home);};
 for(const id of ['ground','both','cut'])$(id).onclick=()=>setFloor(id);
 toolToggle.onclick=()=>showDirectory(toolDirectory.hidden);
 const groupToggles=[...toolDirectory.querySelectorAll('[data-tools]')];
