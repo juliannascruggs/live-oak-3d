@@ -110,7 +110,7 @@ export function showScenes($, notice=''){
   clearTimeout(timer);query?.abort();busy(true);status.textContent='Finding the lot…';
   const current=new AbortController(), timeout=AbortSignal.timeout(68000);
   const signal=AbortSignal.any([current.signal,timeout]);
-  cancel.hidden=false;cancel.onclick=()=>current.abort();submit.textContent='Opening lot…';
+  cancel.hidden=false;cancel.onclick=()=>current.abort();submit.hidden=true;
   const offline='Lot data is temporarily unavailable. Try again in a minute.';
   try{
    let response=await fetch(terrainAPI,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',signal,body:JSON.stringify({address})});
@@ -123,6 +123,7 @@ export function showScenes($, notice=''){
     if(data.state==='failed'){status.textContent=data.message;return;}
     if(!response.ok)throw Error('lookup unavailable');
     if(data.state==='ready'){
+     status.textContent='Loading the 3D preview…';
      try{
       const {showLot}=await import('./lot-preview.js');
       showLot(data.bundle,lost=>{$('scene-selector').hidden=false;status.textContent=lost?'The 3D view was interrupted. Try opening the lot again.':'';input.focus();});
@@ -135,7 +136,7 @@ export function showScenes($, notice=''){
    }
    status.textContent='The lot took too long to load. Try again in a minute.';
   }catch{status.textContent=current.signal.aborted?'Search canceled. Change the address or try again.':timeout.aborted?'The lot took too long to load. Try again in a minute.':offline;}
-  finally{busy(false);cancel.hidden=true;submit.textContent='See lot in 3D';if(current.signal.aborted)input.focus();}
+  finally{busy(false);cancel.hidden=true;submit.hidden=false;if(current.signal.aborted)input.focus();}
  }
  form.addEventListener('submit',async e=>{
   e.preventDefault();const address=input.value.trim(), id=addressId(address);
