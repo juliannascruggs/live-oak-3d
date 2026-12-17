@@ -42,7 +42,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
  let lit=null, labelTimer=0, labelFrame=0;
  function clearSpotlight(){clearTimeout(labelTimer);cancelAnimationFrame(labelFrame);highlight(null);lit=null;}
  function spotlight(s){
-  clearSpotlight();lit=s.id;highlight(lit);labelTimer=setTimeout(clearSpotlight,1500);
+  clearSpotlight();lit=s.key??s.id;highlight(lit);labelTimer=setTimeout(clearSpotlight,1500);
  }
  function paintSidebar(){
   $('pt-sidebar-title').textContent=bloomMode?'Bloom changes':'Design changes';
@@ -103,10 +103,10 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
     name.type='button';name.className='pt-locate';name.setAttribute('aria-label',`Locate ${s.name} in the 3D view`);name.onclick=()=>spotlight(s);
     const cross=document.createElement('button');cross.type='button';cross.className='pt-remove';cross.textContent='Deselect';cross.dataset.name=s.name;chip.append(cross);
     chip.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')spotlight(s);});
-    chip.addEventListener('pointerleave',()=>{if(lit===s.id&&!chip.contains(document.activeElement))clearSpotlight();});
+    chip.addEventListener('pointerleave',()=>{if(lit===(s.key??s.id)&&!chip.contains(document.activeElement))clearSpotlight();});
     chip.addEventListener('focusin',()=>spotlight(s));
     chip.addEventListener('focusout',e=>{if(lit===s.id&&!chip.contains(e.relatedTarget)&&!chip.matches(':hover'))clearSpotlight();});
-    cross.onclick=()=>{const discarded=!!proposal;removeSubject(s.id);if(discarded)say(subject.length?'Preview discarded.':'Preview discarded. Select something in the 3D view to start.');(targets.querySelector('.pt-locate')||$('pt-close')).focus({preventScroll:true});};
+    cross.onclick=()=>{const discarded=!!proposal;removeSubject(s);if(discarded)say(subject.length?'Preview discarded.':'Preview discarded. Select something in the 3D view to start.');(targets.querySelector('.pt-locate')||$('pt-close')).focus({preventScroll:true});};
    }
    return chip;
   }));paintSidebar();paintReview();

@@ -12,6 +12,12 @@ export function selectedRequest(raw,palette,subject){
  const refers=s=>reference.test(s)||!s||subject.names.some(name=>named(s)===name.toLowerCase())||subject.categories.includes(named(s));
  const targetMatch=s=>refers(s)?'selected':'named';
  let m;
+ const vertical=text.match(/^(?:(raise|lift|lower) (.+?) (?:by )?|(move) (.+?) (up|down) (?:by )?)(\d+(?:\.\d+)?)\s*(inches?|in\.?|feet|ft|foot|["″'′])?$/);
+ if(vertical){const [,verb,noun,,moveNoun,dir,num,unit]=vertical,size=inches(num,unit==='foot'?'ft':unit||'in');
+  if(size>=1&&size<=600)return {target:targetMatch(noun??moveNoun),kind:'move',dir:dir??(verb==='lower'?'down':'up'),size};}
+ if((m=text.match(/^(?:put|place|set) (.+?) (?:on|onto) (?:the )?(?:counter|countertop)$/)))return {target:targetMatch(m[1]),kind:'height',dir:'counter'};
+ if((m=text.match(/^(?:put|place|set) (.+?) (\d+(?:\.\d+)?)\s*(inches?|in\.?|feet|ft|foot|["″'′])? (?:off|above) the floor$/))){
+  const size=inches(m[2],m[3]==='foot'?'ft':m[3]||'in');if(size>=0&&size<=600)return {target:targetMatch(m[1]),kind:'height',dir:'floor',size};}
  const turn=parseRotation(raw);
  if(turn)return {...turn,target:targetMatch(turn.noun)};
  if((m=text.match(/^(?:delete|remove|get rid of|take out|duplicate|copy)(?: (.*))?$/))){

@@ -83,7 +83,7 @@ def wall(page, shots=True):
       for(let fy=.3;fy<=.8;fy+=.02)for(let fx=.25;fx<=.75;fx+=.02){const x=c.x+c.width*fx,y=c.y+c.height*fy,h=qaHit(x,y);
         if(h&&Math.abs(h.normal[1])<.1&&h.name==='Partition 4C'){const k=qaHit(x+6,y+6);if(k&&k.name===h.name)return [x,y,h.name];}}return null;}''')
     assert pt, 'no wall in view'; print('W1 wall', pt[2])
-    page.mouse.dblclick(pt[0], pt[1]); page.wait_for_timeout(400)
+    page.mouse.dblclick(pt[0], pt[1]); page.locator('#wall-finishes-open').click(); page.wait_for_timeout(400)
     assert page.locator('#wf-chat').is_visible(), 'chat did not open'
     q = page.evaluate('qaWall()'); print('W1 selected', q['faces']); assert q['faces'] and q['faces'][0]['area'] > 5
     page.fill('#wf-text', 'venetian plaster in warm white under $3000'); page.locator('#wf-form button[type=submit]').click(); page.wait_for_timeout(500)
