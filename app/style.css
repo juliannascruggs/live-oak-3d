@@ -226,3 +226,7 @@ main:has(#point-talk:not([hidden])) :is(#bl-tell-ace,#bl-tray){display:none}
 .pt-receipt-actions{display:flex;gap:8px;flex-wrap:wrap}
 .pt-receipt:has(#pt-back:not([hidden])){display:grid;padding:6px 8px}
 @media(max-width:740px){#pt-draft-hint{grid-column:1/-1}.pt-compare button{white-space:nowrap}.pt-review-summary{flex-wrap:wrap}}
+
+#pt-discard-detail{grid-row:3;grid-column:1/-1;color:var(--muted);font-size:.8rem}
+#pt-targets .pt-chip>span{padding:4px 8px}
+.pt-receipt{padding-block:5px}

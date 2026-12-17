@@ -622,7 +622,7 @@ function planPointTalk(request,subject){
  const targets=subject.map(s=>s.name).join(', ');
  const finishes=new Set(request.kind==='finish'?subject.map(direct.finishName):[]);
  const from=finishes.size===1?[...finishes][0]:'';
- const scope=subject.length===1&&targets==='Kitchen island'&&!ops[0]?.face?'Kitchen island surfaces':targets;
+ const scope=subject.length===1&&targets==='Kitchen island'&&!ops[0]?.face?'Kitchen island countertop and base':targets;
  const summary=request.kind==='finish'?`${scope} · ${from?from+' → ':'Finish → '}${request.label}`:`${targets} · ${request.label}`;
  return {ops,state,summary,costIds,label:`${request.label} · ${subject.length===1?subject[0].name:`${subject.length} selections`}`};
 }

@@ -350,7 +350,7 @@ for (const device of ['desktop','ipad','phone']) {
    if(!visible('pt-view-state')||$('pt-view-state').textContent!=='Unapplied preview'||!visible('pt-compare'))failures.push('Scene must explicitly show unapplied preview and allow comparison');
    if($('pt-preview').textContent!=='Update preview')failures.push('Composer still says Preview during review');
    const cost=$('pt-cost'),apply=$('pt-apply'),a=apply.getBoundingClientRect(),c=cost.getBoundingClientRect();
-   if(!/^Price unknown — unpriced items won’t be in the estimate\.$/.test(cost.textContent)||apply.textContent!=='Apply change')failures.push('Unknown price and subtotal exclusion must be explicit next to Apply');
+   if(!/^Price unknown — you can apply this edit; unpriced items aren’t in the estimate\.$/.test(cost.textContent)||apply.textContent!=='Apply change')failures.push('Unknown price and subtotal exclusion must be explicit next to Apply');
    if(visible('pt-close')||visible('pt-clear')||$('pt-cancel').textContent!=='Discard preview')failures.push('Preview must have one clear discard action');
    if(!visible('pt-sidebar')||visible('surface-scope')||document.querySelector('nav [aria-pressed=true]:not([data-tab=ace])'))failures.push('Tell Ace summary must replace Materials and be the only active sidebar tool');
    if(![...document.querySelectorAll('#selection-tools button:not([hidden])')].filter(b=>b.getClientRects().length).every(b=>b.disabled))failures.push('Selection tools must be disabled during preview');
@@ -388,8 +388,8 @@ for (const device of ['desktop','ipad','phone']) {
   assert(await page.locator('#pt-preview').isVisible(),'Update preview must be visible when the request is unchanged');
   assert(await page.locator('#pt-preview').isDisabled(),'Unchanged request must not regenerate the preview');
   await waitText(page,'#pt-draft-hint','Edit the request to update');
-  await waitText(page,'.pt-remove','Deselect & discard');
-  await waitText(page,'#pt-summary','Kitchen island surfaces');
+  await waitText(page,'.pt-remove','Deselect & clear request');
+  await waitText(page,'#pt-summary','Kitchen island countertop and base');
   assert.equal(await page.locator('#budget-total').isVisible(),false,'Do not show a $0 subtotal beside an unpriced preview');
   await checkLayout(page,['#pt-preview','#pt-compare']);
   if(device==='phone') await checkPhoneCameraHud(page);
@@ -478,7 +478,7 @@ for (const device of ['desktop','ipad','phone']) {
   await shot('point-bloom-preview');
   await press('#pt-apply');
   assert.equal(await text(page,'#pt-status'),'Colors saved to the Bloom idea.');
-  assert.equal(await text(page,'#pt-status-detail'),'Your room is unchanged.');
+  assert.equal(await text(page,'#pt-status-detail'),'Bloom ideas can’t be placed in the room. Your room is unchanged.');
   assert.match(await text(page,'#pt-status-next'),/Going back keeps these colors/);
   assert.equal(await page.locator('#pt-input').inputValue(),'');
   assert(await page.locator('#pt-review').isHidden());

@@ -55,6 +55,8 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   position();labelTimer=setTimeout(()=>{objectLabel.hidden=true;cancelAnimationFrame(labelFrame);},1500);
  }
  function paintSidebar(){
+  $('pt-sidebar-title').textContent=bloomMode?'Bloom color changes':'Design changes';
+  $('pt-sidebar-empty').textContent=bloomMode?'Saved idea colors appear here.':'Design changes you apply appear here.';
   $('pt-sidebar-empty').hidden=records.length>0;
   historyList.replaceChildren(...records.map(r=>{const li=document.createElement('li');li.textContent=`${r.request} — ${r.undone?'Undone':r.bloom?'Idea updated':'Applied'}`;return li;}));
  }
@@ -68,7 +70,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   const pending=!!proposal, dirty=pending&&input.value.trim()!==proposal.request;
   review.hidden=badge.hidden=!pending;
   badge.textContent=pending?(bloomMode?'Preview · Colors not saved':'Unapplied preview'):'';
-  $('pt-draft-hint').textContent=pending&&!dirty?'Edit the request to update':!pending&&!input.value.trim()&&subject.length?'Describe an edit to preview it without saving.':'';
+  $('pt-draft-hint').textContent=pending&&!dirty?'Preview is up to date. Edit the request to update.':!pending&&!input.value.trim()&&subject.length?'Type or dictate a change to enable Preview. It won’t save the edit.':'';
   previewButton.textContent=pending?'Update preview':'Preview';
   previewButton.disabled=!subject.length||!input.value.trim()||pending&&!dirty;
   confirmation.hidden=$('pt-undo').hidden=pending||!receipt;
@@ -76,16 +78,16 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   const savedBloom=!pending&&!!receipt?.bloom;
   const detail=$('pt-status-detail'), next=$('pt-status-next');
   detail.hidden=next.hidden=!savedBloom;
-  detail.textContent=savedBloom?'Your room is unchanged.':'';
+  detail.textContent=savedBloom?'Bloom ideas can’t be placed in the room. Your room is unchanged.':'';
   $('pt-back').hidden=!savedBloom;
-  $('pt-selection-title').textContent=bloomMode?'Bloom idea':'Selection';
+  $('pt-selection-title').textContent=bloomMode?'Bloom idea preview':'Selection';
   for(const cross of targets.querySelectorAll('.pt-remove')){
    const label=`Deselect ${cross.dataset.name}${pending?' (discards preview)':''}`;
-   cross.setAttribute('aria-label',label);cross.title=label;cross.textContent=pending?'Deselect & discard':'Deselect';
+   cross.setAttribute('aria-label',label);cross.title=label;cross.textContent=pending?'Deselect & clear request':'Deselect';
   }
   input.placeholder=bloomMode?'e.g. make it coral':'e.g. make this marble';
   apply.textContent=bloomMode?'Save colors to idea':'Apply change';
-  $('pt-undo').textContent=bloomMode?'Undo idea colors':'Undo this change';
+  $('pt-undo').textContent=bloomMode?'Restore previous colors':'Undo this change';
   apply.disabled=!!dirty;
   $('pt-close').hidden=pending||savedBloom;
   $('pt-close').textContent=bloomMode?'Back to Bloom':'Close panel';
@@ -153,7 +155,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
    try{staged=plan(request,subject);}catch(error){if(old&&!before)preview(old.staged);throw error;}
    $('pt-summary').textContent=staged.summary;
    const cost=staged.bloom?'Saves colors in Bloom only. Nothing will be placed or added to the estimate.':pointTalkCost(estimate(),estimate(staged.state),staged.costIds);
-   $('pt-cost').textContent=cost.replace(/^This change: price unknown \(([^)]+)\)/,(_,n)=>`Price unknown${n==='1 item'?'':` (${n})`} — unpriced items won’t be in the estimate.`);
+   $('pt-cost').textContent=cost.replace(/^This change: price unknown \(([^)]+)\)/,(_,n)=>`Price unknown${n==='1 item'?'':` (${n})`} — you can apply this edit; unpriced items aren’t in the estimate.`);
    const result=staged.bloom?'Colors saved to the Bloom idea.':request.kind==='finish'?`Applied: ${subject.map(s=>s.name).join(', ')} → ${request.label}`:`Applied: ${staged.summary}`;
    proposal={staged,revision:revision(),subject:key(subject),request:requestText,result};showingBefore=false;
    preview(staged);paintReview();say('');apply.focus({preventScroll:true});
