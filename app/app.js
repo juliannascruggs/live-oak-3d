@@ -1,3 +1,4 @@
+import {studioSave} from './studio-save.js';
 import {wireFloorStudio} from './floor-studio.js';
 import {floorPattern,floorRepeat,floorWaste} from './floor-pattern.js';
 import {shopProduct} from './shop-catalog.js';
@@ -575,7 +576,13 @@ $('fence-form').onsubmit=e=>{e.preventDefault();addYard('fence',+$('fence-l').va
 
 const key=selectedScene?sceneKey(selectedScene.id):G?`house-design-${houseKey()}`:'live-oak-design-v1';
 viewBookmarks($,key,{status,capture:()=>({floor,eye:camera.position.toArray(),target:(['walk','fly'].includes(mode)?camera.getWorldDirection(new T.Vector3()).multiplyScalar(4).add(camera.position):orbit.target).toArray()}),open:v=>{if(!['ground','cut','both'].includes(v?.floor)||![v.eye,v.target].every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)))return;orbitMode();showFront(false);setFloor(v.floor);focusView(v.eye,v.target);}});
-function saveDesign(){try{localStorage.setItem(key,JSON.stringify({...design,history:history.json()}));return true;}catch{return false;}}
+const sync=key==='live-oak-design-v1'?studioSave({key,report:text=>{$('studio-save-status').hidden=false;$('studio-save-status').textContent=text;$('studio-save-button').textContent=text.startsWith('Newer')?'Download draft':'Retry save';},button:$('studio-save-button')}):null;
+if(sync){$('save').textContent='Save now';$('file-save-help').textContent='Design edits save automatically to your studio. Download JSON for an editable backup, or GLB for Unreal.';}
+function saveDesign(syncEdit=true){
+ const raw=JSON.stringify({...design,history:history.json()});
+ if(sync&&syncEdit!==false)sync.enqueue(raw);
+ try{localStorage.setItem(key,raw);return true;}catch{return !!sync;}
+}
 function persist(label='Updated model'){hideBloomUndo();pointTalk?.cancel();history.record(label);shopThis?.invalidate();shopThis?.refresh();renderEstimate();return saveDesign();}
 
 function validate(d){
@@ -653,17 +660,17 @@ function cleanHistory(raw,state){
   return {entries,cursor:raw.cursor};
  }catch{return;}
 }
-async function restore(raw,{migrateBloom=false}={}){if(loadBusy)return;loadBusy=true;try{shopThis?.close();pointTalk?.close();const data=JSON.parse(raw),state=validate(data);if(migrateBloom&&!Object.hasOwn(data,'bloom'))state.bloom=legacyBloom();const savedHistory=cleanHistory(data.history,state);const s=new Map();let misses=0;
+async function restore(raw,{migrateBloom=false,syncEdit=false}={}){if(loadBusy)return;loadBusy=true;try{shopThis?.close();pointTalk?.close();const data=JSON.parse(raw),state=validate(data);if(migrateBloom&&!Object.hasOwn(data,'bloom'))state.bloom=legacyBloom();const savedHistory=cleanHistory(data.history,state);const s=new Map();let misses=0;
  await Promise.all([...new Set([state,...(savedHistory?.entries.map(e=>e.state.design)??[])].flatMap(d=>[...Object.values(d.finishes),...Object.values(d.scoped),...Object.values(d.cabinets).map(v=>v.finish),...d.objects.map(o=>o.finish)]).filter(v=>v?.key==='custom').map(v=>v.url))].map(async url=>{if(imageCache.has(url))return;try{const p=[state,...(savedHistory?.entries.map(e=>e.state.design)??[])].flatMap(d=>Object.values(d.scoped)).find(f=>f.url===url&&f.shopId);imageCache.set(url,await (p?.offer?catalogFloorTexture(shopProduct(p.shopId)):p?plankTexture(shopProduct(p.shopId),p.pattern):productImage(url)));}catch{misses++;}}));
  const restoredDeck=state.objects.find(o=>o.type==='deck');
  if(restoredDeck){[restoredDeck.x,restoredDeck.z]=roofDesign.center;restoredDeck.turn=0;state.objects=state.objects.filter((o,i,a)=>o.type!=='extstairs'||i===a.findIndex(t=>t.type==='extstairs'));for(const o of state.objects)if(o.type==='extstairs'){o.level='roof';o.x=roofDesign.stairs.x;o.z=roofDesign.stairs.z;}}
  else state.objects=state.objects.filter(o=>o.type!=='extstairs');
- direct.reset();surfaceModel.reset();design=state;surfaceSources=s;bloom.restore(design.bloom);direct.select(savedHistory?.entries[savedHistory.cursor].state.selection??null,false);surfaceUI.reset();floorStudio.restore(savedHistory?.entries[savedHistory.cursor].state.floorSelection??[]);redraw();materialForm();queueView();history.start(savedHistory);renderEstimate();saveDesign();loadBusy=false;shopThis?.refresh();status(misses?`Design loaded. ${misses} product image(s) unavailable; default finishes shown for those surfaces.`:'Design loaded.');
+ direct.reset();surfaceModel.reset();design=state;surfaceSources=s;bloom.restore(design.bloom);direct.select(savedHistory?.entries[savedHistory.cursor].state.selection??null,false);surfaceUI.reset();floorStudio.restore(savedHistory?.entries[savedHistory.cursor].state.floorSelection??[]);redraw();materialForm();queueView();history.start(savedHistory);renderEstimate();saveDesign(syncEdit);loadBusy=false;shopThis?.refresh();status(misses?`Design loaded. ${misses} product image(s) unavailable; default finishes shown for those surfaces.`:'Design loaded.');return true;
  }catch(e){status(`Design not loaded: ${e instanceof SyntaxError?'file is not valid JSON':e.message}`);}finally{loadBusy=false;}}
-$('save').onclick=()=>{status(saveDesign()?'Design saved on this browser.':'Browser save unavailable. Download a JSON copy instead.');};
+$('save').onclick=()=>{if(sync){saveDesign();void sync.flush();return;}status(saveDesign()?'Design saved on this browser.':'Browser save unavailable. Download a JSON copy instead.');};
 $('load').onclick=()=>{try{const v=localStorage.getItem(key);if(v)restore(v);else status('No design saved on this browser yet.');}catch{status('Browser save unavailable.');}};
 $('json').onclick=()=>{download(new Blob([JSON.stringify({...design,history:history.json()},null,2)],{type:'application/json'}),G?'house-design.json':'live-oak-design.json');status('Design file downloaded.');};
-$('import').onclick=()=>$('json-file').click();$('json-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>1e6)throw Error();await restore(await f.text());}catch{status('Could not read that design file.');}};
+$('import').onclick=()=>$('json-file').click();$('json-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>8*1024*1024)throw Error();await restore(await f.text(),{syncEdit:true});}catch{status('Could not read that design file.');}};
 $('glb').onclick=async()=>{
  $('glb').disabled=true;status('Preparing your GLB…');
  try{const bytes=await exportGLB(root,design,stripHiddenSources);download(new Blob([bytes],{type:'model/gltf-binary'}),G?'house-design.glb':'900-w-live-oak.glb');status('Model downloaded.');}
@@ -1634,9 +1641,10 @@ planUI=wirePlan({$,nameOf:roomName,reviewed:reviewedRoomCorrections,outlines:P.f
  },commit:commitPlanEdit,restorePosition:text=>{const intent=originalPositionIntent(text);if(!intent)return null;try{const next=stageOriginalPosition(design,ORIGINAL_ISLAND);if(next.directEdits.length===design.directEdits.length)return {saved:true,message:'The kitchen island is already in its original position.'};return commitCorrection(next,'Restored the kitchen island to its original position');}catch(err){return {message:err.message};}}});
 
 let initialSave;try{initialSave=localStorage.getItem(key);}catch{}
+if(sync){$('startup').textContent='Opening your latest studio design…';initialSave=await sync.start(initialSave);}
 if(!initialSave){design.bloom=legacyBloom();bloom.restore(design.bloom);}
 scopes();redraw();materialForm();objectForm();queueView();history.start();
-if(initialSave)await restore(initialSave,{migrateBloom:true});
+if(initialSave&&!await restore(initialSave,{migrateBloom:true}))sync?.failedLoad();
 renderEstimate();frame(performance.now());$('startup').hidden=true;document.body.dataset.ready='true';
 
 }}

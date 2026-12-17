@@ -91,6 +91,7 @@ async function run(cases,argv) {
         if (studioRequest(r)||['GET','HEAD'].includes(r.method()) || (u.origin==='https://api.designease.org'&&u.pathname==='/house3d-api/scene'&&['POST','OPTIONS'].includes(r.method())&&spec.lot)) return route.continue();
         denied.push(`${r.method()} ${u.origin}${u.pathname}`); return route.abort();
       });
+      await context.addInitScript(()=>sessionStorage.setItem('designease-design-scratch','off'));
       const p=await context.newPage();p.setDefaultTimeout(7500);p.setDefaultNavigationTimeout(25000);
       p.on('pageerror',e=>errors.push(e.message));
       let status='PASS',detail='',screenshot=null;const observed={hash:null};

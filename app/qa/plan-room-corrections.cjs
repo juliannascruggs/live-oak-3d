@@ -9,6 +9,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
  const browser=await (ipad?webkit:chromium).launch(ipad?{}:{channel:'chromium'});
  try{
  const page=await browser.newPage(ipad?devices['iPad Pro 11']:{viewport:{width:1440,height:900}});
+ await page.addInitScript(()=>sessionStorage.setItem('designease-design-scratch','off'));
  const errors=[],blocked=[];
  page.on('pageerror',err=>errors.push(err.message));
  // Corrections must finish without sending any request. Abort business writes if the old editor falls through.
