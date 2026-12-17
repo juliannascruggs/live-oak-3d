@@ -1,0 +1,46 @@
+const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright');
+const {mkdir}=require('node:fs/promises');
+const assert=require('node:assert/strict');
+const base=process.env.QA_URL;
+const out=process.env.QA_SHOTS;
+const api='https://api.designease.org/house3d-api/scene';
+(async()=>{
+ if(out)await mkdir(out,{recursive:true});
+ for(const [name,engine,params] of [['desktop',chromium,{viewport:{width:1440,height:900}}],['phone',webkit,devices['iPhone 13']]]){
+ const b=await engine.launch(name==='desktop'?{channel:'chromium',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{});
+ try{
+ const page=await b.newPage(params),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const shot=async state=>{if(out)await page.screenshot({path:`${out}/${name}-${state}.png`});};
+ if(!process.env.QA_LIVE){
+ let count=0;
+ const mock={state:'ready',bundle:{house:null,site:{address:'1504 Princeton Ave, Austin, TX',lot_area_sqft:8987,relief_ft:7.3,year:2017,lot:[[0,0],[0,80],[80,80],[80,0]],terrain:{vertices:[[-15,95,0],[95,95,10],[-15,-15,0],[95,-15,10]],triangles:[[0,2,1],[1,2,3]],grid_size:[2,2],cell_ft:[110,110]}}}};
+ await page.route(`${api}**`,async r=>{
+ const req=r.request(), headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
+ if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
+ if(req.method()==='POST'){count=0;return r.fulfill({status:202,headers,json:{lookup:'a'.repeat(32)}});}
+ return r.fulfill({headers,json:[{state:'finding'},{state:'elevation'},mock][Math.min(count++,2)]});
+ });
+ }
+ await page.goto(base);await page.locator('#scene-form button').waitFor();await shot('entry');
+ const input=page.locator('#scene-address'), submit=page.locator('#scene-form button');
+ const start=Date.now();
+ await input.fill(process.env.QA_LIVE&&name==='phone'?'1805 Barbara St':'1504 Princeton Ave');await submit.click();
+ if(!process.env.QA_LIVE){await page.getByText('Finding the lot…',{exact:true}).waitFor();await shot('progress');await page.getByText('Pulling ground elevation…',{exact:true}).waitFor();}
+ await page.locator('#lot-preview[data-ready=true]').waitFor({timeout:75000});
+ assert.match(await page.locator('#lot-address').innerText(),process.env.QA_LIVE&&name==='phone'?/1805 Barbara/:/1504 Princeton/);
+ assert.match(await page.locator('#lot-facts').innerText(),/[\d,]+ sq ft[\s\S]+[\d.]+ ft/);
+ assert.match(await page.locator('#lot-preview').innerText(),/No design yet/);
+ const canvas=page.locator('#lot-viewport canvas'), box=await canvas.boundingBox();assert.ok(box.width>270&&box.height>220);
+ const before=await canvas.screenshot();
+ await page.locator('#lot-outline').click();assert.equal(await page.locator('#lot-outline').getAttribute('aria-pressed'),'false');
+ assert.notDeepEqual(await canvas.screenshot(),before);
+ await page.locator('#lot-reset').click();await page.locator('#lot-outline').click();
+ await shot('lot'); console.log(name,await page.locator('#lot-address').innerText(),(await page.locator('#lot-facts').innerText()).replace(/\n/g,' / '),Date.now()-start+'ms');
+ await page.locator('#lot-back').click();await input.fill('1600 Pennsylvania Ave NW, Washington DC');await submit.click();
+ await page.getByText(/Enter an Austin street number/).waitFor({timeout:10000});await shot('error');
+ await page.getByRole('link',{name:/900 W Live Oak/}).click();await page.locator('#viewport canvas').waitFor({timeout:45000});
+ for(const id of ['running-budget','tool-toggle','reset'])assert.ok(await page.locator('#'+id).isVisible());
+ assert.deepEqual(errors,[]);
+ }finally{await b.close();}
+ }
+})().catch(e=>{console.error(e);process.exitCode=1;});

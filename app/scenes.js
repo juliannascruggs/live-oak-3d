@@ -1,5 +1,6 @@
 import defaults from './scene-index.js';
 
+const terrainAPI='https://api.designease.org/house3d-api/scene';
 const registry='design-studio-scenes-v1';
 const publicSite=!!document.querySelector('meta[name="designease-public"]');
 const idPattern=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -35,6 +36,7 @@ export function showScenes($, notice=''){
  document.querySelector('main').hidden=true;$('scene-selector').hidden=false;
  document.querySelector('h1').textContent='Scenes';document.title='Scenes · Design Studio';
  document.querySelector('.edition').textContent='AUSTIN, TX';status.textContent=notice;
+ if(publicSite){$('lot-intro').hidden=false;form.querySelector('button').textContent='See lot in 3D';}
  const tag=(type,text)=>{const el=document.createElement(type);el.textContent=text;return el;};
  function render(){
   const rows=[...new Set([...defaults.map(s=>s.id),...Object.keys(read())])].map(findScene).filter(Boolean);
@@ -96,13 +98,46 @@ export function showScenes($, notice=''){
   }session(null);}catch{status.textContent='Scene service unavailable. Existing saved scenes are still listed.';}
   finally{busy(false);}
  }
+ async function publicTerrain(address){
+  if(form.querySelector('button').disabled)return;
+  if(address.length>120||!/^[A-Za-z0-9 ,.\-'#]+$/.test(address)||/,\s*(?!Austin\b|#|Apt\b|Unit\b|Bldg\b|TX\b|Texas\b|[0-9]{5}\b)[A-Za-z]/i.test(address)){
+   status.textContent='Enter an Austin street number and name, such as 1504 Princeton Ave.';return;
+  }
+  clearTimeout(timer);query?.abort();busy(true);status.textContent='Finding the lot…';
+  const signal=AbortSignal.timeout(68000);
+  const offline='Lot data is temporarily unavailable. Try again in a minute.';
+  try{
+   let response=await fetch(terrainAPI,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',signal,body:JSON.stringify({address})});
+   let data=await response.json();
+   if(!response.ok){status.textContent=data.state==='failed'?data.message:offline;return;}
+   if(!/^[a-f0-9]{32}$/.test(data.lookup))throw Error('bad lookup');
+   const url=`${terrainAPI}/${data.lookup}`;
+   while(!signal.aborted){
+    response=await fetch(url,{cache:'no-store',credentials:'omit',signal});data=await response.json();
+    if(data.state==='failed'){status.textContent=data.message;return;}
+    if(!response.ok)throw Error('lookup unavailable');
+    if(data.state==='ready'){
+     try{
+      const {showLot}=await import('./lot-preview.js');
+      showLot(data.bundle,lost=>{$('scene-selector').hidden=false;status.textContent=lost?'The 3D view was interrupted. Try opening the lot again.':'';input.focus();});
+      status.textContent='';
+     }catch{status.textContent='This browser couldn’t open the 3D view. Try again in another browser.';}
+     return;
+    }
+    status.textContent=data.state==='elevation'?'Pulling ground elevation…':'Finding the lot…';
+    await new Promise(resolve=>setTimeout(resolve,1300));
+   }
+   status.textContent='The lot took too long to load. Try again in a minute.';
+  }catch{status.textContent=signal.aborted?'The lot took too long to load. Try again in a minute.':offline;}
+  finally{busy(false);}
+ }
  form.addEventListener('submit',async e=>{
   e.preventDefault();const address=input.value.trim(), id=addressId(address);
   if(!/^\d+[a-z]?-[a-z0-9]/.test(id)){status.textContent='Enter an Austin street number and name.';return;}
   const existing=findScene(id);
-  if(existing){location.assign(sceneURL(id));return;}
+  if(existing&&!(publicSite&&existing.job)){location.assign(sceneURL(id));return;}
   if(defaultScene(id)){try{save(id,{deleted:false});location.assign(sceneURL(id));}catch{status.textContent='This browser could not restore the scene.';}return;}
-  if(publicSite){status.textContent='New address generation is not available in the public editor.';return;}
+  if(publicSite){await publicTerrain(address);return;}
   busy(true);status.textContent='Starting scene…';stages.hidden=true;
   try{
    const r=await fetch('./api/scene',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address})});

@@ -75,6 +75,11 @@ async function withStudio(device, work) {
         simulated.push('Ace receipt fixture');
         return r.fulfill({status:200,json:{receipt:1},headers:{'Access-Control-Allow-Origin':'*'}});
       }
+      if (u.hostname==='api.designease.org' && u.pathname==='/house3d-api/scene' && req.method()==='POST') {
+        simulated.push('scene service offline');
+        return r.fulfill({status:503,json:{state:'failed',message:'Lot data is temporarily unavailable. Try again in a minute.'},headers:{'Access-Control-Allow-Origin':'*'}});
+      }
+      if (safeRead && u.hostname==='data.austintexas.gov') return r.fulfill({json:[],headers:{'Access-Control-Allow-Origin':'*'}});
       if (u.origin===origin && safeRead && !u.pathname.startsWith('/api/')) return r.continue();
       // Same-origin, inert error response; this does not prove the live service.
       if (u.origin===origin && u.pathname==='/api/scene' && req.method()==='POST') {

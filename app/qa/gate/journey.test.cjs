@@ -25,9 +25,9 @@ for (const device of ['desktop','ipad','phone']) {
       await waitText(page,'#scene-status','Enter an Austin street number');
       await page.locator('#scene-address').fill('999999 Gate Fixture Way');
       await press('#scene-form button');
-      await waitText(page,'#scene-status','New address generation is not available in the public editor.');
+      await waitText(page,'#scene-status','Lot data is temporarily unavailable.');
       assert.equal(await page.locator('#scene-address').inputValue(),'999999 Gate Fixture Way');
-      assert.equal(simulated.filter(x=>x==='scene service offline').length,0);
+      assert.equal(simulated.filter(x=>x==='scene service offline').length,1);
     }
     const start=performance.now();
     await press('#scene-list a[href*="scene=900-w-live-oak-st"]');
