@@ -15,7 +15,9 @@ const devicesUnderTest = {
 };
 const badText = /\{"detail"|Method Not Allowed|Internal Server Error|Traceback|\b(?:NameError|TypeError|AttributeError|KeyError):|jinja2\.exceptions|sqlite3\.|502 Bad Gateway|\bNot Found\b|Cannot GET|Application error/i;
 
-async function withStudio(device, work) {
+const softwareGL = ['--use-angle=swiftshader','--enable-unsafe-swiftshader'];
+
+async function withStudio(device, work, {pixelBaseline=false}={}) {
   const server = createServer(async (req, res) => {
     try {
       const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
@@ -61,7 +63,10 @@ async function withStudio(device, work) {
     return bytes;
   }
   try {
-    browser = touch ? await webkit.launch() : await chromium.launch({channel:'chromium',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+    // Apple Silicon Chromium can use native Metal headless. Keep SwiftShader
+    // for other hosts and the byte-exact exterior reference captured with it.
+    const nativeDesktop = process.platform==='darwin' && process.arch==='arm64' && !pixelBaseline;
+    browser = touch ? await webkit.launch() : await chromium.launch({channel:'chromium',args:nativeDesktop?[]:softwareGL});
     const ctx = await browser.newContext({...devicesUnderTest[device],serviceWorkers:'block',acceptDownloads:true});
     await ctx.routeWebSocket('**/*', ws => { blocked.push('WebSocket'); ws.close(); });
     await ctx.route('**/*', async r => {

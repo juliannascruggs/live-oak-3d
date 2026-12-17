@@ -98,6 +98,15 @@ for (const device of ['desktop','ipad','phone']) {
 
 async function open(h, deep=scene) { await h.page.goto(h.url(deep)); await h.ready(); }
 
+test('Desktop journeys use native WebGL on Apple Silicon', {timeout:60_000, skip:process.platform!=='darwin'||process.arch!=='arm64'}, ()=>withStudio('desktop',async h=>{
+  await open(h);
+  const cdp=await h.page.context().browser().newBrowserCDPSession();
+  try {
+    const {gpu}=await cdp.send('SystemInfo.getInfo');
+    assert.match(gpu.auxAttributes.glRenderer,/ANGLE Metal Renderer: Apple/i,'Desktop journeys must not run through CPU SwiftShader on Apple Silicon');
+  } finally {await cdp.detach();}
+}));
+
 // Only foreground UI participates. A scrollable table/idea rail is allowed to
 // extend its contents; check its visible wrapper or a specifically revealed item.
 async function checkLayout(page, required = []) {
@@ -623,7 +632,7 @@ test('Approved exterior screenshot has not changed', {timeout:60_000},()=>withSt
   const current=PNG.sync.read(await h.shot('default-canvas',canvas));
   assert.equal(current.width,approved.width);assert.equal(current.height,approved.height);
   assert(current.data.equals(approved.data),'Default exterior pixels changed; inspect compared views, never silently re-baseline');
-}));
+},{pixelBaseline:true}));
 
 for(const issue of ['outline','cost','phone controls']) test(`Shop review: ${issue}`,{timeout:100_000},()=>withStudio(issue==='phone controls'?'phone':'desktop',async h=>{
  const {page,press,point}=h;
