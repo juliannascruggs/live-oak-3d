@@ -82,30 +82,35 @@ function slopeUnderHouse(site,h){
   if(m!==null&&(!best||m>best.z))best={z:m,len:Math.hypot(b[0]-a[0],b[1]-a[1])};});
  return best&&{drop,len:best.len};
 }
-// Shop this picks on a proposed house: one line each in "changes you applied", priced with the
-// same case math, 10% waste, installation benchmark and materials tax as the editor's estimate.
+// The concept's bundled build rate already includes standard flooring. Allocate a budget LVP
+// benchmark within that unchanged rate; it is a planning assumption, not a builder's bid.
+const standardFloor={materials:[1.25,2],labor:[2,2.25],source:'https://ccfaustin.com/lvp-flooring-cost-guide-austin-tx'};
+// Shop this picks use the editor's case math, installation benchmark and materials tax.
 // Kept out of the design-fee and contingency base so the total moves by exactly this line.
 export const SHOP_KINDS=['floor','range'];
 const cents=v=>'$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 export function shopItemLine(kind,item,h,tax=TAX){
  const p=shopProduct(item?.id),noun=kind==='floor'?'Floor':'Range';
  const base={id:`shop:${kind}`,label:`${noun} from Shop this${p?`: ${p.brand} ${p.name}`:''} · added to estimate`,group:'Construction',shop:true,kind,product:p?.id??null,source:p?.url??''};
+ const pair=values=>values.map(cents).join('–');
  const price=p&&(kind==='floor'?p.casePrice:p.price);
  if(!p||p.kind!==kind||!Number.isFinite(price))return {...base,low:null,high:null,priced:false,basis:'Not priced: no verified price for this product.'};
- let r,labor,basis;
+ let r,labor,basis,credit=[0,0];
  if(kind==='floor'){
   r=calculate({qty:h.sqft,waste:10,coverage:p.coverage,minCases:p.minCases??0,price:p.casePrice,laborQty:h.sqft,rate:null},tax);
   labor=p.tile?null:[h.sqft*COST.floor[2],h.sqft*COST.floor[4]];
-  basis=`${fmt(h.sqft)} conditioned sq ft + 10% waste → ${r.buyQty} cases × ${cents(p.casePrice)} = ${cents(r.material)} materials, ${tax}% tax ${cents(r.salesTax)}, ${labor?`installation $${COST.floor[2].toFixed(2)}–$${COST.floor[4].toFixed(2)}/sq ft`:'installation not priced'}. ${p.retailer}, checked ${p.checked_at}. Added on top of the standard finishes in the house line, no credit taken.`;
+  credit=standardFloor.materials.map((v,i)=>h.sqft*(v*(1+tax/100)+(labor?standardFloor.labor[i]:0)));
+  basis=`${fmt(h.sqft)} conditioned sq ft + 10% waste → ${r.buyQty} cases × ${cents(p.casePrice)} = ${cents(r.material)} materials, ${tax}% tax ${cents(r.salesTax)}, ${labor?`installation $${COST.floor[2].toFixed(2)}–$${COST.floor[4].toFixed(2)}/sq ft`:'installation not priced'}. ${p.retailer}, checked ${p.checked_at}.`;
  }else{
   r=calculate({qty:1,waste:0,coverage:0,price:p.price,laborQty:1,rate:null},tax);
   labor=[COST.range[2],COST.range[4]];
   basis=`${p.priceKind??'Price'} ${cents(p.price)}, ${tax}% tax ${cents(r.salesTax)}, installation ${cents(COST.range[2])} with existing hookups. ${p.retailer}, checked ${p.checked_at}.`;
  }
- const known=r.material+r.salesTax;
- return {...base,low:Math.floor(known+(labor?labor[0]:0)),high:Math.ceil(known+(labor?labor[1]:0)),priced:true,partial:!labor,basis};
+ const gross=[r.material+r.salesTax+(labor?.[0]??0),r.material+r.salesTax+(labor?.[1]??0)];
+ const allowance=kind==='floor'?`Builder-standard flooring credit ${pair(credit)} (${labor?'budget vinyl plank materials, tax and installation':'budget vinyl plank materials and tax; standard installation retained until tile labor is priced'}).`:'No standard range allowance in this estimate.';
+ return {...base,low:Math.floor(gross[0]-credit[0]),high:Math.ceil(gross[1]-credit[1]),gross,credit,creditSource:kind==='floor'?standardFloor.source:null,priced:true,partial:!labor,basis:`${basis} Pick ${pair(gross)}. ${allowance}`};
 }
-const line=(id,label,range,basis,extra={})=>({id,label,low:range?range[0]:null,high:range?range[1]:null,priced:!!range,basis,source:SOURCES[extra.source??id]?.url??'',...extra});
+const line=(id,label,range,basis,{source=id,...extra}={})=>({id,label,low:range?range[0]:null,high:range?range[1]:null,priced:!!range,basis,source:SOURCES[source]?.url??'',...extra});
 // base: the concept as first proposed; changes: labels of applied edits, oldest first.
 export function projectBudget(site,h,{base=h,changes=[]}={}){
  const lines=[];

@@ -540,3 +540,7 @@ main:has(#point-talk[data-mode=bloom]:not([hidden])) #pt-sidebar :is(p,li){font-
 /* Desktop/tablet: keep Edit this house + Try another design above the fold under the model. */
 @media(min-width:481px){#lot-preview[data-house] #lot-viewport{height:clamp(220px,calc(100svh - 545px),480px)}}
 @media(max-width:480px) and (max-height:700px){#lot-preview[data-house] #lot-viewport{height:57svh;min-height:300px}#lot-preview[data-house] .lot-heading .eyebrow{display:none}}
+
+/* Keep the countertop catalog scrollable without the unrelated view footer. */
+.workspace:has(#shop-this[data-kind=countertop]:not([hidden])) aside footer{display:none}
+.panels:has(#shop-this[data-kind=countertop]:not([hidden])){scrollbar-gutter:stable}

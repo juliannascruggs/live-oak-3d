@@ -97,7 +97,8 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
  }
  function paint(r,op){
   const f=op.face;
-  for(const m of f?[r.parts.get(f.part)]:members(r).values()){
+  for(const m of f?[r.parts.get(f.part)]:op.counterPart?[r.parts.get(op.counterPart)]:members(r).values()){
+   if(op.counterPart&&m?.userData.surface!=='counters')continue;
    if(!m?.isMesh||f&&!validFace(m,f))continue;
    if(!paintOriginal.has(m))paintOriginal.set(m,{geometry:m.geometry,material:m.material,owned:[]});
    const b=paintOriginal.get(m),base=Array.isArray(m.material)?m.material:[m.material];
@@ -474,6 +475,11 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   const parts=[...members(r).values()].filter(visible);
   return parts.length?{...selection,name:ids().length>1?`${ids().length} selected`:name(),objectName:r.name,parts}:null;
  }
+ function counterParts(){
+  const r=row(selection?.id);
+  if(!r||selection.extra?.length)return [];
+  return [...r.parts].filter(([key,m])=>m.userData.surface==='counters'&&m.userData.islandRole!=='waterfall'&&/counter|worktop/i.test(m.name)&&visible(m)&&(!selection.face||selection.face.part===key));
+ }
  function editableRows(){return [...sources,...dynamic].filter(([,r])=>!r.alias).map(([id,r])=>{
   const parts=[...members(r).values()].filter(m=>m.visible&&!surface().prunes(m));
   const box=new T.Box3();for(const m of parts)box.union(new T.Box3().setFromObject(m,true));
@@ -510,14 +516,14 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
    return {target:id,kind:'delete'};
   });
  }
- return {ids,subject,highlight,removeSubject,restoreSubjects,finishName,selectionBox,selectedSubjects,stage,editableRows,rotate,commitTarget,reset,cancelDrag,sync,view,frame,select,selectAt,edit,command,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
+ return {ids,subject,counterParts,highlight,removeSubject,restoreSubjects,finishName,selectionBox,selectedSubjects,stage,editableRows,rotate,commitTarget,reset,cancelDrag,sync,view,frame,select,selectAt,edit,command,editable:()=>!toolbar.hidden,hidden:n=>hidden.has(n),selection:()=>selection,name,placed:()=>selection?.id.startsWith('object:')?selection.id.slice(7):null};
 }
 
 export function cleanDirectEdits(ops=[]){
  if(!Array.isArray(ops)||ops.length>10000)throw Error('Invalid model edits.');
  const number=(n,max)=>Number.isFinite(n)&&Math.abs(n)<=max;
  const ids=(a,max)=>Array.isArray(a)&&a.length>0&&a.length<=20000&&a.every(n=>Number.isInteger(n)&&n>=0&&n<max);
- return ops.map(({target,kind,delta,face,amount,finish,color,degrees,pivot})=>{
+ return ops.map(({target,kind,delta,face,amount,finish,color,degrees,pivot,counterPart})=>{
  const faceOK=()=>face&&typeof face.part==='string'&&face.part.length<=240&&Array.isArray(face.normal)&&face.normal.length===3&&face.normal.every(x=>number(x,1.001))&&Math.abs(Math.hypot(...face.normal)-1)<.001&&ids(face.vertices,1e6)&&ids(face.tris,1e6);
  const cleanFace=()=>({part:face.part,normal:face.normal,vertices:face.vertices,tris:face.tris});
   if(typeof target==='string'&&target.length<=240){
@@ -525,7 +531,8 @@ export function cleanDirectEdits(ops=[]){
    if(kind==='rotate'&&number(degrees,360)&&degrees&&Array.isArray(pivot)&&pivot.length===3&&pivot.every(n=>number(n,1e6)))return {kind,target,degrees,pivot};
    if(kind==='move'&&Array.isArray(delta)&&delta.length===3&&delta.every(x=>number(x,600)))return {kind,target,delta};
    if(kind==='face'&&number(amount,12)&&faceOK())return {kind,target,face:cleanFace(),amount};
-   if(kind==='finish'&&(!face||faceOK())&&(finish?finish!=='custom'&&Object.hasOwn(palette,finish):typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color)))return {kind,target,...(finish?{finish}:{color}),...(face?{face:cleanFace()}:{})};
+   if(kind==='finish'&&counterPart!==undefined&&!face&&!finish&&typeof counterPart==='string'&&counterPart.length<=240&&/^#[0-9a-f]{6}$/i.test(color))return {kind,target,color,counterPart};
+   if(kind==='finish'&&counterPart===undefined&&(!face||faceOK())&&(finish?finish!=='custom'&&Object.hasOwn(palette,finish):typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color)))return {kind,target,...(finish?{finish}:{color}),...(face?{face:cleanFace()}:{})};
   }
   throw Error('Invalid model edit.');
  });

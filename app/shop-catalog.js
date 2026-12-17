@@ -16,7 +16,13 @@ const floor = (id,name,slug,price,casePrice,coverage,cardImage,grainImage,source
 });
 const graphiteImage='https://flooringmarket.com/cdn/shop/files/graphite-dimensions-porcelain_d92f404f-6eb2-4870-951c-59203f87279d.jpg?v=1761681637&width=768';
 const perimeterImage='https://i8.amplience.net/i/flooranddecor/101019073_perimeter-gray-polished-porcelain-tile_1?fmt=jpg&w=768';
+const counter=(id,brand,name,url,color,rest={})=>({id,kind:'counter',brand,name,url,color,retailer:brand,checked_at:'2026-12-17',unit:'sq ft',...rest});
 export const products = [
+ counter('50395004','IKEA','KASKER White Quartz','https://www.ikea.com/us/en/p/kasker-custom-countertop-white-quartz-50395004/','#f4f1e8',{price:75,installed:true,minLength:7.875,minDepth:3.875,maxLength:118,maxDepth:53.875}),
+ counter('40529419','IKEA','KASKER Concrete-Effect Quartz','https://www.ikea.com/us/en/p/kasker-custom-countertop-matt-light-gray-concrete-effect-quartz-40529419/','#aaa49a',{price:69,installed:true,minLength:7.875,minDepth:3.875,maxLength:118,maxDepth:53.875}),
+ counter('RSL-TAJMAHAL-3CM','MSI','Taj Mahal Quartzite · Polished 3 cm','https://www.msisurfaces.com/quartzite/taj-mahal/','#cab294'),
+ counter('RSL-CARWHT-3CM','MSI','Carrara White Marble · Polished 3 cm','https://www.msisurfaces.com/marble/carrara-white/','#dededa'),
+ counter('1525HDRW-74','Hardwood Reflections','Solid Hevea Butcher Block','https://www.homedepot.com/p/HARDWOOD-REFLECTIONS-6-ft-L-x-25-in-D-Unfinished-Hevea-Solid-Wood-Butcher-Block-Countertop-with-Square-Edge-1525HDRW-74/314316969','#b79062',{retailer:'The Home Depot',price:193.03,unit:'ea',maxLength:74,maxDepth:25}),
  range('DF36650/S/P','6 Burners','6-burners','36-dual-fuel-range-6-burners-5610650-0d4a15e3f36c8ad0ab4d11f05f4ed9ef','18654a2ec2ba2930c2c27dac1bb82ba6855be6f6d',12940,'https://www.abt.com/p/157056.html'),
  range('DF36450G/S/P','Infrared Griddle','4-burners-infrared-griddle','36-dual-fuel-range-4-burners-and-infrared-griddle-5610652-0dd0c6cdc9c926436df0306ab2bbf83e','1210c0a826963c0b8324a4fe723c3b8b07ab28a65',13995,'https://www.abt.com/p/157058.html'),
  range('DF36450C/S/P','Infrared Charbroiler','4-burners-infrared-charbroiler','36-dual-fuel-range-4-burners-and-infrared-charbroiler-5610654-0bc6c345109ee0097346d5c85af824e4','10ec3369ce77b875c3ebd6e4f0868ecd910703f2b',13995,'https://www.abt.com/p/157060.html'),
@@ -46,7 +52,7 @@ export function catalogSearch(query,{kind}={}){
  const terms=query.toLowerCase().replace(/\b(under|below|up to|max)\s*\$\s*[\d,.]+(?:\s*(?:\/|per)\s*(?:sq\.?\s*ft\.?|square foot|box|case|each))?/g,'').match(/[a-z0-9]+/g)||[];
  const meaningful=terms.filter(x=>!['add','find','search','shop','buy','i','want','me','a','the','for','an','please','in','inch','inches','show','some','need','with','and','looking','like','would','can','you','layout','options','it','format','look'].includes(x));
  return pool.filter(p=>{
-  const text=`${p.name} ${p.brand} ${p.id} ${p.retailer} ${p.kind==='floor'?(p.tile?'floor floors flooring large format porcelain tile concrete look gray grey concrete-look':'floor floors flooring wood hardwood engineered wide plank planks european oak light natural') :p.unit} ${p.finish??''}`.toLowerCase().match(/[a-z0-9]+/g)||[];
+  const text=`${p.name} ${p.brand} ${p.id} ${p.retailer} ${p.kind==='floor'?(p.tile?'floor floors flooring large format porcelain tile concrete look gray grey concrete-look':'floor floors flooring wood hardwood engineered wide plank planks european oak light natural') :p.kind==='counter'?'counter counters countertop countertops worktop':p.unit} ${p.finish??''}`.toLowerCase().match(/[a-z0-9]+/g)||[];
   const limit=budget?Number(budget[2].replaceAll(',','')):Infinity;
   const price=/\b(?:per\s+|\/)(?:\s*)(?:box|case)\b/i.test(query)?p.casePrice:p.price;
   return (!size||Math.abs(p.w-Number(size[1]))<.5)&&meaningful.every(x=>text.includes(x))&&(!budget|| (budget?.[1]==='under'||budget?.[1]==='below'?price<limit:price<=limit));

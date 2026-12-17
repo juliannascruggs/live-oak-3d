@@ -19,6 +19,10 @@ Every allowance in `app/project-budget.js` comes from one of these public source
 ## Not included (shown as excluded on screen)
 Land, electric and gas service, survey and engineering, tree work, landscaping, furniture.
 
+## Shop replacements
+- The house rate includes standard flooring. For the same conditioned-area scope, use CC Floors Austin's budget LVP allowance: $1.25–$2.00/sq ft materials (plus the same estimated sales tax as the pick) and $2.00–$2.25/sq ft labor. Replace low with low and high with high, not an envelope of possible savings. Keep standard labor in the estimate until tile installation is priced. This is a planning allocation within the existing rate, not a builder's quote. https://ccfaustin.com/lvp-flooring-cost-guide-austin-tx
+- No standard range allowance is identified in the concept model. A range is an add-on. The existing-house editor tracks priced changes only; it has no baseline countertop allowance to credit. Quartz uses the retailer's listed per-area price; stone without a verified quote stays unpriced and butcher-block installation stays unpriced.
+
 ## Known limits
 - Distances use the City's mapped pavement edge (2023 planimetrics), not a survey or an approved driveway location.
 - "Existing structures" come from City footprint layers captured 2012–2021; a building torn down since then can still appear.

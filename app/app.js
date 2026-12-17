@@ -26,6 +26,7 @@ import {wireUnrealRender} from './unreal-render.js';
 import {cleanOps,createSurfaceEdits} from './surface-edits.js';
 import {wireSurfaceUI} from './surface-ui.js';
 import {directSelection,cleanDirectEdits} from './direct-selection.js';
+import {counterEstimate} from './counter-shop.js';
 import {catalogFloor,catalogFloorTexture,catalogFloorURL,floorOffer,floorScenario,shopThisQuery,wireShopThis} from './shop-this.js';
 import {wirePointTalk} from './point-talk.js';
 import {selectedRequest} from './selected-request.js';
@@ -883,10 +884,19 @@ function selectedShopFloor(){
  const selected=direct.selection(),r=roomFloors.get(selected?.id);
  return r&&!baked.enabled&&!loadBusy&&!measuring&&mode==='orbit'&&!selected.extra?.length&&!selected.face&&direct.ids()[0]===r.id&&availableFloor(r.room)&&r.area>0?r:null;
 }
+function selectedShopTarget(){
+ const r=selectedShopFloor();if(r)return r;
+ if(baked.enabled||loadBusy||measuring||mode!=='orbit')return null;
+ const parts=direct.counterParts();if(parts.length!==1)return null;
+ const [part,m]=parts[0],owner=direct.selection().id;
+ m.geometry.computeBoundingBox();const size=m.geometry.boundingBox.getSize(new T.Vector3()).multiply(m.getWorldScale(new T.Vector3()));
+ const length=Math.max(size.x,size.z)*12,depth=Math.min(size.x,size.z)*12;
+ return {id:`${owner}:${part}`,owner,part,kind:'counter',name:m.name,area:size.x*size.z,length,depth};
+}
 function openShopText(text){
- const q=shopThisQuery(text,!!selectedShopFloor());if(q==null)return null;
- if(!selectedShopFloor())return 'Select one room floor to shop from the catalog.';
- if(rooms.some(r=>r.name.toLowerCase()!==selectedShopFloor().room.name.toLowerCase()&&q.toLowerCase().includes(`for ${r.name.toLowerCase()}`)))return 'This searches only the selected floor. Select the other room first.';
+ const target=selectedShopTarget(),q=shopThisQuery(text,!!target,target?.kind);if(q==null)return null;
+ if(!target)return 'Select one room floor or countertop to shop from the catalog.';
+ if(target.room&&rooms.some(r=>r.name.toLowerCase()!==target.room.name.toLowerCase()&&q.toLowerCase().includes(`for ${r.name.toLowerCase()}`)))return 'This searches only the selected floor. Select the other room first.';
  openShop(q);return true;
 }
 function openShop(query='',opener){
@@ -898,13 +908,24 @@ const shopBoundary=new T.Group();shopBoundary.name='Shop floor boundary';scene.a
 const shopEdgeStyles=[{color:0x302718,linewidth:6},{color:0xffe34d,linewidth:3}].map(style=>new LineMaterial({...style,depthTest:false,depthWrite:false,toneMapped:false}));
 function showShopBoundary(target){
  const geometry=shopBoundary.children[0]?.geometry;shopBoundary.clear();geometry?.dispose();
- if(!target)return;
+ if(!target?.room)return;
  const {poly,y}=target.room;
  const edge=new LineGeometry().setPositions([...poly,poly[0]].flatMap(([x,z])=>[x,y+.015,z]));
  shopEdgeStyles.forEach((material,i)=>{const line=new Line2(edge,material);line.renderOrder=70+i;line.raycast=()=>{};shopBoundary.add(line);});
 }
-shopThis=wireShopThis({$,target:selectedShopFloor,revision:()=>history.token(),tax:()=>design.estimate.tax,boundary:showShopBoundary,
+shopThis=wireShopThis({$,target:selectedShopTarget,revision:()=>history.token(),tax:()=>design.estimate.tax,boundary:showShopBoundary,
  stage(target,p){
+  if(target.kind==='counter'){
+   const state=structuredClone(design),id=`shop-counter:${target.id}`;
+   state.directEdits=state.directEdits.filter(o=>o.target!==target.owner||o.counterPart!==target.part);
+   state.directEdits.push({kind:'finish',target:target.owner,counterPart:target.part,color:p.color});
+   const row=counterEstimate(p,target);state.estimateLines[id]=row;
+   if(state.estimate.overrides[id]&&design.estimateLines[id]?.url!==row.url)delete state.estimate.overrides[id];
+   if(JSON.stringify(state)===JSON.stringify(design))return null;
+   const before=estimateData(),after=estimateData(state),order=after.find(r=>r.id===id);
+   const a=totals(before),b=totals(after);
+   return {state,scenario:floorScenario(before,after),order,incomplete:order.incomplete,changes:[b.material-a.material,b.labor-a.labor,b.salesTax-a.salesTax]};
+  }
   const key=`floors/${roomKey(target.room)}`, state=structuredClone(design),url=catalogFloorURL(p),offer=floorOffer(p);
   state.scoped[key]={key:'custom',w:p.w,l:p.l,url,productUrl:p.url,shopId:p.id,offer};
   state.surfaceOps=state.surfaceOps.filter(o=>o.target!==target.id||o.kind!=='finish');
@@ -922,10 +943,10 @@ shopThis=wireShopThis({$,target:selectedShopFloor,revision:()=>history.token(),t
   finally{design=kept;}
  },
  commit(staged){
-  const prior=design,before=history.json().cursor,name=selectedShopFloor().name;
+  const prior=design,before=history.json().cursor,name=selectedShopTarget().name;
   design=staged.state;
   if(!history.record(`Applied ${staged.p.name} to ${name}`,saveDesign)){
-   design=prior;throw Error('Could not save the floor change. Check browser storage and preview again.');
+   design=prior;throw Error('Could not save the change. Check browser storage and preview again.');
   }
   redraw();materialForm();return {before,token:history.token()};
  },undo:receipt=>undoAce(receipt.before,receipt.token)
@@ -1090,6 +1111,7 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
   const top=m.parts.find(p=>p.role==='top'&&p.m.visible);
   return {id:m.id,run:m.run,front:front.toArray(),top:top?new T.Box3().setFromObject(top.m,true).getSize(new T.Vector3())[body.axis==='z'?'x':'z']*12:0};
  });
+ window.qaCounterPieces=()=>direct.editableRows().flatMap(r=>r.parts.filter(m=>m.userData.surface==='counters'&&/counter|worktop/i.test(m.name)).map(m=>{const b=new T.Box3().setFromObject(m,true),v=b.getCenter(new T.Vector3());v.y=b.max.y;return {name:m.name,point:v.toArray(),color:m.material.color?.getHexString()};}));
  window.qaEstimate=estimateData;
  window.qaCabinets=()=>[...built.cabinets.values()].filter(r=>r.parts.some(({m})=>m.visible)).map(r=>({id:r.id,parts:r.parts.map(({m,axis,role})=>{m.geometry.computeBoundingBox();const v=m.geometry.boundingBox.getSize(new T.Vector3()).multiply(m.scale);return {name:m.name,role,depth:v[axis]*12};})}));
  window.qaAppliances=()=>built.appliances.map(({m,...a})=>({...a,visible:m.visible}));

@@ -83,7 +83,10 @@ export function estimateRows(design,{modules,rooms,floorArea,finishDefaults,fini
   if(deleted.has(id)||design.surfaceOps?.some(o=>o.kind==="delete"&&o.target===id))push(`demo:${id}`,{category:"Demolition",item:`Remove ${r.name} flooring`,qty:floorArea(r),unit:"sq ft",price:0,benchmark:"floorDemo"});
  }
  for(const {id,...row} of cabinetStudio)push(id,row);
- for(const [id,r] of Object.entries(design.estimateLines??{}))push(id,r);
+ for(const [id,r] of Object.entries(design.estimateLines??{})){
+  if(id.startsWith('shop-counter:')&&!design.directEdits?.some(o=>o.counterPart&&id===`shop-counter:${o.target}:${o.counterPart}`&&!deleted.has(o.target)))continue;
+  push(id,r);
+ }
  return [...rows.values()].sort((a,b)=>a.category.localeCompare(b.category));
 }
 export function totals(rows){return Object.fromEntries(['material','labor','salesTax','total','low','high','incomplete'].map(k=>[k,money(rows.reduce((sum,r)=>sum+(Number(r[k])||0),0))]));}

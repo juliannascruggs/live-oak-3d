@@ -341,8 +341,9 @@ export function showLot({house,site},back){
    const row=body.insertRow();row.dataset.line=l.id;const th=document.createElement('th');th.scope='row';th.textContent=l.label;
    const basis=document.createElement('small');basis.textContent=l.basis+' ';
    if(l.source){const a=document.createElement('a');Object.assign(a,{href:l.source,target:'_blank',rel:'noopener noreferrer',textContent:'Source ↗'});basis.append(a);}
+   if(l.creditSource){const a=document.createElement('a');Object.assign(a,{href:l.creditSource,target:'_blank',rel:'noopener noreferrer',textContent:' · Allowance source ↗'});basis.append(a);}
    th.append(basis);row.append(th);
-   const td=row.insertCell();td.textContent=!l.priced?'Not priced':l.delta?(l.low===0&&l.high===0?(h.shop&&Object.values(h.shop).some(Boolean)?'House unchanged':'No change'):spread(l.low,l.high)):`${currency.format(l.low)}–\u2060${currency.format(l.high)}`;
+   const td=row.insertCell();td.textContent=!l.priced?'Not priced':l.shop?spread(l.low,l.high):l.delta?(l.low===0&&l.high===0?(h.shop&&Object.values(h.shop).some(Boolean)?'House unchanged':'No change'):spread(l.low,l.high)):`${currency.format(l.low)}–\u2060${currency.format(l.high)}`;
   }
   el('lot-project-total').textContent=totalText(p.total);
   el('lot-project-summary').textContent=`Whole-project breakdown · ${p.lines.filter(l=>l.priced).length} lines${p.unpriced.length?` · ${p.unpriced.length} not priced`:''}`;
@@ -489,7 +490,7 @@ export function showLot({house,site},back){
   const delta=result.house.range.map((v,i)=>v-h.range[i]);
   const change=delta.every(v=>v===0)?'No change in the rounded estimate':delta[0]===delta[1]?`${currency.format(Math.abs(delta[0]))} ${delta[0]<0?'less':'more'} at both ends`:`Low end ${signed(delta[0])} · High end ${signed(delta[1])}`;
   const now=budgetFor(active,h),next=budgetFor(active,result.house,result.label);
-  if(result.shop){const l=next.lines.find(x=>x.id===`shop:${result.shop}`);status.textContent=`Estimate preview: ${shopNoun[result.shop].toLowerCase()} ${result.label.replace(/^Shop this: /,'')} adds ${l.priced?`${currency.format(l.low)}–${currency.format(l.high)}${l.partial?' (installation not priced)':''}`:'an unpriced line'} on top of the standard finishes. Whole project: now ${totalText(now.total)} → with it ${totalText(next.total)}. Not applied; the 3D view doesn’t change.`;}
+  if(result.shop){const l=next.lines.find(x=>x.id===`shop:${result.shop}`);status.textContent=`Estimate preview: ${shopNoun[result.shop].toLowerCase()} ${result.label.replace(/^Shop this: /,'')} · ${l.priced?spread(l.low,l.high):'Not priced'}${l.creditSource?' after the builder-standard flooring credit':'; no standard allowance in this estimate'}${l.partial?' (installation not priced)':''}. Whole project: now ${totalText(now.total)} → with it ${totalText(next.total)}. Not applied; the 3D view doesn’t change.`;}
   else status.textContent=`Preview: ${result.label} · ${showRange(result.house)} house only. ${change}. Whole project would be ${totalText(next.total)} (now ${totalText(now.total)}). Not applied.`+ (result.label==='Matched look'?` ${lookNote(result.house)}`:'');
   drawProject();
   syncRefinement();marker.visible=false;sun.shadow.needsUpdate=true;render();
@@ -507,7 +508,7 @@ export function showLot({house,site},back){
    const l=shopItemLine(p.kind,{id:p.id},h),on=h.shop?.[p.kind]?.id===p.id;
    chip.className='shop-this-chip';chip.setAttribute('aria-hidden','true');chip.style.background=p.kind==='range'?'#b8bcc0':({'HD-LWD7575-003':'#c8a986','HD-LWD7575-004':'#a9896c',NDIMGRA1224:'#575652','101019073':'#a5a39e'})[p.id]??'#ccc';
    name.textContent=`${shopNoun[p.kind]} · ${p.brand} ${p.name}`;
-   cost.textContent=l.priced?`${currency.format(l.low)}–${currency.format(l.high)}${l.partial?' · installation not priced':''} · ${p.retailer}`:'Not priced';
+   cost.textContent=l.priced?`${spread(l.low,l.high)}${l.creditSource?' after credit':''}${l.partial?' · installation not priced':''} · ${p.retailer}`:'Not priced';
    info.append(name,cost);li.setAttribute('aria-current',String(on));
    b.type='button';b.textContent=on?'Applied':'Preview';b.disabled=on;b.setAttribute('aria-label',`${on?'Applied':'Preview'} ${p.brand} ${p.name}`);
    b.onclick=()=>{const cur=houses[active];if(!cur||draft)return;hideShop();createDraft(cur,{house:{...cur,shop:{...cur.shop,[p.kind]:{id:p.id}}},label:`Shop this: ${p.brand} ${p.name}`,shop:p.kind});};
@@ -531,7 +532,7 @@ export function showLot({house,site},back){
   const {house,model,label,before}=draft,draftKind=draft.shop;draft=null;
   (history[active]??=[]).push({before,label});free(models[active]);models[active]=model;houses[active]=house;
   open=false;text.value='';spot=null;selected='';
-  photoView.invalidate();refreshComparison();sync();const added=house.shop?.[draftKind]&&budgetFor(active).lines.find(x=>x.id===`shop:${draftKind}`);status.textContent=added?`Added to estimate: ${shopNoun[draftKind].toLowerCase()} ${label.replace(/^Shop this: /,'')}, ${added.priced?`${currency.format(added.low)}–${currency.format(added.high)}`:'not priced'}. Whole project ${totalText(budgetFor(active).total)}.`:`Applied: ${label}. ${showRange(house)} house-only estimate. Whole project ${totalText(budgetFor(active).total)}.`;undoEdit.focus({preventScroll:true});
+  photoView.invalidate();refreshComparison();sync();const added=house.shop?.[draftKind]&&budgetFor(active).lines.find(x=>x.id===`shop:${draftKind}`);status.textContent=added?`Added to estimate: ${shopNoun[draftKind].toLowerCase()} ${label.replace(/^Shop this: /,'')}, ${added.priced?`${spread(added.low,added.high)}${added.creditSource?' after credit':''}`:'not priced'}. Whole project ${totalText(budgetFor(active).total)}.`:`Applied: ${label}. ${showRange(house)} house-only estimate. Whole project ${totalText(budgetFor(active).total)}.`;undoEdit.focus({preventScroll:true});
  };
  undoEdit.onclick=()=>{
   if(draft||!history[active]?.length)return;

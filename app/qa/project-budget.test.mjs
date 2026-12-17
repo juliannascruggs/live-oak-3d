@@ -102,7 +102,10 @@ test('Shop this picks are their own priced lines; apply moves the total by exact
  const after=projectBudget(site,withFloor,{base:h,changes:[]});
  const l=after.lines.find(x=>x.id==='shop:floor');assert.ok(l,'floor line missing');assert.equal(l.group,'Construction');assert.ok(l.priced);
  const r=calculate({qty:h.sqft,waste:10,coverage:p.coverage,minCases:0,price:p.casePrice,laborQty:h.sqft,rate:null},TAX);
- assert.equal(l.low,Math.floor(r.material+r.salesTax+h.sqft*RATES.floor[2]));assert.equal(l.high,Math.ceil(r.material+r.salesTax+h.sqft*RATES.floor[4]));
+ const gross=[r.material+r.salesTax+h.sqft*RATES.floor[2],r.material+r.salesTax+h.sqft*RATES.floor[4]];
+ const credit=[h.sqft*(1.25*(1+TAX/100)+2),h.sqft*(2*(1+TAX/100)+2.25)];
+ assert.equal(l.low,Math.floor(gross[0]-credit[0]));assert.equal(l.high,Math.ceil(gross[1]-credit[1]));
+ assert.match(l.basis,/Builder-standard flooring credit/);assert.equal(after.lines.find(x=>x.id==='house').high,before.lines.find(x=>x.id==='house').high);
  assert.match(l.basis,/cases × \$176\.36/);assert.equal(l.source,p.url);
  assert.equal(after.total.low-before.total.low,l.low);assert.equal(after.total.high-before.total.high,l.high);
  const idx=after.lines.findIndex(x=>x.id==='changes');assert.equal(after.lines[idx+1].id,'shop:floor','sits in the changes-you-applied section');
@@ -117,7 +120,17 @@ test('Shop this picks are their own priced lines; apply moves the total by exact
  const range=projectBudget(site,{...withFloor,shop:{floor:{id:p.id},range:{id:'DF36650/S/P'}}});const rl=range.lines.find(x=>x.id==='shop:range');
  assert.ok(rl.priced);assert.equal(rl.low,Math.floor(12940*(1+TAX/100)+250));assert.equal(range.total.low-after.total.low,rl.low);
 });
-test('changes row names applied Shop this picks instead of saying none applied',async()=>{
+test('countertop estimate uses measured area and never treats an unknown quote as free',async()=>{
+ const {counterEstimate,counterFit}=await import('../counter-shop.js');
+ const {shopProduct}=await import('../shop-catalog.js');const {calculate}=await import('../estimate.js');
+ const quartz=shopProduct('50395004'), stone=shopProduct('RSL-TAJMAHAL-3CM'), block=shopProduct('1525HDRW-74');
+ const target={area:25,length:96,depth:37,name:'Island counter'};
+ assert.equal(counterFit(quartz,target),true);assert.equal(counterFit(quartz,{...target,length:119}),false);
+ assert.equal(calculate(counterEstimate(quartz,target),8.25).total,2029.69);
+ assert.equal(calculate(counterEstimate(stone,target)).material,null);
+ assert.equal(counterFit(block,target),false);assert.equal(counterFit(block,{...target,length:69,depth:25}),true);
+});
+ test('changes row names applied Shop this picks instead of saying none applied',async()=>{
  const {projectBudget,site,h}=await setup('1208');
  const c=projectBudget(site,{...h,shop:{floor:{id:'HD-LWD7575-003'}}}).lines.find(l=>l.id==='changes');
  assert.doesNotMatch(c.basis,/None applied yet/);assert.match(c.basis,/Applied from Shop this: MSI XL Lyon Valley White Oak/);
