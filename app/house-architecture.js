@@ -68,7 +68,7 @@ export function houseMassing(h,dem){
    if(!door){if(w>3.1)for(const f of w>6?[.33,.66]:[.58])prism(a+w*f,sill,.08,high,-.10,.17,trim);
     if(high>6)prism(a,sill+high-1.45,w,.08,-.10,.17,trim);
     prism(a-.09,sill-.08,w+.18,.085,.04,.28,m===stone?paving:trim);
-    if(h.response?.shade===dir){
+    if(h.response?.shade===dir&&!(h.kind==='court'&&m===stucco&&dir==='back')){
      prism(a,sill+high,w,.14,.29,.58,wood,'solar-screen');
      for(let i=0;i<Math.ceil(w/.85);i++)prism(a+w*(i+.5)/Math.ceil(w/.85),sill,.11,high,.29,.54,wood,'solar-screen');
     }
@@ -140,7 +140,7 @@ export function houseMassing(h,dem){
  for(const [x,y,z] of h.grade){const a=x-h.origin[0],b=y-h.origin[1];const px=a*h.u[0]+b*h.u[1],py=a*h.n[0]+b*h.n[1];verts.push(px,py,z-h.base-.01,px,py,0);}
  for(let i=0;i<h.grade.length;i++){const a=i*2,b=((i+1)%h.grade.length)*2;faces.push(a,b,a+1,b,b+1,a+1);}
  const f=new T.BufferGeometry();f.setAttribute('position',new T.Float32BufferAttribute(verts,3));f.setIndex(faces);f.computeVertexNormals();
- const stem=mesh(f,mat('#96897a',{side:T.DoubleSide}));stem.name='Terrain-contact foundation';
+ const stem=mesh(f,finish(mat('#b2a185',{side:T.DoubleSide}),'limestone'));stem.name='Terrain-contact foundation';
  const ground=(x,y)=>{if(!dem)return null;const z=terrainHeight(dem,h.origin[0]+x*h.u[0]+y*h.n[0],h.origin[1]+x*h.u[1]+y*h.n[1]);return z===null?null:z-h.base;};
  function steps(x,y,w,landing){
   const low=ground(x+w/2,y-2);if(low===null||low>landing-.17)return;
@@ -157,6 +157,10 @@ export function houseMassing(h,dem){
  function entryLoggia(width,depth){
   const doorWidth=Math.min(4.25,width-1.2);
   wall(0,depth,width,0,10,'front',wood,[door(.53,doorWidth/width)]);
+  // Warm pale stone cheek catches light and leads to a clear timber threshold.
+  box(.66,0,0,1.22,depth,.92,stone);
+  box(.64,.02,.9,1.26,depth-.04,.14,paving);
+  box(width*.87,depth-.035,3.65,.12,.12,2.22,mat('#ebcb93',{emissive:0xe0a560,emissiveIntensity:.57}));
   arrivalEdge(0,0,0,.66,depth,8.55,stone,'limestone');
   box(0,0,0,width,depth,.12,paving);
   box(.62,0,8.22,width-.62,depth,.24,wood);
@@ -203,27 +207,31 @@ export function houseMassing(h,dem){
   for(let i=0;i<5;i++)plant(W*(.45+i*.105),-.58,.51+(i%2)*.2,i);
  }else if(h.kind==='court'){
   const bar=18*h.sy,leg=18*h.sx, recess=h.recess,depth=h.entryDepth;
+  const back=bar-h.courtShade;
   entryLoggia(recess,depth);
   wall(recess,0,W-recess,0,10,'front',stone,[win(.65,.46,5.8,2.55)]);
   wall(recess,depth,depth,0,10,'left',stone);
-  wall(W,0,bar,0,10,'right',stone,[win(.34,.33,2.2,5.5),win(.77,.19,4.2,3.35)]);
-  wall(W,bar,W-leg,0,10,'back',stucco,[win(.50,.82,.32,7.65)]);
-  wall(leg,bar,D-bar,0,10,'right',stucco,[win(.27,.37,.29,7.55),win(.75,.36,.29,7.55)]);
+  wall(W,0,back,0,10,'right',stone,[win(.34,.33,2.2,5.5),win(.77,.19,4.2,3.35)]);
+  wall(W,back,W-leg,0,10,'back',stucco,[win(.50,.88,.32,7.65)]);
+  wall(leg,back,D-back,0,10,'right',stucco,[win(.27,.37,.29,7.55),win(.75,.36,.29,7.55)]);
   wall(leg,D,leg,0,10,'back',stone,[win(.5,.50,2.35,5.1)]);
   wall(0,D,D-depth,0,10,'left',stone,[win(.18,.13),win(.48,.14,4.4,2.65),win(.79,.18)]);
-  box(0,depth,0,W,bar-depth,.16,paving);box(recess,0,0,W-recess,depth,.16,paving);box(0,bar,0,leg,D-bar,.16,paving);
+  box(0,depth,0,W,back-depth,.16,paving);box(recess,0,0,W-recess,depth,.16,paving);box(0,back,0,leg,D-back,.16,paving);
   const e=.85,fold=(x,y)=>10.28+3.62*(y+e)/(bar+2*e)-.12*(x+e)/(W+2*e);
   panel(-e,-e,W+e,bar+e,fold,'y','court-fold');
-  for(const x of [0,W])infill([[x,0,10],[x,bar,10],[x,bar,fold(x,bar)-.17],[x,0,fold(x,0)-.17]],stone);
+  for(const [x,end] of [[0,bar],[W,back]])infill([[x,0,10],[x,end,10],[x,end,fold(x,end)-.17],[x,0,fold(x,0)-.17]],stone);
   infill([[0,0,10],[W,0,10],[W,0,fold(W,0)-.17],[0,0,fold(0,0)-.17]],stone);
   infill([[0,bar,10],[leg,bar,10],[leg,bar,fold(leg,bar)-.17],[0,bar,fold(0,bar)-.17]],wood);
-  infill([[leg,bar,10],[W,bar,10],[W,bar,fold(W,bar)-.17],[leg,bar,fold(leg,bar)-.17]],glass);
+  infill([[leg,back,10],[W,back,10],[W,back,fold(W,back)-.17],[leg,back,fold(leg,back)-.17]],glass);
+  skin([[leg,back,fold(leg,back)-.23],[leg,bar+.76,fold(leg,bar+.76)-.23],[W,bar+.76,fold(W,bar+.76)-.23],[W,back,fold(W,back)-.23]],wood,'court-soffit');
   for(let i=0;i<=5;i++){
-   const x=leg+(W-leg)*i/5;box(x-.044,bar,10,.088,.16,fold(x,bar)-10.18,trim);
+   const x=leg+(W-leg)*i/5;box(x-.044,back,10,.088,.16,fold(x,back)-10.18,trim);
   }
+  // The roof continues above the court glazing instead of hiding it behind slats.
+  box(W-.53,bar-.15,.14,.25,.31,fold(W,bar)-.4,trim);
   panel(-.85,bar,leg+.85,D+.85,()=>10.25,'flat');
   // Terrace and seat wall make the garden side a room, not leftover lawn.
-  const minX=leg+.34,maxX=W-.4,minY=bar+.34,maxY=D-.45;
+  const minX=leg+.34,maxX=W-.4,minY=back+.20,maxY=D-.45;
   for(let j=0;j<5;j++)for(let i=0;i<5;i++){
    const w=(maxX-minX)/5,d=(maxY-minY)/5,x=minX+i*w,y=minY+j*d,b=ground(x+w*.5,y+d*.5);
    if(b!==null)box(x,y,Math.min(b-.24,-.32),w-.055,d-.055,.145-Math.min(b-.24,-.32),paving);

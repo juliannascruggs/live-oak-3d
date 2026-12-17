@@ -70,6 +70,7 @@ export function proposeHouses(site){
    const shape=def.kind==='court'?[[0,0],[w,0],[w,18*sy],[18*sx,18*sy],[18*sx,d],[0,d]]:rect(w,d);
    if(w<17||d<16)continue; // Keep a credible door, landing, and habitable window bays.
    const recess=Math.min(w*.40,def.kind==='stack'?10:8.6),entryDepth=def.kind==='stack'?5.75:4.65;
+   const courtShade=def.kind==='court'?Math.min(5,18*sy*.28):0;
    const area=def.kind==='court'?sx*sy*(43*18+18*21):w*d;
    const coverage=area/(Math.abs(area2)/2);if(coverage>.4)continue;
    let score=Infinity;
@@ -86,8 +87,8 @@ export function proposeHouses(site){
     const top=Math.max(...grade.map(p=>p[2])),bottom=Math.min(...grade.map(p=>p[2]));
     const base=top+.12,height=base-bottom+def.roofHeight;
     if(height>32)continue;
-    const sqft=Math.round(def.levels.reduce((sum,[,,a,b])=>sum+a*b,0)*sx*sy-(def.kind==='porch'?0:recess*entryDepth));
-    found={...def,sx,sy,recess,entryDepth,base,grade,height,outline,u,n,origin:world(x,y),sqft,footprint:Math.round(area),coverage};score=distance;
+    const sqft=Math.round(def.levels.reduce((sum,[,,a,b])=>sum+a*b,0)*sx*sy-(def.kind==='porch'?0:recess*entryDepth)-(w-18*sx)*courtShade);
+    found={...def,sx,sy,recess,entryDepth,courtShade,base,grade,height,outline,u,n,origin:world(x,y),sqft,footprint:Math.round(area),coverage};score=distance;
    }
    if(found)break;
   }
