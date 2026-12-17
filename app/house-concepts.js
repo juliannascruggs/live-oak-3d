@@ -3,9 +3,9 @@ import {foundationStations} from './graded-terrain.js';
 
 export const HOUSE_RATE=[300,500];
 const families=[
- {kind:'stack',name:'Stack House',note:'Two stories, a smaller footprint and an inset upper floor.',w:29,d:34,stories:2,levels:[[0,0,29,34,0,10],[2,3,25,27,10,10]]},
- {kind:'court',name:'Courtyard L',note:'Two single-story wings frame a sheltered outdoor room.',w:43,d:39,stories:1,levels:[[0,0,43,18,0,10],[0,18,18,21,0,10]]},
- {kind:'porch',name:'Porch House',note:'A long single-story gable with a deep covered porch.',w:32,d:56,stories:1,levels:[[0,9,32,47,0,10]]},
+ {kind:'stack',name:'Stack House',note:'A compact two-story home: warm timber above limestone, with a broad shed roof and a sheltered entry.',w:29,d:34,stories:2,roofHeight:22,levels:[[0,0,29,34,0,10],[2,3,25,27,10,10]]},
+ {kind:'court',name:'Courtyard L',note:'Low limestone and stucco wings open through tall windows onto a sheltered garden court.',w:43,d:39,stories:1,roofHeight:13.7,levels:[[0,0,43,18,0,10],[0,18,18,21,0,10]]},
+ {kind:'porch',name:'Porch House',note:'A standing-seam gable and a deep timber porch give this single-story home a shaded street frontage.',w:32,d:56,stories:1,roofHeight:15,levels:[[0,9,32,47,0,10]]},
 ];
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
@@ -69,10 +69,15 @@ export function proposeHouses({lot,terrain,streetPoint}){
    for(let x=xmin;x+w<=xmax;x+=step/2)for(let y=ymin;y+d<=ymax;y+=step/2){
     const distance=Math.hypot(x+w/2-(xmin+xmax)/2,y+d/2-(ymin+ymax)/2);
     if(distance>=score)continue;
-    const outline=shape.map(([a,b])=>world(x+a,y+b));if(!fits(outline))continue;
+    const outline=shape.map(([a,b])=>world(x+a,y+b));
+    // The roof projects up to one foot beyond each wall. Check the
+    // expanded outline too, without charging eaves as conditioned area.
+    const e=1;
+    const roofOutline=(def.kind==='court'?[[-e,-e],[w+e,-e],[w+e,18*sy+e],[18*sx+e,18*sy+e],[18*sx+e,d+e],[-e,d+e]]:[[-e,-e],[w+e,-e],[w+e,d+e],[-e,d+e]]).map(([a,b])=>world(x+a,y+b));
+    if(!fits(outline)||!fits(roofOutline))continue;
     let grade;try{grade=foundationStations(terrain,outline,terrainHeight);}catch{continue;}
     const top=Math.max(...grade.map(p=>p[2])),bottom=Math.min(...grade.map(p=>p[2]));
-    const base=top+.12,height=base-bottom+(def.kind==='stack'?20.5:def.kind==='porch'?15:13.7);
+    const base=top+.12,height=base-bottom+def.roofHeight;
     if(height>32)continue;
     const sqft=Math.round(def.levels.reduce((sum,[,,a,b])=>sum+a*b,0)*sx*sy);
     const range=[Math.floor(sqft*HOUSE_RATE[0]/5000)*5000,Math.ceil(sqft*HOUSE_RATE[1]/5000)*5000];

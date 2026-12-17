@@ -18,12 +18,36 @@ export function showLot({house,site},back){
  const bounds=new T.Box3().setFromObject(group),size=bounds.getSize(new T.Vector3()), center=bounds.getCenter(new T.Vector3());
  const span=Math.max(size.x,size.y,size.z),camera=new T.PerspectiveCamera(37,1,span*.001,span*30);
  scene.add(new T.HemisphereLight('#f4f8ff','#817052',2));
- const sun=new T.DirectionalLight('#ffefce',2.5);sun.position.set(-1,1,-.45);scene.add(sun);
- const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+ const sun=new T.DirectionalLight('#fff2dc',2.25);sun.position.copy(center).add(new T.Vector3(-.5,.95,-.4).multiplyScalar(span));sun.target.position.copy(center);scene.add(sun,sun.target);
+ Object.assign(sun.shadow.camera,{left:-span*.43,right:span*.43,top:span*.43,bottom:-span*.43,near:.1,far:span*3});sun.shadow.camera.updateProjectionMatrix();
+ sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.075;sun.shadow.bias=-.0002;sun.shadow.radius=2.5;
+ const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  const controls=new OrbitControls(camera,renderer.domElement);controls.enablePan=false;controls.minDistance=span*.5;controls.maxDistance=span*7;controls.maxPolarAngle=Math.PI*.48;
  const render=()=>renderer.render(scene,camera);
- const reset=()=>{controls.target.copy(center);camera.position.copy(center).addScaledVector(new T.Vector3(1.05,1.05,1.55),span*Math.max(1,1/camera.aspect));controls.update();render();};
- const resize=()=>{const {clientWidth:w,clientHeight:h}=viewport;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);render();};
+ const reset=()=>{
+  const h=houses[active], m=models[active];
+  if(!m){controls.minDistance=span*.5;controls.target.copy(center);camera.position.copy(center).addScaledVector(new T.Vector3(1.05,1.05,1.55),span*Math.max(1,1/camera.aspect));}
+  else{
+   group.updateMatrixWorld(true);
+   const b=new T.Box3().setFromObject(m),focus=b.getCenter(new T.Vector3());
+   // Show the enclosed outdoor room for the L, street entry for the others.
+   const dir=new T.Vector3(h.kind==='court'?1:.68,h.kind==='court'?1.03:-1,h.kind==='court'?.31:.20).transformDirection(m.matrixWorld);
+   camera.position.copy(focus).add(dir);camera.lookAt(focus);camera.updateMatrix();
+   const r=new T.Vector3(), up=new T.Vector3();camera.matrix.extractBasis(r,up,new T.Vector3());
+   const tan=Math.tan(T.MathUtils.degToRad(camera.fov/2));let distance=0;
+   const p=new T.Vector3();
+   m.traverse(o=>{if(!o.isMesh)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+    const {min,max}=o.geometry.boundingBox;
+    for(const x of [min.x,max.x])for(const y of [min.y,max.y])for(const z of [min.z,max.z]){
+     p.set(x,y,z).applyMatrix4(o.matrixWorld).sub(focus);
+     distance=Math.max(distance,p.dot(dir)+Math.max(Math.abs(p.dot(r))/(tan*camera.aspect*.90),Math.abs(p.dot(up))/(tan*.86)));
+    }
+   });
+   controls.minDistance=Math.max(7,distance*.36);controls.target.copy(focus);camera.position.copy(focus).addScaledVector(dir,distance);
+  }
+  controls.update();render();
+ };
+ const resize=()=>{const {clientWidth:w,clientHeight:h}=viewport;if(!w||!h)return;const aspect=w/h,changed=Math.abs(camera.aspect-aspect)>.02;camera.aspect=aspect;camera.updateProjectionMatrix();renderer.setSize(w,h);if(changed&&active>=0)reset();else render();};
  const observer=new ResizeObserver(resize);
  const title=el('lot-address');title.textContent=site.address;
  el('lot-area').textContent=`${site.lot_area_sqft.toLocaleString('en-US')} sq ft`;
@@ -32,7 +56,7 @@ export function showLot({house,site},back){
  const outline=el('lot-outline');outline.setAttribute('aria-pressed','true');outline.textContent='Lot outline: On';
  let lost=false;
  const close=()=>{
-  observer.disconnect();controls.dispose();group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});renderer.dispose();
+  observer.disconnect();controls.dispose();group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});sun.shadow.dispose();renderer.dispose();
   viewport.replaceChildren();panel.hidden=true;delete panel.dataset.ready;back(lost);
  };
  const canvas=renderer.domElement;canvas.setAttribute('aria-label','3D terrain and mapped lot boundary');canvas.setAttribute('role','img');
@@ -40,39 +64,38 @@ export function showLot({house,site},back){
  controls.addEventListener('change',render);outline.onclick=()=>{line.visible=!line.visible;outline.setAttribute('aria-pressed',String(line.visible));outline.textContent=`Lot outline: ${line.visible?'On':'Off'}`;render();};
  const propose=el('lot-propose'),choices=el('lot-choices'),budget=el('lot-budget'),review=el('lot-house-review'),kept=el('lot-house-kept'),message=el('lot-proposal-message'),assumptions=el('lot-assumptions');
  const use=el('lot-use'),undo=el('lot-undo');
- let houses=[],models=[],active=-1,chosen=false;
+ let houses=[],models=[],active=-1,chosen=false,overlay,setbackNote='';
  function sync(){
   const h=houses[active];
-  el('lot-mode').textContent=h?`HOUSE CONCEPT · ${h.name.toUpperCase()}`:'TERRAIN ONLY';
+  el('lot-mode').textContent=h?`${chosen?'KEPT FOR THIS VISIT':'HOUSE CONCEPT'} · ${h.name.toUpperCase()}`:'TERRAIN ONLY';
   choices.hidden=!houses.length||chosen;review.hidden=!h||chosen;kept.hidden=!chosen;use.hidden=!h||chosen;
   budget.replaceChildren();
-  const label=document.createElement('strong');label.textContent='Running budget';budget.append(label);
+  const label=document.createElement('strong');label.textContent=h?'Estimated house cost':'Running budget';budget.append(label);
   budget.append(h?` ${h.range.map(v=>currency.format(v)).join('–')} · House only · estimate${chosen?'':' (preview)'}`:' No design yet');
   canvas.setAttribute('aria-label',h?`3D ${h.name} concept on the mapped terrain`:'3D terrain and mapped lot boundary');
   models.forEach((m,i)=>{m.visible=i===active;choices.children[i+1].setAttribute('aria-pressed',String(i===active));});
   choices.firstElementChild?.setAttribute('aria-pressed',String(active<0));
   if(h){el('lot-house-description').textContent=h.note;el('lot-house-size').textContent=`${number.format(h.sqft)} conditioned sq ft · ${h.stories} ${h.stories===1?'story':'stories'} · ${number.format(h.footprint)} sq ft footprint · ${Math.round(h.coverage*100)}% coverage`;}
+  if(overlay)overlay.visible=!h;
+  el('lot-setbacks').textContent=(h?'See the placement area in Lot only. ':'')+setbackNote;
   render();
  }
- function addChoice(name,i){const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>{active=i;sync();};choices.append(b);}
+ function addChoice(name,i){const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>{if(active===i)return;active=i;sync();reset();};choices.append(b);}
  choices.replaceChildren();propose.hidden=false;message.hidden=true;assumptions.hidden=true;assumptions.querySelector('details').open=false;
  propose.onclick=()=>{
   let plan;
   try{plan=proposeHouses(site);}catch{plan={houses:[],cells:[],estimated:true};}
   propose.hidden=true;assumptions.hidden=false;
-  el('lot-setbacks').textContent=`${plan.cells.length?'Solid line: mapped lot. Yellow dashes: approximate placement area. ':''}Typical setback assumptions: 25 ft front, 5 ft sides, 10 ft rear${plan.estimated?' · street side estimated':''}. Not a zoning check. Existing buildings, easements, trees and other restrictions aren’t modeled.`;
-  if(plan.cells.length)group.add(buildableOverlay(plan.cells,site.terrain));
-  if(!plan.houses.length){message.hidden=false;message.textContent='Three concepts didn’t fit this lot under these assumptions. No house or cost was added.';message.tabIndex=-1;message.focus();render();return;}
+  setbackNote=`${plan.cells.length?'Solid line: mapped lot. Yellow dashes: approximate placement area. ':''}Typical setback assumptions: 25 ft front, 5 ft sides, 10 ft rear${plan.estimated?' · street side estimated':''}. Not a zoning check. Existing buildings, easements, trees and other restrictions aren’t modeled.`;
+  if(plan.cells.length){overlay=buildableOverlay(plan.cells,site.terrain);group.add(overlay); }
+  if(!plan.houses.length){message.hidden=false;message.textContent='Three concepts didn’t fit this lot under these assumptions. No house or cost was added.';message.tabIndex=-1;message.focus();sync();return;}
   houses=plan.houses;
   addChoice('Lot only',-1);
-  models=houses.map((h,i)=>{addChoice(h.name,i);const m=houseMassing(h);group.add(m);return m;});
-  // Frame the lot once; browsing alternatives never changes the camera.
-  const parcelSize=Math.max(...[0,1].map(axis=>Math.max(...site.lot.map(p=>p[axis]))-Math.min(...site.lot.map(p=>p[axis]))));
-  controls.minDistance=parcelSize*.55; camera.position.lerp(controls.target,.36);controls.update();
-  active=0;sync();choices.children[1].focus({preventScroll:true});
+  models=houses.map((h,i)=>{addChoice(h.name,i);const m=houseMassing(h,site.terrain);group.add(m);return m;});
+  active=0;sync();reset();choices.children[1].focus({preventScroll:true});
  };
  use.onclick=()=>{chosen=true;sync();undo.focus({preventScroll:true});};
- undo.onclick=()=>{chosen=false;active=-1;sync();choices.children[0].focus({preventScroll:true});};
+ undo.onclick=()=>{chosen=false;active=-1;sync();reset();choices.children[0].focus({preventScroll:true});};
  el('lot-reset').onclick=reset;el('lot-back').onclick=close;
  el('scene-selector').hidden=true;panel.hidden=false;viewport.append(canvas);resize();reset();observer.observe(viewport);
  sync();panel.dataset.ready='true';title.focus();

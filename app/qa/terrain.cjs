@@ -24,10 +24,11 @@ const api='https://api.designease.org/house3d-api/scene';
  await page.goto(base);await page.locator('#scene-form button[type=submit]').waitFor();await shot('entry');
  const input=page.locator('#scene-address'), submit=page.locator('#scene-form button[type=submit]');
  const start=Date.now();
- await input.fill(process.env.QA_LIVE&&name==='phone'?'1805 Barbara St':(process.env.QA_LIVE?'1208 Kinney Ave':'1504 Princeton Ave'));await submit.click();
+ const address=process.env.QA_ADDRESS||(process.env.QA_LIVE&&name==='phone'?'1805 Barbara St':process.env.QA_LIVE||process.env.QA_REAL_FIXTURE?'1208 Kinney Ave':'1504 Princeton Ave');
+ await input.fill(address);await submit.click();
  if(!process.env.QA_LIVE){await page.getByText('Finding the lot…',{exact:true}).waitFor();await shot('progress');await page.getByText('Pulling ground elevation…',{exact:true}).waitFor();}
  await page.locator('#lot-preview[data-ready=true]').waitFor({timeout:75000});
- assert.match(await page.locator('#lot-address').innerText(),process.env.QA_REAL_FIXTURE?/1208 Kinney/:process.env.QA_LIVE&&name==='phone'?/1805 Barbara/:process.env.QA_LIVE?/1208 Kinney/:/1504 Princeton/);
+ assert.ok((await page.locator('#lot-address').innerText()).startsWith(address));
  assert.match(await page.locator('#lot-facts').innerText(),/[\d,]+ sq ft[\s\S]+[\d.]+ ft/);
  assert.match(await page.locator('#lot-preview').innerText(),/No design yet/);
  const canvas=page.locator('#lot-viewport canvas'), box=await canvas.boundingBox();assert.ok(box.width>270&&box.height>220);
@@ -52,7 +53,8 @@ const api='https://api.designease.org/house3d-api/scene';
    rendered.push((await canvas.screenshot()).toString('base64'));await shot(`concept-${i+1}`);
   }
   assert.equal(new Set(rendered).size,3);assert.equal(new Set(ranges).size,3);
-  await page.getByRole('button',{name:'Use this one',exact:true}).click();assert.ok(!(await budget.innerText()).includes('preview'));
+  await page.getByRole('button',{name:process.env.QA_OLD?'Use this one':'Keep for this visit',exact:true}).click();assert.ok(!(await budget.innerText()).includes('preview'));
+  if(!process.env.QA_OLD)assert.match(await page.locator('#lot-house-kept').innerText(),/not saved after you leave this lot/);
   await shot('kept');await page.getByRole('button',{name:'Undo',exact:true}).click();assert.match(await budget.innerText(),/No design yet/);
   assert.equal(await page.getByRole('button',{name:'Lot only',exact:true}).getAttribute('aria-pressed'),'true');
   await shot('undo');
