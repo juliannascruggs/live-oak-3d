@@ -87,7 +87,7 @@ export function houseMassing(h,dem){
  const wide=u=>win(u,.31,.32,7.35);
  if(h.kind==='kinney-split'){
   const ridge=W*.66;
-  const roof=x=>h.wallHeight+.21+h.pitch*(1-Math.abs(x-ridge)/(x<ridge?ridge+.85:W-ridge+.85));
+  const roof=x=>h.wallHeight+.21+(h.flatRoof?0:h.pitch)*(1-Math.abs(x-ridge)/(x<ridge?ridge+.85:W-ridge+.85));
   const parts=[{...h.front,a:h.landing.start,m:stone},{...h.rear,m:wood}];
   const paver=mat('#b9a68d',{},'paving'), lintel=mat('#654831',{},'wood');
   for(const [i,{a,b,floor,grade,m}] of parts.entries()){
@@ -134,7 +134,18 @@ export function houseMassing(h,dem){
   }
   box(x-.32,h.landing.start,-.85,.30,-h.landing.start,1.95,stone,'porch-seat-wall');
   box(x-.39,h.landing.start,1.10,.44,-h.landing.start,.13,lintel);
-  return g;
+  garage();return g;
+ }
+ function garage(){
+  if(!h.garage)return;
+  const x=W+1,z=h.garageBase-h.base;
+  const edges=h.garageGrade.map(([a,b,c])=>[(a-h.origin[0])*h.u[0]+(b-h.origin[1])*h.u[1],(a-h.origin[0])*h.n[0]+(b-h.origin[1])*h.n[1],c-h.base-.02]);
+  edges.forEach((p,i)=>{const q=edges[(i+1)%edges.length];infill([p,q,[q[0],q[1],z],[p[0],p[1],z]],stone);});
+  box(x,0,z,12,22,.15,paving,'garage');
+  box(x,0,z+.15,12,.22,8.1,wood,'garage');
+  for(let i=1;i<8;i++)box(x+.8,-.02,z+i*.87,10.4,.07,.075,batten,'garage');
+  box(x,0,z+.15,.28,22,8.1,stone,'garage');box(x+11.72,0,z+.15,.28,22,8.1,stone,'garage');box(x,21.72,z+.15,12,.28,8.1,stone,'garage');
+  box(x-.50,-.50,z+8.25,13,23,.28,metal,'garage');
  }
  const verts=[],faces=[];
  for(const [x,y,z] of h.grade){const a=x-h.origin[0],b=y-h.origin[1];const px=a*h.u[0]+b*h.u[1],py=a*h.n[0]+b*h.n[1];verts.push(px,py,z-h.base-.01,px,py,0);}
@@ -156,7 +167,8 @@ export function houseMassing(h,dem){
  // street wall and the side of the living room hold a clear door axis.
  function entryLoggia(width,depth){
   const doorWidth=Math.min(4.25,width-1.2);
-  wall(0,depth,width,0,10,'front',wood,[door(.53,doorWidth/width)]);
+  const at=h.entryShift===-1?.40:h.entryShift===1?.66:.53;
+  wall(0,depth,width,0,10,'front',wood,[door(at,doorWidth/width)]);
   // Warm pale stone cheek catches light and leads to a clear timber threshold.
   box(.66,0,0,1.22,depth,.92,stone);
   box(.64,.02,.9,1.26,depth-.04,.14,paving);
@@ -164,7 +176,7 @@ export function houseMassing(h,dem){
   arrivalEdge(0,0,0,.66,depth,8.55,stone,'limestone');
   box(0,0,0,width,depth,.12,paving);
   box(.62,0,8.22,width-.62,depth,.24,wood);
-  steps(width*.53-doorWidth*.61,0,doorWidth*1.22,.12);
+  steps(width*at-doorWidth*.61,0,doorWidth*1.22,.12);
  }
  function glazing(x,y,w,z,height,m=glass){
   box(x,y,z,w,.10,height,m,'window');
@@ -181,8 +193,9 @@ export function houseMassing(h,dem){
   // The return is on the living side, not across the walking axis.
   wall(recess,depth,depth,0,10,'left',stone);
   box(0,depth,0,W,D-depth,.16,paving);box(recess,0,0,W-recess,depth,.16,paving);
+  if(h.stories===1){panel(-.85,-.85,W+.85,D+.85,()=>10.24,'flat','flat-roof');garage();return g;}
   const [ux,uy,uw,ud]=h.levels[1],x=ux*h.sx,y=uy*h.sy,w=uw*h.sx,d=ud*h.sy;
-  const top=X=>19.48+(X-(x-.85))/(w+1.7)*2.48,end=x+w;
+  const top=X=>19.48+(h.flatRoof?0:(X-(x-.85))/(w+1.7)*2.48),end=x+w;
   const H=9.15, lounge=w*.65, jamb=end-lounge;
   wall(x,y,w-lounge,10,H,'front',wood,[win(.51,.47,5.16,2.65)]);
   glazing(jamb,y, lounge,10.22,H-.26);
@@ -199,7 +212,7 @@ export function houseMassing(h,dem){
    }
   }
   for(const X of [x,end])infill([[X,y,10+H],[X,y+d,10+H],[X,y+d,top(X)-.18],[X,y,top(X)-.18]],wood);
-  panel(x-.85,y-.85,end+.85,y+d+.85,top,'x','rising-shed');
+  panel(x-.85,y-.85,end+.85,y+d+.85,top,h.flatRoof?'flat':'x',h.flatRoof?'flat-roof':'rising-shed');
   // Three thin perimeter strips connect to the actual upper walls; no roof across its floor.
   panel(-.85,-.85,W+.85,y,()=>10.24,'flat');
   panel(-.85,y,x,y+d,()=>10.24,'flat');panel(end,y,W+.85,y+d,()=>10.24,'flat');
@@ -217,8 +230,8 @@ export function houseMassing(h,dem){
   wall(leg,D,leg,0,10,'back',stone,[win(.5,.50,2.35,5.1)]);
   wall(0,D,D-depth,0,10,'left',stone,[win(.18,.13),win(.48,.14,4.4,2.65),win(.79,.18)]);
   box(0,depth,0,W,back-depth,.16,paving);box(recess,0,0,W-recess,depth,.16,paving);box(0,back,0,leg,D-back,.16,paving);
-  const e=.85,fold=(x,y)=>10.28+3.62*(y+e)/(bar+2*e)-.12*(x+e)/(W+2*e);
-  panel(-e,-e,W+e,bar+e,fold,'y','court-fold');
+  const e=.85,fold=(x,y)=>h.flatRoof?10.28:10.28+3.62*(y+e)/(bar+2*e)-.12*(x+e)/(W+2*e);
+  panel(-e,-e,W+e,bar+e,fold,h.flatRoof?'flat':'y',h.flatRoof?'flat-roof':'court-fold');
   for(const [x,end] of [[0,bar],[W,back]])infill([[x,0,10],[x,end,10],[x,end,fold(x,end)-.17],[x,0,fold(x,0)-.17]],stone);
   infill([[0,0,10],[W,0,10],[W,0,fold(W,0)-.17],[0,0,fold(0,0)-.17]],stone);
   infill([[0,bar,10],[leg,bar,10],[leg,bar,fold(leg,bar)-.17],[0,bar,fold(0,bar)-.17]],wood);
@@ -240,12 +253,12 @@ export function houseMassing(h,dem){
   box(leg+.4,maxY-1.01,1.61,W-leg-3.4,1.05,.15,wood);
   for(let i=0;i<5;i++)plant(W-.61,bar+(D-bar)*(.13+i*.14),.64+(i%3)*.2,i);
  }else{
-  const p=9*h.sy,ridge=W*.35;
-  wall(0,p,W,0,10,'front',stucco,[win(.205,.31,.42,7.05),door(.62,Math.min(4.2,W*.21)/W),win(.87,.16,2.5,4.95)]);
+  const p=h.porchDepth??9*h.sy,ridge=W*.35;
+  wall(0,p,W,0,10,'front',stucco,[win(.205,.31,.42,7.05),door(h.entryShift===-1?.47:h.entryShift===1?.70:.62,Math.min(4.2,W*.21)/W),win(.87,.16,2.5,4.95)]);
   wall(W,p,D-p,0,10,'right',stucco,[win(.16,.23,.4,7.28),win(.55,.19,4.45,2.7),win(.84,.11,2.8,4.6)]);
   wall(W,D,W,0,10,'back',stucco,[wide(.25),win(.71,.24)]);
   wall(0,D,D-p,0,10,'left',stucco,[win(.23,.18),win(.58,.17),win(.83,.14)]);
-  const roof=x=>10.4+4.5*(1-Math.abs(x-ridge)/(x<ridge?ridge+.85:W-ridge+.85));
+  const roof=x=>10.4+(h.flatRoof?0:4.5)*(1-Math.abs(x-ridge)/(x<ridge?ridge+.85:W-ridge+.85));
   panel(-.85,-.85,ridge,D+.85,roof,'x','asymmetric-gable');
   panel(ridge,-.85,W+.85,D+.85,roof,'x','asymmetric-gable');
   for(const y of [p,D]){
@@ -262,6 +275,18 @@ export function houseMassing(h,dem){
   steps(W*.50,0,W*.25,.15);
   for(let i=0;i<4;i++)plant(W*[.08,.16,.83,.94][i],-.58,.54+(i%2)*.21,i);
  }
+ if(h.stories===2&&h.kind!=='stack'){
+  const x=2.5,y=h.kind==='porch'?h.porchDepth??9*h.sy:2,w=W-5,d=(h.kind==='court'?18*h.sy:D)-4,z=10.1,H=9;
+  // A recessed upper volume; its floor area shares the estimator's dimensions.
+  const px=h.kind==='porch'?Math.min(y+2,D-d-1):y;
+  box(x,px,z,w,d,.22,paving,'upper-floor');
+  wall(x,px,w,z,H,'front',wood,[win(.31,.40,.58,6.9),win(.75,.24,1.94,5.4)]);
+  wall(x+w,px,d,z,H,'right',wood,[win(.50,.36,1.94,5.4)]);
+  wall(x+w,px+d,w,z,H,'back',wood,[win(.50,.55,.58,6.9)]);
+  wall(x,px+d,d,z,H,'left',wood,[win(.50,.36,1.94,5.4)]);
+  panel(x-.4,px-.4,x+w+.4,px+d+.4,()=>z+H+.27,'flat','upper-roof');
+ }
+ garage();
  const planting=conceptGrasses(plants);if(planting)g.add(planting);
  return g;
 }

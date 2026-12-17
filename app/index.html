@@ -20,6 +20,18 @@
  <div id="lot-photo-bar" hidden><span id="lot-photo-message" role="status"></span><div class="lot-controls"><button id="lot-photo-model" type="button" hidden>Model</button><button id="lot-photo-result" type="button" hidden>AI rendering</button><a id="lot-photo-download" download="designease-concept.jpg" hidden>Download rendering</a><button id="lot-photo-cancel" type="button" hidden>Cancel</button></div></div>
  <p id="lot-photo-disclosure" hidden>AI concept rendering · Not a photo of the property</p>
  <div id="lot-viewport"><div id="lot-section" hidden></div><img id="lot-photo-image" alt="AI concept rendering of the selected house" hidden></div>
+ <section id="lot-refine" aria-label="Tell it what to change" hidden>
+  <div class="lot-controls"><button id="lot-refine-open" type="button" aria-expanded="false">Tell it what to change</button><span id="lot-refine-target" aria-live="polite"></span></div>
+  <form id="lot-refine-form" hidden>
+   <label for="lot-refine-text">What should change?</label>
+   <textarea id="lot-refine-text" rows="2" maxlength="180" aria-describedby="lot-refine-hint" placeholder="Make it a flat roof"></textarea>
+   <small id="lot-refine-hint">Tap the house or a spot on the lot. Try “make it two stories” or “move the house here.” You can use your keyboard’s dictation.</small>
+   <div class="lot-controls"><button class="primary" id="lot-refine-preview" type="submit">Preview change</button><button id="lot-refine-close" type="button">Close</button></div>
+  </form>
+  <p id="lot-refine-status" role="status"></p>
+  <div id="lot-refine-decision" class="lot-controls" hidden><button class="primary" id="lot-refine-apply" type="button">Apply change</button><button id="lot-refine-discard" type="button">Discard preview</button></div>
+  <button id="lot-refine-undo" type="button" hidden>Undo last change</button>
+ </section>
  <section id="lot-choices" hidden aria-labelledby="lot-compare-title">
   <div class="lot-heading"><h3 id="lot-compare-title" tabindex="-1">Compare houses</h3><div class="lot-controls"><button id="lot-photo-compare" type="button" hidden>AI rendering</button><button id="lot-return" type="button">Back to lot</button></div></div>
   <p id="lot-cost-scope">House only. Excludes site work, utilities, permits, design fees, land and contingency.</p>

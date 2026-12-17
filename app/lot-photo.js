@@ -12,7 +12,7 @@ export function lotPhoto(renderer,scene,camera,canvas,current,showModel){
   model.setAttribute('aria-pressed',String(!showing));photo.setAttribute('aria-pressed',String(showing));
  }
  function sync(){
-  const house=current(), own=result?.house===house&&!!result, pending=!!controller;
+  const house=current(), own=!!house&&result?.house.kind===house.kind, pending=!!controller;
   button.hidden=compare.hidden=!house;
   button.disabled=compare.disabled=pending;
   bar.hidden=!house;

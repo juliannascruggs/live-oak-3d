@@ -2,7 +2,7 @@ import json
 import unittest
 from io import BytesIO
 from PIL import Image, ImageDraw
-from photo_view import Jobs, parse_image, finish, Limit, LIMIT
+from photo_view import Jobs, parse_image, finish, Limit, LIMIT, PROMPT
 
 
 def source(shift=0):
@@ -15,6 +15,12 @@ def source(shift=0):
 
 
 class PhotoTest(unittest.TestCase):
+    def test_neighbor_finish_does_not_authorize_a_redesign(self):
+        self.assertIn('mapped neighbor masses', PROMPT)
+        self.assertIn('softly out of focus', PROMPT)
+        self.assertIn('do not alter the proposed house', PROMPT.lower())
+        self.assertIn('No new buildings', PROMPT)
+
     def test_invalid_uploads(self):
         for data in [b'broken', b'x'*(LIMIT+1)]:
             with self.assertRaises(ValueError): parse_image(data)

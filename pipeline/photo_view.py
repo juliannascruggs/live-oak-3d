@@ -20,15 +20,16 @@ PATH = '/house3d-api/photo'
 LIMIT = 2_000_000
 TTL = 600
 THRESHOLD = .8
-STYLES = {'modern': 'Respect the visible proposed modern materials.',
-          'stack': 'Preserve warm timber over limestone and the broad shed roof.',
-          'court': 'Preserve limestone and stucco wings, tall windows and the garden court.',
-          'porch': 'Preserve the standing-seam gable roof and deep timber porch.',
-          'kinney-split': 'Respect the visible limestone, lime plaster, dark metal roof and timber screens.'}
+STYLES = dict.fromkeys(('modern', 'stack', 'court', 'porch', 'kinney-split'),
+                       'Respect the currently visible roof form and proposed finishes.')
 PROMPT = ('Edit this exact 3D architecture image into a photoreal editorial architectural concept rendering. '
           'Preserve pixel framing, lens, viewpoint, slope, street and path routing. Preserve the exact building silhouette, '
           'rooflines, floor count, openings (every window and entry), fenestration rhythm and relative proportions. '
-          'Only improve materials, lighting, reflections and existing planting realism. No new buildings, windows, cars, people or text. '
+          'On the proposed house only improve visible materials, lighting and reflections. Do not alter the proposed house or its openings. '
+          'Turn only the mapped neighbor masses into understated existing Austin homes, softly out of focus, '
+          'with believable siding, glazing and roof finishes. Preserve their visible envelope, position, size and roof silhouette; '
+          'do not leave featureless gray boxes. They are illustrative surroundings, not surveyed facade details. '
+          'No new buildings, windows on the proposal, cars, people or text. '
           'Do not crop, zoom or change perspective.')
 
 class Limit(Exception): pass

@@ -40,6 +40,10 @@ for(const [name, engine, viewport] of [['desktop',chromium,{viewport:{width:1440
   assert.match(await get('photo-disclosure').innerText(),/AI concept rendering · Not a photo of the property/);
   const photo=await get('photo-image').evaluate(e=>({w:e.naturalWidth,h:e.naturalHeight,rect:e.getBoundingClientRect().toJSON()}));
   assert.ok(photo.w>=600&&photo.h>=400);assert.ok(photo.rect.width<=await p.evaluate(()=>innerWidth));
+  if(name==='short-phone'){
+   const fold=await get('photo-image').evaluate(e=>({bottom:e.getBoundingClientRect().bottom,viewport:innerHeight,scrollY}));
+   assert.ok(fold.bottom<=fold.viewport+1&&fold.scrollY===0,`Photo below short-phone fold: ${JSON.stringify(fold)}`);
+  }
   if(process.env.QA_FIXTURE){assert.ok(sent>=2);assert.match(await get('photo-message').innerText(),/Shape may differ/);}
   await get('photo-model').click();assert.ok(await p.locator('#lot-viewport canvas').isVisible());
   await get('photo-result').click();assert.ok(await get('photo-image').isVisible());

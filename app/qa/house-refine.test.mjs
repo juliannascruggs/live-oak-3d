@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {proposeHouses,refineHouse} from '../house-concepts.js';
+const terrain={vertices:[[-15,140,0],[140,140,2],[-15,-15,-2],[140,-15,0]],triangles:[[0,2,1],[1,2,3]],grid_size:[2,2],cell_ft:[155,155]};
+const site={lot:[[0,0],[110,0],[110,118],[0,118]],terrain};
+const [stack,court,porch]=proposeHouses(site).houses;
+const change=(h,text,point)=>refineHouse(site,h,text,point);
+test('flat roof changes roof and price without mutating the source',()=>{const before=JSON.stringify(stack),{house}=change(stack,'make it a flat roof');assert.equal(house.flatRoof,true);assert.ok(house.height<stack.height);assert.ok(house.roofAllowance[0]<5000);assert.equal(JSON.stringify(stack),before);});
+test('two stories adds priced area to the same courtyard',()=>{const {house}=change(court,'make it two stories');assert.equal(house.kind,'court');assert.equal(house.stories,2);assert.ok(house.sqft>court.sqft);assert.ok(house.range[0]>court.range[0]);});
+test('pull back by ten feet recomputes grade',()=>{const {house}=change(stack,'pull the house back 10 feet');assert.ok(house);assert.deepEqual(house.origin,stack.origin.map((v,i)=>v+stack.n[i]*10));assert.notDeepEqual(house.grade,stack.grade);});
+test('place here uses only the selected lot point',()=>{const mid=stack.origin.map((v,i)=>v+stack.u[i]*stack.w*stack.sx/2+stack.n[i]*stack.d*stack.sy/2);assert.deepEqual(change(stack,'move the house here',mid.map((x,i)=>x+stack.u[i]*3)).house.origin,stack.origin.map((x,i)=>x+stack.u[i]*3));});
+test('widening recalculates coverage and floor area',()=>{const {house}=change(stack,'make it 4 feet wider');assert.ok(house.sx>stack.sx);assert.ok(house.footprint>stack.footprint);assert.ok(house.sqft>stack.sqft);});
+test('entry and porch requests change named dimensions',()=>{assert.ok(change(stack,'move the entry to the left').house.entryShift<0);assert.ok(change(porch,'make the porch bigger').house.porchDepth>9*porch.sy);});
+test('refuse setback violations and unsupported combined edits without mutation',()=>{const before=JSON.stringify(stack);assert.match(change(stack,'pull the house back 80 feet').error,/setback|boundary/);assert.match(change(stack,'add a moat and make it two stories').error,/I can change/);assert.equal(JSON.stringify(stack),before);});

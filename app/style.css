@@ -414,3 +414,24 @@ nav button[data-tab][aria-pressed=true]:hover{background:#cfe0d5;color:#1f3a2e}
 #lot-photo-download:not([hidden]){display:inline-flex;align-items:center;min-height:44px;color:var(--green);padding:0 6px;font-weight:650}
 
 #lot-preview #lot-photo-disclosure{font-weight:650;margin:10px 0 6px}
+
+#lot-refine{margin:8px 0 12px}
+#lot-refine button{min-height:44px}
+#lot-refine-form:not([hidden]){display:grid;gap:6px;margin-top:8px}
+#lot-refine-text{min-height:56px;width:100%;font:inherit;font-size:1rem;padding:8px;border:1px solid var(--line);border-radius:8px;resize:vertical}
+#lot-preview #lot-refine-status:empty{display:none}
+#lot-refine-decision[hidden]{display:none}
+#lot-refine-target:empty{display:none}
+#lot-photo-image{scroll-margin-top:8px}
+@media(max-width:480px) and (max-height:740px){
+ #lot-preview:has(#lot-photo-image:not([hidden])){display:flex;flex-direction:column}
+ #lot-preview:has(#lot-photo-image:not([hidden])) > :is(#lot-facts,#lot-house-actions,#lot-views,.lot-controls,#lot-choices,#lot-house-review,#lot-house-kept,#lot-assumptions,#lot-site-context,p:last-child){order:1}
+ #lot-preview:has(#lot-photo-image:not([hidden])) > .lot-heading{flex-direction:row}
+ #lot-preview:has(#lot-photo-image:not([hidden])) #lot-viewport{height:clamp(156px,26svh,190px)}
+ #lot-preview:has(#lot-photo-image:not([hidden])) #lot-facts{margin-bottom:4px}
+ #lot-preview:has(#lot-photo-image:not([hidden])) #lot-photo-disclosure{margin:4px 0}
+}
+
+#lot-preview:has(#lot-refine-decision:not([hidden])) #lot-budget-bar{position:static}
+#lot-preview:has(#lot-refine-decision:not([hidden])) #lot-viewport{scroll-margin-top:8px}
+@media(max-width:480px){#lot-refine-decision{gap:8px}}

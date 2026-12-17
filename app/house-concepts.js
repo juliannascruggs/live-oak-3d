@@ -28,9 +28,9 @@ function segmentDist(a,b,c,d){
  return Math.min(dist(a,c,d),dist(b,c,d),dist(c,a,b),dist(d,a,b));
 }
 const rect=(w,d)=>[[0,0],[w,0],[w,d],[0,d]];
-export function proposeHouses(site){
+function placement(site){
  const {lot,terrain,address}=site;
- const empty={houses:[],cells:[],estimated:true};
+ const empty=null;
  if(!Array.isArray(lot)||lot.length<3||lot.length>500||!terrain?.vertices?.length)return empty;
  const area2=lot.reduce((s,p,i)=>s+cross(p,lot[(i+1)%lot.length]),0);
  if(!Number.isFinite(area2)||Math.abs(area2)<1)return empty;
@@ -57,6 +57,13 @@ export function proposeHouses(site){
  if(!Number.isFinite(span)||span>2000)return empty;
  const world=(x,y)=>[u[0]*x+n[0]*y,u[1]*x+n[1]*y];
  const fits=poly=>poly.every(p=>inside(p,lot))&&edges.every(e=>poly.every((a,i)=>segmentDist(a,poly[(i+1)%poly.length],e.a,e.b)>=e.setback+.4));
+ return {terrain,lot,address,front,u,n,world,fits,context,estimated,bounds,span,area2};
+}
+export function proposeHouses(site){
+ const layout=placement(site);
+ if(!layout)return {houses:[],cells:[],estimated:true};
+ const {terrain,lot,address,front,u,n,world,fits,context,estimated,bounds,span,area2}=layout;
+ const streetPoint=context.street.point;
  const [xmin,xmax,ymin,ymax]=bounds,step=Math.max(2,span/44),cells=[];
  for(let x=xmin;x+step<=xmax;x+=step)for(let y=ymin;y+step<=ymax;y+=step){
   const ring=rect(step,step).map(([a,b])=>world(x+a,y+b));
@@ -99,4 +106,72 @@ export function proposeHouses(site){
  if(split&&treeDistance(split.outline,context.trees)<8)split=null;
  const options=split?[split,...houses.filter(h=>h.kind!=='porch').reverse()]:context.trees.length||context.street.paths.length?houses:houses.length===3?houses:[];
  return {houses:options.map(h=>({...h,...houseCost(h),response:responseFor(h,context)})),cells,estimated};
+}
+
+// Bounded local commands. Never interpret an unmatched fragment as permission to edit.
+export function refineHouse(site,h,text,point){
+ const say=String(text).trim().toLowerCase().replace(/[.!?]+$/,'');
+ const no=error=>({error});
+ const help='I can change the roof, number of stories, width, entry, porch, garage, or house position. Try one change at a time.';
+ const layout=placement(site);if(!layout||!h)return no('Choose a proposed house first.');
+ const {fits,terrain,context,area2}=layout;
+ let next={...h},label,match,move=false,resize=false;
+ if(/^(?:(?:make (?:this|it|the roof)|give (?:it|this house)) (?:a )?(?:flat(?: roof)?|flat-roofed)|(?:use|add) a flat roof|flat roof)$/.test(say)){
+  next.flatRoof=true;label='Flat roof';
+ }else if((match=say.match(/^(?:make (?:it|this|the house) |(?:use|switch to) )?(one|two|1|2)[ -]stor(?:y|ies)$/))){
+  if(h.kind==='kinney-split')return no('Try changing stories on Stack House or Courtyard L. This split-level study has fixed floor levels.');
+  next.stories=/two|2/.test(match[1])?2:1;label=next.stories===2?'Two stories':'One story';
+ }else if((match=say.match(/^(?:move|pull|shift)(?: (?:the house|house|it|this))? (back|forward|left|right) (\d+(?:\.\d+)?) (?:ft|foot|feet)$/))){
+  const [,dir,num]=match;const axis=/back|forward/.test(dir)?h.n:h.u;
+  if(+num<=0||+num>100)return no('Use a distance between 0 and 100 feet.');
+  next.origin=h.origin.map((v,i)=>v+axis[i]*+num*(/back|right/.test(dir)?1:-1));move=true;label=`Move ${num} ft ${dir}`;
+ }else if(/^(?:move|place|put) (?:the house|it|this) here$/.test(say)){
+  if(!point)return no('Tap the spot on the lot first, then try “move the house here.”');
+  next.origin=point.map((v,i)=>v-h.u[i]*h.w*h.sx/2-h.n[i]*h.d*h.sy/2);move=true;label='Move to selected spot';
+ }else if((match=say.match(/^(?:make (?:it|this|the house) )?(\d+(?:\.\d+)?) (?:ft|foot|feet) (wider|narrower)$/))){
+  const width=h.w*h.sx+Number(match[1])*(match[2]==='wider'?1:-1);
+  if(width<17||width>65||+match[1]<=0)return no('Keep the concept between 17 and 65 feet wide.');
+  next.sx=width/h.w;resize=true;label=`House ${match[1]} ft ${match[2]}`;
+ }else if((match=say.match(/^move (?:the )?(?:front )?(?:entry|door) (?:to the )?(left|right)$/))){
+  if(h.kind==='kinney-split')return no('The entry is tied to the split-level walk. Try changing the entry on Stack House, Courtyard L, or Porch House.');
+  next.entryShift=match[1]==='left'?-1:1;label=`Entry to the ${match[1]}`;
+ }else if(/^(?:make (?:the )?porch (?:bigger|deeper)|bigger porch|deepen (?:the )?porch)$/.test(say)){
+  if(h.kind!=='porch')return no('Choose Porch House to make its covered porch deeper.');
+  next.porchDepth=Math.min(h.d*h.sy*.45,(h.porchDepth??9*h.sy)+3);label='Deeper covered porch';
+ }else if(/^(?:add (?:a )?(?:one-car )?garage|remove (?:the )?garage)$/.test(say)){
+  next.garage=say.startsWith('add');label=next.garage?'Add a one-car garage':'Remove the garage';
+ }else return no(help);
+ if(h.kind==='kinney-split'&&(move||resize))return no('This split-level study is fitted to this slope. Choose Stack House or Courtyard L to move or resize a house.');
+ if(JSON.stringify(next)===JSON.stringify(h))return no('This concept already has that change.');
+ const W=next.w*next.sx,D=next.d*next.sy,world=([x,y])=>next.origin.map((v,i)=>v+x*h.u[i]+y*h.n[i]);
+ if(h.kind!=='kinney-split'){
+  const court=h.kind==='court', L=18*next.sx,B=18*next.sy,e=1;
+  next.outline=(court?[[0,0],[W,0],[W,B],[L,B],[L,D],[0,D]]:rect(W,D)).map(world);
+  next.roofOutline=(court?[[-e,-e],[W+e,-e],[W+e,B+e],[L+e,B+e],[L+e,D+e],[-e,D+e]]:[[-e,-e],[W+e,-e],[W+e,D+e],[-e,D+e]]).map(world);
+  if(!fits(next.roofOutline)||treeDistance(next.roofOutline,context.trees)<6)return no('That placement crosses the estimated setback or mapped tree clearance. Try a smaller move or size.');
+  try{next.grade=foundationStations(terrain,next.outline,terrainHeight);}catch{return no('There is not enough measured ground at that spot.');}
+  next.base=Math.max(...next.grade.map(p=>p[2]))+.12;
+  const upper=h.kind==='stack'?31*43*next.sx*next.sy:(W-5)*(Math.min(D,court?B:D)-4);
+  const footprint=court?W*B+L*(D-B):W*D;
+  next.recess=Math.min(W*.4,h.kind==='stack'?10:8.6);
+  const porch=h.kind==='porch'?(next.porchDepth??9*next.sy):0;
+  next.sqft=Math.round(footprint-(porch?W*porch:next.recess*next.entryDepth)-(W-L)*next.courtShade+(next.stories===2?upper:0));
+  next.footprint=Math.round(footprint);next.coverage=footprint/(Math.abs(area2)/2);
+  const roof=next.flatRoof?(next.stories===2?19.65:10.3):h.kind==='stack'?(next.stories===1?10.24:22):(next.roofHeight+(next.stories===2?6:0));
+  next.height=next.base-Math.min(...next.grade.map(p=>p[2]))+roof;
+ }else{
+  next.footprint=h.w*(h.d-h.landing.start);next.coverage=next.footprint/(Math.abs(area2)/2);
+ }
+ if(h.kind==='kinney-split'&&next.flatRoof){
+  next.height=h.rear.floor+h.wallHeight+.3-Math.min(...h.grade.map(p=>p[2]));
+ }
+ if(next.garage){
+  const x=W+1, outer=[[-1,-1],[13,-1],[13,23],[-1,23]].map(([a,b])=>world([x+a,b]));
+  if(!fits(outer)||treeDistance(outer,context.trees)<6)return no('A one-car garage does not fit here under the estimated setbacks and mapped tree clearance.');
+  let grade;try{grade=foundationStations(terrain,rect(12,22).map(([a,b])=>world([x+a,b])),terrainHeight);}catch{return no('There is not enough measured ground for a garage there.');}
+  const zs=grade.map(p=>p[2]);if(Math.max(...zs)-Math.min(...zs)>3)return no('This spot is too steep for the garage concept.');
+  next.garageGrade=grade;next.garageBase=Math.max(...zs)+.12;next.footprint+=264;next.coverage=next.footprint/(Math.abs(area2)/2);
+ }else{delete next.garageBase;delete next.garageGrade;}
+ if(next.coverage>.4||next.height>32)return no('That change exceeds the concept’s 40% lot coverage or 32 ft height assumption.');
+ return {label,house:{...next,...houseCost(next),response:responseFor(next,context)}};
 }
