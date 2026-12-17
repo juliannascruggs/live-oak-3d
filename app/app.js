@@ -48,7 +48,7 @@ import {wireWallStudio} from './wall-studio.js';
 import {findScene,sceneKey,sceneParts,sceneURL,showScenes} from './scenes.js';
 import {wirePlan} from './plan-ui.js';
 import {inside, touches, touchedWall} from './plan-area.js';
-import {roomCorrectionIntent,planRoomCorrection} from './plan-room-corrections.js';
+import {roomCorrectionIntent,planRoomCorrection,planRoomName} from './plan-room-corrections.js';
 import {planGeometry} from './plan-geometry.js';
 import {wireDesignTools} from './design-ui.js';
 import {editContext,stageSceneEdits} from './instant-edits.js';
@@ -392,7 +392,7 @@ const scopeEl=$('surface-scope');
 function scopes(){const prior=scopeEl.value,g=$('surface').value;scopeEl.replaceChildren(new Option('Everywhere',''));
  if(['floors','interior'].includes(g)){
   levels.forEach((_,i)=>scopeEl.add(new Option(levelLabel(i),`floor:${i}`)));
-  for(const room of rooms.filter(r=>g!=='floors'||!/^stairs?$/i.test(r.name)))scopeEl.add(new Option(`${roomName(room)} · ${levelLabel(room.level)} (${room.id})`,roomKey(room)));
+  for(const room of rooms){const name=planRoomName(roomName(room));if(name&&(g!=='floors'||name!=='stairs'))scopeEl.add(new Option(`${name} · ${levelLabel(room.level)}`,roomKey(room)));}
  }
  scopeEl.value=[...scopeEl.options].some(o=>o.value===prior)?prior:'';
 }
@@ -1014,7 +1014,7 @@ for(const [i,l] of levels.entries())l.traverse(m=>{
   roomFloors.set(id,{id,m,name,room:{...r,y:floorY(i)},area:area(r.poly)});
  }
 });
-const direct=directSelection({root,levels,roof,rooms,roomContains:inPoly,floorRows:()=>[...roomFloors.values()].map(row=>{const name=roomName(row.room);return {...row,name:name[0].toUpperCase()+name.slice(1)+' floor'};}),floorHit:h=>{
+const direct=directSelection({root,levels,roof,rooms,roomContains:inPoly,floorRows:()=>[...roomFloors.values()].map(row=>{const name=planRoomName(roomName(row.room));return {...row,name:name?name[0].toUpperCase()+name.slice(1)+' floor':'Floor'};}),floorHit:h=>{
  if(h.face.normal.clone().transformDirection(h.object.matrixWorld).y<.6)return null;
  if(h.object.userData.surface!=='floors'&&!h.object.parent?.userData.surfaceId?.startsWith('floor:'))return null;
  return [...roomFloors.values()].find(r=>(r.m===h.object||h.object.userData.roomScope===roomKey(r.room)||h.object.parent?.userData.surfaceId===r.id)&&inPoly(h.point.x,h.point.z,r.room.poly))?.id;

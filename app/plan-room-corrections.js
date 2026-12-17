@@ -23,6 +23,12 @@ export function roomCorrectionIntent(input){
  return null;
 }
 export const roomId=r=>`room:${r.level}:${r.id}`;
+const hiddenName=/^(?:open (?:space|area|plan)|other|unlabeled|area|halls?|hallways?|corridors?|landings?)$/i;
+export function planRoomName(name){
+ const text=name.trim();
+ return hiddenName.test(text)?'':text.toLowerCase()==='stair'?'stairs':text;
+}
+const footprint=r=>Math.abs(r.poly.reduce((s,[x,z],i)=>{const [a,b]=r.poly[(i+1)%r.poly.length];return s+x*b-z*a;},0));
 const sameType=(a,b)=>canonical(a)===b||(b==='closet'&&/\bcloset\b/.test(a));
 function selectedRooms(area,rooms,from){
  // A grazing brush or neighboring room edge is not an instruction to change that room.
@@ -32,12 +38,13 @@ function distance(p,w){const s=Math.max(0,Math.min(w.length,station(p,w)));retur
 const blocked='I didn’t remove anything. That boundary isn’t confirmed as a removable interior partition.';
 export function planRoomCorrection(intent,{area,rooms,walls,reviewed=[],nameOf=r=>r.name,isDeleted=()=>false}){
  const erase=ids=>[...new Set(ids)].filter(id=>!isDeleted(id)).map(target=>({kind:'delete',target}));
- const eligible=walls.filter(w=>w.correction?.length);
+ const eligible=walls.filter(w=>w.correction?.length&&!w.protected);
+ const enclosure=w=>[...w.correction,...(w.doors??[])];
  if(intent.kind==='wall'||intent.kind==='door'){
   const touched=walls.filter(w=>w.active()).map(w=>({w,d:distance(area.anchor,w)})).filter(({d})=>d<=.65).sort((a,b)=>a.d-b.d);
   const hit=touched[0];
   if(!hit||touched.slice(1).some(t=>t.d-hit.d<.2&&(!hit.w.assembly||t.w.assembly!==hit.w.assembly)))throw Error('Mark one wall or door more closely. Nothing changed.');
-  const ops=intent.kind==='door'?erase(hit.w.doors??[]):erase(hit.w.correction??[]);
+  const ops=eligible.includes(hit.w)?erase(intent.kind==='door'?hit.w.doors??[]:enclosure(hit.w)):[];
   if(!ops.length)throw Error(blocked);
   return {ops,label:intent.kind==='door'?'Removed the marked door':'Removed the marked partition'};
  }
@@ -46,8 +53,7 @@ export function planRoomCorrection(intent,{area,rooms,walls,reviewed=[],nameOf=r
  const ids=new Set(targets.map(roomId));
  const approved=reviewed.filter(r=>r.rooms.every(id=>ids.has(id)));
  const open=intent.kind!=='label';
- const labelFor=r=>({kind:'room-label',target:roomId(r),label:intent.label});
- const labels=targets.filter(r=>nameOf(r)!==intent.label).map(labelFor);
+ let labelTargets=targets;
  let removals=[];
  if(open){
   const matched=new Set(approved.flatMap(r=>r.rooms));
@@ -57,18 +63,21 @@ export function planRoomCorrection(intent,{area,rooms,walls,reviewed=[],nameOf=r
    const connected=new Set([roomId(targets[0])]);
    for(let i=0;i<targets.length;i++)for(const w of links)if(w.rooms.some(id=>connected.has(id)))w.rooms.forEach(id=>connected.add(id));
    if(targets.some(r=>/^stairs?$/.test(r.name))||targets.length<2||connected.size!==targets.length)throw Error('Mark adjoining rooms that share a removable partition. Nothing changed.');
-   removals=erase(links.flatMap(w=>w.correction));
+   const largest=targets.reduce((a,b)=>footprint(b)>footprint(a)?b:a);
+   labelTargets=targets.filter(r=>r!==largest);
+   removals=erase(links.flatMap(enclosure));
   }else{
    // Unreviewed geometry can only be changed through explicitly attributed partitions.
    const owned=eligible.filter(w=>w.opens?.length&&w.opens.every(id=>ids.has(id)));
    owned.flatMap(w=>w.opens).forEach(id=>matched.add(id));
-   if(targets.some(r=>!matched.has(roomId(r))))throw Error('I can’t confirm which partitions belong to the marked area. Nothing changed. To change just the label, say “label this Open Space.”');
-   removals=erase([...approved.flatMap(r=>r.remove),...owned.flatMap(w=>w.correction)]);
+   if(targets.some(r=>!matched.has(roomId(r))))throw Error('I can’t confirm which partitions belong to the marked area. Nothing changed. Mark a reviewed enclosure; structural and unverified walls stay in place.');
+   removals=erase([...approved.flatMap(r=>r.remove),...owned.flatMap(enclosure)]);
   }
  }
+ const nextName=intent.kind==='label'?intent.label:'open space'; // Internal marker; never printed as a plan label.
+ const labels=labelTargets.filter(r=>nameOf(r)!==nextName).map(r=>({kind:'room-label',target:roomId(r),label:nextName}));
  const ops=[...labels,...removals];
  if(!ops.length)throw Error('That correction is already applied.');
- const title=intent.label[0].toUpperCase()+intent.label.slice(1);
- const count=targets.length;
- return {ops,label:open?`Opened ${count===1?'1 area':`${count} areas`}${removals.length?' · removed the interior partition':''}`:`Relabeled ${count===1?'1 room':`${count} rooms`} · ${title}`};
+ const count=targets.length, title=planRoomName(nextName);
+ return {ops,label:intent.kind==='merge'?'Merged the marked rooms':open?`Opened ${count===1?'1 area':`${count} areas`}`:title?`Relabeled ${count===1?'1 room':`${count} rooms`} · ${title[0].toUpperCase()+title.slice(1)}`:'Removed the room label'};
 }

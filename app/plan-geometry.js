@@ -4,6 +4,11 @@ import * as T from 'three';
 export function planGeometry(levels, floorY, {edited=[],placed=[],review=()=>{}}={}){
  const out=levels.map(()=>({walls:[],features:[]})), replacements=new Set();
  const active=()=>true;
+ const partitionDoors=levels.map(()=>new Map());
+ levels.forEach((level,i)=>level.traverse(m=>{
+  const {partitionDoor,surfaceId}=m.userData;
+  if(partitionDoor&&surfaceId){const ids=partitionDoors[i].get(partitionDoor)??[];ids.push(surfaceId);partitionDoors[i].set(partitionDoor,ids);}
+ }));
  function walk(n,visit){if(!n.visible)return;if(n.isMesh)visit(n);for(const c of n.children)walk(c,visit);}
  function project(i,m,source=m,row){
   const d=source?.userData??{}, id=row?.id??d.surfaceId;
@@ -26,7 +31,9 @@ export function planGeometry(levels, floorY, {edited=[],placed=[],review=()=>{}}
     a:[a.x,a.z],b:[b.x,b.z],length,depth:2*Math.hypot(side.x-center.x,side.z-center.z),height,
     cuttable:!!(row?.editableWall??d.editableWall)&&!!(row?.wallSize||m.geometry?.parameters?.width)&&Math.abs(box.min.y-y)<.04,
     openings:(row?.planOpenings??[]).map(o=>({...o,station:o.station*length/(max.x-min.x),w:o.w*length/(max.x-min.x)})),active};
-   review(w);out[i].walls.push(w);
+   review(w);
+   if(w.correction?.length){w.doors=partitionDoors[i].get(w.modelPartition?.slice('Partition '.length))??[];}
+   out[i].walls.push(w);
   }else{
    if(!stair&&(box.max.y<y+.08||box.min.y>y+5))return;
    const name=stair?'Stairs':opening?'Existing opening':row?.name??m.name;

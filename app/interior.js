@@ -55,8 +55,9 @@ export function buildInterior(levels,{box,group,preserveFinish=()=>{}},{FF2,uppe
    const hinge=group(gWall,'Door hinge');hinge.position.x=startIn/12;hinge.rotation.y=angle;
    const w=widthIn/12,h=headIn/12;
    const leaf=box(hinge,`Door leaf · ${source.join('/')}`,w-.08,h-.06,.125,w/2,h/2,0,MAT.door);
-   leaf.userData={src:door.sourceLabel ?? `fpg:${source.join('/')}`,doorLeaf:true};out.push(leaf);
-   box(hinge,'Door handle',.1,.1,.3,w-.25,3.1,0,MAT.steel).userData.src=leaf.userData.src;
+   leaf.userData={src:door.sourceLabel ?? `fpg:${source.join('/')}`,doorLeaf:true,partitionDoor:wall};out.push(leaf);
+   const handle=box(hinge,'Door handle',.1,.1,.3,w-.25,3.1,0,MAT.steel);
+   Object.assign(handle.userData,{src:leaf.userData.src,partitionDoor:wall});
   }
  });
 
