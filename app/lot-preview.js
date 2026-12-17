@@ -93,7 +93,7 @@ export function showLot({house,site},back){
   houses=plan.houses;
   addChoice('Lot only',-1);
   models=houses.map((h,i)=>{addChoice(h.name,i);const m=houseMassing(h,site.terrain);group.add(m);return m;});
-  active=0;sync();reset();choices.children[1].focus({preventScroll:true});
+  active=0;sync();reset();choices.children[1].focus({preventScroll:true});window.scrollTo(0,0);
  };
  use.onclick=()=>{chosen=true;sync();undo.focus({preventScroll:true});};
  undo.onclick=()=>{chosen=false;active=-1;sync();reset();choices.children[0].focus({preventScroll:true});};
