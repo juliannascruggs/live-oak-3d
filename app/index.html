@@ -38,9 +38,10 @@
   <div id="lot-refine-decision" class="lot-controls" hidden><button class="primary" id="lot-refine-apply" type="button">Apply change</button><button id="lot-refine-discard" type="button">Discard preview</button></div>
   <button id="lot-refine-undo" type="button" hidden>Undo last change</button>
  </section>
+ <details id="lot-project" hidden><summary><span id="lot-project-summary">Whole project</span></summary><div id="lot-project-body"><p id="lot-project-preview" role="status" hidden></p><table id="lot-project-table" aria-label="Whole project budget"><thead><tr><th scope="col">Line</th><th scope="col">Range</th></tr></thead><tbody></tbody><tfoot><tr><th scope="row">Total</th><td id="lot-project-total"></td></tr></tfoot></table><p id="lot-project-excluded"></p><p id="lot-project-note">Planning ranges from public Austin fee schedules and published cost guides, not bids. Each line links its source.</p></div></details>
  <section id="lot-choices" hidden aria-labelledby="lot-compare-title">
   <div class="lot-heading"><h3 id="lot-compare-title" tabindex="-1">Compare houses</h3><div class="lot-controls"><button id="lot-photo-compare" type="button" hidden>AI rendering</button><button id="lot-return" type="button">Back to lot</button></div></div>
-  <p id="lot-cost-scope">House only. Excludes site work, utilities, permits, design fees, land and contingency.</p>
+  <p id="lot-cost-scope">House only. Excludes site work, utilities, permits, design fees, land and contingency. Whole project adds all but land.</p>
   <p id="lot-compare-hint">Swipe or scroll across. Select a house to see it on the lot.</p>
   <div id="lot-compare-scroll" tabindex="0" role="region" aria-label="Scrollable house comparison"><table aria-label="House concepts" aria-describedby="lot-cost-scope"><thead></thead><tbody></tbody></table></div>
  </section>

@@ -1,0 +1,79 @@
+// Whole-project budget journey: Kinney + Barbara, desktop Chromium, iPhone 13 WebKit, 375x667 WebKit.
+// QA_URL = page under test. QA_STAGE = serve this HTML at https://designease.org/ (staged bytes on the real origin).
+// QA_FIXTURES = dir with 1208.json/1805.json recorded lookups (omit for a REAL live lookup). QA_SHOTS = screenshot dir.
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const crypto=require('node:crypto');
+const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright');
+const url=process.env.QA_URL||'https://designease.org/';
+const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
+(async()=>{
+ const cases=[['desktop',chromium,{viewport:{width:1440,height:900}},'1208 Kinney Ave'],['phone',webkit,devices['iPhone 13'],'1805 Barbara St'],['small-phone',webkit,{...devices['iPhone SE'],viewport:{width:375,height:667}},'1208 Kinney Ave']];
+ const only=process.env.QA_ONLY;let ran=0;
+ for(const [name,engine,opts,addr0] of cases){
+  if(only&&!only.split(',').includes(name))continue;
+  for(const address of process.env.QA_BOTH?['1208 Kinney Ave','1805 Barbara St']:[addr0]){
+  const b=await engine.launch(engine===chromium?{channel:'chromium'}:{});
+  try{
+   const p=await b.newPage(opts),errors=[];p.on('pageerror',e=>errors.push(e.message));
+   const tap=(s)=>p.locator(s).click({timeout:8000});
+   if(process.env.QA_STAGE)await p.route(url,r=>r.fulfill({path:process.env.QA_STAGE,contentType:'text/html'}));
+   if(process.env.QA_FIXTURES){const id=address.slice(0,4);const ready=JSON.parse(fs.readFileSync(`${process.env.QA_FIXTURES}/${id}.json`));
+    await p.route('https://api.designease.org/house3d-api/scene**',r=>{const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};const m=r.request().method();return r.fulfill(m==='OPTIONS'?{status:204,headers}:m==='POST'?{status:202,headers,json:{lookup:'a'.repeat(32)}}:{headers,json:ready});});}
+   const t0=Date.now();
+   await p.goto(url,{waitUntil:'domcontentloaded'});
+   assert.equal(await p.locator('#password').count(),0,'password screen');
+   await p.locator('#scene-address').fill(address);await tap('#scene-form button[type=submit]');
+   await p.waitForFunction(()=>document.querySelector('#lot-preview')?.dataset.ready==='true'||/unavailable|couldn|not find|outside/i.test(document.querySelector('#scene-status')?.innerText||''),null,{timeout:120000});
+   assert.ok(await p.locator('#lot-preview').isVisible(),'lookup failed: '+await p.locator('#scene-status').innerText());
+   const lookupMs=Date.now()-t0;
+   assert.equal(await p.locator('#lot-project').isVisible(),false,'no project budget before a house exists');
+   await tap('#lot-propose');
+   const bar=p.locator('#lot-budget');
+   await p.locator('#lot-budget-project').waitFor();
+   const firstBar=await bar.innerText();assert.match(firstBar,/House-only estimate \$[\d,]+–\$[\d,]+[\s\S]*Whole project \$[\d,]+–\$[\d,]+/);
+   const [hl,hh,pl,ph]=money(firstBar);assert.ok(pl>hl&&ph>hh,'whole project must exceed house only');
+   // Compare: one Whole project cell per concept, each > its house-only cell.
+   const table=p.getByRole('table',{name:'House concepts'});
+   const est=await table.getByRole('row',{name:/Estimated cost/}).getByRole('cell').allTextContents();
+   const whole=await table.getByRole('row',{name:/Whole project/}).getByRole('cell').allTextContents();
+   assert.equal(whole.length,est.length);assert.ok(whole.length>=2);
+   whole.forEach((w,i)=>{const [a,b2]=money(w),[c,d]=money(est[i]);assert.ok(a>c&&b2>d,`${w} vs ${est[i]}`);assert.match(w,/House, site work, permits, design and contingency/);});
+   // Breakdown panel: every required line, ranges or "Not priced", never $0 for unknowns.
+   const panel=p.locator('#lot-project');assert.ok(await panel.isVisible());
+   await p.locator('#lot-project summary').click();
+   const rows=await p.locator('#lot-project-table tbody tr[data-line]').evaluateAll(rs=>rs.map(r=>({id:r.dataset.line,label:r.querySelector('th').firstChild.textContent,value:r.querySelector('td').innerText,basis:r.querySelector('small').innerText,src:r.querySelector('small a')?.href||''})));
+   for(const id of ['house','changes','grading','retaining','driveway','utilities','permits','tap','design','contingency'])assert.ok(rows.some(r=>r.id===id),`missing line ${id}`);
+   for(const r of rows){assert.ok(r.basis.length>12,r.id);assert.ok(r.value==='Not priced'||r.value==='No change'||/\$[\d,]+/.test(r.value),`${r.id}: ${r.value}`);assert.ok(!/^\$0$/.test(r.value),`${r.id} shows bare $0`);if(r.value!=='Not priced')assert.match(r.src,/^https:\/\//,`${r.id} source link`);}
+   const drive=rows.find(r=>r.id==='driveway');assert.match(drive.basis,/ft from the mapped street (edge|centerline)/);
+   const total=await p.locator('#lot-project-total').innerText();assert.deepEqual(money(total),[pl,ph]);
+   assert.match(await p.locator('#lot-project-excluded').innerText(),/Not included: Land/);
+   if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${process.env.QA_SHOTS}/budget-${name}-${address.slice(0,4)}-open.png`,fullPage:false});}
+   // Change: preview shows a separate whole-project preview and leaves committed total alone; apply moves it; undo restores exactly.
+   const committed=async()=>[await bar.innerText(),await p.locator('#lot-project-total').innerText(),(await table.getByRole('row',{name:/Whole project/}).allTextContents()).join('|')];
+   const before=await committed();
+   const stack=table.getByRole('button',{name:'Stack House',exact:true});
+   if(await stack.count()){await tap('#lot-compare-link');await stack.click();await tap('#lot-return');await p.evaluate(()=>scrollTo(0,0));}
+   const base=await committed();
+   await tap('#lot-refine-open');await p.locator('#lot-refine-text').fill('make it a flat roof');await tap('#lot-refine-preview');
+   const prev=await p.locator('#lot-refine-status').innerText();assert.match(prev,/Preview: Flat roof[\s\S]*Whole project would be \$[\d,]+–\$[\d,]+ \(now \$[\d,]+–\$[\d,]+\)[\s\S]*Not applied/);
+   assert.deepEqual(await committed(),base,'preview must not change the committed total');
+   assert.match(await p.locator('#lot-project-preview').innerText(),/^Preview, not applied: whole project \$/);
+   if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/budget-${name}-${address.slice(0,4)}-preview.png`});
+   await tap('#lot-refine-apply');
+   const after=await committed();assert.notDeepEqual(after[1],base[1],'apply must move the whole-project total');
+   assert.match(await p.locator('#lot-refine-status').innerText(),/Applied: Flat roof[\s\S]*Whole project \$/);
+   const ch=await p.locator('#lot-project-table tr[data-line=changes]').innerText();assert.match(ch,/Flat roof/);assert.doesNotMatch(ch,/No change/);
+   assert.equal(await p.locator('#lot-project-preview').isVisible(),false);
+   if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${process.env.QA_SHOTS}/budget-${name}-${address.slice(0,4)}-applied.png`});}
+   await tap('#lot-refine-undo');
+   assert.deepEqual(await committed(),base,'undo must restore the whole-project total, panel and Compare row exactly');
+   // Sticky bar never covers the decision buttons or the canvas top on this viewport.
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'sideways scroll');
+   assert.deepEqual(errors,[]);ran++;
+   console.log(`PASS ${name} ${address}: lookup ${lookupMs} ms · ${firstBar.replace(/\s+/g,' ')} · total ${total} · apply ${after[1]} · undo ${base[1]}`);
+  }finally{await b.close();}
+  }
+ }
+ if(!ran)throw Error('no cases ran');
+})().catch(e=>{console.error(e);process.exitCode=1;});

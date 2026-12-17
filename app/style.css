@@ -351,6 +351,22 @@ main:has(#shop-this:not([hidden])) #selected-panel{display:none}
 #lot-budget-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 12px;margin-bottom:8px;line-height:1.35;color:var(--muted)}
 #lot-use{min-height:44px;flex:none}
 #lot-budget strong{margin-right:8px}
+#lot-budget-project{display:block;color:var(--ink);font-weight:650}
+#lot-project{margin:0 0 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+#lot-project summary{min-height:44px;display:flex;align-items:center;padding:0 12px;cursor:pointer;font-weight:650;color:var(--ink)}
+#lot-project-body{padding:0 12px 10px}
+#lot-preview #lot-project-preview{margin:.25rem 0 .5rem;color:var(--ink);font-weight:650}
+#lot-project-table{width:100%;border-spacing:0;line-height:1.3}
+#lot-project-table :is(th,td){padding:8px 6px;border-top:1px solid var(--line);text-align:left;vertical-align:top;font-weight:400}
+#lot-project-table thead th{border-top:0;color:var(--muted);font-size:.88rem}
+#lot-project-table td{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+#lot-project-table tbody th{color:var(--ink)}
+#lot-project-table small{display:block;color:var(--muted);font-size:.88rem;margin-top:2px}
+#lot-project-table small a{color:var(--green)}
+#lot-project-table .lot-project-group th{font-weight:650;color:var(--muted);font-size:.88rem;text-transform:uppercase;letter-spacing:.04em;padding-top:12px}
+#lot-project-table tfoot :is(th,td){font-weight:700;border-top:2px solid var(--ink)}
+#lot-preview #lot-project-excluded,#lot-preview #lot-project-note{font-size:.93rem}
+@media(max-width:480px){#lot-project-table td{white-space:normal;min-width:7.5em}}
 #lot-house-actions{margin-bottom:8px}#lot-house-actions button,#lot-house-review button,#lot-house-kept button{min-height:44px}
 #lot-house-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #lot-compare-link:not([hidden]){display:inline-flex;align-items:center;min-height:44px;padding:0 4px;color:var(--green);font-weight:650}
