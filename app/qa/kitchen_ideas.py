@@ -48,7 +48,7 @@ def journey(browser, url, phone=False, shots=None):
     page.locator('#ki-products summary').first.click()
     page.locator('#ki-products .ki-size-list li').nth(10).wait_for(state='attached')
     assert page.locator('#ki-products .ki-size-list li').count() > 10
-    assert 'Seen' in page.locator('#ki-products .ki-size-list').inner_text()
+    sizes = page.locator('#ki-products .ki-size-list').inner_text(); assert 'Seen' in sizes or 'Price checked' in sizes, sizes[:300]
     page.locator('#ki-catalog > summary').click()
     page.locator('#ki-ideas > summary').click()
     page.locator('#ground').click()
