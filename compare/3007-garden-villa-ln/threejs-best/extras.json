@@ -447,6 +447,17 @@
    "sill": 4.1,
    "head": 7.8,
    "src": "permit elevation south"
+  },
+  {
+   "id": "xg_cpdoor",
+   "level": 0,
+   "wall": "xg_cpwall",
+   "kind": "door",
+   "at": 1.718500000000011,
+   "w": 3.0,
+   "sill": 0,
+   "head": 8.0,
+   "src": "plan p10 3-0x8-0; A3.1 north elevation door"
   }
  ],
  "openings_remove": [
@@ -1876,6 +1887,21 @@
    "t": 0.5,
    "ext": true,
    "src": "closegaps.py: outline span with no parsed wall"
+  },
+  {
+   "id": "xg_cpwall",
+   "level": 0,
+   "a": [
+    0.9540293443760497,
+    8.438881150995726
+   ],
+   "b": [
+    4.095525436058587,
+    7.044617436362266
+   ],
+   "t": 0.5,
+   "ext": true,
+   "src": "plan p10: 3-0x8-0 garage door to carport at end of w0_5 (gap had no wall)"
   }
  ],
  "openings_raise": {
