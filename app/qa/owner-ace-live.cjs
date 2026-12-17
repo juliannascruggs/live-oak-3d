@@ -21,7 +21,10 @@ async function run(){
   const click=s=>p.locator(s).click();
   const wait=s=>p.locator(s).waitFor();
   await wait('#studio-entry');assert.equal(await p.locator('#ace').count(),0);
-  const wrong=await post(context,api,{action:'unlock',password:'synthetic-invalid-test-password'});assert.equal(wrong.status(),401);
+  await p.locator('#studio-entry input').fill('synthetic-invalid-test-password');
+  await click('#studio-entry button');
+  await p.waitForFunction(()=>document.querySelector('#studio-message').textContent.includes('didn’t match'));
+  assert.equal(await p.locator('#ace').count(),0);
   assert.equal((await post(context,api,{action:'editor'})).status(),401);
   assert.equal((await post(context,api,{action:'submit'})).status(),401);
   console.log('cold gate; wrong password denied; editor and queue denied');
@@ -35,6 +38,7 @@ async function run(){
   await wait('[data-ready=true]');assert.equal(await p.locator('input[type=password]').count(),0);
   console.log('remembered entry to model ready',Date.now()-start,'ms');
   const tab=async(name)=>{const target=p.locator(`[data-tab="${name}"]`).first(); if(!await target.isVisible()){await click('#tool-toggle');const group=await target.evaluate(e=>e.closest('.tool-items')?.id);if(group&&!await p.locator('#'+group).isVisible())await click(`[aria-controls="${group}"]`);}await target.click();};
+  for(const name of ['materials','floor-studio','cabinets','yard','deck','bloom','estimate','shop','files','history-panel','objects','ace']){await tab(name);assert.equal(await p.locator('input[type=password]').count(),0,name);}
   await tab('add');
   for(const label of ['Original Test Cabinet','Untouched Test Cabinet']){await p.locator('#object-type').selectOption('cabinet');await p.locator('#object-label').fill(label);await click('#object-form button');}
   const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('live-oak-design-v1')));
@@ -52,6 +56,7 @@ async function run(){
   assert.equal(new Set(statuses.map(r=>r[2])).size,1);assert.ok(statuses.some(r=>r[1]==='done'));
   console.log('work area',Math.round(ms),'ms; final',Date.now()-t,'ms; statuses',statuses);
   await click('#ace-undo');assert.equal((await state()).objects[0].label,item.label);
+  assert.equal((await post(context,api,{action:'revoke',token})).status(),200);
   assert.deepEqual(errors,[]);
  }finally{await b.close();}
 }
