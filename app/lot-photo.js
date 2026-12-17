@@ -8,7 +8,7 @@ export function lotPhoto(renderer,scene,camera,canvas,current,showModel){
  let version=0,revision=-1,controller=null,result=null,showing=false,requestHouse=null;
  function view(value){
   showing=value&&!!result;
-  img.hidden=by('lot-photo-disclosure').hidden=!showing;showModel(showing);
+  img.hidden=by('lot-photo-disclosure').hidden=!showing;img.toggleAttribute('data-matched-look',showing&&!!result?.house.look);showModel(showing);
   button.setAttribute('aria-pressed',String(showing));
   model.setAttribute('aria-pressed',String(!showing));photo.setAttribute('aria-pressed',String(showing));
  }
