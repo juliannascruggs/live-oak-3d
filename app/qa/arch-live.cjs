@@ -19,7 +19,7 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT || 'playwright
     await table.getByRole('button',{name:new RegExp(label)}).click();await $('#lot-viewport canvas').waitFor();
     observed[label]=[await lot('house-size').innerText(), await lot('budget').innerText()];
     console.log(name,label,...observed[label]);assert.match(observed[label][1],/House-only estimate[\s\S]*\$[\d,]+\s*[–-]\s*\$[\d,]+/);
-    const expected={'Kinney Split':'1,144','Courtyard L':'617','Stack House':'2,874'};
+    const expected={'Kinney Split':'1,112','Courtyard L':'617','Stack House':'2,874'};
     assert.ok(observed[label][0].startsWith(expected[label]+' conditioned'),`${label} architecture footprint changed`);
    }
    for(const [index,label] of ['Kinney Split','Courtyard L','Stack House'].entries()){
@@ -52,7 +52,7 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT || 'playwright
     await p.mouse.click(px,py);if(await $('#shop-this-open').isVisible())break outer;
    }
    await $('#shop-this-open').click();const total=await $('#budget-total').textContent();
-   await $('#shop-this-results button').first().click();await p.waitForFunction(()=>document.querySelector('#budget-shop-preview').textContent.includes('New total'));
+   await $('#shop-this-results button').first().click();await p.waitForFunction(()=>document.querySelector('#budget-shop-preview').textContent.includes('New total of priced changes'));
    await $('#shop-this-apply').click();await p.waitForFunction(()=>document.querySelector('#shop-this-status').textContent.includes('Applied'));assert.notEqual(await $('#budget-total').textContent(),total);
    await $('#shop-this-undo').click();await p.waitForFunction(()=>document.querySelector('#shop-this-status').textContent.includes('Undid'));assert.equal(await $('#budget-total').textContent(),total);
    assert.equal(await $('input[type=password],#password').count(),0);assert.deepEqual(errors,[]);console.log(`PASS ${name}: real address, three concepts, rendering, toggle, download, keep/undo and Bloom`);

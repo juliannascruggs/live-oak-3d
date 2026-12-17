@@ -57,7 +57,7 @@ export function wireShopThis({$,target,stage,preview,commit,undo,revision,tax,bo
  function showPrice(node,{after,delta,unknown},{undone=false,quote=false}={}){
   const lines=[];
   if(!undone)lines.push(quote&&delta===0?'Adds: quote needed':delta<0?`Saves ${signed(delta)}`:`Adds ${signed(delta)}`);
-  lines.push(unknown&&after===0?'New total: nothing priced yet':`New total ${usd(after)}${unknown?' (priced items only)':''}`);
+  lines.push(unknown&&after===0?'No priced changes yet':`New total of priced changes ${usd(after)}`);
   node.append(...lines.map(line=>Object.assign(el('span',line),{className:'shop-price-line'})));
  }
 

@@ -100,40 +100,46 @@ export function houseMassing(h,dem){
  const door=(u,w)=>[u,w,.14,7.45,'door'];
  const wide=u=>win(u,.31,.32,7.35);
  if(h.kind==='kinney-split'){
-  const ridge=W*.66;
-  const roof=x=>h.wallHeight+.21+(h.flatRoof?0:h.pitch)*(1-Math.abs(x-ridge)/(x<ridge?ridge+.85:W-ridge+.85));
-  const parts=[{...h.front,a:h.landing.start,m:stone},{...h.rear,m:wood}];
+  const streetWidth=h.streetRoomWidth, recess=h.door.y, porch=h.landing.start;
+  const parts=[{...h.front,m:stone},{...h.rear,m:wood}];
   const paver=mat('#b9a68d',{},'paving'), lintel=mat('#654831',{},'wood');
   for(const [i,{a,b,floor,grade,m}] of parts.entries()){
-   const z=floor-h.base;
-   for(const x of [0,W])wall(x,x===W?a:b,b-a,z,h.wallHeight,x===W?'right':'left',m,[win(.30,.25,1.0,6.9),win(.75,.27,1.0,6.9)]);
+   const z=floor-h.base, width=i?W:streetWidth, ridge=width*(i?.66:.46), crest=i?h.pitch:3.25;
+   const roof=x=>z+h.wallHeight+.21+(h.flatRoof?0:crest)*(1-Math.abs(x-ridge)/(x<ridge?ridge+.85:width-ridge+.85));
    if(i===0){
-    // Deep entry under the same roof, rather than a canopy tacked onto the face.
-    wall(0,0,W,z+.02,h.wallHeight-.02,'front',wood,[win(.27,.43,.28,7.25),[h.door.x/W,4/W,0,7.55,'door']]);
-    // One broad stone blade and a timber-lined outdoor room, not applied door trim.
-    arrivalEdge(W-1.45,a-.35,z-.16,1.45,-a+.35,8.25,stone,'limestone');
-    box(0,a,z,1.12,-a,8.06,stone);
-    box(.12,a,z+8.02,W-.26,-a,.28,wood);
-    box(1.12,a+.25,z-.10,4.9,1.72,1.75,stone);
-    box(1.12,a+.25,z+1.61,4.95,1.75,.13,wood);
+    wall(0,0,width,z+.02,h.wallHeight-.02,'front',stone,[win(.51,.72,.46,7.1)]);
+    wall(0,b,b,z,h.wallHeight,'left',stone,[win(.30,.25,1.0,6.9),win(.75,.27,1.0,6.9)]);
+    wall(width,0,recess,z,h.wallHeight,'right',stone);
+    wall(W,recess,b-recess,z,8.16,'right',wood,[win(.50,.44,1.05,6.65)]);
+    wall(width,recess,W-width,z,8.16,'front',wood,[[(h.door.x-width)/(W-width),4/(W-width),.02,7.55,'door']]);
+    const lip=8.36;
+    panel(width,porch-.28,W+.48,b-.07,()=>z+lip,'flat','entry-canopy');
+    box(width,porch,z+lip-.38,W-width+.43,recess-porch,.17,wood,'porch');
+    arrivalEdge(W-.63,porch,z-.16,.63,2.30,lip-.13,stone,'limestone');
+    box(W-.32,porch+2.26,z,.25,recess-porch-2.26,2.05,stone,'porch-seat-wall');
+    box(width,porch,z-.16,W-width,recess-porch,.16,paving,'entry-landing');
+    box(0,0,z-.15,width,recess,.15,paving,'split-floor');
+    box(0,recess,z-.15,W,h.inside.start-recess,.15,paving,'split-floor');
+    // Close the raised street-room edge above the lower part of the roof.
+    box(width-.22,recess,z+lip-.19,.22,b-recess,h.wallHeight-lip+.19,stone);
    }else{
+    for(const x of [0,W])wall(x,x===W?a:b,b-a,z,h.wallHeight,x===W?'right':'left',m,[win(.30,.25,1.0,6.9),win(.75,.27,1.0,6.9)]);
     wall(0,a,W,z,h.wallHeight,'front',wood,[[h.door.x/W,h.width/W,0,7.2,'passage'],win(.25,.26,7.1,1.55),win(.88,.14,7.1,1.55)]);
     wall(W,b,W,z,h.wallHeight,'back',wood,[wide(.25),wide(.73)]);
+    box(0,a,z-.15,W,b-a,.15,paving,'split-floor');
    }
-   // Each footing terminates independently at original terrain.
    for(let j=0;j<grade.length;j++){
     const [p,q]=[grade[j],grade[(j+1)%grade.length]].map(([e,n,t])=>{const s=e-h.origin[0],r=n-h.origin[1];return [s*h.u[0]+r*h.u[1],s*h.n[0]+r*h.n[1],Math.min(t-h.base-.03,z-.13)];});
     infill([p,q,[q[0],q[1],z],[p[0],p[1],z]],stone);
    }
-   const end=i?b+.85:b-.04;
-   panel(-.85,a-.85,ridge,end,x=>z+roof(x),'x','offset-ridge');
-   panel(ridge,a-.85,W+.85,end,x=>z+roof(x),'x','offset-ridge');
+   const end=i?b+.85:b-.04,start=i?a-.85:-.85;
+   panel(-.85,start,ridge,end,roof,'x','offset-ridge');
+   panel(ridge,start,width+(i?.85:0),end,roof,'x','offset-ridge');
    for(const y of [a,b]){
     const eave=z+h.wallHeight;
-    infill([[0,y,eave],[ridge,y,eave],[ridge,y,z+roof(ridge)-.17],[0,y,z+roof(0)-.17]],i&&y===a?glass:lintel);
-    infill([[ridge,y,eave],[W,y,eave],[W,y,z+roof(W)-.17],[ridge,y,z+roof(ridge)-.17]],i&&y===a?glass:lintel);
+    infill([[0,y,eave],[ridge,y,eave],[ridge,y,roof(ridge)-.17],[0,y,roof(0)-.17]],i&&y===a?glass:lintel);
+    infill([[ridge,y,eave],[width,y,eave],[width,y,roof(width)-.17],[ridge,y,roof(ridge)-.17]],i&&y===a?glass:lintel);
    }
-   box(0,i?a:0,z-.15,W,i?b-a:h.inside.start,.15,paving,'split-floor');
   }
   const walkTop=(x,y,z)=>new T.Vector3(x,y,z-h.base);
   const x=h.door.x-h.width/2;
@@ -141,13 +147,10 @@ export function houseMassing(h,dem){
    const a=h.walkRows[i-1],b=h.walkRows[i];
    skin([a[j],a[j+1],b[j+1],b[j]].map(p=>walkTop(...p).toArray()),paver,'grade-walk');
   }
-  box(x,h.landing.start,h.landing.top-h.base-.76,h.width,-h.landing.start,.76,paver,'entry-landing');
   for(const [flight,role] of [[h.entry,'entry-step'],[h.inside,'interior-step']])for(const step of flight.steps){
    const low=flight.low-h.base-(role==='entry-step'?.65:.15);
    box(x,step.y,low,h.width,step.depth,step.top-h.base-low,paver,role);
   }
-  box(x-.32,h.landing.start,-.85,.30,-h.landing.start,1.95,stone,'porch-seat-wall');
-  box(x-.39,h.landing.start,1.10,.44,-h.landing.start,.13,lintel);
   garage();return g;
  }
  function garage(){

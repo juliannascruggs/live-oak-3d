@@ -492,7 +492,7 @@ export function showLot({house,site},back){
   const head=low<0&&high<0?'Saves':low>=0&&high>=0?'Adds':'Change';
   const basis=line?.creditSource?' after standard floor credit':'';
   const rows=undo?[]:[!line?.priced&&!low&&!high?'Adds: price unknown':`${head} ${changes}${basis}`];
-  rows.push(`New total ${totalText(after)} (whole project)`);
+  rows.push(`New project total ${totalText(after)}`);
   if(!undo&&line?.partial)rows.push('Installation not priced');
   node.append(...rows.map(value=>Object.assign(document.createElement('span'),{className:'shop-price-line',textContent:value})));
  }

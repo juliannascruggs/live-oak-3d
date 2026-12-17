@@ -714,7 +714,7 @@ for(const issue of ['outline','cost','phone controls']) test(`Shop review: ${iss
   let bright=0;for(let i=0;i<image.data.length;i+=4){const [r,g,b]=image.data.subarray(i,i+3);if(r>245&&g>210&&g<240&&b<100)bright++;}assert(bright<70,'Closing must remove the outline');
  }
  if(issue==='cost'){
-  assert.deepEqual((await text(page,'#budget-shop-preview')).split('\n'),['Adds +$6,994.52','New total $6,994.52']);
+  assert.deepEqual((await text(page,'#budget-shop-preview')).split('\n'),['Adds +$6,994.52','New total of priced changes $6,994.52']);
   assert.match(await text(page,'#shop-this-view-state'),/Not applied yet/);
   assert.match(await text(page,'#shop-this-breakdown'),/\$3,527\.20 materials.*labor.*tax/s);
   assert.equal(await page.locator('.budget-bar #budget-shop-preview').count(),0,'Do not repeat preview quote in the budget strip');
@@ -737,7 +737,7 @@ for(const device of ['desktop','ipad','phone']) test(`Shop this single floor: ${
  const colors=new Set();for(let i=0;i<pixels.data.length;i+=40)colors.add(pixels.data.readUInt32BE(i));
  assert(colors.size>200,'Catalog must show model pixels, not a blank canvas');
  await press('#shop-this-results button:first-of-type >> nth=0');
- await waitText(page,'#budget-shop-preview','New total');
+ await waitText(page,'#budget-shop-preview','New total of priced changes');
  if(device==='phone') {
   const visible=await page.evaluate(()=>{const [x,y]=qaProject(16.398,0,-10.626);return document.elementFromPoint(x,y)===document.querySelector('#viewport canvas');});
   assert(visible,'Kitchen floor center remains visible in phone preview');
@@ -748,7 +748,7 @@ for(const device of ['desktop','ipad','phone']) test(`Shop this single floor: ${
  assert(await page.locator('#viewport canvas').evaluate(e=>e.getBoundingClientRect().height>=220));
  await shot('shop-preview');await press('#shop-this-current');await press('#shop-this-preview');
  await press('#shop-this-apply'); await waitText(page,'#shop-this-status','Applied');
- assert.match(await text(page,'#shop-this-status'),/Adds \+\$[\d,.]+\nNew total \$[\d,.]+/);
+ assert.match(await text(page,'#shop-this-status'),/Adds \+\$[\d,.]+\nNew total of priced changes \$[\d,.]+/);
  const after=await snapshot();assert.deepEqual(Object.keys(after.design.scoped),['floors/'+hit[0]]);
  assert.deepEqual(after.camera,before.camera);assert(await page.evaluate(()=>qaFloorFinishCheck()));
  assert.notEqual(await text(page,'#budget-total'),oldBudget);await shot('shop-applied');
@@ -779,6 +779,6 @@ for(const device of ['desktop','ipad','phone']) test(`Shop this single floor: ${
  }
  await press('#shop-this-undo');await waitText(page,'#shop-this-status','Undid');
  assert.deepEqual((await snapshot()).design,before.design);assert.equal(await text(page,'#budget-total'),oldBudget);
- assert.equal(await text(page,'#shop-this-status'),'Undid the floor change.\nNew total $0.00');
+ assert.equal(await text(page,'#shop-this-status'),'Undid the floor change.\nNew total of priced changes $0.00');
  await shot('shop-undone');await press('#shop-this-close');
 }));

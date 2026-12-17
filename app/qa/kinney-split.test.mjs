@@ -44,3 +44,11 @@ test('missing frontage, NoData or inverted grade never shows a false Kinney desi
  }
  assert.equal(concept({...site,terrain:{...site.terrain,vertices:site.terrain.vertices.map(([x,y,z])=>[x,y,-z])}}),undefined);
 });
+
+ test('the street room projects past a lower sheltered threshold, without pricing the open porch as interior',()=>{
+ const h=concept(site);assert.ok(h);
+ assert.ok(h.door.y>=3,'Door must sit behind the projecting street room');
+ assert.ok(h.landing.end-h.landing.start>=7,'Covered entry needs usable depth');
+ assert.equal(h.sqft,h.w*h.d-(h.w-h.streetRoomWidth)*h.door.y);
+ assert.ok(h.sqft<h.w*h.d);
+});

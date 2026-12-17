@@ -160,7 +160,7 @@ export function refineHouse(site,h,text,point){
   const roof=next.flatRoof?(next.stories===2?19.65:10.3):h.kind==='stack'?(next.stories===1?10.24:22):(next.roofHeight+(next.stories===2?6:0));
   next.height=next.base-Math.min(...next.grade.map(p=>p[2]))+roof;
  }else{
-  next.footprint=h.w*(h.d-h.landing.start);next.coverage=next.footprint/(Math.abs(area2)/2);
+  next.footprint=h.footprint;next.coverage=next.footprint/(Math.abs(area2)/2);
  }
  if(h.kind==='kinney-split'&&next.flatRoof){
   next.height=h.rear.floor+h.wallHeight+.3-Math.min(...h.grade.map(p=>p[2]));
