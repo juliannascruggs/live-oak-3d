@@ -13,6 +13,7 @@ Exits non-zero with a plain reason if anything fails; the live site is left unto
 import hashlib, json, os, re, subprocess, sys, time, urllib.request
 from pathlib import Path
 
+os.environ['PATH'] = '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:' + os.environ.get('PATH', '')
 HOME = Path.home()
 REPO = HOME / '.hermes/projects/live-oak-3d'
 SITE = REPO / 'site'
@@ -45,7 +46,7 @@ def live_source():
 
 def main():
     # 1. price check
-    r = subprocess.run(['uv', 'run', '-q', str(REPO / 'tools/refresh_kitchen_catalog.py')], cwd=REPO,
+    r = subprocess.run(['/opt/homebrew/bin/uv', 'run', '-q', str(REPO / 'tools/refresh_kitchen_catalog.py')], cwd=REPO,
                        capture_output=True, text=True, timeout=3300)
     check_line = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ''
     if r.returncode:
