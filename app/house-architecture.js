@@ -87,6 +87,10 @@ export function houseMassing(h,dem){
     // Deep entry under the same roof, rather than a canopy tacked onto the face.
     wall(0,0,W,z+.02,h.wallHeight-.02,'front',stone,[win(.24,.29,.45,6.85),[h.door.x/W,3.7/W,0,7.55,'door'],win(.92,.095,.45,6.85)]);
     // Clear porch bay between the projecting side piers.
+    // Timber portal pulls the recessed entry forward without closing the porch.
+    const left=h.door.x-3.15,right=h.door.x+3.00;
+    for(const x of [left,right-.35])box(x,a,z,.35,.65,7.67,wood);
+    box(left,a,z+7.67,right-left,.65,.64,wood);
     for(const x of [0,W-.34])box(x,a,z,.34,-a,h.wallHeight,stone);
    }else{
     wall(0,a,W,z,h.wallHeight,'front',wood,[[h.door.x/W,h.width/W,0,7.2,'passage'],win(.25,.26,7.1,1.55),win(.88,.14,7.1,1.55)]);

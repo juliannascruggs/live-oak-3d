@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {addMeasuredSite} from './site-terrain.js';
+import {addMeasuredSite,terrainHeight} from './site-terrain.js';
 import {showKinneySection} from './kinney-section.js';
 import {proposeHouses} from './house-concepts.js';
 import {buildableOverlay,houseMassing} from './house-massing.js';
@@ -33,9 +33,13 @@ export function showLot({house,site},back){
   else if(h.kind==='kinney-split'){
    const pos=(x,y,z)=>group.localToWorld(new T.Vector3(h.origin[0]+x*h.u[0]+y*h.n[0],h.origin[1]+x*h.u[1]+y*h.n[1],z));
    const [y,z]=h.section[0];
-   controls.target.copy(pos(h.w*.49,-1,z+5.35));
-   camera.position.copy(pos(h.door.x+Math.min(11,8*camera.aspect),y,z+5.35));
-   camera.fov=camera.aspect<1?56:37;camera.updateProjectionMatrix();
+   const eyeX=h.door.x+Math.min(20,10*camera.aspect);
+   const eyeY=y+9;
+   const ground=terrainHeight(site.terrain,...h.origin.map((v,i)=>v+h.u[i]*eyeX+h.n[i]*eyeY));
+   const eye=(ground??z)+5.35;
+   controls.target.copy(pos(h.w*.52,0,eye));
+   camera.position.copy(pos(eyeX,eyeY,eye));
+   camera.fov=camera.aspect<1?52:31;camera.updateProjectionMatrix();
    controls.minDistance=10;
   }
   else{

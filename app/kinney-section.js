@@ -17,9 +17,11 @@ export function showKinneySection(container,h,year){
  const steps=f=>[[f.start,f.low],...f.steps.flatMap(s=>[[s.y,s.top],[s.y+s.depth,s.top]])];
  path([...h.walk,...steps(h.entry),[0,h.front.floor],[h.inside.start,h.front.floor],...steps(h.inside),[end,h.rear.floor]],'none','#925030',{'stroke-width':3});
  const text=(a,b,t,attrs={})=>el('text',{x:x(a),y:b,'font-size':17,fill:'#30271f',...attrs},t);
- text(h.streetY,31,'KINNEY AVE');text(h.walk[0][0],195,'Assumed approach',{'text-anchor':'middle'});
- text(9,107,'Entry floor',{'text-anchor':'middle'});
- text(37,96,`Living  +${delta.toFixed(1)} ft`,{'text-anchor':'middle'});
+ text(h.streetY,31,'KINNEY AVE');text(h.walk[0][0],195,'Assumed lot entry',{'text-anchor':'middle'});
+ text(9,107,'Entry · 0 ft',{'text-anchor':'middle'});
+ text(37,96,`Living · +${delta.toFixed(1)} ft`,{'text-anchor':'middle'});
+ path([[end-10,h.base-6],[end,h.base-6]],'none','#59493b');
+ text(end-5,195,'10 ft',{'text-anchor':'middle'});
  path([[h.walk[0][0],h.base-7],[h.walk[0][0],h.walk[0][1]+1.5]],'none','#766752',{'stroke-dasharray':'3 4','stroke-width':1});
  const caption=document.createElement('p');caption.textContent=`Green: existing ground (${year?`${year} LiDAR`:'LiDAR'}). Brown: proposed walk and floors. The street edge and access are assumed; not a survey.`;
  container.replaceChildren(svg,caption);
