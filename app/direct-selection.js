@@ -73,7 +73,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   for(const op of design().directEdits??[]){const r=row(op.target);if(!r)continue;
    if(op.kind==='delete')for(const m of members(r).values()){if(m.visible){hidden.add(m);m.visible=false;}}
    if(op.kind==='move')for(const n of movingTargets(r))translate(n,op.delta);
-   if(op.kind==='face'){const m=r.parts.get(op.face.part);if(m&&validFace(m,op.face))displace(m,op.face,op.amount,true);}
+   if(op.kind==='face'&&!r.owner.userData.sculptedIsland){const m=r.parts.get(op.face.part);if(m&&validFace(m,op.face))displace(m,op.face,op.amount,true);}
   }
   root.updateMatrixWorld(true);view();
  }
@@ -99,7 +99,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
   for(const hit of ray(e).intersectObject(root,true)){
    if(!visible(hit.object))continue;
    const ref=resolve(hit.object);if(!ref)return null;
-   return {id:ref.idOwner,...(face?{face:faceOf(hit,ref.id)}:{})};
+   return {id:ref.idOwner,...(face&&!row(ref.idOwner)?.owner.userData.sculptedIsland?{face:faceOf(hit,ref.id)}:{})};
   }
   return null;
  }
@@ -185,7 +185,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
    if(forward.lengthSq()<1e-8)forward.set(0,0,-1);else forward.normalize();
    const right=new T.Vector3(-forward.z,0,forward.x);
    const keys={ArrowRight:[right,'right'],ArrowLeft:[right.clone().negate(),'left'],ArrowUp:[forward,'forward'],ArrowDown:[forward.clone().negate(),'back'],PageUp:[new T.Vector3(0,1,0),'up'],PageDown:[new T.Vector3(0,-1,0),'down']};
-   if(!keys[key])return false;const [v,dir]=keys[key];const delta=v.multiplyScalar(step).toArray();
+   if(!keys[key]||r.owner.userData.sculptedIsland&&key.startsWith('Page'))return false;const [v,dir]=keys[key];const delta=v.multiplyScalar(step).toArray();
    op={kind:'move',target,delta};message=`Moved ${title} ${size} ${dir}`;
   }
   reset();(design().directEdits??=[]).push(op);sync();applied();changed(null);persist(message);status(message);return true;
@@ -204,7 +204,7 @@ export function directSelection({root,levels,roof,placed,canvas,camera,ray,visib
  function commitTarget(id,action,delta,label){
   const r=row(id);if(!r)return false;
   if(action==='delete'&&id.startsWith('object:')){reset();selection=null;removePlaced(id.slice(7));redraw();}
-  else{reset();selection=action==='delete'?null:{id};(design().directEdits??=[]).push({kind:action,target:id,...(delta?{delta}:{})});sync();applied();}
+  else{if(r.owner.userData.sculptedIsland&&delta?.[1])return false;reset();selection=action==='delete'?null:{id};(design().directEdits??=[]).push({kind:action,target:id,...(delta?{delta}:{})});sync();applied();}
   changed(null);persist(label);return true;
  }
  function command(text){

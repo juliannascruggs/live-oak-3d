@@ -32,6 +32,10 @@ import {modularize,moduleTarget,widths,heights,findModuleSlot,cabinetUI,describe
 import {cleanEstimate,cleanLines,estimateRows} from './estimate.js';
 import {wireEstimate} from './estimate-ui.js';
 import {wireBloom} from './bloom-ui.js';
+import {wireIsland} from './island-ui.js';
+import {cleanIsland, parseIsland, profile} from './island-sculpt.js';
+import {buildSculptedIsland} from './island-render.js';
+import {bounds as islandBounds, inside as insideIsland, IN, FT} from './island-profile.js';
 import {wireCabinetStudio} from './cabinet-studio.js';
 import {wireWallStudio} from './wall-studio.js';
 import {findScene,sceneKey,sceneParts,sceneURL,showScenes} from './scenes.js';
@@ -138,7 +142,7 @@ function houseKey(){const source=G?JSON.stringify([G.house.source,G.house.floors
 function redraw(){
  direct.reset();surfaceModel.reset();
  for(const n of nodes.values()){release(n);n.removeFromParent();}nodes.clear();
- for(const o of design.objects){const n=renderObject(placed,o,deckY(),{shopRangeMesh,roof:roofDesign,access:design.objects.some(o=>o.type==='extstairs'),stairBase:o.type==='extstairs'?stairBase(roofDesign,grade,deckY()):0});nodes.set(o.id,n);n.traverse(m=>{if(m.isMesh)m.userData.designLevel=o.level;});position(o);}
+ for(const o of design.objects){const n=o.sculpt?buildSculptedIsland(o):renderObject(placed,o,deckY(),{shopRangeMesh,roof:roofDesign,access:design.objects.some(o=>o.type==='extstairs'),stairBase:o.type==='extstairs'?stairBase(roofDesign,grade,deckY()):0});if(o.sculpt)placed.add(n);nodes.set(o.id,n);n.traverse(m=>{if(m.isMesh)m.userData.designLevel=o.level;});position(o);}
  for(const item of built.appliances)item.m.visible=!design.removed.includes(item.id)&&!design.objects.some(o=>o.replaces===item.id);
  refreshDesignFinishes();
  visibility();list();deckForm();surfaceUI.view();renderEstimate();shop.refresh();floorStudio.render();
@@ -212,18 +216,19 @@ function refreshDesignFinishes(){
   const f=o.finish,mat=paint(m,f,`object/${o.id}`);if(mat)m.material=mat;}});
  surfaceModel.sync();direct.sync();refreshWalkColliders();
 }
-function position(o){const n=nodes.get(o.id);n.position.set(o.x,objectY(o),o.z);n.rotation.y=o.turn*Math.PI/2;
+function position(o){const n=nodes.get(o.id);n.position.set(o.x,objectY(o),o.z);n.rotation.y=o.turn*Math.PI/2+(o.sculpt?.yaw??0);
  if(o.type==='extstairs'){const {x,z,yaw}=roofDesign.stairs;n.position.set(x,stairBase(roofDesign,grade,deckY()),z);n.rotation.y=yaw;}}
 function fixedToRoof(o){return ['deck','extstairs'].includes(o?.type);}
 function visible(o){return o.type==='deck'||o.level==='roof'?floor==='both':Number.isInteger(o.level)&&!isGround(o.level)?floor!=='ground':true;}
 function visibility(){levels.forEach((l,i)=>l.visible=isGround(i)||floor!=='ground');roof.visible=floor==='both';built.patches.children.forEach(m=>m.visible=((m.userData.designLevel==null?false:isGround(m.userData.designLevel))||floor!=='ground')&&!surfaceModel.prunes(m));for(const o of design.objects)nodes.get(o.id).visible=visible(o)&&!surfaceModel.prunes(nodes.get(o.id));for(const id of ['ground','both','cut'])$(id).setAttribute('aria-pressed',String(id===floor));surfaceModel.visibility();direct.view();}
-function setFloor(f){floor=f;visibility();baked.visibility();list();surfaceUI.view();floorStudio.render();}
+function setFloor(f){island?.closeIfBusy();floor=f;visibility();baked.visibility();list();surfaceUI.view();floorStudio.render();}
 function list(){
  cabinetView();
  const select=$('object-list');select.replaceChildren(new Option('Select an object…',''));
  for(const o of design.objects)select.add(new Option(o.label+(visible(o)?'':' (hidden)'),o.id));
  select.value=selected||'';
  $('rotate').disabled=!selected||fixedToRoof(design.objects.find(o=>o?.id===selected));$('delete').disabled=!selected||!direct.editable();updateTreeDistance();
+ island?.selection();
  $('selection-hint').textContent=direct.name()?`${direct.name()} · ${direct.selection().face?'Arrows push or pull':'Arrows move · Page Up/Down lifts or lowers'} · Delete removes`:'Click or tap an object to edit. Double-click or double-tap for a face.';
 }
 function focusView(eye,target){orbit.target.set(...target);camera.position.set(...eye);orbit.update();}
@@ -237,9 +242,9 @@ function measureAt(point){if(points.length===2)clearPoints();points.push(point.c
 function tab(id){active=id;if(id!=='measure-panel'){measuring=false;showFront(false);clearPoints();}
  for(const p of document.querySelectorAll('.panel'))p.hidden=p.id!==id;
  for(const b of document.querySelectorAll('nav [data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===id));
- $('measure').setAttribute('aria-pressed',String(measuring));surfaceUI.mode();if(id==='floor-studio')direct.select(null,false);if(id==='estimate')renderEstimate();if(id==='shop')shop.refresh();bloom?.tabShown();cabStudio?.tabShown();floorStudio.render();
+ $('measure').setAttribute('aria-pressed',String(measuring));surfaceUI.mode();if(id==='floor-studio')direct.select(null,false);if(id==='estimate')renderEstimate();if(id==='shop')shop.refresh();bloom?.tabShown();cabStudio?.tabShown();island?.tabShown();floorStudio.render();
 }
-function orbitMode(reset=false){renderer.shadowMap.autoUpdate=true;mode='orbit';resetWalkInput();orbit.enabled=true;keys.clear();joy.set(0,0);$('joystick').hidden=true;$('walk-look').hidden=true;$('orbit').setAttribute('aria-pressed','true');$('walk').setAttribute('aria-pressed','false');$('view-hint').textContent='Drag to orbit · Scroll or pinch to zoom';if(reset)focusView(...home);floorStudio.render();}
+function orbitMode(reset=false){island?.closeIfBusy();renderer.shadowMap.autoUpdate=true;mode='orbit';resetWalkInput();orbit.enabled=true;keys.clear();joy.set(0,0);$('joystick').hidden=true;$('walk-look').hidden=true;$('orbit').setAttribute('aria-pressed','true');$('walk').setAttribute('aria-pressed','false');$('view-hint').textContent='Drag to orbit · Scroll or pinch to zoom';if(reset)focusView(...home);floorStudio.render();}
 const feet=new T.Vector3(), velocity=new T.Vector2();
 let walkClock=0, walkTarget=null, walkSupports=new Set();
 function resetWalkInput(){resetWalkGesture();resetLookPad();walkTarget=null;velocity.set(0,0);}
@@ -282,7 +287,7 @@ function tickWalk(now=performance.now()){
  const n=Math.ceil(elapsed/.05);
  for(let i=0;i<n;i++)doWalk(elapsed/n);
 }
-function walk(){
+function walk(){island?.closeIfBusy();
  const start=walkWorld.spawn();if(!start){status('No clear spot to start walking on the ground floor.');return;}
  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;mode='walk';walkLevel=0;orbit.enabled=false;showFront(false);setFloor('cut');keys.clear();joy.set(0,0);resetWalkInput();
  walkClock=performance.now();feet.set(...start.slice(0,3));yaw=start[3];pitch=-.05;camera.position.copy(feet);camera.position.y+=eyeHeight;look();
@@ -323,7 +328,7 @@ pad.onpointerdown=e=>{tickWalk();joyID=e.pointerId;pad.setPointerCapture(e.point
 const movement=['shift','w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'];
 window.addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(mode==='walk'&&!measuring&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.defaultPrevented&&movement.includes(key)&&!e.target.isContentEditable&&!['INPUT','SELECT','TEXTAREA','BUTTON'].includes(e.target.tagName)){if(key!=='shift')e.preventDefault();if(!keys.has(key)){tickWalk();keys.add(key);}}});window.addEventListener('keyup',e=>{const key=e.key.toLowerCase();if(keys.has(key)){tickWalk();keys.delete(key);}});window.addEventListener('blur',()=>{keys.clear();joy.set(0,0);resetWalkInput();walkClock=performance.now();});
 $('orbit').onclick=()=>{orbitMode(true);if(floor==='ground')setFloor('both');};$('walk').onclick=walk;
-$('reset').onclick=()=>{if(mode==='walk')walk();else if(front)showFrontView();else focusView(...home);};
+$('reset').onclick=()=>{island?.closeIfBusy();if(mode==='walk')walk();else if(front)showFrontView();else focusView(...home);};
 for(const id of ['ground','both','cut'])$(id).onclick=()=>setFloor(id);
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>tab(b.dataset.tab);
 $('measure').onclick=()=>{if(measuring){tab('materials');return;}measuring=true;tab('measure-panel');};
@@ -467,6 +472,7 @@ function validate(d){
   if(!o||!Object.hasOwn(library,o.type)||!['yard','roof',...levels.map((_,i)=>i)].includes(o.level)||typeof o.id!=='string'||o.id.length>100||ids.has(o.id)||typeof o.label!=='string'||o.label.length>60||!/^#[0-9a-f]{6}$/i.test(o.color)||!numeric(o.x,-1e6,1e6)||!numeric(o.z,-1e6,1e6)||![o.w,o.d,o.h].every(n=>numeric(n,1,1560))||![0,1,2,3].includes(o.turn))throw Error('Invalid object settings.');ids.add(o.id);
   if(o.type==='deck'&&(o.level!=='roof'||!numeric(o.lift,4,60)||!['glass','steel','cable'].includes(o.rail)||o.w<36||o.d<36))throw Error('Invalid roof deck.');
   const fields=['id','type','label','level','w','d','h','color','x','z','turn',...(o.type==='deck'?['rail','lift']:[])];const item=Object.fromEntries(fields.map(k=>[k,o[k]]));
+  if(o.sculpt!==undefined){if(o.type!=='island'||!Number.isInteger(o.level))throw Error('Invalid sculpted island placement.');const spec=cleanIsland(o.sculpt);Object.assign(item,{sculpt:spec,w:spec.w/IN,d:spec.d/IN,h:spec.h/IN});}
   if(o.productUrl){if(!webURL(o.productUrl))throw Error('Invalid product link.');item.productUrl=webURL(o.productUrl);}
   if(o.shopId&&o.type==='appliance'&&shopProduct(o.shopId)?.kind==='range')item.shopId=o.shopId;
   if(o.finish)item.finish=cleanFinish(o.finish);
@@ -478,6 +484,7 @@ function validate(d){
   if(o.replaces){const source=built.appliances.find(x=>x.id===o.replaces);if(!source)throw Error('Could not find the replaced fixture.');item.replaces=source.id;item.baseY=source.y;}
   return item;
  });
+ if(objects.filter(o=>o.sculpt).length>12)throw Error('Too many sculpted islands.');
  if(objects.filter(o=>o.type==='deck').length>1||(!objects.some(o=>o.type==='deck')&&objects.some(o=>o.level==='roof')))throw Error('Roof objects need one deck.');const scoped=Object.fromEntries(Object.entries(d.scoped||{}).map(([k,v])=>{
   const [g,scope,...rest]=k.split('/');if(rest.length)throw Error('Invalid surface scope.');if(!['floors','interior'].includes(g)||![...rooms.map(roomKey),...levels.map((_,i)=>`floor:${i}`)].includes(scope))throw Error('Unknown room or floor.');return [k,cleanFinish(v)];}));
  const cabinets=Object.fromEntries(Object.entries(d.cabinets||{}).map(([k,v])=>{
@@ -535,7 +542,7 @@ $('glb').onclick=async()=>{
  try{const bytes=await exportGLB(root,design,stripHiddenSources);download(new Blob([bytes],{type:'model/gltf-binary'}),G?'house-design.glb':'900-w-live-oak.glb');status('Model downloaded.');}
  catch(error){console.error(error);status('Could not export the model. Try again after product images finish loading.');}finally{$('glb').disabled=false;}
 };
-const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
+const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),islandCommand:text=>islandWords(text),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
 function aceTargets(text){
  const command=parseObjectEdit(text,palette);if(!command)return null;
  root.updateMatrixWorld(true);
@@ -567,6 +574,7 @@ function aceTargets(text){
 function aceApply(c,o){
  if(!direct.editableRows().some(r=>r.id===o.id))return null;
  if(c.kind==='cabinet'){
+  if(o.item?.sculpt)return null;
   if(!o.run&&!['cabinet','island'].includes(o.item?.type))return null;
   const obj=o.item||(design.cabinets[o.run.id]??{}), base=o.run?.[c.dim];
   const v=c.relative?(obj[c.dim]??base)+c.sign*c.size:c.size;
@@ -585,7 +593,7 @@ function undoAce(before,after){return history.token()===after&&history.jump(befo
 const showEditLevel=i=>i===0||(i==="roof"?floor==="both":Number.isInteger(i)?floor!=="ground":true);
 const surfaceModel=createSurfaceEdits({root,levels,roof,rooms,placed,patches:built.patches,floorY,visible:isVisible,design:()=>design,showLevel:showEditLevel});
 const surfaceUI=wireSurfaceUI({$,canvas,scene,model:surfaceModel,ray:eventRay,design:()=>design,persist,floorY,uuid,download,queue,applyRequest,status,onEdit:()=>{direct.reset();direct.sync();refreshWalkColliders();list();}});
-const direct=directSelection({root,levels,roof,placed,canvas,camera,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!baked.enabled,design:()=>design,nodes:()=>nodes,surface:()=>surfaceModel,persist,status,legacy:()=>!$('edit-surfaces').hidden,
+const direct=directSelection({root,levels,roof,placed,canvas,camera,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!island?.busy()&&!baked.enabled,design:()=>design,nodes:()=>nodes,surface:()=>surfaceModel,persist,status,legacy:()=>!$('edit-surfaces').hidden,
  changed:label=>{selected=direct.placed();list();if(label)persist(label);},
  redraw,
  removePlaced:id=>{const removed=design.objects.find(o=>o.id===id);const ids=new Set(design.objects.filter(o=>o.id===id||(removed?.type==='deck'&&o.level==='roof')).map(o=>o.id));design.objects=design.objects.filter(o=>!ids.has(o.id));design.directEdits=design.directEdits.filter(op=>!op.target.startsWith('object:')||!ids.has(op.target.slice(7)));},
@@ -641,10 +649,44 @@ async function applyFloor(p,targets,layout){
 }
 
 if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('legacy-surfaces'))document.querySelector('[data-tab=edit-surfaces]').hidden=false;
+function selectedIsland(){const o=design.objects.find(o=>o.id===direct.placed()&&o.sculpt),n=o&&nodes.get(o.id);return n?{...o,x:n.position.x,z:n.position.z}:null;}
+function islandFocus(level){const room=rooms.find(r=>r.level===level&&/kitchen/i.test(r.name));const b=islandBounds(room?.poly??P.floors[level].outline);return {x:b.x,z:b.z,span:Math.min(52,Math.max(20,b.w+5,b.d+5))};}
+function islandContext(o){
+ root.updateMatrixWorld(true);const y=floorY(o.level),a=o.sculpt.yaw+o.turn*Math.PI/2,c=Math.cos(a),s=Math.sin(a),local=([x,z])=>[((x-o.x)*c-(z-o.z)*s)*FT,((x-o.x)*s+(z-o.z)*c)*FT];
+ const obstacles=[];
+ const add=m=>{if(!m.isMesh||!m.visible||surfaceModel.prunes(m)||direct.hidden(m))return;const b=new T.Box3().setFromObject(m,true);if(b.max.y<=y+.08||b.min.y>=y+o.sculpt.h/FT||b.min.x>o.x+28||b.max.x<o.x-28||b.min.z>o.z+28||b.max.z<o.z-28)return;
+  const band=obstacle(m);if(band)obstacles.push(band.edges.map(([x,z])=>local([x,z])));};
+ levels[o.level].traverse(m=>{const d=m.userData;if(d.wallSolid||d.kind==='wall'||d.kind==='fixture'||d.cabinet||d.appliance||d.doorLeaf)add(m);});
+ for(const row of surfaceModel.displayRows())if(row.wall)row.display.traverse(add);
+ for(const item of design.objects)if(item.id!==o.id&&item.level===o.level)nodes.get(item.id)?.traverse(add);
+ const outline=P.floors[o.level]?.outline?.map(local), footprint=profile(o.sculpt);
+ return {obstacles,wallMm:outline&&!footprint.every(p=>insideIsland(p,outline))?0:null};
+}
+function commitIsland(draft){
+ const old=draft.id&&design.objects.find(o=>o.id===draft.id&&o.sculpt);
+ if(loadBusy||draft.id&&!old||!old&&(design.objects.length>=250||design.objects.filter(o=>o.sculpt).length>=12))return false;
+ const spec=cleanIsland(draft.sculpt),o={...draft,id:old?.id??uuid(),sculpt:spec,w:spec.w/IN,d:spec.d/IN,h:spec.h/IN};
+ if(old){design.objects[design.objects.indexOf(old)]=o;design.directEdits=design.directEdits.filter(edit=>edit.target!==`object:${o.id}`||edit.kind!=='move');}
+ else design.objects.push(o);
+ if(!isGround(o.level)&&floor==='ground')floor='cut';
+ redraw();direct.select({id:`object:${o.id}`},false);
+ const label=old?'Updated sculpted island':'Added sculpted island';return `${label}.${persist(label)?'':' Browser save unavailable; download a design copy.'}`;
+}
+function islandWords(text){
+ const o=selectedIsland();if(!o||/\b(?:wall|room|cabinets|bedroom|roof)\b/i.test(text)&&! /\bisland\b/i.test(text))return false;
+ const result=parseIsland(text,o.sculpt);
+ return result.spec?commitIsland({...o,sculpt:result.spec}):false;
+}
+var island=wireIsland({$,canvas,scene,renderer,camera,orbit,levels,floorY,planFocus:islandFocus,canStart:()=>mode==='orbit'&&!loadBusy&&!baked.enabled,
+ occluders:(level,id,view)=>{const list=[roof,...levels.filter((_,i)=>i!==level),nodes.get(id)];if(view==='3d')list.push(levels[level],...nodes.values(),built.patches);return [...new Set(list)].filter(n=>n?.visible);},
+ context:islandContext,selected:selectedIsland,commit:commitIsland,download,status,
+ send:async ({id,text},selected)=>{if(G)throw Error('Inbox is not configured for this scene.');const base=document.querySelector('meta[name="unreal-render-api"]')?.content;if(!base)throw Error('Inbox unavailable.');
+  const response=await fetch(`${base}/requests`,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error',body:JSON.stringify({id,text,selected,scene:'900-w-live-oak-st'}),signal:AbortSignal.timeout(18000)});
+  if(!response.ok||!Number.isSafeInteger((await response.json()).receipt))throw Error('No delivery receipt.');}});
 var bloom=wireBloom({$,scene,root,camera,orbit,canvas,renderer,ray:eventRay,visible:isVisible,status,download});
 window.qaBloom=()=>bloom.qa();window.qaBloomPiece=()=>bloom.piece();
 var cabStudio=wireCabinetStudio({$,scene,root,camera,orbit,canvas,ray:eventRay,visible:isVisible,status,download,queue,projectKey:key,onChange:renderEstimate});window.qaCabStudio=()=>cabStudio.qa();window.qaCabBox=(s,r,m)=>cabStudio.boxCenter(s,r,m);
-var wallStudio=wireWallStudio({$,scene,root,camera,orbit,canvas,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!baked.enabled&&$('edit-surfaces').hidden,status,queue,download});window.qaWall=()=>wallStudio.qa();window.qaWallFx=v=>wallStudio.toggleFx(v);
+var wallStudio=wireWallStudio({$,scene,root,camera,orbit,canvas,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!island?.busy()&&!baked.enabled&&$('edit-surfaces').hidden,status,queue,download});window.qaWall=()=>wallStudio.qa();window.qaWallFx=v=>wallStudio.toggleFx(v);
 let walkColliders,walkWorld;
 function entries(){
  const result=[],outline=P.floors[0].outline;
@@ -690,7 +732,7 @@ wireUnrealRender({$,T,root,design:()=>design,prune:stripHiddenSources,camera,bak
 new ResizeObserver(()=>{const {clientWidth:w,clientHeight:h}=$('viewport');if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);if(front)showFrontView();}).observe($('viewport'));
 let previousRender=performance.now();function frame(now){
  if(mode==='orbit'&&orbit.enabled)orbit.update();if(mode==='walk')tickWalk();
- baked.visibility();bloom?.frame();renderer.render(scene,camera);if(!baked.enabled)direct.frame();quality.frame((now-previousRender)/1000);previousRender=now;updateScale();
+ baked.visibility();bloom?.frame();if(!island?.frame())renderer.render(scene,camera);if(!baked.enabled&&!island?.busy())direct.frame();quality.frame((now-previousRender)/1000);previousRender=now;updateScale();
  if(front){const w=$('viewport').clientWidth,h=$('viewport').clientHeight;[...$('corners').children].forEach((b,i)=>{const p=cornerPoint(i).project(camera);b.style.left=`${(p.x+1)*w*.5}px`;b.style.top=`${(1-p.y)*h*.5}px`;b.hidden=p.z>1||Math.abs(p.x)>.98||Math.abs(p.y)>.98;});}
  requestAnimationFrame(frame);
 }

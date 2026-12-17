@@ -28,6 +28,7 @@
 <details id="ki-catalog" class="ki-disclosure"><summary>Materials catalog</summary><label>Find a material, supplier, or SKU<input id="ki-search" type="search" placeholder="Try walnut, stainless, or white"></label><small id="ki-product-count" aria-live="polite"></small><p id="ki-catalog-status" role="status"></p><div id="ki-products"></div></details>
 <p id="cs-step" class="bl-step" role="status">Draw where cabinets go and it fills the space with boxes and fronts you can actually buy.</p>
 <button id="cs-draw" type="button" class="primary" aria-pressed="false">Draw cabinet section</button>
+<button data-tab="island-sculpt" type="button">Sculpt island</button>
 <form id="cs-ask" class="cs-ask"><label>Tell me what you want<input id="cs-text" maxlength="600" placeholder="2 rows of shaker cabinets with drawers and a valet trash"></label><button type="submit">Apply</button></form>
 <div id="cs-list" class="cs-list"></div>
 <div id="cs-form" hidden>
@@ -49,6 +50,26 @@
 <button id="cs-plan" type="button" class="primary bl-go">Make cabinet plan</button>
 <div id="cs-made" class="bl-made" hidden></div>
 <small>Listed cabinet sizes and dated prices. Check installed openings, stock, freight and trade terms before ordering.</small>
+</section>
+<section id="island-sculpt" class="panel" hidden>
+ <button data-tab="cabinets" type="button">← Cabinets</button><h2>Sculpt island</h2>
+ <p id="is-status" role="status">Trace the countertop in plan, or start with a description.</p>
+ <label>Place on<select id="is-floor"></select></label>
+ <div class="add-row"><button id="is-draw" class="primary" type="button">Draw outline</button><button id="is-starter" type="button">Use starter</button><button id="is-edit" type="button" hidden>Edit selected island</button></div>
+ <div class="add-row"><button id="is-close-loop" type="button" hidden>Close outline</button><button id="is-center" type="button" hidden>Use kitchen center</button><button id="is-cancel" type="button" hidden>Cancel draft</button></div>
+ <div id="is-options" hidden><h3>Shape options</h3><div id="is-thumbs"></div><div class="add-row" id="is-cycle"><button id="is-prev" type="button" aria-label="Previous shape">←</button><small id="is-choice" aria-live="polite"></small><button id="is-next" type="button" aria-label="Next shape">→</button></div></div>
+ <div id="is-views" class="add-row" hidden><button id="is-plan" type="button">Plan</button><button id="is-3d" type="button">3D preview</button></div>
+ <form id="is-words"><label>Describe it<input id="is-text" maxlength="600" placeholder="10 feet long, with waterfall ends" required></label><div class="add-row"><button type="submit">Preview changes</button><button id="is-mic" type="button" hidden>Dictate</button><button id="is-send" type="button" hidden>Send to Ace</button></div></form>
+ <form id="is-refine" hidden><details><summary>Size &amp; finishes</summary><div class="fields two">
+  <label>Length (in)<input type="number" step="any" data-is="w"></label><label>Depth (in)<input type="number" step="any" data-is="d"></label>
+  <label>Height (in)<input type="number" step="any" data-is="h"></label><label>Corner radius (in)<input type="number" step="any" data-is="radius"></label>
+  <label>Slab depth (in)<input type="number" step="any" data-is="thickness"></label><label>Top material<select id="is-material" data-is="material"></select></label>
+  <label>Overhang (in)<input type="number" step="any" data-is="overhang"></label><label>Seating side<select data-is="side"><option value="posZ">Back</option><option value="negZ">Front</option></select></label>
+  <label>Seats requested<input type="number" step="1" data-is="seats"></label><label>Waterfall ends<select data-is="waterfall"><option value="none">None</option><option value="left">Left</option><option value="right">Right</option><option value="both">Both</option></select></label>
+ </div></details>
+ <h3>Parts &amp; clearances</h3><p id="is-parts"></p><ul id="is-checks"></ul><p><small>Planning only. Clearances are to the nearest modeled obstacle, not a code or door-swing check. Confirm dimensions, joints and support with your fabricator.</small></p>
+ <div class="add-row"><button id="is-apply" class="primary" type="button">Add island</button><button id="is-export" type="button">Download review</button></div>
+ </form>
 </section>
 <section id="bloom" class="panel" hidden><p class="eyebrow">06 / LIGHT SCULPTURE</p><h2>Bloom</h2>
 <p id="bl-step" class="bl-step" role="status">Draw a box anywhere in the house and a glowing printed bouquet grows to fill it.</p>

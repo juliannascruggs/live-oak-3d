@@ -23,6 +23,22 @@ select{min-width:0;text-overflow:ellipsis}
 @media(max-width:760px){#scene-selector{grid-template-columns:1fr}}
 @media(max-width:740px){.viewtop{right:12px}}
 
+/* Sculpt island uses the existing side panel and leaves the house controls intact. */
+#view.island-plan .viewtop,#view.island-plan .viewbottom,#view.island-plan #selection-tools{visibility:hidden}
+#viewport canvas.island-ink{touch-action:none;cursor:crosshair}
+#island-sculpt button,#island-sculpt input,#island-sculpt select,#island-sculpt summary,#cabinets [data-tab=island-sculpt]{min-height:44px}
+#island-sculpt .add-row{flex-wrap:wrap;margin:8px 0}
+#island-sculpt h3{margin:16px 0 8px}
+#is-thumbs{display:flex;gap:8px;overflow-x:auto;padding:3px}
+#is-thumbs button{flex:1 0 96px;display:grid;gap:4px;place-items:center;padding:6px;font-size:.8rem;line-height:1.15}
+#is-thumbs svg{width:100%;height:38px;fill:#e0e9df;stroke:var(--green);stroke-width:20}
+#is-thumbs [aria-pressed=true] svg{fill:#93b09c}
+#is-cycle{justify-content:space-between;align-items:center}
+#is-cycle button{min-width:44px}
+#island-sculpt details summary{cursor:pointer;align-content:center}
+#is-checks{padding-inline-start:20px;font-size:.875rem}
+@media(max-width:740px){#is-text{font-size:16px}}
+
 #surface-box{position:absolute;pointer-events:none;border:2px solid #b16127;background:#f3a83c35}
 #selected-surfaces{font-size:.86rem;max-height:9em;overflow:auto;padding-left:20px;overflow-wrap:anywhere}
 #selected-surfaces:empty::after{content:'Nothing selected';color:var(--muted)}
