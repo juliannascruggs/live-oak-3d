@@ -1,4 +1,6 @@
-import data from './data/kitchen-hardware.data.js';
+import rawData from './data/kitchen-hardware.data.js';
+import {applyLivePrices} from './live-prices.js';
+const data = applyLivePrices(rawData);
 import trade from './data/kitchen-trade.data.js';
 import {frontSlots, ACCESSORIES} from './cabinet-catalog.js';
 

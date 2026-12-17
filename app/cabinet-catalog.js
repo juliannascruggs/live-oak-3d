@@ -24,7 +24,8 @@ export const slug = s => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u03
 
 export async function loadCatalog() { // bundled with the app, so it also works in the single-file published page
   const [{default: cat}, {default: hw}] = await Promise.all([import('./data/cabinet-catalog.data.js'), import('./data/cabinet-hardware.data.js')]);
-  return indexCatalog(cat, hw);
+  const {applyLivePrices} = await import('./live-prices.js');
+  return indexCatalog(applyLivePrices(cat), applyLivePrices(hw));
 }
 
 export function indexCatalog(cat, hw) {
