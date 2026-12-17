@@ -3,6 +3,7 @@ import csv
 import io
 import json
 import os
+import sys
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -51,10 +52,11 @@ def journey(browser, url, phone=False, shots=None):
     page.locator('#ground').click()
     page.evaluate('qaEditView([10,25,5],[18,0,-15])')
     page.locator('#cs-draw').click()
+    page.locator('#viewport canvas').scroll_into_view_if_needed()
     f = floor_pair(page, .25)
     assert f, 'No floor to draw on'
     drag(page, f[:2], f[2:])
-    assert len(cs(page)['sections']) == 1
+    assert len(cs(page)['sections']) == 1, (f, cs(page), page.locator('#cs-step').inner_text())
     page.select_option('#ki-section-kind', 'island')
     before = cs(page)['sections'][0]
     page.locator('#ki-ideas > summary').click()
@@ -95,10 +97,11 @@ if __name__ == '__main__':
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
     with serve(APP) as url, sync_playwright() as p:
-        browser = p.chromium.launch(args=['--enable-webgl'])
-        journey(browser,url,shots=shots)
-        browser.close()
-        if '--desktop-only' not in __import__('sys').argv:
+        if '--phone-only' not in sys.argv:
+            browser = p.chromium.launch(args=['--enable-webgl'])
+            journey(browser,url,shots=shots)
+            browser.close()
+        if '--desktop-only' not in sys.argv:
             browser = p.webkit.launch()
             journey(browser,url,phone=True,shots=shots)
             browser.close()
