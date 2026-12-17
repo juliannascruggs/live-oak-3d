@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>DesignEase · Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9ede3;color:#24342d;font:16px system-ui,sans-serif}main{min-height:100dvh;display:grid;place-items:center;padding:24px}.card{width:min(100%,390px);padding:clamp(24px,7vw,38px);border:1px solid #d8ddd2;background:#fffef9;border-radius:18px;box-shadow:0 18px 70px #24342d1c}h1{font:normal 2.25rem Georgia;margin:8px 0}.brand{font-size:.75rem;font-weight:750;letter-spacing:.16em;color:#36594a}p{line-height:1.5;color:#49574e}label{display:grid;gap:6px;font-weight:650}input,button{width:100%;min-height:46px;font:inherit;border-radius:9px;padding:8px 12px}input{border:1px solid #758478}button{margin-top:12px;border:0;background:#36594a;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.6}#studio-message{margin:12px 0 0;color:#803f2a}[hidden]{display:none!important}
+</style></head><body><main><section class="card"><div class="brand">DESIGN STUDIO</div><h1>DesignEase</h1><p id="studio-loading" role="status" hidden>Opening your studio…</p><form id="studio-entry"><p>Unlock the studio once on this browser.</p><label>Studio password<input type="password" name="password" autocomplete="current-password" maxlength="512" required></label><button>Open studio</button></form><p id="studio-message" role="status"></p></section></main>
+<script>
+(()=>{
+ const key='designease-owner-ace-v1', endpoint='https://api.designease.org/house3d-api/owner-ace';
+ const form=document.querySelector('#studio-entry'),msg=document.querySelector('#studio-message'),loading=document.querySelector('#studio-loading');
+ const password=form.elements.password,button=form.querySelector('button');
+ async function call(body){
+  const response=await fetch(endpoint,{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(18000)});
+  if(response.status===401)return null;
+  if(!response.ok)throw Error(response.status===429?'Too many attempts. Try again in a few minutes.':'The studio is unavailable right now. Try again shortly.');
+  return response.json();
+ }
+ async function open(token){
+  form.hidden=true;loading.hidden=false;
+  const payload=await call({action:'editor',token});
+  if(!payload){localStorage.removeItem(key);return false;}
+  if(!payload.html?.startsWith('<!doctype html>'))throw Error('The studio could not load. Try again shortly.');
+  document.open();document.write(payload.html);document.close();return true;
+ }
+ form.onsubmit=async e=>{
+  e.preventDefault();if(button.disabled)return;button.disabled=true;msg.textContent='';
+  try{const pending=call({action:'unlock',password:password.value});password.value='';const session=await pending;
+   if(!session){msg.textContent='That password didn’t match.';password.focus();return;}
+   localStorage.setItem(key,session.token);
+   if(!await open(session.token))msg.textContent='Could not open the studio. Try again.';
+  }catch(err){msg.textContent=err.message||'Could not open the studio.';}
+  finally{button.disabled=false;loading.hidden=true;form.hidden=false;}
+ };
+ try{const token=localStorage.getItem(key);if(token)open(token).then(opened=>{if(!opened){loading.hidden=true;form.hidden=false;}}).catch(()=>{loading.hidden=true;form.hidden=false;msg.textContent='Could not open the studio. Try again.';});}catch{}
+})();
+</script></body></html>

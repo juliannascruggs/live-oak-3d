@@ -1,3 +1,4 @@
+import {ownerAce} from './owner-ace.js';
 import {parseRequest,colorValue,productDetails,webURL} from './design-request.js';
 import {roomKey,tileGuide,polygonContains} from './design-surfaces.js';
 
@@ -151,6 +152,8 @@ export function wireDesignTools(ctx){
   try{updateCabinets(cabinetIds(),{...(c.d?{d:c.d}:{}),...(c.h?{h:c.h}:{}),...(c.color?{color:c.color}:{}),...(finish?{finish}:{})});return true;}
   catch(e){return queue(text,e.message);}
  }
+ const base=document.querySelector('meta[name="unreal-render-api"]')?.content??'/house3d-api';
+ const runOwnerAce=ownerAce({$,base,apply:ctx.applyOwnerAce,result});
  let sending=false, lastDraft=null;
  $('ace-form').onsubmit=async e=>{
   e.preventDefault();const input=$('ace-request'),text=input.value.trim();if(!text||sending||busy||pending)return;
@@ -168,7 +171,6 @@ export function wireDesignTools(ctx){
   lastDraft=payload;sending=true;$('ace-submit').disabled=true;
   const receipt=$('ace-delivery');receipt.textContent='Sending to Ace…';
   try{
-   const base=document.querySelector('meta[name="unreal-render-api"]')?.content??'/house3d-api';
    receipt.textContent='';
    const before=ctx.historyIndex();
    if(ctx.selectedAce(text)?.command||/https?:\/\//.test(text)){
@@ -179,18 +181,19 @@ export function wireDesignTools(ctx){
     if(pending||!$('ace-choices').hidden)return;
    }
    const request=ctx.instantContext(text);
-   result('Applying your edit…');
+   const clearWorkArea=ctx.ownerWorkArea(request);
+   result(clearWorkArea?'Ace is working on this · preview shown':'Ace is working on this…');
+   try{
    const response=await fetch(base+'/interpret',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error',body:JSON.stringify(request.payload),signal:AbortSignal.timeout(9500)});
    if(!response.ok)throw Error('DesignEase could not interpret this right now. Your request is still here.');
    const answer=await response.json();
+   if((answer.fallback===true&&answer.ops?.length===0)||(clearWorkArea&&answer.ops?.length===1&&answer.ops[0].op==='reply')){
+    await runOwnerAce(request,input,payload.id,clearWorkArea);return;
+   }
    if(answer.ops?.length===1&&answer.ops[0].op==='reply'){
     result(answer.ops[0].text);return;
    }
-   if(answer.fallback===true&&answer.ops?.length===0){
-    const forwarded=await fetch(base+'/requests',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error',body:JSON.stringify(payload),signal:AbortSignal.timeout(18000)});
-    if(!forwarded.ok||!Number.isSafeInteger((await forwarded.json()).receipt))throw Error('Could not send this to Ace. Your request is still here.');
-    result('This needs a model change. Sent to Ace for follow-up.');
-   }else{
+   {
     const edit=ctx.applyInstant(answer.ops,request);
     if(!edit.ok){result(edit.message);return;}
     const undo=$('ace-undo');undo.hidden=!edit.changed;
@@ -198,6 +201,7 @@ export function wireDesignTools(ctx){
     result((edit.changed?'Done: ':'')+edit.message+(edit.saved===false?' · Browser save unavailable':''));
    }
    lastDraft=null;if(input.value.trim()===text)input.value='';
+   }finally{clearWorkArea?.();}
    }catch(error){result(error.name==='TimeoutError'?'The edit timed out. Your request is still here.':error.message||'Could not apply the edit.');}
   finally{sending=false;$('ace-submit').disabled=!!pending;}
  };

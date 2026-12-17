@@ -586,7 +586,7 @@ $('glb').onclick=async()=>{
  try{const bytes=await exportGLB(root,design,stripHiddenSources);download(new Blob([bytes],{type:'model/gltf-binary'}),G?'house-design.glb':'900-w-live-oak.glb');status('Model downloaded.');}
  catch(error){console.error(error);status('Could not export the model. Try again after product images finish loading.');}finally{$('glb').disabled=false;}
 };
-const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,islandCommand:text=>islandWords(text),selectedAce,localCabinetFit,instantContext,applyInstant,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),contextShop:text=>openShopText(text),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
+const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,islandCommand:text=>islandWords(text),selectedAce,localCabinetFit,instantContext,applyInstant,applyOwnerAce,ownerWorkArea,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),contextShop:text=>openShopText(text),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
 // Resolve a selected body or countertop to its wall-backed run, never to the island.
 function instantRows(){
  root.updateMatrixWorld(true);
@@ -596,6 +596,29 @@ function instantRows(){
  });
 }
 function instantContext(text){const subjects=direct.selectedSubjects();return {payload:editContext(text,instantRows(),subjects),token:history.token(),subjects};}
+function ownerWorkArea(request){
+ const rows=request.payload.selection;if(!rows.length)return null;
+ const overlays=rows.map(({bbox})=>{
+  const box=new T.Box3(new T.Vector3(...bbox.slice(0,3)),new T.Vector3(...bbox.slice(3)));
+  box.expandByScalar(.04);const guide=new T.Box3Helper(box,0xa66735);
+  guide.material.depthTest=false;guide.material.transparent=true;guide.material.opacity=.8;guide.renderOrder=99;
+  scene.add(guide);return guide;
+ });
+ $('viewport').dataset.aceWorkArea='true';
+ return ()=>{for(const guide of overlays){guide.removeFromParent();guide.geometry.dispose();guide.material.dispose();}delete $('viewport').dataset.aceWorkArea;};
+}
+function applyOwnerAce(plan,request){
+ if(loadBusy||baked.enabled)throw Error('The design is busy. Try again.');
+ const item=design.objects.find(o=>`object:${o.id}`===plan?.id);
+ if(plan?.op!=='rename_object'||!item||!request.payload.selection.some(r=>r.id===plan.id)||typeof plan.label!=='string'||!/^[^\x00-\x1f\x7f]{1,60}$/u.test(plan.label)||!plan.label.trim())throw Error('Ace could not apply this edit.');
+ const original=request.payload.selection.find(r=>r.id===plan.id);
+ if(item.label!==original.name)throw Error('That object was renamed while Ace was working. Nothing was overwritten.');
+ const old=item.label,label=plan.label.trim();
+ if(old===label)return {changed:false,message:`Already named ${label}.`};
+ const before=history.json().cursor;
+ item.label=label;redraw();const saved=persist(`Renamed ${old} to ${label}`),token=history.token();
+ return {changed:true,saved,message:`Renamed ${old} to ${label}.`,undo:()=>undoAce(before,token)};
+}
 function applyInstant(ops, request){
  if(loadBusy||baked.enabled||request.token!==history.token()||JSON.stringify(direct.selectedSubjects())!==JSON.stringify(request.subjects))throw Error('The selection or design changed. Try again.');
  const before=historyIndexForInstant(),rows=instantRows();
