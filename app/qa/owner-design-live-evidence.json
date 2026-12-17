@@ -1,0 +1,218 @@
+{
+  "site": "https://designease.org/",
+  "protectedEditorSource": "2cae093",
+  "workerSource": "df81126",
+  "browser": "desktop Chromium",
+  "backgroundEvalLoad": false,
+  "formLogin": true,
+  "parallelOwnerProof": {
+    "firstPreviewMs": 4620,
+    "ownerCards": 2,
+    "independentKeeps": 2,
+    "planCards": 2,
+    "planDiscards": 2
+  },
+  "results": [
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 1,
+      "text": "Paint this cabinet navy (#26364d) and raise it 6 inches.",
+      "pass": true,
+      "preview": 3772,
+      "final": 3913
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 2,
+      "text": "Make this cabinet walnut and turn it 90 degrees clockwise.",
+      "pass": true,
+      "preview": 3850,
+      "final": 4059
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 3,
+      "text": "Make this cabinet 36 inches wide and 18 inches deep, leave its height alone.",
+      "pass": true,
+      "preview": 3463,
+      "final": 3744
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 4,
+      "text": "Turn this cabinet 45 degrees counterclockwise and paint it charcoal (#383838).",
+      "pass": true,
+      "preview": 4349,
+      "final": 4508
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 5,
+      "text": "Make this cabinet 42 inches tall and give it a white oak finish.",
+      "pass": true,
+      "preview": 4957,
+      "final": 5026
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 6,
+      "text": "Lower this cabinet 2 inches and paint it cream (#f5efe1).",
+      "pass": true,
+      "preview": 3633,
+      "final": 3789
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 7,
+      "text": "Make this cabinet look like black steel and raise it 4 inches.",
+      "pass": true,
+      "preview": 4883,
+      "final": 5109
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 8,
+      "text": "Make this cabinet 6 inches wider and 3 inches taller.",
+      "pass": true,
+      "preview": 3541,
+      "final": 3712
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 9,
+      "text": "Move this cabinet 8 inches up and rotate it 30 degrees clockwise.",
+      "pass": true,
+      "preview": 3893,
+      "final": 4018
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 10,
+      "text": "Paint this cabinet sage (#9caf88) and make it 20 inches deep.",
+      "pass": true,
+      "preview": 5177,
+      "final": 5407
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 11,
+      "text": "Call this the Coffee Station and finish it in walnut.",
+      "pass": true,
+      "preview": 4481,
+      "final": 4653
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 12,
+      "text": "Paint this cabinet terracotta (#b65f46) and the Dining Console midnight blue (#243552).",
+      "pass": true,
+      "preview": 4802,
+      "final": 4999
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 13,
+      "text": "Remove this cabinet and paint the Dining Console cream (#f1e8d7).",
+      "pass": true,
+      "preview": 3741,
+      "final": 3920
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 14,
+      "text": "Swap this cabinet and the Dining Console, keeping their sizes and finishes.",
+      "pass": true,
+      "preview": 4535,
+      "final": 4715
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 15,
+      "text": "Make a copy of this cabinet 18 inches to the right and leave the original alone.",
+      "pass": true,
+      "preview": 3433,
+      "final": 3473
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 16,
+      "text": "Put a 36-inch wide open shelving unit, 12 inches deep and 48 inches high, 3 feet to the left of this cabinet.",
+      "pass": true,
+      "preview": 4742,
+      "final": 4906
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 17,
+      "text": "Make this cabinet 48 inches wide and turn it 15 degrees clockwise so I can compare the angle.",
+      "pass": true,
+      "preview": 3853,
+      "final": 3986
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 18,
+      "text": "Change this cabinet to warm plaster and paint the Dining Console forest green (#244735).",
+      "pass": true,
+      "preview": 4739,
+      "final": 4890
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 19,
+      "text": "Make this cabinet 32 inches high and paint it dusty blue (#66859b).",
+      "pass": true,
+      "preview": 4108,
+      "final": 4316
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 20,
+      "text": "Rotate this cabinet 180 degrees and give it a terrazzo finish.",
+      "pass": true,
+      "preview": 4440,
+      "final": 4741
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 21,
+      "text": "Make this a mudroom with a bench and coat hooks.",
+      "pass": true,
+      "preview": 6711,
+      "final": 6894
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 22,
+      "text": "Put a half bath here, with a toilet and a small sink.",
+      "pass": true,
+      "preview": 11143,
+      "final": 11546
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 23,
+      "text": "Open this wall up with a centered 48-inch passage.",
+      "pass": true,
+      "preview": 3310,
+      "final": 3452
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 24,
+      "text": "Add a pantry here with open shelving and a tall storage cabinet.",
+      "pass": true,
+      "preview": 6307,
+      "final": 6467
+    },
+    {
+      "editorSHA": "c53662b88f213fd3fa91685d80a06a8c8186a1c8fe04c44bdec1549ef3c214c6",
+      "i": 25,
+      "text": "Make this a dirty kitchen with a prep sink, dishwasher and counter.",
+      "pass": true,
+      "preview": 1006,
+      "final": 1204,
+      "path": "local area designer"
+    }
+  ]
+}

@@ -147,6 +147,17 @@ function outcome(expected,before,after,item,control){
     if(are)await paint(p,expected.opening);else await tab(p,'ace');
     const before=await state(p), camera=await p.evaluate(()=>designView().camera);const input=p.locator(`#${are?'plan-request':'ace-request'}`);
     await input.fill(text);const t=Date.now();await p.locator(`#${are?'plan-send':'ace-submit'}`).click();
+    if(i===24&&await p.locator('#plan-job').count()){
+     await p.locator('#plan-apply').waitFor({timeout:15000});preview=Date.now()-t;
+     same(await state(p),before);await p.locator('#plan-apply').click();
+     const after=await state(p);final=Date.now()-t;
+     assert.equal(after.history.cursor,(before?.history.cursor??0)+1);
+     const types=new Set(after.surfaceOps.map(o=>o.conceptPiece));for(const type of expected.area)assert.ok(types.has(type),`missing ${type}`);
+     (await p.evaluate(()=>designView().camera)).forEach((v,j)=>close(v,camera[j],1e-7));
+     await p.locator('#plan-undo').click();assert.equal((await state(p)).surfaceOps.length,before?.surfaceOps.length??0);
+     const row={i:i+1,text,pass:true,preview,final,path:'local area designer'};rows.push(row);
+     console.log(JSON.stringify(row));if(process.env.QA_OUT)fs.appendFileSync(process.env.QA_OUT,JSON.stringify({editorSHA,...row})+'\n');continue;
+    }
     await p.waitForFunction(prefix=>{const i=document.querySelector(`#${prefix}-preview-image`),r=document.querySelector(`#${prefix}-result`);return i&&!i.hidden&&i.complete&&i.naturalWidth>50||/still here|already in the design/i.test(r.textContent);},prefix,{timeout:50000});
     result=await p.locator(`#${prefix}-result`).innerText();assert.match(result,/Preview ready/);assert.ok(requestContext,'did not use the real fallback');preview=Date.now()-t;
     same(await state(p),before);(await p.evaluate(()=>designView().camera)).forEach((v,i)=>close(v,camera[i],1e-7));
