@@ -1,0 +1,357 @@
+{
+  "checked_local_date": "2026-12-16",
+  "public_app_models_cleared": 0,
+  "recommended_default": "Original parametric geometry from exact SKU dimensions; ingest licensed GLB first via Blum partner service.",
+  "verified_downloads": [
+    {
+      "supplier": "IKEA US",
+      "sku": "90265388",
+      "product_url": "https://www.ikea.com/us/en/p/sektion-base-cabinet-white-90265388/",
+      "asset_url": "https://web-api.ikea.com/us/en/rotera/static/models/90265388-mini.glb",
+      "format": "GLB 2",
+      "bytes": 169084,
+      "sha256": "3b37c612cfb4b773cde699a9b1853083d28ebde26e46364c14b6940ddc53a1bb",
+      "vertices": 26862,
+      "bounds_min_m": [
+        -0.30481812357902527,
+        0,
+        -0.3048672080039978
+      ],
+      "bounds_max_m": [
+        0.30481815338134766,
+        0.764039158821106,
+        0.3048671782016754
+      ],
+      "span_m": [
+        0.6096362769603729,
+        0.764039158821106,
+        0.6097343862056732
+      ],
+      "nominal_catalog_whd_in": [
+        24,
+        30,
+        24
+      ],
+      "extensions_required": [
+        "EXT_texture_webp",
+        "KHR_draco_mesh_compression"
+      ],
+      "sku_evidence": [
+        "90265388_PS01_S01_NV01_RQP3_3_0_OcclusionRoughnessMetallic_0",
+        "90265388_PS01_S01_NV01_RQP3_3_0_Basecolor_0"
+      ],
+      "public_app_cleared": false,
+      "http_status": 200,
+      "cors_allow_origin": "*",
+      "license_url": "https://www.ikea.com/us/en/customer-service/terms-conditions/",
+      "license_status": "personal noncommercial single-copy exception only; no embedding/rehosting",
+      "geometry_verification": "GLB POSITION accessor and SKU identity; not live-rendered",
+      "http_content_type": "model/gltf-binary"
+    },
+    {
+      "supplier": "IKEA US",
+      "sku": "20505947",
+      "product_url": "https://www.ikea.com/us/en/p/enkoeping-door-white-wood-effect-20505947/",
+      "asset_url": "https://web-api.ikea.com/us/en/rotera/static/models/20505947-mini.glb",
+      "format": "GLB 2",
+      "bytes": 45248,
+      "sha256": "f771bc33832d417ff990945f39fe4f357579be6796fa20e3786422db313fda2e",
+      "vertices": 1216,
+      "bounds_min_m": [
+        -0.22700980305671692,
+        0,
+        -0.009008718654513359
+      ],
+      "bounds_max_m": [
+        0.22700980305671692,
+        0.7590070962905884,
+        0.009008718654513359
+      ],
+      "span_m": [
+        0.45401960611343384,
+        0.7590070962905884,
+        0.018017437309026718
+      ],
+      "nominal_catalog_whd_in": [
+        18,
+        30,
+        null
+      ],
+      "extensions_required": [
+        "EXT_texture_webp",
+        "KHR_draco_mesh_compression"
+      ],
+      "sku_evidence": [
+        "20505947_PS01_S01_NV01_RQP3_3.0_OcclusionRoughnessMetallic_0",
+        "20505947_PS01_S01_NV01_RQP3_3.0_Basecolor_0"
+      ],
+      "public_app_cleared": false,
+      "http_status": 200,
+      "cors_allow_origin": "*",
+      "license_url": "https://www.ikea.com/us/en/customer-service/terms-conditions/",
+      "license_status": "personal noncommercial single-copy exception only; no embedding/rehosting",
+      "geometry_verification": "GLB POSITION accessor and SKU identity; not live-rendered",
+      "http_content_type": "model/gltf-binary"
+    },
+    {
+      "supplier": "IKEA US",
+      "sku": "80505954",
+      "product_url": "https://www.ikea.com/us/en/p/enkoeping-door-white-wood-effect-80505954/",
+      "asset_url": "https://web-api.ikea.com/us/en/rotera/static/models/80505954-mini.glb",
+      "format": "GLB 2",
+      "bytes": 40980,
+      "sha256": "067a94e730fe092b289fe944e0ecdac55cd191e589c9e7c272148fb72f517953",
+      "vertices": 747,
+      "bounds_min_m": [
+        -0.30325695872306824,
+        0,
+        -0.009006568230688572
+      ],
+      "bounds_max_m": [
+        0.3033544719219208,
+        0.7590058445930481,
+        0.009162112139165401
+      ],
+      "span_m": [
+        0.606611430644989,
+        0.7590058445930481,
+        0.018168680369853973
+      ],
+      "nominal_catalog_whd_in": [
+        24,
+        30,
+        null
+      ],
+      "extensions_required": [
+        "EXT_texture_webp",
+        "KHR_draco_mesh_compression"
+      ],
+      "sku_evidence": [
+        "80505954_PS01_S01_NV01_RQP3_3.0_OcclusionRoughnessMetallic_0",
+        "80505954_PS01_S01_NV01_RQP3_3.0_Basecolor_0"
+      ],
+      "public_app_cleared": false,
+      "http_status": 200,
+      "cors_allow_origin": "*",
+      "license_url": "https://www.ikea.com/us/en/customer-service/terms-conditions/",
+      "license_status": "personal noncommercial single-copy exception only; no embedding/rehosting",
+      "geometry_verification": "GLB POSITION accessor and SKU identity; not live-rendered",
+      "http_content_type": "model/gltf-binary"
+    },
+    {
+      "supplier": "Sub-Zero / Wolf",
+      "sku": "DD30",
+      "product_url": "https://www.subzero-wolf.com/wolf/range-hood/30-inch-downdraft-ventilation",
+      "asset_url": "https://www.subzero-wolf.com/-/media/files/united-states/product-downloads/sub-zero-wolf/cad-drawings/obj/dd30_obj.ashx",
+      "format": "OBJ+MTL in ZIP",
+      "nested_zip": true,
+      "archive_member": "DD30.obj",
+      "bytes": 26938,
+      "sha256": "f32d07bc77f562039254e1244db7082627015633253d6c7229614b9128b8f177",
+      "vertices": 2924,
+      "triangles": 2275,
+      "span_source_xyz": [
+        75.5918,
+        37.2777,
+        6.0967
+      ],
+      "source_units": null,
+      "http_status": 200,
+      "cors_allow_origin": null,
+      "geometry_verification": "three.js 0.169.0 OBJLoader parse (geometry only)",
+      "public_app_cleared": false,
+      "license_url": "https://www.subzero-wolf.com/legal/general-terms-of-use",
+      "license_status": "no automated extraction or commercialization under published site terms"
+    },
+    {
+      "supplier": "Sub-Zero / Wolf",
+      "sku": "CL3050U/S/P/L",
+      "product_url": "https://www.subzero-wolf.com/products/sub-zero/full-size-refrigeration/builtin-refrigerators/cl3050u/30-inch-built-in-over-under-refrigerator-freezer",
+      "asset_url": "https://www.subzero-wolf.com/-/media/files/united-states/product-downloads/sub-zero-wolf/cad-drawings/obj/cl3050u-s-p-l_obj.ashx",
+      "format": "OBJ+MTL in ZIP",
+      "nested_zip": false,
+      "archive_member": "CL3050U-S-P-L.obj",
+      "bytes": 923144,
+      "sha256": "07a6eaef5304b2e50850f3a2f22966ce56cfb85da7ada4461c0679e6a38256c6",
+      "vertices": 42588,
+      "triangles": 83758,
+      "span_source_xyz": [
+        30.6694,
+        87.7455,
+        29.4483
+      ],
+      "source_units": null,
+      "http_status": 200,
+      "cors_allow_origin": null,
+      "geometry_verification": "three.js 0.169.0 OBJLoader parse (geometry only)",
+      "public_app_cleared": false,
+      "license_url": "https://www.subzero-wolf.com/legal/general-terms-of-use",
+      "license_status": "no automated extraction or commercialization under published site terms"
+    },
+    {
+      "supplier": "Sub-Zero / Wolf",
+      "sku": "ID-30C",
+      "product_url": "https://www.subzero-wolf.com/products/sub-zero/undercounter-refrigeration/counter-refrigerator/id-30c/30-inch-refrigerator-freezer-drawers-panel-ready",
+      "asset_url": "https://www.subzero-wolf.com/-/media/files/united-states/product-downloads/sub-zero-wolf/cad-drawings/obj/id-30c_obj.ashx",
+      "format": "OBJ+MTL in ZIP",
+      "nested_zip": true,
+      "archive_member": "ID-30C.obj",
+      "bytes": 560919,
+      "sha256": "a002b4f052c11eeb84e54fed610491212c4765c04d6d1aa9e6f82379cf46ab20",
+      "vertices": 19739,
+      "triangles": 35384,
+      "span_source_xyz": [
+        75.8096,
+        87.2906,
+        66.3848
+      ],
+      "source_units": null,
+      "http_status": 200,
+      "cors_allow_origin": null,
+      "geometry_verification": "three.js 0.169.0 OBJLoader parse (geometry only)",
+      "public_app_cleared": false,
+      "license_url": "https://www.subzero-wolf.com/legal/general-terms-of-use",
+      "license_status": "no automated extraction or commercialization under published site terms"
+    },
+    {
+      "supplier": "Miele Canada trade",
+      "sku": "11140500",
+      "model": "CM 7750 CoffeeSelect Obsidian black",
+      "catalog_url": "https://www.miele.com/en/project-business/cad-data-and-bim-data-4884.htm?area=ca_en-area-72&country=ca_en",
+      "asset_url": "https://media.miele.com/downloads/18/a9/01_96106EC61D0B1EDDA892BA4FCBAD18A9.zip",
+      "format": "binary FBX + PNG in ZIP",
+      "archive_members": [
+        "11140500_CDN_CM7750_OBSW.fbx",
+        "11140500_CDN_CM7750_OBSW.png"
+      ],
+      "bytes": 425850,
+      "sha256": "8c58194a82bdaede05108deded528c0a964d07c0f714801764a8c9b9e9e81ba9",
+      "http_status": 200,
+      "cors_allow_origin": null,
+      "geometry_verification": "binary FBX signature and exact SKU filename; no mesh parse",
+      "public_app_cleared": false,
+      "license_url": "https://www.miele.com/en/p/terms-of-use-6945.htm",
+      "license_status": "public access and transformations require express consent under global site terms"
+    },
+    {
+      "supplier": "Miele Canada trade",
+      "sku": "11668940",
+      "model": "CM 6160 MilkPerfection Obsidian black",
+      "catalog_url": "https://www.miele.com/en/project-business/cad-data-and-bim-data-4884.htm?area=ca_en-area-72&country=ca_en",
+      "asset_url": "https://media.miele.com/downloads/18/a9/01_96106EC61D0B1EDDA8933FB6299018A9.zip",
+      "format": "binary FBX + PNG in ZIP",
+      "archive_members": [
+        "11668940_CDN_CM6160_OBSW.fbx",
+        "11668940_CDN_CM6160_OBSW.png"
+      ],
+      "bytes": 535500,
+      "sha256": "79d0f6137519c20ae418c381f7d436d099b39cefd7426f1e8f3087ebcd0dbaa5",
+      "http_status": 200,
+      "cors_allow_origin": null,
+      "geometry_verification": "binary FBX signature and exact SKU filename; no mesh parse",
+      "public_app_cleared": false,
+      "license_url": "https://www.miele.com/en/p/terms-of-use-6945.htm",
+      "license_status": "public access and transformations require express consent under global site terms"
+    },
+    {
+      "supplier": "Miele Canada trade",
+      "sku": "11668950",
+      "model": "CM 6360 MilkPerfection Obsidian black.CS",
+      "catalog_url": "https://www.miele.com/en/project-business/cad-data-and-bim-data-4884.htm?area=ca_en-area-72&country=ca_en",
+      "asset_url": "https://media.miele.com/downloads/98/a9/01_96106EC61D0B1EDDA8934196ADF998A9.zip",
+      "format": "binary FBX + PNG in ZIP",
+      "archive_members": [
+        "11668950_CDN_CM6360_OBCM.fbx",
+        "11668950_CDN_CM6360_OBCM.png"
+      ],
+      "bytes": 420750,
+      "sha256": "06878c9b799c11760ea1e517138653e2096b4204f91d59288507e92b98b1834b",
+      "http_status": 200,
+      "cors_allow_origin": null,
+      "geometry_verification": "binary FBX signature and exact SKU filename; no mesh parse",
+      "public_app_cleared": false,
+      "license_url": "https://www.miele.com/en/p/terms-of-use-6945.htm",
+      "license_status": "public access and transformations require express consent under global site terms"
+    }
+  ],
+  "supplier_summary": [
+    {
+      "supplier": "IKEA",
+      "evidence": "byte_and_accessor_verified",
+      "format": "GLB",
+      "disposition": "Unsupported direct preview; no crawl or app deployment under reviewed terms"
+    },
+    {
+      "supplier": "Blum",
+      "evidence": "official_partner_route",
+      "format": "GLB, STEP, SKP",
+      "disposition": "BMEcat/REST/HTTP behind partner access; public-use rights unverified"
+    },
+    {
+      "supplier": "Rev-A-Shelf",
+      "evidence": "application_catalog_only",
+      "format": "2020/Cyncly, Chief Architect",
+      "disposition": "No standalone target SKU model or web grant verified"
+    },
+    {
+      "supplier": "Semihandmade",
+      "evidence": "sampled_image_only",
+      "format": null,
+      "disposition": "Exact variant SKUs in Shopify JSON; no 3D media on sampled listing"
+    },
+    {
+      "supplier": "Plykea / Reform",
+      "evidence": "no_exact_asset_verified",
+      "format": null,
+      "disposition": "Planning services; no matching downloadable exact SKU verified"
+    },
+    {
+      "supplier": "Sub-Zero / Wolf / Cove",
+      "evidence": "OBJ_parse_verified",
+      "format": "OBJ+MTL, SKP advertised",
+      "disposition": "Use authorized trade access; no public rights established; Cove not tested"
+    },
+    {
+      "supplier": "Miele",
+      "evidence": "archive_and_binary_format_verified",
+      "format": "FBX, IFC, RFA/RVT, DWG",
+      "disposition": "Public link not a web grant"
+    },
+    {
+      "supplier": "Bosch Home",
+      "evidence": "official_lookup",
+      "format": "Per-SKU format unverified",
+      "disposition": "Official trade lookup and 3Dfindit; no exact file tested"
+    },
+    {
+      "supplier": "Sugatsune / McMaster-Carr",
+      "evidence": "official_access_routes",
+      "format": "STEP/CAD",
+      "disposition": "McMaster API internal; Sugatsune web terms noncommercial"
+    },
+    {
+      "supplier": "SketchUp 3D Warehouse",
+      "evidence": "library",
+      "format": "SKP",
+      "disposition": "Automation and member-site aggregation disallowed under published terms"
+    },
+    {
+      "supplier": "BIMobject / Polantis",
+      "evidence": "library",
+      "format": "Per asset",
+      "disposition": "Personal/project and specific uses; approved API only"
+    },
+    {
+      "supplier": "CADdetails",
+      "evidence": "library",
+      "format": "Per asset",
+      "disposition": "Registered downloads; public app license not established"
+    },
+    {
+      "supplier": "Sketchfab",
+      "evidence": "supported_download_api",
+      "format": "GLB, glTF, USDZ",
+      "disposition": "OAuth2, per-asset rights and attribution; no target SKU verified"
+    }
+  ]
+}
