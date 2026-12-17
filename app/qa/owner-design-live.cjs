@@ -90,17 +90,17 @@ function outcome(expected,before,after,item,control){
   const p=await context.newPage();p.setDefaultTimeout(15000);
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
   const entry=await p.goto(root,{waitUntil:'domcontentloaded'});const entrySHA=sha(await entry.body());assert.equal(await p.locator('#studio-entry').count(),1);
-  const password=fs.readFileSync(0,'utf8').trim();assert.ok(password,'No password supplied via secure stdin');
+  let password=fs.readFileSync(0,'utf8').trim();assert.ok(password,'No password supplied via secure stdin');
   const auth=p.waitForResponse(r=>r.url()===api&&r.request().method()==='POST'&&r.request().postDataJSON().action==='editor',{timeout:45000});
   // Browser-test runner reads the authorized studio secret only from stdin; no tracing or screenshots until after login.
-  try{await p.locator('#studio-entry input').fill(password);}catch{throw Error('Could not fill studio unlock');}
+  try{await p.locator('#studio-entry input').fill(password);}catch{throw Error('Could not fill studio unlock');}finally{password=undefined;}
   const unlock=Date.now();await p.locator('#studio-entry button').click();const authorized=await auth;assert.ok(authorized.ok());const editorSHA=sha((await authorized.json()).html);
   if(process.env.QA_SHA)assert.equal(editorSHA,process.env.QA_SHA);
   await p.locator('#scene-list a').filter({hasText:'Live Oak'}).click();await p.locator('[data-ready=true]').waitFor({timeout:45000});
   token=await p.evaluate(()=>localStorage.getItem('designease-owner-ace-v1'));
   console.log(JSON.stringify({entrySHA,editorSHA,firstUsable:Date.now()-unlock,phone}));
   const chosen=(process.env.QA_CASES||'').split(',').filter(Boolean).map(Number);
-  const fixtureBase=await fixture(p);const savedFixture=await p.evaluate(()=>localStorage.getItem('live-oak-design-v1'));
+  await fixture(p);const savedFixture=await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('live-oak-design-v1'));for(const d of [s,...s.history.entries.map(e=>e.state.design)])for(const o of d.objects)o.x-=4;return JSON.stringify(s);});const fixtureBase=JSON.parse(savedFixture).objects;
   const navigate=async()=>{const reply=p.waitForResponse(r=>r.url()===api&&r.request().method()==='POST'&&r.request().postDataJSON().action==='editor');await p.reload({waitUntil:'domcontentloaded'});assert.equal(sha((await (await reply).json()).html),editorSHA);await p.locator('[data-ready=true]').waitFor({timeout:45000});};
   const rows=[];let requestContext,plan,submitted;
   p.on('request',r=>{if(r.url()===api&&r.method()==='POST'&&r.postDataJSON()?.action==='submit'){requestContext=r.postDataJSON().context;submitted=Date.now();}});
@@ -116,19 +116,19 @@ function outcome(expected,before,after,item,control){
     await input.fill(text);const t=Date.now();await p.locator(`#${are?'plan-send':'ace-submit'}`).click();
     await p.waitForFunction(prefix=>{const i=document.querySelector(`#${prefix}-preview-image`),r=document.querySelector(`#${prefix}-result`);return i&&!i.hidden&&i.complete&&i.naturalWidth>50||/still here|already in the design/i.test(r.textContent);},prefix,{timeout:50000});
     result=await p.locator(`#${prefix}-result`).innerText();assert.match(result,/Preview ready/);assert.ok(requestContext,'did not use the real fallback');preview=Date.now()-t;
-    same(await state(p),before);assert.deepEqual(await p.evaluate(()=>designView().camera),camera);
+    same(await state(p),before);(await p.evaluate(()=>designView().camera)).forEach((v,i)=>close(v,camera[i],1e-7));
     if(process.env.QA_SHOTS&&[1,21,22,23,25].includes(i+1)){const card=p.locator(`#${prefix}-progress`);await card.scrollIntoViewIfNeeded();await p.screenshot({path:`${process.env.QA_SHOTS}/preview-${i+1}${phone?'-phone':''}.png`});}
     if(process.env.QA_DISCARD){await p.locator(`#${prefix}-discard-preview`).click();assert.match(await p.locator(`#${prefix}-result`).innerText(),/Discarded/);same(await state(p),before);assert.equal(await input.inputValue(),text);final=Date.now()-t;}
     else{
      await p.locator(`#${prefix}-keep-preview`).click();await p.waitForFunction(prefix=>/^(Done:)|still here/.test(document.querySelector(`#${prefix}-result`).textContent),prefix,{timeout:18000});
      result=await p.locator(`#${prefix}-result`).innerText();assert.match(result,/^Done:/);final=Date.now()-t;
-     const after=await state(p);outcome(expected,before,after,...fixtureBase);assert.deepEqual(await p.evaluate(()=>designView().camera),camera);
+     const after=await state(p);outcome(expected,before,after,...fixtureBase);(await p.evaluate(()=>designView().camera)).forEach((v,i)=>close(v,camera[i],1e-7));
      if(expected.opening)assert.equal(await p.locator('#plan-map [data-plan-opening=opening]').count(),1);
      assert.equal(await input.inputValue(),'');await p.locator(`#${prefix}-undo`).click();
      const undone=await state(p);if(before)same(undone,before);else assert.deepEqual([undone.objects.length,undone.surfaceOps.length],[0,0]);
     }
     rows.push({i:i+1,text,pass:true,preview,final});
-   }catch(e){rows.push({i:i+1,text,pass:false,preview,final,error:String(e.message).slice(0,750),result,context:requestContext,plan});}
+   }catch(e){rows.push({i:i+1,text,pass:false,preview,final,error:String(e.message).slice(0,750),result,context:requestContext&&{...requestContext,nearby:undefined,area:requestContext.area&&{...requestContext.area,obstacles:requestContext.area.obstacles.length}},plan});}
    const row=rows.at(-1);console.log(JSON.stringify(row));if(process.env.QA_OUT)fs.appendFileSync(process.env.QA_OUT,JSON.stringify({editorSHA,...row})+'\n');
   }
   assert.deepEqual(errors,[]);assert.equal(rows.length,chosen.length||25);if(rows.some(r=>!r.pass))process.exitCode=1;

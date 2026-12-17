@@ -624,13 +624,16 @@ function planOwnerContext(text,level,ink,rooms){
  const data=planData[level], walls=data.walls.filter(w=>w.active()&&w.cuttable&&touchedWall(ink,w));
  const points=ink.strokes.flatMap(s=>s.points.flatMap(([x,z])=>[[x-s.radius,z-s.radius],[x+s.radius,z+s.radius]])).concat(ink.rooms.flatMap(r=>r.poly));
  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]), x=Math.min(...xs),z=Math.min(...zs),X=Math.max(...xs),Z=Math.max(...zs);
- const polygon=ink.rooms.length===1&&!ink.strokes.length?ink.rooms[0].poly:[[x,z],[X,z],[X,Z],[x,Z]];
+ const raw=ink.rooms.length===1&&!ink.strokes.length?ink.rooms[0].poly:[[x,z],[X,z],[X,Z],[x,Z]];
+ // Compact the provider polygon; placement is still checked against the exact ink.
+ const reduced=raw.filter((v,i)=>Math.hypot(v[0]-raw[(i+1)%raw.length][0],v[1]-raw[(i+1)%raw.length][1])>.08);
+ const polygon=(reduced.length>=3?reduced:raw).filter((_,i,all)=>i%Math.max(1,Math.ceil(all.length/120))===0).map(p=>p.map(v=>+v.toFixed(2)));
  const ground=floorY(level), rows=instantRows();
  const wallBox=w=>[Math.min(w.a[0],w.b[0])-w.depth/2,Math.min(w.a[1],w.b[1])-w.depth/2,Math.max(w.a[0],w.b[0])+w.depth/2,Math.max(w.a[1],w.b[1])+w.depth/2,0,w.height];
  const local=b=>b[0]<X&&b[2]>x&&b[1]<Z&&b[3]>z;
  const obstacles=[...data.walls.filter(w=>w.active()).map(wallBox),...data.features.filter(f=>f.active()&&!f.opening).map(f=>[...f.bounds,0,8]),...rows.filter(r=>r.id.startsWith('object:')&&r.level===level).map(({bbox:b})=>[b[0],b[2],b[3],b[5],b[1]-ground,b[4]-ground])].filter(local);
  const selection=walls.slice(0,12).map(w=>({id:w.id,name:'Editable interior wall',kind:'wall',bbox:[Math.min(w.a[0],w.b[0]),ground,Math.min(w.a[1],w.b[1]),Math.max(w.a[0],w.b[0]),ground+w.height,Math.max(w.a[1],w.b[1])],wall:[w.length*12,w.height*12,w.depth*12]}));
- return {payload:{text,selection,nearby:[],area:{level,polygon,anchor:ink.anchor,rooms,obstacles:obstacles.slice(0,40).map(b=>b.slice(0,4))}},token:history.token(),paint:{level,ink,walls,obstacles}};
+ return {payload:{text,selection,nearby:[],area:{level,polygon,anchor:ink.anchor,rooms,obstacles:obstacles.slice(0,40).map(b=>b.slice(0,4).map(v=>+v.toFixed(2)))}},token:history.token(),paint:{level,ink,walls,obstacles}};
 }
 const ownerTypes={box:'furniture',chair:'lounge'};
 function stageOwner(plan,request,initial){
