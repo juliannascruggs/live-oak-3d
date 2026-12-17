@@ -789,7 +789,31 @@ export function renderObject(parent,o,deckY,context){
   return g;
  }
 
- if(o.type==='deck')buildDeck(g,context.roof,o,mat,poly,box,frame,glass,context.access);
+ if(o.type==='bench'){
+  box(g,'Bench seat',w,h*.18,d,0,h*.91,0,mat);
+  for(const x of [-w*.39,w*.39])box(g,'Bench support',w*.13,h*.82,d*.78,x,h*.41,0,frame);
+ }else if(o.type==='shelf'){
+  for(const y of [.08,.5,.92])box(g,'Shelf',w,Math.min(.09,h/8),d,0,y*h,0,mat);
+  for(const x of [-w*.47,w*.47])box(g,'Shelf upright',w*.06,h,d,x,h/2,0,mat);
+ }else if(o.type==='hooks'){
+  box(g,'Hook rail',w,h*.65,d*.35,0,h*.6,-d*.3,mat);
+  for(const x of [-w*.36,-w*.12,w*.12,w*.36])box(g,'Coat hook',w*.032,h*.67,d*.75,x,h*.34,0,frame);
+ }else if(o.type==='sink'){
+  box(g,'Sink cabinet',w,h*.88,d,0,h*.44,0,mat);
+  for(const x of [-w*.4,w*.4])box(g,'Counter rim',w*.2,h*.1,d,x,h*.94,0,stone);
+  for(const z of [-d*.4,d*.4])box(g,'Basin rim',w*.6,h*.1,d*.2,0,h*.94,z,stone);
+  box(g,'Sink basin',w*.6,h*.04,d*.6,0,h*.88,0,frame);
+ }else if(o.type==='toilet'){
+  box(g,'Cistern',w,h*.55,d*.26,0,h*.725,-d*.36,mat);
+  const bowl=new T.Mesh(new T.SphereGeometry(.5,18,12),mat);bowl.scale.set(w,h*.52,d*.73);bowl.position.set(0,h*.32,d*.1);g.add(bowl);
+  box(g,'Toilet pedestal',w*.44,h*.3,d*.44,0,h*.15,d*.06,mat);
+ }else if(o.type==='dishwasher'){
+  box(g,'Dishwasher housing',w,h,d,0,h*.5,0,mat);
+  box(g,'Dishwasher pull',w*.72,h*.07,d*.09,0,h*.88,d*.46,frame);
+ }else if(o.type==='pendant'){
+  const shade=new T.Mesh(new T.CylinderGeometry(w*.16,w*.48,h*.43,20),mat);shade.scale.z=d/w;shade.position.y=h*.215;g.add(shade);
+  box(g,'Pendant stem',.04,h*.57,.04,0,h*.715,0,frame);
+ }else if(o.type==='deck')buildDeck(g,context.roof,o,mat,poly,box,frame,glass,context.access);
  else if(o.shopId&&o.type==='appliance'&&context.shopRangeMesh){context.shopRangeMesh(g,o,box);Object.assign(g.userData,{productUrl:o.productUrl,dimensionsIn:[o.w,o.d,o.h],replaces:o.replaces||null});}
  else if(o.type==='lounge'){
   box(g,'Lounge base',w,.32,d,0,.36,0,frame);box(g,'Seat cushion',w-.12,.26,d-.15,0,.65,0,mat);

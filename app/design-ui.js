@@ -153,8 +153,8 @@ export function wireDesignTools(ctx){
   catch(e){return queue(text,e.message);}
  }
  const base=document.querySelector('meta[name="unreal-render-api"]')?.content??'/house3d-api';
- const runOwnerAce=ownerAce({$,base,apply:ctx.applyOwnerAce,result});
- let sending=false, lastDraft=null;
+ const runOwnerAce=ownerAce({$,base,prepare:ctx.prepareOwnerAce,result});
+ let sending=false;
  $('ace-form').onsubmit=async e=>{
   e.preventDefault();const input=$('ace-request'),text=input.value.trim();if(!text||sending||busy||pending)return;
   const local=ctx.contextShop?.(text);if(local){if(local===true){input.value='';$('ace-delivery').textContent='';result('');}else result(local);return;}
@@ -166,44 +166,34 @@ export function wireDesignTools(ctx){
    result((fit.changed?'Done: ':'')+fit.message+(fit.saved===false?' · Browser save unavailable':''));
    if(fit.ok)input.value='';return;
   }
-  const selection=$('ace-selection').textContent.replace(/^Selected: /,'').slice(0,240);
-  const payload=lastDraft?.text===text&&lastDraft.selected===selection?lastDraft:{id:crypto.randomUUID(),text,selected:selection,scene:'900-w-live-oak-st'};
-  lastDraft=payload;sending=true;$('ace-submit').disabled=true;
-  const receipt=$('ace-delivery');receipt.textContent='Sending to Ace…';
+  sending=true;$('ace-submit').disabled=true;
+  const receipt=$('ace-delivery');receipt.textContent='';
   try{
-   receipt.textContent='';
    const before=ctx.historyIndex();
-   if(ctx.selectedAce(text)?.command||/https?:\/\//.test(text)){
+   const fallbackFirst=!/https?:\/\//.test(text)&&/\b(?:and|then|swap|rename|relabel|call|label|shelves|shelving|pendants?|overhang|opening)\b/i.test(text);
+   if(!fallbackFirst&&(ctx.selectedAce(text)?.command||/https?:\/\//.test(text))){
     if(await applyRequest(text)){
      if(ctx.historyIndex()!==before)result(`Done: ${$('ace-result').textContent}`);
-     lastDraft=null;if(input.value.trim()===text)input.value='';return;
+     if(input.value.trim()===text)input.value='';return;
     }
     if(pending||!$('ace-choices').hidden)return;
    }
    const request=ctx.instantContext(text);
-   const clearWorkArea=ctx.ownerWorkArea(request);
-   result(clearWorkArea?'Ace is working on this · preview shown':'Ace is working on this…');
+   const fallback=()=>runOwnerAce({...request,payload:ctx.ownerContext(request)},input,crypto.randomUUID(),ctx.ownerWorkArea(request));
+   if(fallbackFirst){await fallback();return;}
+   result('Ace is checking the edit…');
+   let answer;
    try{
-   // Renaming is outside the instant interpreter schema. Send directly to Ace.
-   if(/^(?:rename|relabel|call|label)\b/i.test(text)){await runOwnerAce(request,input,payload.id,clearWorkArea);return;}
-   const response=await fetch(base+'/interpret',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error',body:JSON.stringify(request.payload),signal:AbortSignal.timeout(9500)});
-   if(!response.ok)throw Error('DesignEase could not interpret this right now. Your request is still here.');
-   const answer=await response.json();
-   if((answer.fallback===true&&answer.ops?.length===0)||(clearWorkArea&&answer.ops?.length===1&&answer.ops[0].op==='reply')){
-    await runOwnerAce(request,input,payload.id,clearWorkArea);return;
-   }
-   if(answer.ops?.length===1&&answer.ops[0].op==='reply'){
-    result(answer.ops[0].text);return;
-   }
-   {
-    const edit=ctx.applyInstant(answer.ops,request);
-    if(!edit.ok){result(edit.message);return;}
-    const undo=$('ace-undo');undo.hidden=!edit.changed;
-    undo.onclick=()=>{undo.hidden=true;result(edit.undo?.()?'Undid the edit.':'Use History to undo an earlier edit.');};
-    result((edit.changed?'Done: ':'')+edit.message+(edit.saved===false?' · Browser save unavailable':''));
-   }
-   lastDraft=null;if(input.value.trim()===text)input.value='';
-   }finally{clearWorkArea?.();}
+    const response=await fetch(base+'/interpret',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error',body:JSON.stringify(request.payload),signal:AbortSignal.timeout(4500)});
+    if(response.ok)answer=await response.json();
+   }catch{/* Authenticated fallback is independent of the instant provider response. */}
+   if(!answer?.ops?.length||answer.ops[0]?.op==='reply'){await fallback();return;}
+   const edit=ctx.applyInstant(answer.ops,request);
+   if(!edit.ok){await fallback();return;}
+   const undo=$('ace-undo');undo.hidden=!edit.changed;
+   undo.onclick=()=>{undo.hidden=true;result(edit.undo?.()?'Undid the edit.':'Use History to undo an earlier edit.');};
+   result((edit.changed?'Done: ':'')+edit.message+(edit.saved===false?' · Browser save unavailable':''));
+   if(edit.saved!==false&&input.value.trim()===text)input.value='';
    }catch(error){result(error.name==='TimeoutError'?'The edit timed out. Your request is still here.':error.message||'Could not apply the edit.');}
   finally{sending=false;$('ace-submit').disabled=!!pending;}
  };

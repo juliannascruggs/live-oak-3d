@@ -21,7 +21,7 @@ def plan(context):
     from interpret import key, URL
     schema = {name:{'id':'exact scene ID',**fields} for name, fields in FIELDS.items()}
     prompt = ("You are the DesignEase model editor. Return either {\"ops\":[...]} or {} if the entire request cannot be safely represented. "
-              "Each operation has an op name and exactly the fields in this schema: " + json.dumps(schema,separators=(',',':')) +
+              "Each array member is an object such as {\"op\":\"rotate\",\"id\":\"object:example\",\"deg\":45}, with an op discriminator string and exactly the fields in this schema: " + json.dumps(schema,separators=(',',':')) +
               ". A numeric pair in the schema is a min/max range. All dimensions, deltas and offsets are inches. "
               "All coordinates in bbox are feet [minX,minY,minZ,maxX,maxY,maxZ]. Y is up. "
               "Context axes give horizontal [x,z] unit vectors for screen right/forward and compass east/north. "

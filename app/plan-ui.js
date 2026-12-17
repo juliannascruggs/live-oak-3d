@@ -1,18 +1,18 @@
-import {ownerAceClient} from './owner-ace.js';
+import {ownerAce} from './owner-ace.js';
 import {areaSummary,inside,openingIntent,openingFor,openingLine,touchedWall,touches} from './plan-area.js';
 const ns='http://www.w3.org/2000/svg';
 const el=(type,attrs={})=>{const e=document.createElementNS(ns,type);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;};
 const line=(a,b,attrs)=>el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],...attrs});
 const polygon=p=>p.map(v=>v.join(',')).join(' ');
 const title=s=>s[0].toUpperCase()+s.slice(1);
-export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,showWork,scopedObjects,applyOwner}){
+export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,showWork,makeRequest,prepareOwner}){
  const view=$('plan-view'), map=$('plan-map'), levelPick=$('plan-level'), selection=$('plan-selection'), clear=$('plan-clear'), unpaint=$('plan-unpaint'), input=$('plan-request'), send=$('plan-send'), result=$('plan-result'), undo=$('plan-undo');
  const names=outlines.map((_,i)=>i===0?'Ground floor':i===1?'Upstairs':`Level ${i+1}`);
  const areas=names.map(()=>({strokes:[],rooms:[],anchor:null})), past=names.map(()=>[]);
  let level=0, stroke, prev, pending, voice;
- const call=ownerAceClient(document.querySelector('meta[name="unreal-render-api"]')?.content??'/house3d-api');
  const report=text=>{result.textContent=text;};
  const touchedRooms=(a,l)=>rooms.filter(r=>r.level===l&&(a.rooms.includes(r)||r.poly.some(p=>touches(a,p))||a.strokes.some(s=>s.points.some(p=>inside(p,r.poly)))));
+ const runOwner=ownerAce({$,base:document.querySelector('meta[name="unreal-render-api"]')?.content??'/house3d-api',prepare:prepareOwner,result:report,prefix:'plan'});
  function receipt(edit){undo.hidden=!edit.undo;undo.onclick=()=>{report(edit.undo()?'Edit undone.':'Use History to undo an earlier edit.');undo.hidden=true;draw();};}
  function ink(group,a,live){if(!group)return;group.replaceChildren();for(const r of a.rooms)group.append(el('polygon',{points:polygon(r.poly)}));for(const s of [...a.strokes,...(live?[live]:[])]){
   if(s.points.length===1){const [[cx,cy]]=s.points;group.append(el('circle',{cx,cy,r:s.radius}));}
@@ -76,30 +76,11 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,s
   // Paint/room geometry stays in the original work area even if the user keeps editing.
   report('Sending this painted area to Ace…');
   const a=structuredClone(area()), l=level;pending={area:a,level:l};draw();
-  let clear3D;
   try{
-   clear3D=showWork(l,a);
-   const near=touchedRooms(area(),l).map(r=>r.name).slice(0,8), short=p=>p.map(v=>+v.toFixed(1));
-   const points=a.strokes.flatMap(s=>s.points.map(p=>[p,s.radius])).concat(a.rooms.flatMap(r=>r.poly.map(p=>[p,0])));
-   const [x,z,X,Z]=points.reduce(([x,z,X,Z],[[p,q],r])=>[Math.min(x,p-r),Math.min(z,q-r),Math.max(X,p+r),Math.max(Z,q+r)],[Infinity,Infinity,-Infinity,-Infinity]);
-   const context=`\n\nPainted area, ${names[l]} (level ${l}), x/z ft: center ${short(a.anchor)}, bounds ${short([x,z,X,Z])}. Touched rooms: ${near.join(', ')||'none identified'}.`;
-   if(text.length+context.length>1000)throw Error('Shorten the request so Ace can receive it together with the painted area.');
-   const payload={text:text+context,selection:scopedObjects(l,a),nearby:[]},request={payload};
-   const id=crypto.randomUUID();let job=await call('submit',{id,scene:'900-w-live-oak-st',context:payload});
-   const deadline=Date.now()+90000;
-   while(['queued','running'].includes(job.status)&&Date.now()<deadline){
-    report(job.status==='queued'?'Sent to Ace · queued for this painted area.':'Ace is working on this painted area…');
-    await new Promise(r=>setTimeout(r,700));job=await call('status',{id});
-   }
-   if(job.status==='ready'){
-    let edit;try{edit=applyOwner(job.plan,request);}catch(err){void call('ack',{id,success:false}).catch(()=>{});throw err;}
-    void call('ack',{id,success:edit.saved!==false}).catch(()=>{});
-    receipt(edit);if(edit.saved===false){report(edit.message+' This browser couldn’t save it. Your request is still here.');return;}
-    if(input.value.trim()===text)input.value='';report('Done: '+edit.message);
-   }else if(job.status==='failed')report('Ace couldn’t apply this request to the painted area. Nothing changed; your request is still here.');
-   else report('Ace did not return an edit in time. Your request is still here.');
+   const request=makeRequest(text,l,a,touchedRooms(a,l).map(r=>r.name).slice(0,12));
+   await runOwner(request,input,crypto.randomUUID(),showWork(l,a));
   }catch(err){report((err.message||'Could not contact Ace.')+' Your request is still here.');}
-  finally{clear3D?.();pending=null;draw();}
+  finally{pending=null;draw();}
  };
  function hide(){if(!open())return false;view.hidden=true;delete document.body.dataset.editMode;stopVoice();stroke=null;return true;}
  $('plan-close').onclick=()=>{hide();openTab(null);$('plan-toggle').focus({preventScroll:true});};

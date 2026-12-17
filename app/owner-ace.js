@@ -7,37 +7,40 @@ export function ownerAceClient(base){
    return response.json();
   };
 }
-// Only the site-entry gate issues a session. Tell Ace reuses it without a prompt.
-export function ownerAce({$,base,apply,result}) {
- const call=ownerAceClient(base), buttons=$('ace-progress');
+// One preview, then exactly one explicit decision. No writes before Keep.
+export function ownerAce({$,base,prepare,result,prefix='ace'}) {
+ const call=ownerAceClient(base), card=$(`${prefix}-progress`), keep=$(`${prefix}-keep-preview`), cancel=$(`${prefix}-discard-preview`), image=$(`${prefix}-preview-image`), summary=$(`${prefix}-preview-summary`);
  return async (request,input,id,clearWorkArea)=>{
-  let discarded=false,show=true;
-  const clear=()=>{if(show){show=false;clearWorkArea?.();}};
-  const cancel=$('ace-discard-preview'),keep=$('ace-keep-preview');
-  cancel.onclick=()=>{discarded=true;clear();buttons.hidden=true;result('Discarded. Nothing was changed.');void call('cancel',{id}).catch(()=>{});};
-  keep.onclick=()=>{keep.disabled=true;result('Ace is working on this · preview shown');};
-  keep.disabled=false;buttons.hidden=!clearWorkArea;
+  let discarded=false, submitted=false, commitStarted=false;
+  let decide;
+  cancel.onclick=()=>{discarded=true;cancel.disabled=true;result('Discarded. Nothing was changed.');decide?.(false);};
+  cancel.disabled=false;keep.disabled=true;card.hidden=false;image.hidden=true;summary.textContent='';
+  result('Ace is preparing a design preview…');
   try{
-   let job=await call('submit',{id,scene:'900-w-live-oak-st',context:request.payload});
-   const deadline=Date.now()+90000;
+   let job=await call('submit',{id,scene:'900-w-live-oak-st',context:request.payload});submitted=true;
+   const deadline=Date.now()+45000;
    while(!discarded&&['queued','running'].includes(job.status)&&Date.now()<deadline){
-    result(clearWorkArea?'Ace is working on this · preview shown':job.status==='queued'?'Queued for Ace…':'Ace is working on this…');
-    await new Promise(resolve=>setTimeout(resolve,700));if(!discarded)job=await call('status',{id});
+    await new Promise(resolve=>setTimeout(resolve,450));if(!discarded)job=await call('status',{id});
    }
-   if(discarded){await call('cancel',{id}).catch(()=>{});return;}
-   if(job.status==='ready'){
-    let edit;
-    try{edit=apply(job.plan,request);}catch(err){await call('ack',{id,success:false}).catch(()=>{});throw err;}
-    if(edit.changed){const undo=$('ace-undo');undo.hidden=false;undo.onclick=()=>{undo.hidden=true;result(edit.undo()?'Undid the edit.':'Use History to undo this edit.');};}
-    const saved=edit.saved!==false;
-    await call('ack',{id,success:saved});
-    if(!saved)return result(edit.message+' This browser couldn’t save the edit.');
-    if(input.value.trim()===request.payload.text)input.value='';
-    result((edit.changed?'Done: ':'')+edit.message);
-   }else if(job.status==='failed'){result('Ace couldn’t apply this instruction. Nothing was changed.');}
-   else if(job.status==='done'){result('This instruction was already completed.');}
-   else result('Ace did not finish in time. Your instruction is still here.');
-  }catch(err){if(!discarded)result(err.message+' Your instruction is still here.');}
-  finally{clear();buttons.hidden=true;}
+   if(discarded)return;
+   if(job.status!=='ready')throw Error(job.status==='failed'?'Ace couldn’t find a supported change for this request. Nothing changed.':'Ace didn’t finish the preview in time.');
+   const draft=prepare(job.plan,request);
+   summary.textContent=draft.label;image.src=draft.image;image.hidden=false;keep.disabled=false;
+   result('Preview ready · nothing saved yet');
+   const accepted=await new Promise(resolve=>{decide=resolve;keep.onclick=()=>{commitStarted=true;cancel.disabled=keep.disabled=true;resolve(true);};});
+   if(!accepted)return;
+   const edit=draft.commit();
+   const undo=$(`${prefix}-undo`);undo.hidden=false;undo.onclick=()=>{undo.hidden=true;result(edit.undo()?'Undid the edit.':'Use History to undo this edit.');};
+   if(input.value.trim()===(request.text??request.payload.text))input.value='';
+   result('Done: '+edit.message);
+   await call('ack',{id,success:true}).catch(()=>{});
+   return edit;
+  }catch(err){
+   if(submitted&&commitStarted)await call('ack',{id,success:false}).catch(()=>{});
+   if(!discarded)result((err.message||'Could not prepare the edit.')+' Your request is still here.');
+  }finally{
+   if(submitted&&!commitStarted)void call('cancel',{id}).catch(()=>{});
+   card.hidden=true;image.removeAttribute('src');clearWorkArea?.();
+  }
  };
 }
