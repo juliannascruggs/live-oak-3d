@@ -40,11 +40,23 @@ const api='https://api.designease.org/house3d-api/scene';
  if(process.env.QA_HOUSES){
   const budget=page.locator('#lot-budget');
   await page.getByRole('button',{name:'Propose houses',exact:true}).click({timeout:6000});
-  await page.getByRole('button',{name:'Stack House',exact:true}).waitFor({timeout:6000});
+  const names=process.env.QA_KINNEY?['Kinney Split House','Courtyard L','Stack House']:['Stack House','Courtyard L','Porch House'];
+  await page.getByRole('button',{name:names[0],exact:true}).waitFor({timeout:6000});
+  if(process.env.QA_KINNEY){
+   await shot('kinney-hero');
+   const section=page.getByRole('button',{name:'Section',exact:true}), street=page.getByRole('button',{name:'Street view',exact:true});
+   assert.ok((await section.boundingBox()).height>=44);
+   const hero=await canvas.screenshot();
+   await section.click();assert.equal(await section.getAttribute('aria-pressed'),'true');assert.equal(await canvas.isVisible(),false);
+   assert.match(await page.locator('#lot-section').innerText(),/existing ground.*proposed walk and floors/s);
+   assert.match(await page.locator('#lot-section svg').getAttribute('aria-label'),/entry steps.*inside steps/);
+   await shot('kinney-section');
+   await street.click();assert.equal(await street.getAttribute('aria-pressed'),'true');assert.deepEqual(await canvas.screenshot(),hero);
+  }
   assert.equal(await page.locator('#lot-choices button').count(),4);
    if(!process.env.QA_OLD){const header=await page.locator('header').boundingBox();assert.ok(header.y>=-1,'Masthead clipped on initial concept view');}
   const rendered=[],ranges=[];
-  for(const [i,concept] of ['Stack House','Courtyard L','Porch House'].entries()){
+  for(const [i,concept] of names.entries()){
    const choice=page.getByRole('button',{name:concept,exact:true});await choice.click();
    assert.equal(await choice.getAttribute('aria-pressed'),'true');
    assert.match(await canvas.getAttribute('aria-label'),new RegExp(concept));

@@ -1,6 +1,8 @@
 import {terrainHeight} from './site-terrain.js';
 import {foundationStations} from './graded-terrain.js';
 
+import {kinneySplit} from './kinney-split.js';
+
 export const HOUSE_RATE=[300,500];
 const families=[
  {kind:'stack',name:'Stack House',note:'A compact two-story home: warm timber above limestone, with a broad shed roof and a sheltered entry.',w:29,d:34,stories:2,roofHeight:22,levels:[[0,0,29,34,0,10],[2,3,25,27,10,10]]},
@@ -25,7 +27,7 @@ function segmentDist(a,b,c,d){
  return Math.min(dist(a,c,d),dist(b,c,d),dist(c,a,b),dist(d,a,b));
 }
 const rect=(w,d)=>[[0,0],[w,0],[w,d],[0,d]];
-export function proposeHouses({lot,terrain,streetPoint}){
+export function proposeHouses({lot,terrain,streetPoint,address}){
  const empty={houses:[],cells:[],estimated:true};
  if(!Array.isArray(lot)||lot.length<3||lot.length>500||!terrain?.vertices?.length)return empty;
  const area2=lot.reduce((s,p,i)=>s+cross(p,lot[(i+1)%lot.length]),0);
@@ -87,5 +89,7 @@ export function proposeHouses({lot,terrain,streetPoint}){
   }
   if(found)houses.push(found);
  }
- return {houses:houses.length===3?houses:[],cells,estimated};
+ let split=null;
+ if(!estimated){try{split=kinneySplit({site:{lot,terrain,streetPoint,address},front,u,n,world,fits,inside,area:Math.abs(area2)/2});}catch{/* Keep ordinary concepts if pilot data is incomplete. */}}
+ return {houses:split?[split,...houses.filter(h=>h.kind!=='porch').reverse()]:houses.length===3?houses:[],cells,estimated};
 }

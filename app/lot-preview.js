@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {addMeasuredSite} from './site-terrain.js';
+import {showKinneySection} from './kinney-section.js';
 import {proposeHouses} from './house-concepts.js';
 import {buildableOverlay,houseMassing} from './house-massing.js';
 
@@ -25,8 +26,18 @@ export function showLot({house,site},back){
  const controls=new OrbitControls(camera,renderer.domElement);controls.enablePan=false;controls.minDistance=span*.5;controls.maxDistance=span*7;controls.maxPolarAngle=Math.PI*.48;
  const render=()=>renderer.render(scene,camera);
  const reset=()=>{
+  camera.fov=37;camera.updateProjectionMatrix();
   const h=houses[active], m=models[active];
+  controls.maxPolarAngle=h?.kind==='kinney-split'?Math.PI*.5:Math.PI*.48;
   if(!m){controls.minDistance=span*.5;controls.target.copy(center);camera.position.copy(center).addScaledVector(new T.Vector3(1.05,1.05,1.55),span*Math.max(1,1/camera.aspect));}
+  else if(h.kind==='kinney-split'){
+   const pos=(x,y,z)=>group.localToWorld(new T.Vector3(h.origin[0]+x*h.u[0]+y*h.n[0],h.origin[1]+x*h.u[1]+y*h.n[1],z));
+   const [y,z]=h.section[0];
+   controls.target.copy(pos(h.w*.49,-1,z+5.35));
+   camera.position.copy(pos(h.door.x+Math.min(11,8*camera.aspect),y,z+5.35));
+   camera.fov=camera.aspect<1?56:37;camera.updateProjectionMatrix();
+   controls.minDistance=10;
+  }
   else{
    group.updateMatrixWorld(true);
    const b=new T.Box3().setFromObject(m),focus=b.getCenter(new T.Vector3());
@@ -57,16 +68,23 @@ export function showLot({house,site},back){
  let lost=false;
  const close=()=>{
   observer.disconnect();controls.dispose();group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});sun.shadow.dispose();renderer.dispose();
-  viewport.replaceChildren();panel.hidden=true;delete panel.dataset.ready;back(lost);
+  canvas.remove();section.replaceChildren();panel.hidden=true;delete panel.dataset.ready;back(lost);
  };
  const canvas=renderer.domElement;canvas.setAttribute('aria-label','3D terrain and mapped lot boundary');canvas.setAttribute('role','img');
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;close();},{once:true});
  controls.addEventListener('change',render);outline.onclick=()=>{line.visible=!line.visible;outline.setAttribute('aria-pressed',String(line.visible));outline.textContent=`Lot outline: ${line.visible?'On':'Off'}`;render();};
  const propose=el('lot-propose'),choices=el('lot-choices'),budget=el('lot-budget'),review=el('lot-house-review'),kept=el('lot-house-kept'),message=el('lot-proposal-message'),assumptions=el('lot-assumptions');
  const use=el('lot-use'),undo=el('lot-undo');
- let houses=[],models=[],active=-1,chosen=false,overlay,setbackNote='',legend='';
+ const section=el('lot-section'),views=el('lot-views'),street=el('lot-street-eye'),cut=el('lot-section-view');
+ let houses=[],models=[],active=-1,chosen=false,overlay,setbackNote='',legend='',showCut=false;
+ function selectView(value){showCut=value;sync();if(!value)reset();}
+ street.onclick=()=>selectView(false);cut.onclick=()=>selectView(true);
  function sync(){
-  const h=houses[active];
+  const h=houses[active], pilot=h?.kind==='kinney-split', sectionOn=pilot&&showCut;
+  views.hidden=!pilot;section.hidden=!sectionOn;canvas.hidden=!!sectionOn;
+  outline.disabled=!!sectionOn;el('lot-reset').disabled=!!sectionOn;
+  street.setAttribute('aria-pressed',String(!sectionOn));cut.setAttribute('aria-pressed',String(!!sectionOn));
+  if(sectionOn)showKinneySection(section,h,site.year);
   el('lot-mode').textContent=h?`${chosen?'KEPT FOR THIS VISIT':'HOUSE CONCEPT'} · ${h.name.toUpperCase()}`:'TERRAIN ONLY';
   choices.hidden=!houses.length||chosen;review.hidden=!h||chosen;kept.hidden=!chosen;use.hidden=!h||chosen;
   budget.replaceChildren();

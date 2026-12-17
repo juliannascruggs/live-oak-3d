@@ -315,7 +315,13 @@ main:has(#shop-this:not([hidden])) #selected-panel{display:none}
 .lot-heading{justify-content:space-between;margin-bottom:10px}
 #lot-facts{margin-bottom:10px;color:var(--muted)}
 #lot-viewport{height:clamp(255px,48svh,480px);border-radius:12px;overflow:hidden;background:#e9eee6;border:1px solid var(--line)}
-#lot-viewport canvas{display:block;touch-action:none}
+#lot-viewport canvas:not([hidden]){display:block;touch-action:none}
+#lot-views[hidden],#lot-viewport canvas[hidden]{display:none}
+#lot-views:not([hidden]){display:flex;margin:0 0 8px}
+#lot-views button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+#lot-section:not([hidden]){height:100%;display:flex;flex-direction:column;justify-content:center;padding:12px;background:#f8f4ea;color:#30271f}
+#lot-section svg{display:block;width:100%;max-height:75%;flex-shrink:0}
+#lot-section p{margin:0 auto;max-width:54ch;font-size:1rem;line-height:1.35}
 .lot-controls{margin-top:8px}.lot-controls button,.lot-heading button,#scene-form button{min-height:44px}
 #lot-preview p{margin:.65rem 0;color:var(--muted)}
 #lot-preview strong{color:var(--ink)}
