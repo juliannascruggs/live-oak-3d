@@ -99,6 +99,7 @@ async function open(h, deep=scene) { await h.page.goto(h.url(deep)); await h.rea
 async function checkLayout(page, required = []) {
   const issues = await page.evaluate(required => {
     const budget = document.querySelector('.budget-bar');
+    if (document.querySelector('#pt-bloom-unplaced').hidden) required.unshift('#running-budget','#budget-summary');
     const bar = budget.getBoundingClientRect();
     const visible = e => e.getClientRects().length>0 && getComputedStyle(e).visibility==='visible';
     const overlaps = (a,b) => Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 &&
@@ -132,7 +133,7 @@ async function checkLayout(page, required = []) {
       if (selector==='#running-budget' && (r.height<44 || !e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))) results.push('Budget is covered or too small');
     }
     return results;
-  }, ['#running-budget','#budget-summary',...required]);
+  }, required);
   assert.deepEqual(issues, [], 'Budget or editor layout failed (foreground bounds)');
 }
 
@@ -346,10 +347,10 @@ for (const device of ['desktop','ipad','phone']) {
   const failures=await page.evaluate(()=>{
    const $=id=>document.getElementById(id), visible=id=>!!$(id)?.getClientRects().length;
    const failures=[];
-   if(!visible('pt-view-state')||$('pt-view-state').textContent!=='Showing preview · Not applied'||!visible('pt-compare'))failures.push('Scene must explicitly show unapplied preview and allow comparison');
+   if(!visible('pt-view-state')||$('pt-view-state').textContent!=='Unapplied preview'||!visible('pt-compare'))failures.push('Scene must explicitly show unapplied preview and allow comparison');
    if($('pt-preview').textContent!=='Update preview')failures.push('Composer still says Preview during review');
    const cost=$('pt-cost'),apply=$('pt-apply'),a=apply.getBoundingClientRect(),c=cost.getBoundingClientRect();
-   if(!/^This change: price unknown \(1 item\) · Unknown costs excluded$/.test(cost.textContent)||apply.textContent!=='Apply change')failures.push('Unknown price and subtotal exclusion must be explicit next to Apply');
+   if(!/^Price unknown — unpriced items won’t be in the estimate\.$/.test(cost.textContent)||apply.textContent!=='Apply change')failures.push('Unknown price and subtotal exclusion must be explicit next to Apply');
    if(visible('pt-close')||visible('pt-clear')||$('pt-cancel').textContent!=='Discard preview')failures.push('Preview must have one clear discard action');
    if(!visible('pt-sidebar')||visible('surface-scope')||document.querySelector('nav [aria-pressed=true]:not([data-tab=ace])'))failures.push('Tell Ace summary must replace Materials and be the only active sidebar tool');
    if(![...document.querySelectorAll('#selection-tools button:not([hidden])')].filter(b=>b.getClientRects().length).every(b=>b.disabled))failures.push('Selection tools must be disabled during preview');
@@ -364,7 +365,7 @@ for (const device of ['desktop','ipad','phone']) {
    const badge=r('pt-view-state'), panel=r('point-talk');
    if(!$('point-talk').contains($('pt-view-state'))||!badge.width||badge.left<panel.left||badge.right>Math.min(panel.right,innerWidth)||badge.top<Math.max(0,panel.top)||badge.bottom>Math.min(panel.bottom,innerHeight))errors.push('Preview status must be fully visible inside the review panel');
    const [discard,cost,apply]=['pt-cancel','pt-cost','pt-apply'].map(r);
-   if(innerWidth<=740 ? cost.bottom>discard.top||discard.right>apply.left||Math.abs(discard.top-apply.top)>4 : discard.right>cost.left||cost.right>apply.left||Math.abs(discard.top-apply.top)>4)errors.push('Decision actions must stay together with price beside them or immediately above on phone');
+   if(cost.bottom>discard.top||discard.right>apply.left||Math.abs(discard.top-apply.top)>4)errors.push('Decision actions must stay together with price beside them or immediately above on phone');
    return errors;
   }));
   if(await material()===originalMaterial||await material()!=='Walnut')failures.push('Preview must change the island counter material to Walnut before Apply');
@@ -386,6 +387,9 @@ for (const device of ['desktop','ipad','phone']) {
   assert.equal(await page.locator('#selection-tools').isVisible(),false,'Pending preview must leave room for the canvas');
   assert(await page.locator('#pt-preview').isVisible(),'Update preview must be visible when the request is unchanged');
   assert(await page.locator('#pt-preview').isDisabled(),'Unchanged request must not regenerate the preview');
+  await waitText(page,'#pt-draft-hint','Edit the request to update');
+  await waitText(page,'.pt-remove','Deselect & discard');
+  await waitText(page,'#pt-summary','Kitchen island surfaces');
   assert.equal(await page.locator('#budget-total').isVisible(),false,'Do not show a $0 subtotal beside an unpriced preview');
   await checkLayout(page,['#pt-preview','#pt-compare']);
   if(device==='phone') await checkPhoneCameraHud(page);
@@ -394,8 +398,8 @@ for (const device of ['desktop','ipad','phone']) {
   assert(await page.locator('#pt-preview').isVisible()&&await page.locator('#pt-preview').isEnabled());
   assert(await page.locator('#pt-apply').isDisabled(),'Editing the request must prevent applying the old preview');
    await press('#pt-preview');await waitText(page,'#pt-summary','Sage');
-   await press('#pt-compare');await waitText(page,'#pt-view-state','Before — current design');
-   await press('#pt-compare');await waitText(page,'#pt-view-state','Showing preview · Not applied');
+   await press('#pt-before');assert.equal(await page.locator('#pt-before').getAttribute('aria-pressed'),'true');
+   await press('#pt-compare');assert.equal(await page.locator('#pt-compare').getAttribute('aria-pressed'),'true');
   await page.locator('#pt-input').fill('make this walnut'); await press('#pt-preview');
   await press('#pt-cancel'); assert.deepEqual(await page.evaluate(()=>qaDesign()),model);
   assert.equal(await page.locator('#pt-input').inputValue(),'make this walnut');
@@ -443,29 +447,28 @@ for (const device of ['desktop','ipad','phone']) {
   const roomBefore=await page.evaluate(()=>qaDesign());
   await shown('#bl-tray');
   await press('#bl-tell-ace');
-  const unplaced=()=>page.evaluate(()=>{
-   const label=document.getElementById('pt-bloom-unplaced');
-   const bloom=qaScene.getObjectByName('Bloom placement');
-   const visible=bloom.children.filter(o=>o.visible&&o.userData.bloom?.plan);
-   return {label:label?.getClientRects().length?label.textContent:null,guide:bloom.getObjectByName('Bloom box').visible,
-    ghosted:visible.length===1&&visible.every(p=>{let n=0,ok=true;p.traverse(o=>{if(o.isMesh&&o.userData.bloom){n++;ok&&=o.material.transparent&&o.material.opacity<1;}});return n>0&&ok;})};
-  });
-  const checkUnplaced=async(label='Bloom preview · Not placed')=>{
-   assert.deepEqual(await unplaced(),{label,guide:false,ghosted:true});
+  const checkUnplaced=async()=>{
+   await page.waitForFunction(()=>!!document.querySelector('#pt-bloom-unplaced').style.top);
+   assert.equal(await text(page,'#pt-bloom-unplaced'),'Bloom preview only');
+   assert.equal(await page.evaluate(()=>qaScene.getObjectByName('Bloom box').visible),false);
    await checkLayout(page,['#pt-bloom-unplaced']);
+   const clear=await page.evaluate(()=>{
+    const r=s=>document.querySelector(s).getBoundingClientRect();
+    return r('#pt-bloom-unplaced').top>=r('.viewtop').bottom&&r('#reset').top-r('#pt-bloom-unplaced').bottom>=60;
+   });
+   assert(clear,'Leave unobstructed canvas room for the whole palette preview');
   };
-  await page.waitForFunction(()=>document.querySelector('#pt-bloom-unplaced').style.left);
   await checkUnplaced();
   await waitText(page,'#pt-targets','Floral arrangement');
   assert.equal(await page.locator('#bl-tray').isVisible(),false,'Bloom paint toolbar must clear the selection during review');
   await page.locator('#pt-input').fill('make it coral and cream'); await press('#pt-preview');
   await waitText(page,'#pt-summary','coral and cream');
   assert.equal(await page.locator('#pt-input:visible').inputValue(),'make it coral and cream');
-  assert.equal(await text(page,'#pt-cost'),'Does not place the idea or change the estimate');
+  assert.equal(await text(page,'#pt-cost'),'Saves colors in Bloom only. Nothing will be placed or added to the estimate.');
   assert.equal(await text(page,'#pt-apply'),'Save colors to idea');
   const originalVisible=()=>page.evaluate(()=>qaBloomPiece().visible);
   assert.equal(await originalVisible(),false,'Proposed Bloom colors are not displayed');
-  await press('#pt-compare'); assert.equal(await originalVisible(),true,'Before must display the original Bloom');
+  await press('#pt-before'); assert.equal(await originalVisible(),true,'Before must display the original Bloom');
   // Background generation may append ideas; compare only those that already existed.
   assert.deepEqual(await page.evaluate(n=>qaBloom().ideas.slice(0,n).map(i=>i.s),original.length),original);
   await press('#pt-compare'); assert.equal(await originalVisible(),false,'After must display the preview again');
@@ -474,25 +477,19 @@ for (const device of ['desktop','ipad','phone']) {
   if(device==='phone') await checkPhoneCameraHud(page);
   await shot('point-bloom-preview');
   await press('#pt-apply');
-  assert.equal(await text(page,'#pt-status'),'Colors saved to this idea');
-  assert.equal(await text(page,'#pt-status-detail'),'Saved as an idea · your room is unchanged');
-  assert.match(await text(page,'#pt-status-next'),/Bloom ideas stay in Bloom/);
+  assert.equal(await text(page,'#pt-status'),'Colors saved to the Bloom idea.');
+  assert.equal(await text(page,'#pt-status-detail'),'Your room is unchanged.');
+  assert.match(await text(page,'#pt-status-next'),/Going back keeps these colors/);
   assert.equal(await page.locator('#pt-input').inputValue(),'');
   assert(await page.locator('#pt-review').isHidden());
   assert(await page.locator('#pt-form').isHidden());
   assert.equal(await page.locator('#objects').isVisible(),false);
-  assert.equal(await text(page,'#budget-preview'),'Bloom idea · not placed · excluded from estimate');
+  assert(await page.locator('#running-budget').isHidden());
   assert.deepEqual(await page.evaluate(()=>qaDesign()),roomBefore,'Saving a Bloom idea must not place it in the room');
-  await checkLayout(page,['#pt-status','#pt-status-detail','#pt-undo','#pt-close']);
-  assert.equal(await text(page,'#pt-close'),'Back to Bloom');
-  await checkUnplaced('Not placed');
-  const nearPlanter=await page.evaluate(()=>{
-   const planter=qaBloomPiece().getObjectByName('Planter');
-   const [x,y]=qaProject(...planter.getWorldPosition(planter.position.clone()).toArray());
-   const {left,right,top,bottom}=document.querySelector('#pt-bloom-unplaced').getBoundingClientRect();
-   return Math.hypot(Math.max(left-x,x-right,0),Math.max(top-y,y-bottom,0));
-  });
-  assert(nearPlanter<=24,`Not placed tag is ${nearPlanter.toFixed(1)}px from the arrangement`);
+  await checkLayout(page,['#pt-status','#pt-status-detail','#pt-undo','#pt-back']);
+  assert.equal(await text(page,'#pt-back'),'Back to Bloom');
+  assert(await page.locator('.pt-receipt-actions #pt-back.primary').isVisible());
+  await checkUnplaced();
   const after=await page.evaluate(()=>qaBloom().ideas.map(i=>i.s));
   assert.notDeepEqual(after[0], original[0]); assert.deepEqual(after[1], original[1]);
   await shot('point-bloom-applied'); await press('#pt-undo');

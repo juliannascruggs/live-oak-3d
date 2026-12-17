@@ -63,11 +63,12 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
  const say=t=>feedback.textContent=t;
  const key=s=>JSON.stringify(s);
  const current=()=>bloomMode?bloom.subject():selection();
- function stopVoice(){const active=voice;voice=null;mic.textContent='Speak';if(active){active.onresult=active.onerror=active.onend=null;try{active.abort();}catch{}}}
+ function stopVoice(){const active=voice;voice=null;mic.textContent='Dictate';if(active){active.onresult=active.onerror=active.onend=null;try{active.abort();}catch{}}}
  function paintReview(){
   const pending=!!proposal, dirty=pending&&input.value.trim()!==proposal.request;
   review.hidden=badge.hidden=!pending;
-  badge.textContent=pending?(showingBefore?(bloomMode?'Before — current idea':'Before — current design'):'Showing preview · Not applied'):'';
+  badge.textContent=pending?(bloomMode?'Preview · Colors not saved':'Unapplied preview'):'';
+  $('pt-draft-hint').textContent=pending&&!dirty?'Edit the request to update':!pending&&!input.value.trim()&&subject.length?'Describe an edit to preview it without saving.':'';
   previewButton.textContent=pending?'Update preview':'Preview';
   previewButton.disabled=!subject.length||!input.value.trim()||pending&&!dirty;
   confirmation.hidden=$('pt-undo').hidden=pending||!receipt;
@@ -75,25 +76,28 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   const savedBloom=!pending&&!!receipt?.bloom;
   const detail=$('pt-status-detail'), next=$('pt-status-next');
   detail.hidden=next.hidden=!savedBloom;
-  detail.textContent=savedBloom?'Saved as an idea · your room is unchanged':'';
-  $('pt-bloom-unplaced').textContent=savedBloom?'Not placed':'Bloom preview · Not placed';
+  detail.textContent=savedBloom?'Your room is unchanged.':'';
+  $('pt-back').hidden=!savedBloom;
+  $('pt-selection-title').textContent=bloomMode?'Bloom idea':'Selection';
   for(const cross of targets.querySelectorAll('.pt-remove')){
    const label=`Deselect ${cross.dataset.name}${pending?' (discards preview)':''}`;
-   cross.setAttribute('aria-label',label);cross.title=label;
+   cross.setAttribute('aria-label',label);cross.title=label;cross.textContent=pending?'Deselect & discard':'Deselect';
   }
   input.placeholder=bloomMode?'e.g. make it coral':'e.g. make this marble';
   apply.textContent=bloomMode?'Save colors to idea':'Apply change';
-  $('pt-undo').textContent=bloomMode?'Undo color change':'Undo this change';
+  $('pt-undo').textContent=bloomMode?'Undo idea colors':'Undo this change';
   apply.disabled=!!dirty;
-  $('pt-close').hidden=pending;
+  $('pt-close').hidden=pending||savedBloom;
   $('pt-close').textContent=bloomMode?'Back to Bloom':'Close panel';
   $('pt-close-detail').textContent=bloomMode?'Keeps the idea colors and returns to Bloom Studio.':'Keeps applied changes and selection; clears any unsent request.';
   $('pt-form').hidden=!!receipt?.bloom&&!pending;
-  $('pt-form').querySelector('label').textContent=bloomMode?'Describe idea colors':'Describe a change';
+  $('pt-form').querySelector('label').textContent=bloomMode?'Describe new colors':'Describe a change';
   $('pt-clear').hidden=pending||bloomMode||subject.length<2;
   for(const button of tools)button.disabled=pending;
-  compare.setAttribute('aria-pressed',String(showingBefore));
-  compare.textContent=showingBefore?'Show preview':'Show before';
+  compare.setAttribute('aria-pressed',String(!showingBefore));
+  $('pt-before').setAttribute('aria-pressed',String(showingBefore));
+  $('pt-before').setAttribute('aria-label',bloomMode?'Original colors':'Before');
+  compare.setAttribute('aria-label',bloomMode?'Preview colors':'Preview');
  }
  function cancel(){if(!proposal)return;proposal=null;showingBefore=false;preview(null);paintReview();}
  function paintTargets(){
@@ -101,7 +105,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   targets.replaceChildren(...subject.map(s=>{
    const chip=document.createElement('span');chip.className='pt-chip';
    if(s.tooltip)chip.title=s.tooltip;
-   const name=document.createElement(bloomMode?'span':'button');name.textContent=bloomMode?`${s.name} · Bloom idea`:s.name;chip.append(name);
+   const name=document.createElement(bloomMode?'span':'button');name.textContent=s.name;chip.append(name);
    if(!bloomMode){
     name.type='button';name.className='pt-locate';name.setAttribute('aria-label',`Locate ${s.name} in the 3D view`);name.onclick=()=>spotlight(s);
     const cross=document.createElement('button');cross.type='button';cross.className='pt-remove';cross.textContent='Deselect';cross.dataset.name=s.name;chip.append(cross);
@@ -135,10 +139,11 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   sidebar.parentElement.scrollTop=previousScroll;document.body.style.removeProperty('--pt-height');
   if(restoreFocus)(launcher?.getClientRects().length?launcher:entry).focus({preventScroll:true});
  }
- compare.onclick=()=>{
-  if(!proposal)return;
-  try{showingBefore=!showingBefore;preview(showingBefore?null:proposal.staged);paintReview();}catch(error){cancel();say(error.message);}
- };
+ function compareView(before){
+  if(!proposal||showingBefore===before)return;
+  try{showingBefore=before;preview(before?null:proposal.staged);paintReview();}catch(error){cancel();say(error.message);}
+ }
+ $('pt-before').onclick=()=>compareView(true);compare.onclick=()=>compareView(false);
  input.addEventListener('input',()=>{paintReview();say(proposal&&apply.disabled?(input.value.trim()?'Select Update preview before applying.':'Enter a request to update the preview.'):'');});
  $('pt-form').onsubmit=e=>{e.preventDefault();if(!proposal)refresh();stopVoice();const requestText=input.value.trim();if(!subject.length||!requestText||requestText===proposal?.request)return;
   try{const request=interpretPointTalk(requestText,palette,bloomMode);
@@ -147,9 +152,9 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
    let staged;
    try{staged=plan(request,subject);}catch(error){if(old&&!before)preview(old.staged);throw error;}
    $('pt-summary').textContent=staged.summary;
-   const cost=staged.bloom?'Does not place the idea or change the estimate':pointTalkCost(estimate(),estimate(staged.state),staged.costIds);
-   $('pt-cost').textContent=/^This change: price unknown/.test(cost)?`${cost} · Unknown costs excluded`:cost;
-   const result=staged.bloom?'Colors saved to this idea':request.kind==='finish'?`Applied: ${subject.map(s=>s.name).join(', ')} → ${request.label}`:`Applied: ${staged.summary}`;
+   const cost=staged.bloom?'Saves colors in Bloom only. Nothing will be placed or added to the estimate.':pointTalkCost(estimate(),estimate(staged.state),staged.costIds);
+   $('pt-cost').textContent=cost.replace(/^This change: price unknown \(([^)]+)\)/,(_,n)=>`Price unknown${n==='1 item'?'':` (${n})`} — unpriced items won’t be in the estimate.`);
+   const result=staged.bloom?'Colors saved to the Bloom idea.':request.kind==='finish'?`Applied: ${subject.map(s=>s.name).join(', ')} → ${request.label}`:`Applied: ${staged.summary}`;
    proposal={staged,revision:revision(),subject:key(subject),request:requestText,result};showingBefore=false;
    preview(staged);paintReview();say('');apply.focus({preventScroll:true});
   }catch(error){say(error.message);}
@@ -157,12 +162,12 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
  $('pt-cancel').onclick=()=>{cancel();say('Preview discarded. Your request is still editable.');previewButton.focus({preventScroll:true});};
  apply.onclick=()=>{const p=proposal;if(!p||apply.disabled)return;cancel();stopVoice();
   if(p.revision!==revision()||p.subject!==key(current())){refresh();say('The selection or design changed. Preview it again.');return;}
-  try{receipt=commit(p.staged);receipt.record={request:p.request,undone:false,bloom:p.staged.bloom};receipt.message=p.result+(receipt.saved===false?' · Browser save unavailable':'');records.unshift(receipt.record);subject=current();input.value='';paintTargets();mic.disabled=!subject.length;say('');$('pt-undo').focus({preventScroll:true});}
+  try{receipt=commit(p.staged);receipt.record={request:p.request,undone:false,bloom:p.staged.bloom};receipt.message=p.result+(receipt.saved===false?' · Browser save unavailable':'');records.unshift(receipt.record);subject=current();input.value='';paintTargets();mic.disabled=!subject.length;say('');$(p.staged.bloom?'pt-back':'pt-undo').focus({preventScroll:true});}
   catch(error){say(error.message);}
  };
  $('pt-undo').onclick=()=>{cancel();stopVoice();const ok=receipt&&undo(receipt);if(ok)receipt.record.undone=true;receipt=null;refresh();paintSidebar();paintReview();say(ok?'Undid the change.':'The design has changed. Use History for earlier edits.');$('pt-close').focus({preventScroll:true});};
  $('pt-clear').onclick=()=>{clearSelection();$('pt-close').focus({preventScroll:true});};
- $('pt-close').onclick=()=>close(true);
+ $('pt-close').onclick=$('pt-back').onclick=()=>close(true);
  mic.onclick=()=>{
   if(voice){try{voice.stop();}catch{stopVoice();}return;}
   cancel();
@@ -174,7 +179,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   try{r.start();mic.textContent='Stop';say('Listening…');}catch{stopVoice();say('Microphone unavailable. Type the edit instead.');}
  };
  document.addEventListener('pointerdown',e=>{if(!panel.hidden&&!panel.contains(e.target)){stopVoice();}},true);
- panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();if(proposal)$('pt-cancel').click();else $('pt-close').click();}});
+ panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();if(proposal)$('pt-cancel').click();else close(true);}});
  const viewport=window.visualViewport;
  viewport?.addEventListener('resize',()=>{const focused=panel.contains(document.activeElement);document.body.style.setProperty('--pt-height',!panel.hidden&&focused&&viewport.scale===1?`${viewport.height}px`:'100dvh');});
  panel.addEventListener('focusout',()=>queueMicrotask(()=>{if(!panel.contains(document.activeElement))document.body.style.removeProperty('--pt-height');}));

@@ -78,7 +78,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     if (it.state !== 'done') { swap(null); preview(it.s); renderStrip(); syncDialog(); return; }
     fuzz.visible = false; swap(build(box, it.s, isBacked())); renderStrip(); syncDialog();
   }
-  function swap(p) { if (piece) { ghostTalkPiece(piece,false);piece.traverse(o => o.geometry?.dispose()); piece.removeFromParent(); } piece = p; if (p) { p.getObjectByName('Light positions').visible = $('bl-show-lights').checked; frame.add(p); ghostTalkPiece(p,talkReview); } }
+  function swap(p) { if (piece) { piece.traverse(o => o.geometry?.dispose()); piece.removeFromParent(); } piece = p; if (p) { p.getObjectByName('Light positions').visible = $('bl-show-lights').checked; frame.add(p);  } }
   function thumbnail(it) { // render the idea alone, then the room again
     const p = build(box, it.s, isBacked()), sc = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, .05, 200);
     sc.background = new T.Color('#1d1b26'); sc.add(new T.HemisphereLight('#ffffff', '#3a3550', 1.4)); const d = new T.DirectionalLight('#ffffff', 1.6); d.position.set(3, 6, 8); sc.add(d, p);
@@ -429,26 +429,54 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     }
   } catch { /* fresh start */ }
   let talkReview=false,talkPreview=null;
-  const ghostMaterials=new WeakMap();
-  function ghostTalkPiece(model,on){
-    if(!model)return;
-    model.position.y=on ? Math.min(1,box.H*.25) : 0;
-    model.traverse(o=>{
-      if(!o.isMesh||!o.userData.bloom)return;
-      const original=ghostMaterials.get(o);
-      if(on&&!original){
-        ghostMaterials.set(o,o.material);
-        o.material=o.material.clone();
-        o.material.transparent=true;o.material.opacity=.38;o.material.depthWrite=false;if(o.material.color)o.material.color.lerp(new T.Color('#9a7fe0'),.55);if(o.material.emissive){o.material.emissive.set('#3b2470');}
-        o.material.forceSinglePass=true;
-      }else if(!on&&original){
-        o.material.dispose();o.material=original;ghostMaterials.delete(o);
-      }
-    });
+  // A separate stage means neither walls nor foreground objects can obscure the idea.
+  // Display locally in the same renderer, keeping the editor camera and model intact.
+  const talkStage=new T.Scene(), talkCamera=new T.OrthographicCamera(-1,1,1,-1,.01,1000);
+  talkStage.background=new T.Color('#eef0f4');
+  const talkMaterials=new Map();
+  function renderTalk(){
+    const model=talkPreview?.display??piece;
+    if(!talkReview||!model)return false;
+    const label=$('pt-bloom-unplaced'), rect=canvas.getBoundingClientRect();
+    const w=rect.width,h=rect.height;
+    const top=Math.max(8,$('view').querySelector('.viewtop').getBoundingClientRect().bottom-rect.top+8);
+    const bottom=Math.min(h-8,$('reset').getBoundingClientRect().top-rect.top-8);
+    label.style.top=`${top}px`;
+    const upper=top+label.offsetHeight+6, lower=Math.max(upper+1,bottom);
+    if(talkMaterials.size&&!talkMaterials.has(model.getObjectByName('Planter'))){
+      talkStage.clear();
+      for(const material of talkMaterials.values())material.dispose();
+      talkMaterials.clear();
+    }
+    // Review the palette without the studio's translucent plastic and room lighting.
+    const parent=model.parent;
+    talkStage.add(model);
+    try{
+      model.traverse(o=>{if(!o.isMesh||!o.userData.bloom)return;
+        const original=o.material;
+        if(!talkMaterials.has(o))talkMaterials.set(o,new T.MeshBasicMaterial({color:original.color,side:original.side,toneMapped:false}));
+        talkMaterials.get(o).userData.original=original;o.material=talkMaterials.get(o);
+      });
+      const bounds=new T.Box3().setFromObject(model), center=bounds.getCenter(new T.Vector3());
+      const radius=Math.max(.1,bounds.getSize(new T.Vector3()).length()*.5);
+      talkCamera.position.copy(center).add(new T.Vector3(.24,.12,1).normalize().multiplyScalar(radius*3));
+      talkCamera.lookAt(center);
+      const perPixel=Math.max(2.15*radius/Math.max(w-24,1),2.15*radius/(lower-upper));
+      const dy=((upper+lower)/2-h/2)*perPixel;
+      talkCamera.left=-w*perPixel/2;talkCamera.right=w*perPixel/2;
+      talkCamera.top=h*perPixel/2+dy;talkCamera.bottom=-h*perPixel/2+dy;
+      talkCamera.updateProjectionMatrix();
+      renderer.render(talkStage,talkCamera);
+    }finally{
+      for(const [mesh,mat] of talkMaterials)mesh.material=mat.userData.original;
+      parent.add(model);
+    }
+    return true;
   }
   function setTalkReview(on){
     if(talkReview===on)return;
-    talkReview=on;guide.visible=selFx.visible=!on;ghostTalkPiece(piece,on);
+    talkReview=on;guide.visible=selFx.visible=!on;
+    if(!on){for(const material of talkMaterials.values())material.dispose();talkMaterials.clear();}
     // Thumbnail readbacks flush the same GPU queue as the live preview. Keep
     // them out of the decision flow; resume the strip when it is visible again.
     if(on){
@@ -458,20 +486,6 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
       for(const it of pendingThumbs)queueThumb(it);
       pump();
     }
-  }
-  function positionTalkLabel(){
-    const label=$('pt-bloom-unplaced');
-    const planter=(talkPreview?.display??piece)?.getObjectByName('Planter');
-    if(!planter){label.hidden=true;return;}
-    const p=planter.getWorldPosition(new T.Vector3()).project(camera);
-    const w=canvas.clientWidth,h=canvas.clientHeight;
-    const x=(p.x+1)*w/2,y=(1-p.y)*h/2;
-    label.hidden=p.z < -1 || p.z > 1 || x<0 || x>w || y<0 || y>h;
-    if(label.hidden)return;
-    const lw=label.offsetWidth,lh=label.offsetHeight;
-    const hud=$('reset').getBoundingClientRect().top-canvas.getBoundingClientRect().top;
-    label.style.left=`${clamp(x+10,8,w-lw-8)}px`;
-    label.style.top=`${clamp(y+8,8,hud-lh-6)}px`;
   }
   ui(); renderStrip();
   if (step === 'studio') {
@@ -490,10 +504,10 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   function previewTalk(p){
     if(p.token!==talkToken())throw Error('The Bloom idea changed. Preview it again.');
     const display=build(box,p.state,isBacked());talkPreview={original:piece,display};piece.visible=false;frame.add(display);
-    display.getObjectByName('Light positions').visible=$('bl-show-lights').checked;ghostTalkPiece(display,talkReview);
+    display.getObjectByName('Light positions').visible=$('bl-show-lights').checked;
   }
   function cancelTalk(){if(!talkPreview)return;const {original,display}=talkPreview;talkPreview=null;
-    original.visible=true;display.removeFromParent();ghostTalkPiece(display,false);display.traverse(o=>o.geometry?.dispose());
+    original.visible=true;display.removeFromParent();display.traverse(o=>o.geometry?.dispose());
   }
   function commitTalk(p){
     if(p.token!==talkToken())throw Error('The Bloom idea changed. Preview it again.');
@@ -501,10 +515,10 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   }
   function undoTalk(r){if(r.token!==talkToken())return false;idea().s=r.before;refreshCurrent();return true;}
   return {
-    talkSubject,stageTalk,previewTalk,cancelTalk,commitTalk,undoTalk,setTalkReview,
+    talkSubject,stageTalk,previewTalk,cancelTalk,commitTalk,undoTalk,setTalkReview,renderTalk,
     busy: () => active() && ['draw', 'height', 'ready', 'studio'].includes(step),
     tabShown: () => { if (active() && step === 'idle') startDraw(); ui(); if (active() && step === 'studio' && !piece) { show(Math.max(cur, 0)); pump(); } },
-    frame: () => { if (selFx.visible && selFx.children.length) billboard(); if(talkReview)positionTalkLabel(); },
+    frame: () => { if (selFx.visible && selFx.children.length) billboard();  },
     qa: () => ({step, box: box && {...box, u: box.u.toArray(), n: box.n.toArray()}, cur, ideas: ideas.map(x => ({state: x.state, s: structuredClone(x.s), thumb: !!x.thumb})), sel: [...sel],
       handle: handle.parent ? handle.getWorldPosition(new T.Vector3()).toArray() : null, frameInverse: frame.matrixWorld.clone().invert().toArray(), frameMatrix: frame.matrixWorld.toArray(),
       lit: piece?.userData.bloom.lit.length ?? null, flowers: piece?.userData.bloom.plan.blooms.length ?? null, made: lastMade && {count: lastMade.rows.length, rows: lastMade.rows, shop: {lights: lastMade.shop.lights, total: lastMade.shop.total, rows: lastMade.shop.rows.map(r => ({name: r.part.name, qty: r.qty, url: r.part.url}))}, files: lastMade.files}}),

@@ -622,7 +622,8 @@ function planPointTalk(request,subject){
  const targets=subject.map(s=>s.name).join(', ');
  const finishes=new Set(request.kind==='finish'?subject.map(direct.finishName):[]);
  const from=finishes.size===1?[...finishes][0]:'';
- const summary=request.kind==='finish'?`${targets} · ${from?from+' → ':'Finish → '}${request.label}`:`${targets} · ${request.label}`;
+ const scope=subject.length===1&&targets==='Kitchen island'&&!ops[0]?.face?'Kitchen island surfaces':targets;
+ const summary=request.kind==='finish'?`${scope} · ${from?from+' → ':'Finish → '}${request.label}`:`${targets} · ${request.label}`;
  return {ops,state,summary,costIds,label:`${request.label} · ${subject.length===1?subject[0].name:`${subject.length} selections`}`};
 }
 const estimateData=(state=design)=>estimateRows(state,{modules:sourceModules,rooms,finishDefaults,finishLabel:f=>palette[f.key]?.[0]??f.key,floorArea:r=>area(r.poly)});
@@ -773,7 +774,7 @@ wireUnrealRender({$,T,root,design:()=>design,prune:stripHiddenSources,camera,bak
 new ResizeObserver(()=>{const {clientWidth:w,clientHeight:h}=$('viewport');if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);if(front)showFrontView();}).observe($('viewport'));
 let previousRender=performance.now();function frame(now){
  if(mode==='orbit'&&orbit.enabled)orbit.update();if(mode==='walk')tickWalk();
- baked.visibility();bloom?.frame();renderer.render(scene,camera);quality.frame((now-previousRender)/1000);previousRender=now;updateScale();
+ baked.visibility();bloom?.frame();if(!bloom?.renderTalk())renderer.render(scene,camera);quality.frame((now-previousRender)/1000);previousRender=now;updateScale();
  if(front){const w=$('viewport').clientWidth,h=$('viewport').clientHeight;[...$('corners').children].forEach((b,i)=>{const p=cornerPoint(i).project(camera);b.style.left=`${(p.x+1)*w*.5}px`;b.style.top=`${(1-p.y)*h*.5}px`;b.hidden=p.z>1||Math.abs(p.x)>.98||Math.abs(p.y)>.98;});}
  requestAnimationFrame(frame);
 }

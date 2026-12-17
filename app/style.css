@@ -99,8 +99,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto au
 #budget-no-priced{display:none;color:var(--muted);font-size:.85rem}
 main:has(#point-talk:not([hidden])) .zero-subtotal :is(#budget-label,#budget-total){display:none}
 main:has(#point-talk:not([hidden])) .zero-subtotal #budget-no-priced{display:inline}
-#budget-bloom-idea,main:has(#point-talk:not([hidden])) #budget-bloom-preview{display:none}
-main:has(#point-talk:not([hidden])) #budget-bloom-idea{display:inline}
+#budget-bloom-idea{display:none}
+main:has(#pt-bloom-unplaced:not([hidden])) .budget-bar{display:none}
 .budget-arrow{font-size:1.3rem;line-height:1;color:var(--green)}
 /* The already-present Bloom tip is the single notice while the tool is open. */
 aside:has(#bloom:not([hidden])) #status{display:none}
@@ -188,7 +188,7 @@ body:has(>main:not([hidden])){height:var(--pt-height,100dvh)}
 #pt-status-detail:not([hidden]),#pt-status-next:not([hidden]){display:block}
 #pt-status-next{color:var(--muted)}
 #pt-message{font-size:.875rem}
-#pt-bloom-unplaced{position:absolute;z-index:2;background:var(--panel);color:#513598;border:1px solid #7858bd;border-radius:9px;padding:6px 9px;font-size:.85rem;font-weight:700;pointer-events:none}
+#pt-bloom-unplaced{position:absolute;left:50%;transform:translateX(-50%);z-index:2;background:var(--panel);color:#513598;border:1px solid #7858bd;border-radius:9px;padding:6px 9px;font-size:.85rem;font-weight:700;pointer-events:none}
 #pt-undo{flex:none}
 #point-talk button,#selection-tools button{min-width:44px;min-height:44px;padding-inline:8px}
 #bl-tell-ace{margin-bottom:6px}
@@ -207,12 +207,22 @@ main:has(#point-talk:not([hidden])) :is(#bl-tell-ace,#bl-tray){display:none}
  .pt-heading{flex-wrap:wrap}
  .pt-heading:has(.pt-chip:nth-child(2)) #pt-targets{order:1;flex-basis:100%}
  .pt-review-summary{align-items:start;gap:8px}
- #pt-compare{flex:none;white-space:normal;max-width:31%}
+ #pt-compare{flex:none;white-space:normal;max-width:none}
  .pt-decision{grid-template-columns:auto auto;justify-content:start;gap:4px 8px}
  #pt-cost{grid-row:1;grid-column:1/-1}
- #pt-form:has(#pt-preview:disabled) #pt-preview{color:var(--green);background:#e9efe5;opacity:1;border-color:var(--line)}
  #pt-edit-label{flex-basis:100%;margin-inline:0}
  /* Fit the camera and its HUD to the actual space left by the dock. */
  #point-talk:not([hidden]) + .workspace .view-stack{height:100%;scroll-margin-top:0}
  #point-talk:not([hidden]) + .workspace #view{height:100%;min-height:0}
 }
+
+#pt-form #pt-draft-hint:empty{display:none}
+#pt-draft-hint{color:var(--muted)}
+#pt-preview:disabled{opacity:.65}
+#pt-view-state{font-size:.92rem}
+.pt-compare{flex:none;display:flex}
+.pt-decision{grid-template-columns:auto auto;justify-content:start;gap:4px 8px}
+#pt-cost{grid-row:1;grid-column:1/-1}
+.pt-receipt-actions{display:flex;gap:8px;flex-wrap:wrap}
+.pt-receipt:has(#pt-back:not([hidden])){display:grid;padding:6px 8px}
+@media(max-width:740px){#pt-draft-hint{grid-column:1/-1}.pt-compare button{white-space:nowrap}.pt-review-summary{flex-wrap:wrap}}
