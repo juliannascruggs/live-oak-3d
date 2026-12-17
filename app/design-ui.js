@@ -184,6 +184,8 @@ export function wireDesignTools(ctx){
    const clearWorkArea=ctx.ownerWorkArea(request);
    result(clearWorkArea?'Ace is working on this · preview shown':'Ace is working on this…');
    try{
+   // Renaming is outside the instant interpreter schema. Send directly to Ace.
+   if(/^(?:rename|relabel|call|label)\b/i.test(text)){await runOwnerAce(request,input,payload.id,clearWorkArea);return;}
    const response=await fetch(base+'/interpret',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error',body:JSON.stringify(request.payload),signal:AbortSignal.timeout(9500)});
    if(!response.ok)throw Error('DesignEase could not interpret this right now. Your request is still here.');
    const answer=await response.json();
