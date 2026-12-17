@@ -498,7 +498,7 @@ main:has(#point-talk[data-mode=bloom]:not([hidden])) #pt-sidebar :is(p,li){font-
 #lot-refine-hint{font-size:.95rem;color:var(--ink)}
 #lot-budget-toggle{display:none}
 @media(max-width:480px){
- #lot-preview[data-house]{display:flex;flex-direction:column;padding:8px 12px 16px}
+ #lot-preview[data-house]{display:flex;flex-direction:column;padding:8px 12px 16px;overflow-anchor:none}
  #lot-preview[data-house] > *{order:2}
  #lot-preview[data-house] > :is(.lot-heading,#lot-budget-bar,#lot-photo-bar,#lot-viewport,#lot-next,#lot-refine,#lot-project){order:1}
  #lot-preview[data-house] > .lot-heading{flex-direction:row;align-items:center;flex-wrap:nowrap;gap:8px;margin-bottom:6px}
@@ -506,7 +506,7 @@ main:has(#point-talk[data-mode=bloom]:not([hidden])) #pt-sidebar :is(p,li){font-
  #lot-preview[data-house] #lot-address{font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
  #lot-preview[data-house] #lot-back{flex:none;padding:0 10px;font-size:.85rem}
  #lot-preview[data-house] #lot-budget-bar{padding:0;margin-bottom:6px;display:block}
- #lot-preview[data-house] #lot-budget-toggle:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:44px;border:0;background:transparent;padding:0 8px;font-size:clamp(.82rem,3.9vw,.92rem);letter-spacing:-.005em;font-weight:650;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+ #lot-preview[data-house] #lot-budget-toggle:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:44px;border:0;background:transparent;padding:0 8px;font-size:clamp(.78rem,3.7vw,.92rem);letter-spacing:-.01em;font-weight:650;color:var(--ink);white-space:nowrap;min-width:0;max-width:100%}
  #lot-preview[data-house] #lot-budget-toggle::after{content:'';width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-4px 2px 0;flex:none}
  #lot-preview[data-house] #lot-budget-toggle[aria-expanded=true]::after{transform:rotate(-135deg);margin-top:4px}
  #lot-preview[data-house] #lot-budget-bar:not(.lot-open) #lot-budget{display:none}

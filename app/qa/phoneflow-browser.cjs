@@ -57,6 +57,9 @@ const url='https://designease.org/';
     assert.ok(vp.edit<=vp.vh+1,`Edit this house visible without scrolling (${vp.edit} vs ${vp.vh})`);
     assert.ok(vp.est&&vp.est.h<=46&&vp.est.sw<=vp.est.cw+1,`estimate on one line: ${JSON.stringify(vp.est)}`);
    }
+   if(name!=='desktop'){// Worst case: a million-dollar house still fits on one line.
+    const fit=await p.evaluate(()=>{const e=document.getElementById('lot-budget-toggle'),o=e.textContent;e.textContent='House $1.15M–$1.58M · Project $1.35M–$1.85M';const r=[e.scrollWidth,e.clientWidth,document.documentElement.scrollWidth,innerWidth];e.textContent=o;return r;});
+    assert.ok(fit[0]<=fit[1]+1&&fit[2]<=fit[3],`million-dollar estimate fits one line: ${fit}`);}
    if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/phoneflow-${name}-3d.png`});
    // Edit this house -> tap a part -> say a change -> Apply -> Undo.
    const priceBefore=await $('#lot-budget').textContent();

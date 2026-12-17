@@ -30,6 +30,8 @@ const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
    assert.equal(await p.locator('#lot-project').isVisible(),false,'no project budget before a house exists');
    await tap('#lot-propose');
    const bar=p.locator('#lot-budget');
+   // Phones show the estimate as one tappable line; open it to read the full card.
+   const fold=p.locator('#lot-budget-toggle');await fold.waitFor({state:'attached'});if(await fold.isVisible()){assert.match(await fold.innerText(),/^House \$[\d.]+[KM]–\$[\d.]+[KM] · Project \$[\d.]+[KM]–\$[\d.]+[KM]$/);await fold.click();}
    await p.locator('#lot-budget-project').waitFor();
    const firstBar=await bar.innerText();assert.match(firstBar,/House-only estimate \$[\d,]+–\$[\d,]+[\s\S]*Whole-project estimate \$[\d,]+–\$[\d,]+/);
    const tall=await p.evaluate(()=>innerHeight>700);assert.equal(await p.locator('#lot-budget-excludes').isVisible(),tall,'exclusion note shown unless the screen is short');if(tall)assert.match(firstBar,/Not counting land, power and gas hookups, survey · See breakdown/);
@@ -43,7 +45,7 @@ const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
    // Breakdown panel: every required line, ranges or "Not priced", never $0 for unknowns.
    const panel=p.locator('#lot-project');assert.ok(await panel.isVisible());
    if(await p.locator('#lot-budget-see').isVisible())await p.locator('#lot-budget-see').click();else await p.locator('#lot-project summary').click();assert.equal(await panel.evaluate(d=>d.open),true,'See breakdown must open the breakdown');assert.equal(await p.locator('#lot-budget-see').textContent(),'Hide breakdown');
-   const top=await p.evaluate(()=>[document.getElementById('lot-project').getBoundingClientRect().top,document.getElementById('lot-budget-bar').getBoundingClientRect().bottom]);assert.ok(top[0]>=top[1]-1,`breakdown lands under the pinned card ${top}`);
+   await p.waitForTimeout(400);const top=await p.evaluate(()=>[document.getElementById('lot-project').getBoundingClientRect().top,document.getElementById('lot-budget-bar').getBoundingClientRect().bottom]);assert.ok(top[0]>=top[1]-1,`breakdown lands under the pinned card ${top}`);
    const rows=await p.locator('#lot-project-table tbody tr[data-line]').evaluateAll(rs=>rs.map(r=>({id:r.dataset.line,label:r.querySelector('th').firstChild.textContent,value:r.querySelector('td').innerText,basis:r.querySelector('small').innerText,src:r.querySelector('small a')?.href||''})));
    for(const id of ['house','changes','grading','retaining','driveway','utilities','permits','tap','design','contingency'])assert.ok(rows.some(r=>r.id===id),`missing line ${id}`);
    for(const r of rows){assert.ok(r.basis.length>12,r.id);assert.ok(r.value==='Not priced'||r.value==='No change'||/\$[\d,]+/.test(r.value),`${r.id}: ${r.value}`);assert.ok(!/^\$0$/.test(r.value),`${r.id} shows bare $0`);if(r.value!=='Not priced')assert.match(r.src,/^https:\/\//,`${r.id} source link`);}
@@ -71,7 +73,7 @@ const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
    await tap('#lot-refine-undo');
    assert.deepEqual(await committed(),base,'undo must restore the whole-project total, panel and Compare row exactly');
    // Sticky bar never covers the decision buttons or the canvas top on this viewport.
-   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'sideways scroll');
+   {const wide=await p.evaluate(()=>[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.right>innerWidth+1||e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).overflowX==='visible'}).slice(0,8).map(e=>(e.id||e.tagName+'.'+e.className)+':'+Math.round(e.getBoundingClientRect().right)));assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'sideways scroll '+wide.join(' ')+' '+JSON.stringify(await p.evaluate(()=>({sw:document.documentElement.scrollWidth,bw:document.body.scrollWidth,iw:innerWidth,sx:scrollX,vv:visualViewport.width,scale:visualViewport.scale}))));}
    assert.deepEqual(errors,[]);ran++;
    console.log(`PASS ${name} ${address}: lookup ${lookupMs} ms · ${firstBar.replace(/\s+/g,' ')} · total ${total} · apply ${after[1]} · undo ${base[1]}`);
   }finally{await b.close();}

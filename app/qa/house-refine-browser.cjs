@@ -27,7 +27,8 @@ for(const [name,engine,device] of [['desktop',chromium,{viewport:{width:1440,hei
  await pick('Stack House');
  assert.ok(await get('refine-open').isVisible(),'Point and edit is missing');
  const canvas=get('viewport').locator('canvas');
- const snap=async()=>{await page.evaluate(()=>window.scrollTo(0,0));await page.waitForTimeout(250);return crypto.createHash('sha256').update(await canvas.screenshot()).digest('hex');};
+ // Geometry only: hide the on-model gesture hint (an overlay) while capturing the canvas pixels.
+ const snap=async()=>{await page.evaluate(()=>{window.scrollTo(0,0);document.getElementById('lot-gesture-hint')?.style.setProperty('visibility','hidden');});await page.waitForTimeout(250);const h=crypto.createHash('sha256').update(await canvas.screenshot()).digest('hex');await page.evaluate(()=>document.getElementById('lot-gesture-hint')?.style.removeProperty('visibility'));return h;};
  const find=async(re,points)=>{
   await canvas.scrollIntoViewIfNeeded();const box=await canvas.boundingBox();
   for(const [u,v] of points){const x=box.x+box.width*u,y=box.y+box.height*v;
