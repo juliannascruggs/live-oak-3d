@@ -10,7 +10,7 @@ import subprocess
 import threading
 import urllib.request
 
-from owner_ace import FIELDS, Queue
+from owner_ace import FIELDS, Queue, validate_plan
 
 ROUTE = '/house3d-api/owner-ace'
 ORIGIN = 'https://designease.org'
@@ -40,11 +40,18 @@ def plan(context):
         'max_tokens':1800,'temperature':0,'stream':False}
     req = urllib.request.Request(URL,json.dumps(payload).encode(),{
         'Authorization':'Bearer '+key(),'Content-Type':'application/json'})
-    with urllib.request.urlopen(req,timeout=28) as reply:
-        data=json.loads(reply.read(150000))
-    choice=data['choices'][0]
-    print('Owner Ace planner model:',str(data.get('model','unreported'))[:100],flush=True)
-    return json.loads(choice['message']['content'])
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(req,timeout=17 if attempt==0 else 12) as reply:
+                data=json.loads(reply.read(150000))
+            choice=data['choices'][0]
+            proposal=json.loads(choice['message']['content'])
+            if proposal == {}: return proposal
+            return validate_plan(proposal,context)
+        except (ValueError, KeyError, IndexError, TypeError, OSError) as exc:
+            print('Owner Ace planner response:',type(exc).__name__,getattr(exc,'code',''),flush=True)
+            if attempt: raise
+    raise RuntimeError('No planner response')
 
 
 class Handler(BaseHTTPRequestHandler):

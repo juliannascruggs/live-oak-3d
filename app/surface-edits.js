@@ -17,6 +17,7 @@ export function cleanOps(ops=[]){
   const z={id:o.id,target:o.target,kind:o.kind};
   switch(o.kind){
    case 'delete':case 'split':return z;
+   case 'room-label':if(z.target.startsWith('room:')&&typeof o.label==='string'&&/^[a-z][a-z -]{0,59}$/.test(o.label))return {...z,label:o.label};break;
    case 'finish':if(Object.hasOwn(palette,o.finish)&&o.finish!=='custom')return {...z,finish:o.finish};break;
    case 'label':if(typeof o.label==='string'&&o.label.trim()&&o.label.length<=120)return {...z,label:o.label.trim()};break;
    case 'add':if(shapes.includes(o.shape)&&o.shape!=='opening'&&vec(o.at,3,1e6)&&number(o.yaw,-Math.PI*2,Math.PI*2)&&vec(o.size,3,600)&&o.size.every(n=>n>=1)&&Number.isInteger(o.level)&&o.level>=0&&o.level<100)return {...z,shape:o.shape,at:o.at,yaw:o.yaw,size:o.size,level:o.level,...(conceptPieces.includes(o.conceptPiece)&&/^#[0-9a-f]{6}$/i.test(o.color)?{conceptPiece:o.conceptPiece,color:o.color}:{})};break;
@@ -89,7 +90,7 @@ export function createSurfaceEdits({root,levels,roof,rooms,placed,patches,floorY
  }
  function sync(){
   reset();labels=new Map();const series=new Map();
-  for(const op of design().surfaceOps??[]){const id=op.kind==='add'?`added:${op.id}`:op.target;if(!series.has(id))series.set(id,[]);series.get(id).push(op);if(op.kind==='label')labels.set(id,op.label);}
+  for(const op of design().surfaceOps??[]){if(op.kind==='room-label')continue;const id=op.kind==='add'?`added:${op.id}`:op.target;if(!series.has(id))series.set(id,[]);series.get(id).push(op);if(op.kind==='label')labels.set(id,op.label);}
   root.updateMatrixWorld(true);
   for(const [id,ops] of series){
    const add=ops.find(o=>o.kind==='add'),row=byId.get(id)??placedRow(id)??(add?{id,level:add.level,name:named(add.conceptPiece??add.shape),wall:add.shape==='wall'||!!add.conceptPiece,editableWall:add.shape==='wall',movable:true,vertical:'y'}:null);

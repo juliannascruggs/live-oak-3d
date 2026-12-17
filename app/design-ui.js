@@ -158,6 +158,13 @@ export function wireDesignTools(ctx){
  $('ace-form').onsubmit=async e=>{
   e.preventDefault();const input=$('ace-request'),text=input.value.trim();if(!text||sending||busy||pending)return;
   const local=ctx.contextShop?.(text);if(local){if(local===true){input.value='';$('ace-delivery').textContent='';result('');}else result(local);return;}
+  const correction=ctx.localRoomCorrection?.(text);
+  if(correction){
+   $('ace-delivery').textContent='';$('ace-choices').hidden=true;result(correction.message);
+   const undo=$('ace-undo');undo.hidden=!correction.undo;undo.onclick=()=>{undo.hidden=true;result(correction.undo()?'Edit undone.':'Use History to undo an earlier edit.');};
+   if(correction.saved)input.value='';
+   return;
+  }
   const fit=ctx.localCabinetFit?.(text);
   if(fit){
    $('ace-delivery').textContent='';$('ace-choices').hidden=true;

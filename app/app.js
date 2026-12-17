@@ -48,6 +48,7 @@ import {wireWallStudio} from './wall-studio.js';
 import {findScene,sceneKey,sceneParts,sceneURL,showScenes} from './scenes.js';
 import {wirePlan} from './plan-ui.js';
 import {inside, touches, touchedWall} from './plan-area.js';
+import {roomCorrectionIntent,planRoomCorrection} from './plan-room-corrections.js';
 import {planGeometry} from './plan-geometry.js';
 import {wireDesignTools} from './design-ui.js';
 import {editContext,stageSceneEdits} from './instant-edits.js';
@@ -148,13 +149,18 @@ const uuid=()=>globalThis.crypto?.randomUUID?.()??`item-${Date.now()}-${Math.ran
 function definition(type,x,z,level){const [label,w,d,h,color]=library[type];return {id:uuid(),type,label,w,d,h,color,x:snap(x),z:snap(z),level,turn:0};}
 let design={version:1,finishes:structuredClone(finishDefaults),objects:[],scoped:{},cabinets:{},removed:[],requests:[],productDetails:{},estimate:cleanEstimate(),estimateLines:{},surfaceOps:[],directEdits:[],house:houseKey()};
 let pointTalk, shopThis, planUI;
+const roomName=r=>design.surfaceOps.findLast(o=>o.kind==='room-label'&&o.target===roomKey(r))?.label??r.name;
+const reviewedRoomCorrections=G?[]:[{rooms:["room:0:r0_10"],remove:[]}];
 let mode='orbit',floor='both',active=null,measuring=false,front=false,selected=null,points=[], yaw=0,pitch=0,walkLevel=0;
 let nodes=new Map(),activeTextures=new Map(),surfaceSources=new Map(),imageCache=new Map();
 const ray=new T.Raycaster(), v2=new T.Vector2(), joy=new T.Vector2(), keys=new Set();
 const deck=()=>design.objects.find(o=>o.type==='deck'), deckY=()=>roofDesign.roofPeak+(deck()?.lift??12)/12;
 function objectY(o){return o.baseY??(Number.isInteger(o.level)?floorY(o.level):o.level==='yard'?grade(o.x,o.z):worldY(o,deckY()));}
 function houseKey(){const source=G?JSON.stringify([G.house.source,G.house.floors.map(f=>[f.level,f.z,f.outline])]):root.name;let h=2166136261;for(const c of source)h=Math.imul(h^c.charCodeAt(0),16777619);return String(h>>>0);}
+let lastRoomLabels='';
 function redraw(){
+ const labels=JSON.stringify(design.surfaceOps.filter(o=>o.kind==='room-label'));
+ if(labels!==lastRoomLabels){lastRoomLabels=labels;scopes();}
  direct.reset();surfaceModel.reset();
  for(const n of nodes.values()){release(n);n.removeFromParent();}nodes.clear();
  for(const o of design.objects){const n=o.sculpt?buildSculptedIsland(o):renderObject(placed,o,deckY(),{shopRangeMesh,roof:roofDesign,access:design.objects.some(o=>o.type==='extstairs'),stairBase:o.type==='extstairs'?stairBase(roofDesign,grade,deckY()):0});if(o.sculpt)placed.add(n);nodes.set(o.id,n);n.traverse(m=>{if(m.isMesh)m.userData.designLevel=o.level;});position(o);}
@@ -383,11 +389,12 @@ $('object-list').onchange=e=>selectObject(e.target.value);
 
 for(const [k,[name]] of Object.entries(palette)){ $('finish').add(new Option(name,k));if(k!=='custom')$('deck-finish').add(new Option(name,k)); }
 const scopeEl=$('surface-scope');
-function scopes(){const g=$('surface').value;scopeEl.replaceChildren(new Option('Everywhere',''));
+function scopes(){const prior=scopeEl.value,g=$('surface').value;scopeEl.replaceChildren(new Option('Everywhere',''));
  if(['floors','interior'].includes(g)){
   levels.forEach((_,i)=>scopeEl.add(new Option(levelLabel(i),`floor:${i}`)));
-  for(const room of rooms.filter(r=>g!=='floors'||!/^stairs?$/i.test(r.name)))scopeEl.add(new Option(`${room.name} · ${levelLabel(room.level)} (${room.id})`,roomKey(room)));
+  for(const room of rooms.filter(r=>g!=='floors'||!/^stairs?$/i.test(r.name)))scopeEl.add(new Option(`${roomName(room)} · ${levelLabel(room.level)} (${room.id})`,roomKey(room)));
  }
+ scopeEl.value=[...scopeEl.options].some(o=>o.value===prior)?prior:'';
 }
 const levelLabel=i=>i===0?'Ground floor':i===1?'Upper floor':`Floor ${i+1}`;
 function chooseFinish(key,spec){$('finish').value=key;$('tile-w').value=spec?.w??palette[key][1];$('tile-l').value=spec?.l??palette[key][2];$('image-field').hidden=key!=='custom';$('image-url').required=key==='custom';$('image-url').value=spec?.url??'';const source=key==='custom'?surfaceSources.get(surfaceKey()):swatch(key);$('swatch').style.backgroundImage=source?`url(${source.toDataURL()})`:'';}
@@ -590,7 +597,7 @@ $('glb').onclick=async()=>{
  try{const bytes=await exportGLB(root,design,stripHiddenSources);download(new Blob([bytes],{type:'model/gltf-binary'}),G?'house-design.glb':'900-w-live-oak.glb');status('Model downloaded.');}
  catch(error){console.error(error);status('Could not export the model. Try again after product images finish loading.');}finally{$('glb').disabled=false;}
 };
-const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,islandCommand:text=>islandWords(text),selectedAce,localCabinetFit,instantContext,applyInstant,prepareOwnerAce,ownerContext,ownerBaseline,ownerWorkArea,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),contextShop:text=>openShopText(text),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
+const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue,applyRequest}=wireDesignTools({$,T,root,scene,canvas,camera,guides,rooms,levels,built,library,definition,newObject,objectY,position,productImage,finishDefaults,palette,add,redraw,persist,saveDesign,tab,measureAt,clearPoints,setFloor,orbitMode,focusView,download,status,installMaterial,refreshDesignFinishes,surfaceSources:()=>surfaceSources,islandCommand:text=>islandWords(text),selectedAce,localCabinetFit,localRoomCorrection,instantContext,applyInstant,prepareOwnerAce,ownerContext,ownerBaseline,ownerWorkArea,aceTargets,aceApply,previewAce,undoAce,historyIndex:()=>history.json().cursor,historyToken:()=>history.token(),contextShop:text=>openShopText(text),cacheImage:(url,img)=>imageCache.set(url,img),design:()=>design,ray:e=>eventRay(e),visible:isVisible,onMeasure:()=>{measuring=true;tab('measure-panel');},select:o=>direct.select({id:`object:${o.id}`}),surfaceCommand:text=>{const c=cabinetText(text);return c!==false?c:($('edit-surfaces').hidden?direct.command(text):false)||surfaceUI.command(text);},shopText:text=>{if(!shopIntent(text))return false;shop.open(text);return true;},pruneSurface:m=>m.userData.shopCut||m.userData.withdrawn||surfaceModel.prunes(m)||direct.hidden(m)});
 // Resolve a selected body or countertop to its wall-backed run, never to the island.
 function instantRows(){
  root.updateMatrixWorld(true);
@@ -1001,7 +1008,7 @@ for(const [i,l] of levels.entries())l.traverse(m=>{
   roomFloors.set(id,{id,m,name,room:{...r,y:floorY(i)},area:area(r.poly)});
  }
 });
-const direct=directSelection({root,levels,roof,rooms,roomContains:inPoly,floorRows:()=>roomFloors.values(),floorHit:h=>{
+const direct=directSelection({root,levels,roof,rooms,roomContains:inPoly,floorRows:()=>[...roomFloors.values()].map(row=>{const name=roomName(row.room);return {...row,name:name[0].toUpperCase()+name.slice(1)+' floor'};}),floorHit:h=>{
  if(h.face.normal.clone().transformDirection(h.object.matrixWorld).y<.6)return null;
  if(h.object.userData.surface!=='floors'&&!h.object.parent?.userData.surfaceId?.startsWith('floor:'))return null;
  return [...roomFloors.values()].find(r=>(r.m===h.object||h.object.userData.roomScope===roomKey(r.room)||h.object.parent?.userData.surfaceId===r.id)&&inPoly(h.point.x,h.point.z,r.room.poly))?.id;
@@ -1449,9 +1456,26 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
  window.qaTop=(f,cx,cz,h)=>{floor=f;visibility();roof.visible=false;levels[0].visible=f!=='upper';camera.fov=40;camera.updateProjectionMatrix();camera.position.set(cx,h,cz+.01);camera.up.set(0,0,-1);camera.lookAt(cx,0,cz);orbit.enabled=false;mode='photo';renderer.render(scene,camera);};
 }
 function currentPlan(){
- return planGeometry(levels,floorY,{edited:surfaceModel.displayRows(),placed:design.objects.flatMap(o=>{const node=nodes.get(o.id);return Number.isInteger(o.level)&&node?[{id:`object:${o.id}`,name:o.label,level:o.level,node}]:[];})});
+ return planGeometry(levels,floorY,{review(w){if(!G&&w.modelPartition==="Partition 569"&&w.id){w.correction=[w.id];w.opens=["room:0:r0_7"]; }},edited:surfaceModel.displayRows(),placed:design.objects.flatMap(o=>{const node=nodes.get(o.id);return Number.isInteger(o.level)&&node?[{id:`object:${o.id}`,name:o.label,level:o.level,node}]:[];})});
 }
-planUI=wirePlan({$,outlines:P.floors.map(f=>f.outline),rooms,geometry:currentPlan,ops:()=>design.surfaceOps,openTab:tab,canEdit:()=>!loadBusy&&!baked.enabled,
+function commitPlanEdit(op,label){
+ const before=history.json().cursor;
+ design.surfaceOps=cleanOps([...design.surfaceOps,...[op].flat().map(o=>({...o,id:uuid()}))]);
+ redraw();const saved=persist(label),token=history.token();
+ return {saved,message:saved?label:`${label} · Could not save`,undo:()=>undoAce(before,token)};
+}
+function localRoomCorrection(text){
+ const intent=roomCorrectionIntent(text),s=direct.subject();
+ if(!intent||!s||loadBusy||baked.enabled)return null;
+ const selected=s.subjects.map(t=>rooms.find(r=>t.id===`floor:${roomKey(r)}`));
+ if(selected.some(r=>!r)||!selected.length||new Set(selected.map(r=>r.level)).size!==1)return null;
+ if(['wall','door'].includes(intent.kind))return null;
+ try{
+  const {ops,label}=planRoomCorrection(intent,{area:{rooms:selected,strokes:[]},rooms:selected,walls:currentPlan()[selected[0].level].walls,reviewed:reviewedRoomCorrections,nameOf:roomName,isDeleted:id=>design.surfaceOps.some(o=>o.target===id&&o.kind==='delete')});
+  return commitPlanEdit(ops,label);
+ }catch(err){return {message:err.message,saved:false};}
+}
+planUI=wirePlan({$,nameOf:roomName,reviewed:reviewedRoomCorrections,outlines:P.floors.map(f=>f.outline),rooms,geometry:currentPlan,ops:()=>design.surfaceOps,openTab:tab,canEdit:()=>!loadBusy&&!baked.enabled,
  prepareOwner:prepareOwnerAce,makeRequest:planOwnerContext,
  showWork(level,area){
   const group=new T.Group(), material=new T.MeshBasicMaterial({color:0x317961,transparent:true,opacity:.48,depthWrite:false,depthTest:false,side:T.DoubleSide});
@@ -1477,7 +1501,7 @@ planUI=wirePlan({$,outlines:P.floors.map(f=>f.outline),rooms,geometry:currentPla
   catch(err){design.surfaceOps=prior;redraw();throw err;}
   const token=history.token();return {message:label,undo:()=>undoAce(before,token)};
  },
- commit(op,label){const before=history.json().cursor,id=uuid();design.surfaceOps=cleanOps([...design.surfaceOps,{...op,id}]);redraw();const saved=persist(label),token=history.token();return {saved,message:saved?label:`${label} · Could not save`,undo:()=>undoAce(before,token)};}});
+ commit:commitPlanEdit});
 
 scopes();redraw();materialForm();objectForm();queueView();history.start();
 try{const saved=localStorage.getItem(key);if(saved)await restore(saved);}catch{/* Storage can be disabled. */}
