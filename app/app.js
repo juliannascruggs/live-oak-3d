@@ -709,7 +709,7 @@ const direct=directSelection({root,levels,roof,rooms,roomContains:inPoly,floorRo
  if(h.face.normal.clone().transformDirection(h.object.matrixWorld).y<.6)return null;
  if(h.object.userData.surface!=='floors'&&!h.object.parent?.userData.surfaceId?.startsWith('floor:'))return null;
  return [...roomFloors.values()].find(r=>(r.m===h.object||h.object.userData.roomScope===roomKey(r.room)||h.object.parent?.userData.surfaceId===r.id)&&inPoly(h.point.x,h.point.z,r.room.poly))?.id;
-},placed,canvas,camera,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!island?.busy()&&!baked.enabled,canRotate:r=>r.name==='Kitchen island'||r.name.includes(' · Module ')||(r.owner.parent===placed&&!fixedToRoof(design.objects.find(o=>nodes.get(o.id)===r.owner)))||r.owner.userData.editObject===true,draggable:id=>!roomFloors.has(id)&&mode==='orbit'&&!fixedToRoof(design.objects.find(o=>`object:${o.id}`===id)),design:()=>design,nodes:()=>nodes,surface:()=>surfaceModel,persist,status,legacy:()=>!$('edit-surfaces').hidden,
+},placed,canvas,camera,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!island?.busy()&&!baked.enabled,canRotate:r=>r.name==='Kitchen island'||r.name.includes(' · Module ')||(r.owner.parent===placed&&!fixedToRoof(design.objects.find(o=>nodes.get(o.id)===r.owner)))||r.owner.userData.editObject===true,draggable:id=>!roomFloors.has(id)&&mode==='orbit'&&!fixedToRoof(design.objects.find(o=>`object:${o.id}`===id)),design:()=>design,nodes:()=>nodes,surface:()=>surfaceModel,persist,status,legacy:()=>!$('edit-surfaces').hidden,shopOwnsSelection:()=>!$('shop-this').hidden&&$('shop-this').dataset.kind==='countertop',
  changed:label=>{selected=direct.placed();list();if(label)persist(label);pointTalk?.refresh();shopThis?.refresh();},
  redraw,
  removePlaced:id=>{const removed=design.objects.find(o=>o.id===id);const ids=new Set(design.objects.filter(o=>o.id===id||(removed?.type==='deck'&&o.level==='roof')).map(o=>o.id));design.objects=design.objects.filter(o=>!ids.has(o.id));design.directEdits=design.directEdits.filter(op=>!op.target.startsWith('object:')||!ids.has(op.target.slice(7)));},
@@ -891,7 +891,7 @@ function selectedShopTarget(){
  const [part,m]=parts[0],owner=direct.selection().id;
  m.geometry.computeBoundingBox();const size=m.geometry.boundingBox.getSize(new T.Vector3()).multiply(m.getWorldScale(new T.Vector3()));
  const length=Math.max(size.x,size.z)*12,depth=Math.min(size.x,size.z)*12;
- return {id:`${owner}:${part}`,owner,part,kind:'counter',name:m.name,area:size.x*size.z,length,depth};
+ return {id:`${owner}:${part}`,owner,part,kind:'counter',name:m.name,mesh:m,area:size.x*size.z,length,depth};
 }
 function openShopText(text){
  const target=selectedShopTarget(),q=shopThisQuery(text,!!target,target?.kind);if(q==null)return null;
@@ -906,14 +906,22 @@ function openShop(query='',opener){
 // structural slab. Keep the helper out of the house tree (picking/export).
 const shopBoundary=new T.Group();shopBoundary.name='Shop floor boundary';scene.add(shopBoundary);
 const shopEdgeStyles=[{color:0x302718,linewidth:6},{color:0xffe34d,linewidth:3}].map(style=>new LineMaterial({...style,depthTest:false,depthWrite:false,toneMapped:false}));
+const shopCounterEdgeStyles=shopEdgeStyles.map(style=>{const m=style.clone();m.depthTest=true;return m;});
 function showShopBoundary(target){
  const geometry=shopBoundary.children[0]?.geometry;shopBoundary.clear();geometry?.dispose();
- if(!target?.room)return;
- const {poly,y}=target.room;
- const edge=new LineGeometry().setPositions([...poly,poly[0]].flatMap(([x,z])=>[x,y+.015,z]));
- shopEdgeStyles.forEach((material,i)=>{const line=new Line2(edge,material);line.renderOrder=70+i;line.raycast=()=>{};shopBoundary.add(line);});
+ if(!target)return;
+ let points;
+ if(target.room){const {poly,y}=target.room;points=[...poly,poly[0]].flatMap(([x,z])=>[x,y+.015,z]);}
+ else {
+  const m=target.mesh,{min,max}=m.geometry.boundingBox;
+  m.updateWorldMatrix(true,false);
+  points=[[min.x,min.z],[max.x,min.z],[max.x,max.z],[min.x,max.z],[min.x,min.z]].flatMap(([x,z])=>m.localToWorld(new T.Vector3(x,max.y+.012,z)).toArray());
+ }
+ const edge=new LineGeometry().setPositions(points);
+ shopEdgeStyles.forEach((style,i)=>{const material=target.room?style:shopCounterEdgeStyles[i];const line=new Line2(edge,material);line.renderOrder=70+i;line.raycast=()=>{};shopBoundary.add(line);});
 }
 shopThis=wireShopThis({$,target:selectedShopTarget,revision:()=>history.token(),tax:()=>design.estimate.tax,boundary:showShopBoundary,
+ appliedProduct:t=>t.kind==='counter'?design.estimateLines[`shop-counter:${t.id}`]?.url:design.scoped[`floors/${roomKey(t.room)}`]?.productUrl,
  stage(target,p){
   if(target.kind==='counter'){
    const state=structuredClone(design),id=`shop-counter:${target.id}`;

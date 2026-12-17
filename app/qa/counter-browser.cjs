@@ -25,14 +25,24 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright')
  const old=await total();await tap('#shop-this-open');
  assert.match(await p.locator('#shop-this-target').innerText(),/Island counter · [\d.]+ sq ft/);
  assert.ok(await p.getByRole('button',{name:'Preview Solid Hevea Butcher Block'}).isDisabled());
+ const last=p.locator('#shop-this-results article button:not(:disabled)').last();
+ const fullyVisible=async l=>l.evaluate(e=>{const b=e.getBoundingClientRect(), c=e.closest('.panels')?.getBoundingClientRect();return b.top>=Math.max(0,c?.top??0)-1&&b.bottom<=Math.min(innerHeight,c?.bottom??innerHeight)+1&&b.right<=innerWidth&&b.height>=44&&e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));});
+ await last.evaluate(e=>e.scrollIntoView({block:'end'}));assert.ok(await fullyVisible(last),'Last catalog action must be fully visible after scrolling');
+ assert.equal(await p.locator('aside footer').isVisible(),false);
+ const chips=await p.locator('#shop-this-results .shop-this-chip').evaluateAll(es=>es.map(e=>({color:getComputedStyle(e).backgroundColor,border:getComputedStyle(e).borderTopWidth,width:e.getBoundingClientRect().width})));
+ if(process.env.QA_RED!=='tag')assert.ok(new Set(chips.map(c=>c.color)).size>=4&&chips.every(c=>c.width>=24&&c.border==='1px'),'Catalog swatches must use distinct colors with visible edges');
  const product=p.getByRole('button',{name:'Preview KASKER Concrete-Effect Quartz'});
  await (opts.hasTouch?product.tap():product.click());
- assert.match(await p.locator('#shop-this-cost').innerText(),/sq ft × \$69\.00/);
+ assert.match(await p.locator('#shop-this-cost').textContent(),/sq ft × \$69\.00/);
  assert.equal(await total(),old);
- const expect=(await p.locator('#budget-shop-preview').innerText()).match(/If applied (\$[\d,.]+)/)[1];
+ assert.match(await p.locator('#shop-model-disclosure').filter({visible:true}).textContent({timeout:3000}).catch(()=>''),/Representative color — not the exact stone/,'Preview must label representative color next to the model');
+ const expect=(await p.locator('#budget-shop-preview').innerText()).match(/after applying: (\$[\d,.]+)/i)[1];
+ const initial=await p.locator('#shop-model-disclosure').boundingBox();
+ assert(initial&&initial.y+initial.height<opts.viewport.height,'The preview disclosure must be above the fold');
+ for(const id of ['#shop-this-apply','#shop-this-discard'])assert.ok(await fullyVisible(p.locator(id)),`${id} must be fully visible before scrolling`);
  if(local){const preview=await p.evaluate(()=>({cam:qaCamera(),pieces:qaCounterPieces(),design:qaDesign()}));assert.deepEqual(preview.cam,snapshot.cam);assert.deepEqual(preview.design,snapshot.design);assert.equal(preview.pieces.filter((q,i)=>q.color!==snapshot.pieces[i].color).length,1);}
  const shot=async mode=>{if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/counter-${name}-${mode}.png`});};
- await shot('preview');await tap('#shop-this-apply');assert.equal(await total(),expect);
+ await shot('preview');assert.match(await p.locator('#shop-this-breakdown').innerText(),/\$211.99 estimated tax/);await tap('#shop-this-apply');assert.equal(await total(),expect);
  if(local){const rows=await p.evaluate(()=>qaEstimate().filter(r=>r.category==='Countertops'));assert.equal(rows.length,1);assert.equal(rows[0].price,69);assert.equal(rows[0].rate,0);}
  await shot('applied');await tap('#shop-this-undo');assert.equal(await total(),old);
  if(local){assert.deepEqual(await p.evaluate(()=>qaCounterPieces()),snapshot.pieces);assert.deepEqual(await p.evaluate(()=>qaDesign()),snapshot.design);}

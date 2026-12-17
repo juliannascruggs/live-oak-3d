@@ -3,7 +3,7 @@ import {palette,finishMaterial,setUV} from './model.js';
 
 // Stable source identities: placed objects have UUIDs; modeled parts use their
 // source hierarchy and construction order, not runtime Three.js IDs.
-export function directSelection({root,levels,roof,rooms,roomContains,floorHit,floorRows,placed,canvas,camera,ray,visible,enabled,canRotate,draggable,design,nodes,surface,persist,status,changed,legacy,redraw,applied,removePlaced}){
+export function directSelection({root,levels,roof,rooms,roomContains,floorHit,floorRows,placed,canvas,camera,ray,visible,enabled,canRotate,draggable,design,nodes,surface,persist,status,changed,legacy,shopOwnsSelection,redraw,applied,removePlaced}){
  const paintOriginal=new Map();
  const sources=new Map(), sourceByMesh=new WeakMap(), dynamic=new Map(), original=new Map(), hidden=new Set();
  const toolbar=document.getElementById('selected-panel'), label=document.getElementById('selection-label');
@@ -257,8 +257,10 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
  function removeSubject(id){toggle({id});}
  function selectionBox(){const box=new T.Box3();for(const id of ids())box.union(boxFor(row(id)));return box;}
  function frame(){
+  const shopping=shopOwnsSelection();
+  if(visual)visual.visible=!shopping;
   const r=row(selection?.id);
-  handle.visible=!!(anchor&&r&&!selection.face&&ids().every(id=>canRotate(row(id)))&&enabled()&&!legacy());
+  handle.visible=!!(anchor&&r&&!selection.face&&ids().every(id=>canRotate(row(id)))&&enabled()&&!legacy()&&!shopping);
   if(!handle.visible)return;
   const b=boxFor(r),c=b.getCenter(new T.Vector3());
   handle.position.set(c.x,b.max.y+.25,c.z);
