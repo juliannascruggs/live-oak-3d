@@ -646,19 +646,33 @@ function stageOwner(plan,request,initial){
  const footprint=(op,x,z,occupied)=>{
   const l=x-op.w/24,r=x+op.w/24,t=z-op.d/24,b=z+op.d/24, lift=op.lift??0;
   const nx=Math.max(2,Math.ceil(op.w/4)),nz=Math.max(2,Math.ceil(op.d/4)), outline=P.floors[area.level].outline;
-  for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){const pt=[l+(r-l)*i/nx,t+(b-t)*j/nz];if(!inside(pt,outline)||!touches(area.ink,pt))return null;}
   const box=[l,t,r,b,lift/12,(lift+op.h)/12];
-  return occupied.some(v=>l<v[2]-.02&&r>v[0]+.02&&t<v[3]-.02&&b>v[1]+.02&&box[4]<v[5]-.02&&box[5]>v[4]+.02)?null:box;
+  if(occupied.some(v=>l<v[2]-.02&&r>v[0]+.02&&t<v[3]-.02&&b>v[1]+.02&&box[4]<v[5]-.02&&box[5]>v[4]+.02))return null;
+  for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){const pt=[l+(r-l)*i/nx,t+(b-t)*j/nz];if(!inside(pt,outline)||!touches(area.ink,pt))return null;}
+  return box;
  };
- let shift=[0,0];
+ let shift=[0,0];const fitted=new Map();
  const group=area&&ops.some(o=>o.type==='partition')?ops.filter(o=>o.op==='place'):[];
  if(group.length&&group.every(o=>Array.isArray(o.at)&&o.at.length===2&&[...o.at,o.w,o.d,o.h,o.lift].every(Number.isFinite))){
-  const candidates=[];for(let i=-24;i<=24;i++)for(let j=-24;j<=24;j++)candidates.push([i/4,j/4]);
-  candidates.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));
-  const found=candidates.find(([dx,dz])=>{const boxes=[...area.obstacles];return group.every(o=>{const b=footprint(o,snap(o.at[0]+dx),snap(o.at[1]+dz),boxes);if(b)boxes.push(b);return !!b;});});
-  if(found)shift=found;
+  const poly=request.payload.area.polygon,xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1]);
+  const min=[Math.min(...xs),Math.min(...zs)],max=[Math.max(...xs),Math.max(...zs)];
+  const options=[];
+  for(const turn of [false,true]){
+   const center=group[0].at;
+   const pieces=group.map(o=>({...o,...(turn?{at:[center[0]-(o.at[1]-center[1]),center[1]+(o.at[0]-center[0])],w:o.d,d:o.w}:{})}));
+   const px=pieces.map(o=>o.at[0]),pz=pieces.map(o=>o.at[1]);
+   const candidates=[[0,0]];
+   for(let dx=Math.ceil((min[0]-Math.min(...px))*4)/4;dx<=max[0]-Math.max(...px);dx+=.25)
+    for(let dz=Math.ceil((min[1]-Math.min(...pz))*4)/4;dz<=max[1]-Math.max(...pz);dz+=.25)candidates.push([dx,dz]);
+   candidates.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));
+   const found=candidates.find(([dx,dz])=>{const boxes=[...area.obstacles];return pieces.every(o=>{const b=footprint(o,snap(o.at[0]+dx),snap(o.at[1]+dz),boxes);if(b)boxes.push(b);return !!b;});});
+   if(found)options.push({pieces,found,score:Math.hypot(...found)+(turn?3:0)});
+  }
+  const best=options.sort((a,b)=>a.score-b.score)[0];
+  if(best){shift=best.found;best.pieces.forEach((o,i)=>fitted.set(group[i],o));}
  }
- for(const op of ops){
+ for(const original of ops){
+  const op=fitted.get(original)??original;
   const r=rows.get(op.id), item=next.objects.find(o=>`object:${o.id}`===op.id), face=faces.get(op.id);
   const bounded=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
   if(op.op==='place'||op.op==='add_object'){
