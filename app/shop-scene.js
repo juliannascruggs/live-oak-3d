@@ -3,7 +3,10 @@ import {roomKey} from './design-surfaces.js';
 import {shopProduct} from './shop-catalog.js';
 import {drawFloorPattern,floorWaste} from './floor-pattern.js';
 
-export const SHOP_API='http://127.0.0.1:8767';
+const LOCAL_SHOP_API='http://127.0.0.1:8767';
+const PUBLIC_SHOP_API='https://api.designease.org/house3d-api/shop';
+export const SHOP_API=['localhost','127.0.0.1'].includes(globalThis.location?.hostname)?LOCAL_SHOP_API:PUBLIC_SHOP_API;
+export const legacyGrainURL=(p,pattern)=>`${LOCAL_SHOP_API}/grain?id=${encodeURIComponent(p.id)}${pattern?`&pattern=${pattern}`:''}`;
 export const grainURL=(p,pattern)=>`${SHOP_API}/grain?id=${encodeURIComponent(p.id)}${pattern?`&pattern=${pattern}`:""}`;
 export function polygonArea(poly){const [x,z]=poly[0];return Math.abs(poly.reduce((s,[a,b],i)=>{const [c,d]=poly[(i+1)%poly.length];return s+(a-x)*(d-z)-(c-x)*(b-z);},0))/2;}
 export function floorEstimate(product,rooms,pattern){
@@ -23,7 +26,7 @@ export function shopLines(design,rooms){
 // Fetch only catalog-approved source images, through the existing Shop service when needed.
 export async function plankTexture(product,pattern){
  let image;
- for(const url of (product.tile?[product.grainImage]:[grainURL(product)]).filter(Boolean)){
+ for(const url of (product.tile?[product.grainImage]:[`${PUBLIC_SHOP_API}/grain?id=${encodeURIComponent(product.id)}`,grainURL(product)]).filter(Boolean)){
   try{const res=await fetch(url,{signal:AbortSignal.timeout(5000),credentials:'omit'});
    if(res.ok){image=await createImageBitmap(await res.blob());break;}
   }catch{/* Some image hosts do not permit cross-origin canvas use. */}

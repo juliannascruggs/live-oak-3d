@@ -9,7 +9,7 @@ const targetKey=s=>JSON.stringify([s.id,faceKey(s.face)]);
 
 // Stable source identities: placed objects have UUIDs; modeled parts use their
 // source hierarchy and construction order, not runtime Three.js IDs.
-export function directSelection({root,levels,roof,rooms,roomContains,floorHit,floorRows,placed,canvas,camera,ray,visible,enabled,canRotate,draggable,canLift,design,nodes,surface,persist,status,changed,legacy,shopOwnsSelection,redraw,applied,removePlaced}){
+export function directSelection({root,levels,roof,rooms,roomContains,floorHit,floorRows,placed,canvas,camera,ray,visible,enabled,canRotate,draggable,canLift,design,nodes,surface,persist,status,changed,legacy,shopOwnsSelection,redraw,wallPicked,applied,removePlaced}){
  const paintOriginal=new Map(), floorPaint=new Map();
  const sources=new Map(), sourceByMesh=new WeakMap(), dynamic=new Map(), original=new Map(), hidden=new Set();
  const toolbar=document.getElementById('selected-panel'), label=document.getElementById('selection-label');
@@ -174,7 +174,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
    if(op.kind==='delete')for(const m of members(r).values()){if(m.visible){hidden.add(m);m.visible=false;}}
    if(op.kind==='move')for(const n of movingTargets(r))translate(n,op.delta);
    if(op.kind==='rotate'&&canRotate(r))turnNodes(movingTargets(r),new T.Vector3().fromArray(op.pivot),op.degrees);
-   if(op.kind==='face'&&!r.owner.userData.sculptedIsland){const m=r.parts.get(op.face.part);if(m&&validFace(m,op.face))displace(m,op.face,op.amount,true);}
+
   }
   for(const r of sources.values()){
    if(r.alias)continue;
@@ -195,7 +195,8 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
    }
    top.position.copy(t.applyQuaternion(top.quaternion));
   }
-  root.updateMatrixWorld(true);for(const op of ops)if(op.kind==='finish'){const r=row(op.target);if(r)paint(r,op);}view();
+  root.updateMatrixWorld(true);for(const op of ops)if(op.kind==='face'){const r=row(op.target),m=r?.parts.get(op.face.part);if(m&&!r.owner.userData.sculptedIsland&&validFace(m,op.face))displace(m,op.face,op.amount,true);}
+   for(const op of ops)if(op.kind==='finish'){const r=row(op.target);if(r)paint(r,op);}view();
  }
  function validFace(m,f){const g=m.geometry,n=g.attributes.position.count,total=(g.index?.count??n)/3;return f.vertices.every(i=>i<n)&&f.tris.every(i=>i<total);}
  function vertex(g,i){return g.index?g.index.getX(i):i;}
@@ -423,8 +424,9 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
   return commitTarget(selection.id,'finish',null,label??`Applied ${palette[props.finish]?.[0]??props.color} · ${summary(list)}`,props);
  }
  function wallFaces(){return activeTargets().filter(s=>s.face).map(s=>{const m=row(s.id).parts.get(s.face.part),g=m.geometry;
+   if(!m.userData.editableWall&&!m.parent?.userData.renderWall)return null;
   return {key:targetKey(s),name:name(s),n:new T.Vector3().fromArray(s.face.normal).applyNormalMatrix(new T.Matrix3().getNormalMatrix(m.matrixWorld)),tris:s.face.tris.map(i=>[0,1,2].map(j=>new T.Vector3().fromBufferAttribute(g.attributes.position,vertex(g,i*3+j)).applyMatrix4(m.matrixWorld)))};
- });}
+  }).filter(f=>f&&Math.abs(f.n.y)<.2);}
  function pixel(point){const r=canvas.getBoundingClientRect(),p=point.clone().project(camera);return [r.left+(1+p.x)*r.width/2,r.top+(1-p.y)*r.height/2];}
  function angle(e,[x,y]){return Math.atan2(e.clientY-y,e.clientX-x);}
  function restoreDrag(g){
@@ -482,11 +484,12 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
    if(hit?.id===selection.id&&hit.face&&faceKey(hit.face)===faceKey(f)&&cab?.role==='top'){
     const normal=new T.Vector3().fromArray(f.normal).applyMatrix3(new T.Matrix3().getNormalMatrix(m.matrixWorld)).normalize();
     const body=[...r.parts.values()].find(x=>visible(x)&&x.userData.cabinet&&(x.userData.cabinet.role??'body')==='body');
-    const toward=new T.Vector3(cab.axis==='x'?-1:0,0,cab.axis==='x'?0:1);
+    const axis=body?.userData.cabinet.axis??cab.axis;
+     const toward=new T.Vector3(axis==='x'?-1:0,0,axis==='x'?0:1);
     if(body&&normal.dot(toward)>.9){
      const box=new T.Box3().setFromObject(body,true),front=normal.x<-.9?-box.min.x:box.max.z,overhang=(hit.point.dot(normal)-front)*12;
-     const orig=pixel(hit.point),next=pixel(hit.point.clone().add(normal)),screen=new T.Vector2(next[0]-orig[0],next[1]-orig[1]);
-     if(screen.lengthSq()>1){g.edge={m,f,geometry:m.geometry,screen,overhang,amount:0};if(e.isTrusted)canvas.setPointerCapture(e.pointerId);e.stopImmediatePropagation();return;}
+     const orig=pixel(hit.point),next=pixel(hit.point.clone().addScaledVector(normal,1/12)),screen=new T.Vector2(next[0]-orig[0],next[1]-orig[1]);
+     if(screen.lengthSq()>.01){g.edge={m,f,geometry:m.geometry,screen,overhang,amount:0};if(e.isTrusted)canvas.setPointerCapture(e.pointerId);e.stopImmediatePropagation();return;}
     }
    }
   }
@@ -502,7 +505,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
  function dragEdge(g,e){
   const {m,f,geometry,screen,overhang}=g.edge;
   if(m.geometry!==geometry){m.geometry.dispose();m.geometry=geometry;}
-  const raw=overhang+new T.Vector2(e.clientX-g.x,e.clientY-g.y).dot(screen)*12/screen.lengthSq();
+  const raw=overhang+new T.Vector2(e.clientX-g.x,e.clientY-g.y).dot(screen)/screen.lengthSq();
   const snap=[0,1,1.5].reduce((a,b)=>Math.abs(raw-a)<=Math.abs(raw-b)?a:b);
   const amount=+(snap-overhang).toFixed(4);
   const ok=displace(m,f,amount,true,true);
@@ -550,6 +553,7 @@ export function directSelection({root,levels,roof,rooms,roomContains,floorHit,fl
    pending={hit,timer:setTimeout(flushPending,450)};return;
   }
   flushPending();tap=twice?null:{type:e.pointerType,time:now,x:point[0],y:point[1]};select(pick(e,twice));
+   if(twice){const faces=wallFaces();if(faces.length)wallPicked(faces);}
  }
  canvas.addEventListener('pointerup',e=>{
   if(twistEnd(e,true)){e.stopImmediatePropagation();return;}

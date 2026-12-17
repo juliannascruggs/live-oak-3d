@@ -1,0 +1,20 @@
+const {assert,need,glb,single}=require('./harness.cjs');
+module.exports=single(module,async h=>{
+const {p,l,click,frame,editor,saved,view}=h;await editor();
+const project=await frame([19.2,8,-7],[19.2,2.5,-14]);const xy=()=>project([18.7,3.045,-13.4]);
+await p.touchscreen.tap(...await xy());assert.match(await l('#selection-label').innerText(),/Kitchen island/);
+const cam=(await view()).camera,[x,y]=await xy(),cdp=await p.context().newCDPSession(p);
+const input=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([dx,dy],id)=>({id,x:x+dx,y:y+dy}))});
+await input('touchStart',[[0,0]]);await input('touchStart',[[0,0],[42,0]]);await input('touchMove',[[0,0],[30,30]]);await input('touchEnd',[]);
+const edits=(await saved()).directEdits;assert.equal(edits.filter(e=>e.kind==='rotate').length,1);assert.equal(edits.find(e=>e.kind==='rotate').degrees,45);assert.deepEqual((await view()).camera,cam);
+await h.reload();assert.deepEqual((await saved()).directEdits,edits);
+const back=await frame([17,4.3,-17.6],[17,2.95,-19.125]);
+const from=await back([17,2.94,-19.125]),to=await back([17,2.94,-19.2]);
+await p.waitForTimeout(500);await p.touchscreen.tap(...from);await p.touchscreen.tap(...from);
+const selected=(await saved()).history.entries.at(-1).state.selection;
+assert.match(selected.id,/Back base cabinets/);assert(selected.face?.normal[2]>.9,'Pick the front of the counter');
+const send=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
+await send('touchStart',...from);await send('touchMove',from[0]+-5*(to[0]-from[0]),from[1]+-5*(to[1]-from[1]));await p.waitForTimeout(80);await send('touchMove',from[0]+-2*(to[0]-from[0]),from[1]+-2*(to[1]-from[1]));await p.waitForTimeout(80);await send('touchEnd');
+const faceEdits=(await saved()).directEdits.filter(e=>e.kind==='face');assert(faceEdits.length&&Math.abs(faceEdits.at(-1).amount+.9)<.05,'Counter edge did not snap to 0.9-inch flush position; recorded '+JSON.stringify(faceEdits));
+return 'Selected island, twisted 45°, kept camera still, replayed on reload, and moved only the counter face to the flush snap';
+}, {touch:true});

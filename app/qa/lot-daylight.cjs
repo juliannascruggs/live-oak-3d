@@ -1,8 +1,9 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
 const crypto=require('node:crypto');
-const {chromium,webkit,devices}=require('playwright');
-const {PNG}=require('pngjs');
+const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright');
+const {PNG}=require(process.env.QA_PNG||'pngjs')
+const {studioLogin}=require('./outcome/studio-login.cjs');
 const url='https://designease.org/', out=process.env.QA_OUT;
 const address='301 W 2nd St', api='https://api.designease.org/house3d-api/scene';
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
@@ -20,6 +21,7 @@ const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
    if(process.env.QA_FIXTURE){const fixture=JSON.parse(await fs.readFile(process.env.QA_FIXTURE));assert.equal(fixture.state,'ready');
     await page.route(api+'**',r=>r.request().method()==='POST'?r.fulfill({status:202,json:{lookup:'a'.repeat(32)}}):r.fulfill({json:fixture}));}
    const root=await page.goto(url,{waitUntil:'domcontentloaded'});assert.equal(sha(await root.body()),process.env.QA_SHA256);
+   const editorHash=await studioLogin(page);if(editorHash)console.log('Protected editor SHA-256:',editorHash);
    await page.locator('#scene-address').fill(address);await page.locator('#scene-form button[type=submit]').click();
    try{await page.locator('#lot-preview[data-ready=true]').waitFor({timeout:95000});}catch(e){throw Error((await page.locator('#scene-status').innerText())+' '+(await page.locator('#scene-address-error').textContent()),{cause:e});}
    assert.match(await page.locator('#lot-address').innerText(),/^301 W 2nd St/i);
@@ -46,7 +48,7 @@ const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
    await page.evaluate(()=>scrollTo(0,0));await settle();await page.screenshot({path:`${out}/${kind}-concept.png`,scale:'css'});
    await page.locator('#lot-only').click();await label.waitFor({timeout:5000});
    await page.locator('#lot-back').click();assert.ok(await page.locator('#scene-address').isVisible());
-   assert.deepEqual(errors,[]);console.log(`PASS ${kind}: daylight, line/tint/label, exact restore, proposals, Lot only and Back`);
+   assert.deepEqual(errors,[]);if(kind==='desktop'&&process.env.QA_SCREENSHOT)await fs.copyFile(`${out}/${kind}-on.png`,process.env.QA_SCREENSHOT);console.log(`PASS ${kind}: daylight, line/tint/label, exact restore, proposals, Lot only and Back`);
   }catch(e){failures++;console.error(`FAIL ${kind}`,e.message);}
   finally{await browser.close();}
  }

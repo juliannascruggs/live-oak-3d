@@ -6,7 +6,7 @@ export function referenceTree(site) {
 export function distanceToTree(o, tree) {
   const [x,z]=tree.at;
   if(o.type!=='fence') return Math.hypot(x-o.x,z-o.z);
-  const yaw=o.turn*Math.PI/2, dx=Math.cos(yaw), dz=-Math.sin(yaw), half=o.w/24;
+  const yaw=o.yaw??o.turn*Math.PI/2, dx=Math.cos(yaw), dz=-Math.sin(yaw), half=o.w/24;
   const along=Math.max(-half,Math.min(half,(x-o.x)*dx+(z-o.z)*dz));
   return Math.hypot(x-o.x-along*dx,z-o.z-along*dz);
 }
