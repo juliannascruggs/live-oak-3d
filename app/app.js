@@ -1458,6 +1458,22 @@ planUI=wirePlan({$,outlines:P.floors.map(f=>f.outline),rooms,geometry:planData,o
   scene.add(group);planWorkCount++;$('viewport').dataset.planWorkArea='true';
   return ()=>{group.removeFromParent();group.children.forEach(m=>m.geometry.dispose());material.dispose();if(!--planWorkCount)delete $('viewport').dataset.planWorkArea;};
  },
+ feedbackKey:`${key}:area-feedback-v1`,
+ placedBounds(level){return [...design.objects.filter(o=>o.level===level).map(o=>nodes.get(o.id)),...Array.from(surfaceModel.displayRows()).filter(r=>r.level===level&&!r.room).map(r=>r.display)].filter(Boolean).map(m=>{const b=new T.Box3().setFromObject(m,true);return [b.min.x,b.min.z,b.max.x,b.max.z];});},
+ showConcept(concept){
+  const group=new T.Group();group.name='Area concept preview';
+  for(const {bounds:[x,z,X,Z],h,lift,color,kind} of concept.pieces){const m=new T.Mesh(new T.BoxGeometry(X-x,h,Z-z),new T.MeshStandardMaterial({color,transparent:true,opacity:.66,depthWrite:false}));m.position.set((x+X)/2,floorY(concept.level)+lift+h/2,(z+Z)/2);m.name=kind;group.add(m);}
+  scene.add(group);return ()=>{group.removeFromParent();group.children.forEach(m=>{m.geometry.dispose();m.material.dispose();});};
+ },
+ commitConcept(concept){
+  if(loadBusy||baked.enabled)throw Error('Switch back to the editable model first.');
+  const before=history.json().cursor,prior=design.surfaceOps;
+  const placed=concept.pieces.map(p=>{const [x,z,X,Z]=p.bounds,id=uuid();return {id,target:`added:${id}`,kind:'add',shape:p.kind==='partition'?'wall':'built-in',at:[(x+X)/2,floorY(concept.level)+p.lift,(z+Z)/2],size:[(X-x)*12,(Z-z)*12,p.h*12],yaw:0,level:concept.level,conceptPiece:p.kind,color:p.color};});
+  const label=`Kept ${concept.title}`;
+  try{design.surfaceOps=cleanOps([...prior,...placed]);redraw();if(!history.record(label,saveDesign))throw Error('This browser couldn’t save the concept. Nothing changed.');}
+  catch(err){design.surfaceOps=prior;redraw();throw err;}
+  const token=history.token();return {message:label,undo:()=>undoAce(before,token)};
+ },
  commit(op,label){const before=history.json().cursor,id=uuid();design.surfaceOps=cleanOps([...design.surfaceOps,{...op,id}]);redraw();const saved=persist(label),token=history.token();return {saved,message:saved?label:`${label} · Could not save`,undo:()=>undoAce(before,token)};}});
 
 scopes();redraw();materialForm();objectForm();queueView();history.start();

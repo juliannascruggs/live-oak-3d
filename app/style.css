@@ -701,3 +701,6 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
 #lot-preview[data-program-study][data-house] #lot-viewport{height:clamp(175px,calc(100svh - 565px),370px);min-height:0}
 
 .ace-preview-card{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;background:#f6f7f0}.ace-preview-card img{width:100%;height:auto;border-radius:7px}.ace-preview-card p:empty{display:none}.ace-preview-card button{min-height:44px}
+
+#plan-job{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}#plan-job select,#plan-job textarea{width:100%}#plan-review .add-row{flex-wrap:wrap;margin:8px 0}.plan-work{opacity:.60;fill:#d4ddd4;stroke:#688779;stroke-width:.15}.plan-concept-piece{stroke:#34493e;stroke-width:.08;pointer-events:none}
+@media(pointer:coarse){#plan-job button,#plan-job select,#plan-undo{min-height:44px}}

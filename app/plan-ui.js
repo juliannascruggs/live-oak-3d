@@ -1,3 +1,4 @@
+import {areaJobs} from './area-jobs.js';
 import {ownerAce} from './owner-ace.js';
 import {areaSummary,inside,openingIntent,openingFor,openingLine,touchedWall,touches} from './plan-area.js';
 const ns='http://www.w3.org/2000/svg';
@@ -5,12 +6,34 @@ const el=(type,attrs={})=>{const e=document.createElementNS(ns,type);for(const [
 const line=(a,b,attrs)=>el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],...attrs});
 const polygon=p=>p.map(v=>v.join(',')).join(' ');
 const title=s=>s[0].toUpperCase()+s.slice(1);
-export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,showWork,makeRequest,prepareOwner}){
+export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,showWork,makeRequest,prepareOwner,feedbackKey,placedBounds,commitConcept,showConcept}){
  const view=$('plan-view'), map=$('plan-map'), levelPick=$('plan-level'), selection=$('plan-selection'), clear=$('plan-clear'), unpaint=$('plan-unpaint'), input=$('plan-request'), send=$('plan-send'), result=$('plan-result'), undo=$('plan-undo');
  const names=outlines.map((_,i)=>i===0?'Ground floor':i===1?'Upstairs':`Level ${i+1}`);
  const areas=names.map(()=>({strokes:[],rooms:[],anchor:null})), past=names.map(()=>[]);
- let level=0, stroke, prev, voice;
+ let level=0, stroke, prev, voice, activeJob, clearConcept, shown;
  const pending=new Set();
+ const runner=areaJobs(feedbackKey,()=>{if(open())draw();else renderJob();},showWork);
+ function updateBadge(){const running=runner.jobs.filter(j=>j.state==='running').length;$('plan-toggle').textContent=running?`Plan · ${running} designing`:'Plan';}
+ function context(level, area){const d=geometry[level],outline=outlines[level];
+  const features=d.features.filter(f=>f.available?.()??f.active());
+  const stairs=features.filter(f=>f.name==='Stairs').map(({bounds,headroom})=>({bounds,headroom}));
+  return {level,area:structuredClone(area),outline,stairs,walls:d.walls.filter(w=>w.active()).map(w=>[Math.min(w.a[0],w.b[0])-w.depth/2,Math.min(w.a[1],w.b[1])-w.depth/2,Math.max(w.a[0],w.b[0])+w.depth/2,Math.max(w.a[1],w.b[1])+w.depth/2]),obstacles:[...features.filter(f=>f.name!=='Stairs'||f.headroom<80/12).map(f=>f.bounds),...placedBounds(level)]};
+ }
+ function renderJob(){updateBadge();const list=runner.jobs.filter(j=>j.ctx.level===level&&j.state!=='dismissed');if(!list.includes(activeJob))activeJob=list.at(-1);const job=activeJob,c=job?.concepts[job.index];
+  const preview=job&&['ready','running'].includes(job.state)?c:null;if(shown!==preview){clearConcept?.();shown=preview;clearConcept=preview?showConcept(preview):null;}
+  $('plan-job').hidden=!job;if(!job)return;
+  const pick=$('plan-job-pick');pick.replaceChildren(...list.map((j,i)=>new Option(`${i+1}. ${j.text.slice(0,52)}`,String(i))));pick.value=list.indexOf(job);pick.onchange=()=>{activeJob=list[+pick.value];$('plan-feedback').value='';draw();};
+  $('plan-job-state').textContent=job.error||(job.state==='running'?'Designing this area… You can keep editing.':job.state==='applied'?'Applied to the model.':'Concept only · check structure, plumbing and clearances before building.');
+  $('plan-job-cancel').hidden=job.state!=='running';$('plan-job-cancel').onclick=()=>job.cancel();
+  $('plan-review').hidden=!c||job.state==='applied';if(!c)return;
+  $('plan-concept').textContent=`${job.index+1} of ${job.concepts.length} · ${c.title}`;$('plan-description').textContent=c.summary;
+  $('plan-prev').disabled=job.index===0;$('plan-next').disabled=job.index===job.concepts.length-1;
+  $('plan-prev').onclick=()=>{job.index--;draw();};$('plan-next').onclick=()=>{job.index++;draw();};
+  $('plan-apply').onclick=()=>{try{const now=context(job.ctx.level,job.ctx.area);if(JSON.stringify(now)!==JSON.stringify(job.ctx))throw Error('The model changed. Revise this concept against the current area before applying.');const rev=commitConcept(c);job.cancel();job.state='applied';runner.record(job,c,'','applied');report(rev.message);receipt(rev);draw();}catch(e){result.textContent=e.message;}};
+  $('plan-discard').onclick=()=>{const n=$('plan-feedback').value.trim();if(n&&!runner.record(job,c,n,'discarded')){report('Feedback could not be saved. Your draft is still here.');return;}job.cancel();job.state='dismissed';$('plan-feedback').value='';report('Discarded. Nothing changed.');draw();};
+  $('plan-revise').onclick=()=>{const field=$('plan-feedback'),n=field.value.trim();if(!n){field.focus();return;}try{const next=runner.start(context(job.ctx.level,job.ctx.area),job.text,n);if(runner.record(job,c,n,'revised')){field.value='';result.textContent='Feedback saved for future layouts on this browser.';}else result.textContent='This revision uses your feedback, but it could not be saved for later.';activeJob=next;draw();}catch(e){result.textContent=e.message;}};
+ }
+
  const report=text=>{result.textContent=text;};
  const touchedRooms=(a,l)=>rooms.filter(r=>r.level===l&&(a.rooms.includes(r)||r.poly.some(p=>touches(a,p))||a.strokes.some(s=>s.points.some(p=>inside(p,r.poly)))));
  const runOwner=ownerAce({$,base:document.querySelector('meta[name="unreal-render-api"]')?.content??'/house3d-api',prepare:prepareOwner,result:report,prefix:'plan'});
@@ -32,7 +55,7 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,s
  mic.onclick=dictate;
  const area=()=>areas[level], data=()=>geometry[level], open=()=>!view.hidden;
  levelPick.replaceChildren(...names.map((n,i)=>new Option(n,String(i))));
- function drawInk(){ink($('plan-ink'),area(),stroke);const work=$('plan-work');if(work){work.replaceChildren();for(const job of pending){if(job.level!==level)continue;const layer=el('g');ink(layer,job.area);work.append(layer);}} }
+ function drawInk(){ink($('plan-ink'),area(),stroke);const work=$('plan-work');if(work){work.replaceChildren();for(const job of [...pending,...runner.jobs.filter(j=>['running','ready'].includes(j.state)).map(j=>j.ctx)]){if(job.level!==level)continue;const layer=el('g');ink(layer,job.area);work.append(layer);}} }
  function scope(){const a=area(), usable=!!a.anchor;let text=usable?`Painted area · ${names[level]} · ~${areaSummary(a,outlines[level])} sq ft`:`Paint an area on the ${names[level].toLowerCase()}.`;
   if(usable){const near=[...new Set([...rooms.filter(r=>r.level===level&&(a.rooms.includes(r)||r.poly.some(p=>touches(a,p))||a.strokes.some(s=>s.points.some(p=>inside(p,r.poly))))).map(r=>title(r.name)),...data().features.filter(f=>f.active()&&touches(a,[(f.bounds[0]+f.bounds[2])/2,(f.bounds[1]+f.bounds[3])/2])).map(f=>f.name),...data().walls.filter(w=>w.cuttable&&w.active()&&touchedWall(a,w)).map(()=> 'Interior wall')])];if(near.length)text+=` · Touches ${near.slice(0,5).join(', ')}`;}
   selection.textContent=text;clear.disabled=!usable;unpaint.disabled=!past[level].length;send.disabled=!usable;
@@ -53,6 +76,8 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,s
    map.append(line(point,wall.b,wall.cuttable?{...attrs,'data-cuttable':'','data-length':wall.length}:attrs));
   }
   for(const r of rr.filter(r=>r.name!=='other')){const xx=r.poly.map(p=>p[0]),zz=r.poly.map(p=>p[1]);const l=el('text',{class:'plan-label',x:(Math.min(...xx)+Math.max(...xx))/2,y:(Math.min(...zz)+Math.max(...zz))/2});l.textContent=title(r.name==='stair'?'stairs':r.name);map.append(l);}
+  renderJob();const c=activeJob&&['running','ready'].includes(activeJob.state)?activeJob.concepts[activeJob.index]:null;
+  for(const piece of c?.pieces??[]){const [x,y,X,Y]=piece.bounds;const r=el('rect',{class:'plan-concept-piece',x,y,width:X-x,height:Y-y,fill:piece.color,'data-plan-piece':piece.kind});const tip=el('title');tip.textContent=piece.kind;r.append(tip);map.append(r);}
   drawInk();scope();
  }
  function remember(){past[level].push({strokes:[...area().strokes],rooms:[...area().rooms],anchor:area().anchor});if(past[level].length>24)past[level].shift();}
@@ -71,6 +96,9 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,s
  $('plan-form').onsubmit=async e=>{e.preventDefault();const text=input.value.trim();
   if(!text||!area().anchor){report('Paint an area and enter a request first.');return;}
   if(!canEdit()){report('Switch back to the editable model to make this change.');return;}
+  if(/\b(?:dirty kitchen|scullery|prep kitchen|back kitchen)\b/i.test(text)){
+   try{activeJob=runner.start(context(level,area()),text);$('plan-feedback').value='';report('Designing this area…');draw();}catch(e){report(e.message);}return;
+  }
   const kind=openingIntent(text);
   if(kind){try{const op=openingFor(area(),data().walls.filter(w=>w.active()),kind,ops()),rev=commit(op,`Added ${kind==='opening'?'an':'a'} ${kind} · ${names[level]}`);if(rev.saved!==false)input.value='';draw();report(rev.message);receipt(rev);}catch(err){report(err.message);}return;}
   // Paint/room geometry stays in the original work area even if the user keeps editing.

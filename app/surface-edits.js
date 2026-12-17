@@ -5,6 +5,7 @@ import {polygonContains,roomKey} from './design-surfaces.js';
 export const shapes=['box','wall','opening','shelf','island','built-in'];
 const presets={island:'marble', 'window seat':'white',beam:'walnut',fireplace:'concrete',bookshelf:'oak',countertop:'marble'};
 export function semanticPreset(label){return Object.keys(presets).find(k=>new RegExp(`\\b${k}\\b`,'i').test(label));}
+const conceptPieces=['partition','sink','dishwasher','cabinet','shelf','door','toilet','vanity'];
 const safeId=s=>typeof s==='string'&&s.length>0&&s.length<=240;
 const number=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
 const vec=(v,n,limit)=>Array.isArray(v)&&v.length===n&&v.every(x=>number(x,-limit,limit));
@@ -18,7 +19,7 @@ export function cleanOps(ops=[]){
    case 'delete':case 'split':return z;
    case 'finish':if(Object.hasOwn(palette,o.finish)&&o.finish!=='custom')return {...z,finish:o.finish};break;
    case 'label':if(typeof o.label==='string'&&o.label.trim()&&o.label.length<=120)return {...z,label:o.label.trim()};break;
-   case 'add':if(shapes.includes(o.shape)&&o.shape!=='opening'&&vec(o.at,3,1e6)&&number(o.yaw,-Math.PI*2,Math.PI*2)&&vec(o.size,3,600)&&o.size.every(n=>n>=1)&&Number.isInteger(o.level)&&o.level>=0&&o.level<100)return {...z,shape:o.shape,at:o.at,yaw:o.yaw,size:o.size,level:o.level};break;
+   case 'add':if(shapes.includes(o.shape)&&o.shape!=='opening'&&vec(o.at,3,1e6)&&number(o.yaw,-Math.PI*2,Math.PI*2)&&vec(o.size,3,600)&&o.size.every(n=>n>=1)&&Number.isInteger(o.level)&&o.level>=0&&o.level<100)return {...z,shape:o.shape,at:o.at,yaw:o.yaw,size:o.size,level:o.level,...(conceptPieces.includes(o.conceptPiece)&&/^#[0-9a-f]{6}$/i.test(o.color)?{conceptPiece:o.conceptPiece,color:o.color}:{})};break;
    case 'opening':if(number(o.station,-1e5,1e5)&&number(o.w,1,600)&&number(o.h,1,600)){
     if(o.openingType===undefined)return {...z,station:o.station,w:o.w,h:o.h};
     if(['door','window','opening'].includes(o.openingType)&&number(o.sill,0,120))return {...z,station:o.station,w:o.w,h:o.h,openingType:o.openingType,sill:o.sill};
@@ -67,6 +68,7 @@ export function createSurfaceEdits({root,levels,roof,rooms,placed,patches,floorY
   for(const n of [...edits.children]){n.traverse(m=>m.geometry?.dispose());n.removeFromParent();}
  }
  function mat(key){if(!cached.has(key)){const [,w,l]=palette[key];cached.set(key,finishMaterial({key,w,l}));}return cached.get(key);}
+ function tint(color){if(!cached.has(color))cached.set(color,new T.MeshStandardMaterial({color,roughness:.75}));return cached.get(color);}
  function mesh(g,name,w,h,d,x,y,z,material){const m=new T.Mesh(new T.BoxGeometry(w,h,d),material);m.name=name;m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;g.add(m);return m;}
  function attach(row,group){group.name=row.name;group.userData={surfaceId:row.id,designLevel:row.level,src:row.m?.userData.src??row.room?.src??'User design concept',...(row.m?.userData.objectId?{objectId:row.m.userData.objectId}:{})};if(labels.has(row.id))group.userData.semanticLabel=labels.get(row.id);edits.add(group);generated.set(row.id,{...row,display:group});}
  function shapeFloor(row){const shape=new T.Shape(row.room.poly.map(([x,z])=>new T.Vector2(x,-z)));const geometry=new T.ShapeGeometry(shape);geometry.rotateX(-Math.PI/2);return geometry;}
@@ -90,7 +92,7 @@ export function createSurfaceEdits({root,levels,roof,rooms,placed,patches,floorY
   for(const op of design().surfaceOps??[]){const id=op.kind==='add'?`added:${op.id}`:op.target;if(!series.has(id))series.set(id,[]);series.get(id).push(op);if(op.kind==='label')labels.set(id,op.label);}
   root.updateMatrixWorld(true);
   for(const [id,ops] of series){
-   const add=ops.find(o=>o.kind==='add'),row=byId.get(id)??placedRow(id)??(add?{id,level:add.level,name:named(add.shape),wall:add.shape==='wall',editableWall:add.shape==='wall',movable:true,vertical:'y'}:null);
+   const add=ops.find(o=>o.kind==='add'),row=byId.get(id)??placedRow(id)??(add?{id,level:add.level,name:named(add.conceptPiece??add.shape),wall:add.shape==='wall'||!!add.conceptPiece,editableWall:add.shape==='wall',movable:true,vertical:'y'}:null);
    if(!row)continue;
    const deleted=ops.some(o=>o.kind==='delete');
    const finish=ops.findLast(o=>o.kind==='finish'),label=labels.get(id),preset=semanticPreset(label??(add?.shape==='island'?'island':''));
@@ -139,13 +141,30 @@ export function createSurfaceEdits({root,levels,roof,rooms,placed,patches,floorY
       if(!window)piece('Door handle',.16,3,3.06,b-.22,.26,frame);
      }
     }
+   }else if(add?.conceptPiece){
+    const k=add.conceptPiece, color=tint(add.color), top=tint('#d8d2c9'), dark=tint('#344745'), porcelain=tint('#f7f4ed');
+    const part=(n,W,H,D,X,Y,Z,m)=>mesh(group,n,W,H,D,X,Y,Z,m);
+    if(k==='sink'||k==='vanity'){
+     base=part(row.name,w,h-.3,d,0,-.15,0,color);
+     const rim=.18;for(const xx of [-1,1])part('Counter rim',rim,.19,d,xx*(w-rim)/2,(h-.19)/2,0,top);
+     for(const zz of [-1,1])part('Counter rim',w-2*rim,.19,rim,0,(h-.19)/2,zz*(d-rim)/2,top);
+     part('Basin',w-2*rim,.07,d-2*rim,0,h/2-.24,0,k==='vanity'?porcelain:dark);
+     part('Faucet',.07,.29,.07,0,h/2+.14,-(d-rim)/2,dark);
+    }else if(k==='toilet'){
+     base=part('Toilet pedestal',w*.52,1,d*.55,0,-h/2+.5,-d*.1,porcelain);
+     const bowl=new T.Mesh(new T.CylinderGeometry(.5,.36,.36,24),porcelain);bowl.position.set(0,-h/2+1.2,-d*.15);bowl.scale.set(w,.95,d*.73);group.add(bowl);
+     part('Toilet tank',w*.85,1.2,d*.25,0,h/2-.6,d*.32,porcelain);
+    }else if(k==='cabinet'||k==='dishwasher'){
+     base=part(row.name,w,h-.12,d,0,-.06,0,color);part('Worktop',w,.12,d,0,h/2-.06,0,top);
+    }else {base=part(row.name,w,h,d,0,0,0,color);if(k==='door')part('Door pull',.14,.055,.11,w/2-.22,0,d/2,dark);}
+    group.userData.conceptPiece=k;
    }else if(add){base=mesh(group,row.name,w,h,d,0,0,0,material);}
    else if(row.m.isMesh){base=new T.Mesh(row.m.geometry.clone(),material);base.castShadow=row.m.castShadow;base.receiveShadow=row.m.receiveShadow;group.add(base);}
    else {for(const node of row.m.children)group.add(node.clone(true));group.traverse(m=>{if(m.isMesh){m.geometry=m.geometry.clone();if(finish||(preset&&preset!=='island'&&preset!=='window seat'))m.material=material;}});base=group;}
    for(const o of ops.filter(o=>o.kind==='move'))group.position.add(new T.Vector3().fromArray(o.delta).divideScalar(12));
    attach({...state,wallSize:state.wallSize??(add?{width:w,height:h,depth:d}:undefined)},group);group.updateWorldMatrix(true,true);
    if(finish)group.traverse(m=>{if(m.isMesh)setUV(m,...palette[finish.finish].slice(1,3),false,true);});
-   if(base&&preset)dress(group,base,preset,label??add?.shape);
+   if(base&&preset&&!add?.conceptPiece)dress(group,base,preset,label??add?.shape);
   }
   visibility();
  }
