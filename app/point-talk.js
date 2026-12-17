@@ -60,7 +60,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
   const pending=!!proposal, dirty=pending&&input.value.trim()!==proposal.request;
   review.hidden=badge.hidden=!pending;
   badge.textContent=pending?'Unapplied preview':'';
-  $('pt-draft-hint').textContent=pending&&!dirty?'Preview is up to date. Edit the request to update.':!pending&&!input.value.trim()&&subject.length?(bloomMode?'Try “warmer lights” or “base 24 inches”. You can also use keyboard dictation.':'Type or dictate a change to enable Preview. It won’t save the edit.'):'';
+  $('pt-draft-hint').textContent=pending&&!dirty?'Preview is up to date. Edit the request to update.':!pending&&!input.value.trim()&&subject.length?(bloomMode?'Try “blush pink fading to ivory” or “warmer lights”. You can also use keyboard dictation.':'Type or dictate a change to enable Preview. It won’t save the edit.'):'';
   previewButton.textContent=pending?'Update preview':'Preview';
   previewButton.disabled=!subject.length||!input.value.trim()||pending&&!dirty;
   confirmation.hidden=$('pt-undo').hidden=pending||!receipt;
@@ -116,7 +116,7 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
  }
  function open(useBloom=false, opener=document.activeElement){
   if(!panel.hidden&&bloomMode===useBloom)return;
-  cancel();stopVoice();bloomMode=useBloom;receipt=null;subject=current();input.value='';paintTargets();
+  cancel();stopVoice();bloomMode=useBloom;panel.dataset.mode=useBloom?'bloom':'object';receipt=null;subject=current();input.value='';paintTargets();
   bloom.setReview(useBloom);$('pt-bloom-unplaced').hidden=!useBloom;
   if(panel.hidden){previousNav=nav.map(b=>b.getAttribute('aria-pressed'));previousScroll=sidebar.parentElement.scrollTop;launcher=opener;}
   panel.hidden=sidebar.hidden=false;nav.forEach(b=>b.setAttribute('aria-pressed',String(b===entry)));entry.setAttribute('aria-expanded','true');sidebar.parentElement.scrollTop=0;
@@ -146,6 +146,11 @@ export function wirePointTalk({$,palette,selection,removeSubject,clearSelection,
    let staged;
    try{staged=plan(request,subject);}catch(error){if(old&&!before)preview(old.staged);throw error;}
    $('pt-summary').textContent=staged.summary;
+   if(staged.bloom){
+    const [idea,...changes]=staged.changes, list=document.createElement('ul');
+    for(const change of changes){const li=document.createElement('li');li.textContent=change;list.append(li);}
+    $('pt-summary').replaceChildren(idea,list);
+   }
    const cost=staged.bloom?'Only this variation changes. Not included in the estimate.':pointTalkCost(estimate(),estimate(staged.state),staged.costIds);
    $('pt-cost').textContent=cost.replace(/^This change: price unknown \(([^)]+)\)/,(_,n)=>`Price unknown${n==='1 item'?'':` (${n})`} — you can apply this edit; unpriced items aren’t in the estimate.`);
    const result=staged.bloom?'Bloom change applied.':request.kind==='finish'?`Applied: ${subject.map(s=>s.name).join(', ')} → ${request.label}`:`Applied: ${staged.summary}`;

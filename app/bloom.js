@@ -34,6 +34,14 @@ function petal(len, wid, cup = .25, curl = .35, seg = 7, o = {}) {
     p.setXYZ(i, v * len * (1 - notch * Math.exp(-u * u * 60) * Math.pow(v, 10)), y * cy - z * sy, y * sy + z * cy);
   }
   g.computeVertexNormals();
+  // Keep the original length coordinate through rotation, translation and merging.
+  g.setAttribute('petalT', new T.BufferAttribute(g.attributes.uv.array.filter((_, i) => i % 2), 1));
+  return g;
+}
+function petalAxis(g, fn) {
+  const p=g.attributes.position, values=new Float32Array(p.count);
+  for(let i=0;i<p.count;i++) values[i]=fn(p,i);
+  g.setAttribute('petalT',new T.BufferAttribute(values,1));
   return g;
 }
 function place(g, {tilt = 0, turn = 0, lift = 0, out = 0}) { g.translate(out, 0, 0); g.rotateZ(tilt); g.rotateY(turn); g.translate(0, lift, 0); return g; }
@@ -71,7 +79,7 @@ export const BLOOMS = {
   calla(r) {
     const pts = [];
     for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(new T.Vector2(r * (.08 + .5 * Math.pow(t, 2.2)), r * 1.5 * t)); }
-    return {parts: [{geo: new T.LatheGeometry(pts, 24, -.4, Math.PI * 1.75), role: 'petal', layer: 0},
+    return {parts: [{geo: petalAxis(new T.LatheGeometry(pts, 24, -.4, Math.PI * 1.75), (p,i)=>clamp(p.getY(i)/pts.at(-1).y,0,1)), role: 'petal', layer: 0},
       {geo: new T.CylinderGeometry(r * .05, r * .07, r * .9, 10).translate(0, r * .55, 0), role: 'center'}], seat: [0, r * .4, 0]};
   },
   spray(r, R) {
@@ -121,8 +129,8 @@ export const BLOOMS = {
       const a = k * 2.39996, d = r * (.25 + .7 * Math.sqrt((k + 1) / n)), h = r * (.55 - .35 * (d / r) ** 2), tip = new T.Vector3(Math.cos(a) * d, h, Math.sin(a) * d);
       const len = tip.length(), ray = new T.CylinderGeometry(r * .018, r * .018, len, 5).translate(0, len / 2, 0);
       ray.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), tip.clone().normalize()));
-      const bits = [ray];
-      for (let j = 0; j < 7; j++) { const u = R() * Math.PI * 2, w = j ? r * .07 : 0; bits.push(new T.SphereGeometry(r * .045, 7, 5).translate(tip.x + Math.cos(u) * w, tip.y + r * .02 + R() * r * .03, tip.z + Math.sin(u) * w)); }
+      const bits = [petalAxis(ray,()=>0)];
+      for (let j = 0; j < 7; j++) { const u = R() * Math.PI * 2, w = j ? r * .07 : 0; bits.push(petalAxis(new T.SphereGeometry(r * .045, 7, 5),(p,i)=>.5+p.getY(i)/(r*.09)).translate(tip.x + Math.cos(u) * w, tip.y + r * .02 + R() * r * .03, tip.z + Math.sin(u) * w)); }
       parts.push({geo: mergeGeometries(bits.map(g => g.index ? g.toNonIndexed() : g).map(g => { g.deleteAttribute('uv'); return g; })), role: 'petal', layer: 0});
     }
     parts.push({geo: new T.SphereGeometry(r * .08, 10, 8).translate(0, r * .05, 0), role: 'center'});
@@ -170,7 +178,7 @@ export const BLOOMS = {
     for (let i = 0; i < n; i++) {
       const y = 1 - (i + .5) / n * 1.8, rr = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, dir = new T.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr).normalize();
       const fl = r * .24, bits = [0, 1, 2, 3, 4, 5].map(k => place(petal(fl, fl * .42, .35, .3, 3, {tip: .6}), {tilt: .7, turn: k / 6 * Math.PI * 2 + R()}));
-      bits.push(new T.CylinderGeometry(r * .012, r * .012, r * .8, 4).translate(0, -r * .4, 0));
+      bits.push(petalAxis(new T.CylinderGeometry(r * .012, r * .012, r * .8, 4),()=>0).translate(0, -r * .4, 0));
       const f = mergeGeometries(bits.map(g => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); return g; }));
       f.applyQuaternion(q.setFromUnitVectors(Y, dir)); f.translate(c.x + dir.x * r * .85, c.y + dir.y * r * .85, c.z + dir.z * r * .85);
       sectors[Math.floor(((Math.atan2(dir.z, dir.x) + Math.PI) / (Math.PI * 2)) * 8) % 8].push(f);
@@ -195,7 +203,7 @@ export const BLOOMS = {
   raceme(r, R) { // wisteria: a hanging chain of small cupped florets, wide at the shoulder, tapering to a bud tip (+Y = down the chain)
     const L = r * 3, parts = [];
     for (let s = 0; s < 4; s++) {
-      const bits = [new T.CylinderGeometry(r * .025, r * .025, L / 4, 5).translate(0, L * (s + .5) / 4, 0)];
+      const bits = [petalAxis(new T.CylinderGeometry(r * .025, r * .025, L / 4, 5),()=>0).translate(0, L * (s + .5) / 4, 0)];
       for (let k = 0; k < 8; k++) {
         const y = L * (s + (k + R() * .6) / 8) / 4, t = y / L, rad = r * (.42 * (1 - t) + .1), a = k * 2.39996 + s, fl = r * (.34 - .17 * t);
         for (let j = 0; j < 4; j++) bits.push(place(petal(fl, fl * .85, .6, .7, 3), {tilt: -.2, turn: j * 1.57}).translate(rad, 0, 0).rotateY(a).translate(0, y, 0));
@@ -226,12 +234,12 @@ function pick(mix, R) {
 
 // Matte printed plastic whose milkiness comes from a per-vertex `milk` value (1 = milky white blend, 0 = clear colour).
 const mats = new Map();
-export function plastic(color, glow = 0, glowColor = color, gradient = false) {
-  const key = `${color}|${glow.toFixed(2)}|${glowColor}|${gradient}`;
+export function plastic(color, glow = 0, glowColor = color, gradient = false, petalFade = false) {
+  const key = `${color}|${glow.toFixed(2)}|${glowColor}|${gradient}|${petalFade}`;
   if (mats.has(key)) return mats.get(key);
   const c = new T.Color(color);
   const m = new T.MeshPhysicalMaterial({color: gradient?'#ffffff':c, vertexColors:gradient, side: T.DoubleSide, roughness: .82, metalness: 0, ior: 1.5,
-    transmission: .88, thickness: .1, attenuationColor: c, attenuationDistance: .35, emissive: new T.Color(glowColor), emissiveIntensity: glow, sheen: .15, sheenRoughness: .9, sheenColor: new T.Color('#ffffff')});
+    transmission: petalFade ? .36 : .88, thickness: .1, attenuationColor: c, attenuationDistance: .35, emissive: new T.Color(glowColor), emissiveIntensity: petalFade ? glow * .22 : glow, sheen: .15, sheenRoughness: .9, sheenColor: new T.Color('#ffffff')});
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float milk;\nvarying float vMilk;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMilk = milk;');
@@ -447,8 +455,9 @@ function withPath(g, fn) { // path = 0 at the planter .. .8 at the flower base .
 }
 
 function tintGradient(g, stops, tips=false){
-  const path=g.attributes.path, rgb=new Float32Array(path.count*3), a=new T.Color(stops[0]), b=new T.Color(stops[1]), c=new T.Color();
-  for(let i=0;i<path.count;i++)c.copy(a).lerp(b,clamp(tips?(path.getX(i)-.8)/.2:path.getX(i)/.8,0,1)).toArray(rgb,3*i);
+  const axis=tips?g.attributes.petalT:g.attributes.path, rgb=new Float32Array(axis.count*3), a=new T.Color(stops[0]), b=new T.Color(stops[1]), c=new T.Color();
+  // Let each stop occupy a visible band; interpolate across the middle 70%.
+  for(let i=0;i<axis.count;i++)c.copy(a).lerp(b,clamp(tips?(axis.getX(i)-.15)/.7:axis.getX(i)/.8,0,1)).toArray(rgb,3*i);
   g.setAttribute('color',new T.BufferAttribute(rgb,3));
 }
 export function build(box, s, back = true) {
@@ -495,7 +504,7 @@ export function build(box, s, back = true) {
     const pg = withPath(mergeGeometries(petals), v => .8 + .2 * clamp(v.length() / (b.r * 1.1), 0, 1));
     const cg = withPath(mergeGeometries(centers), () => -1);
     if(f?.colorFade)tintGradient(pg,f.colorFade,true);
-    const pm = new T.Mesh(pg, plastic(color, on ? .55 : 0, color, !!f?.colorFade)), cm = new T.Mesh(cg, plastic(pal.centers, on ? 2.4 : 0, glowCol));
+    const pm = new T.Mesh(pg, plastic(color, on ? .55 : 0, color, !!f?.colorFade, !!f?.colorFade)), cm = new T.Mesh(cg, plastic(pal.centers, on ? 2.4 : 0, glowCol));
     pm.userData.bloom = cm.userData.bloom = {role: 'flower', flower: i}; pm.name = `${head.name} petals`; cm.name = `${head.name} centre`;
     head.add(pm, cm);
     const face = b.face ? b.face.clone().normalize() : curve.getTangentAt(1).multiplyScalar(.55).add(front.clone().multiplyScalar(P.back ? .45 : 0)).add(up.clone().multiplyScalar(.25)).normalize();

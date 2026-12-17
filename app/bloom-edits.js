@@ -50,5 +50,5 @@ export function stageBloom(box, current, selected, ops, backed){
   labels.push(op.label);
  }
  if(JSON.stringify(s)===JSON.stringify(current))throw Error('This Bloom already has those settings. Try a different change.');
- return {state:s,summary:labels.join(' · ')};
+ return {state:s,summary:labels.join(' · '),changes:labels};
 }

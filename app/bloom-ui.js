@@ -386,14 +386,19 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     const counts = {stem: rows.filter(r => r.name.startsWith('stem')).length, flower: rows.filter(r => r.name.startsWith('flower')).length, leaf: rows.filter(r => r.name.startsWith('leaf')).length, planter: rows.filter(r => r.name.startsWith('planter')).length, accent: rows.filter(r => /^(twig|vine|branch)/.test(r.name)).length};
     const baseTxt = `Black steel base: ${inch(P.baseW)} wide × ${inch(P.baseD)} deep × ${inch(P.baseH)} tall, the full footprint of the bloom box. Made by a local metal fabricator (get a quote): welded steel box, matte black powder coat, removable top plate with one hole per stem (positions on the base drawing). The light controller and power supply sit inside it; add a small vent and a cord exit at the back.`;
     const fade = `Milky at the base, turning to clear colour ${Math.round(s.fadeAt * 100)}% of the way up each stem, over ${Math.round(s.fadeLen * 100)}% of its length.`;
+    const petalFades = P.blooms.flatMap((_,i) => {
+      const stops = s.flowers[i]?.colorFade;
+      return stops ? [`Flower ${i+1}: ${stops[0]} base fading to ${stops[1]} tips.`] : [];
+    });
     const txt = [`BLOOM — idea ${cur + 1} build sheet`, '', `Size: ${inch(box.W)} wide × ${inch(box.H)} tall × ${inch(box.D)} deep`, `Style: ${STYLES[s.style].label} · Colours: ${PALETTES[s.palette].label}`,
-      `Printed pieces: ${rows.length} (${counts.stem} stem, ${counts.flower} flower, ${counts.leaf} leaf, ${counts.accent ? `, ${counts.accent} branch, twig and vine` : ''}). Every piece is ${BED_MM} mm or less unless marked.`, fade, '', 'BASE', baseTxt, '',
+      `Printed pieces: ${rows.length} (${counts.stem} stem, ${counts.flower} flower, ${counts.leaf} leaf, ${counts.accent ? `, ${counts.accent} branch, twig and vine` : ''}). Every piece is ${BED_MM} mm or less unless marked.`, fade, ...(petalFades.length ? ['', 'PETAL COLOUR GUIDE (STL files contain geometry only)', ...petalFades] : []), '', 'BASE', baseTxt, '',
       'SHOPPING LIST', ...shop.rows.map(r => `${r.qty} × ${r.part.name} — ${money(r.part.each)} each — ${r.note}\n   ${r.part.url}\n   ${r.part.why}`), `Parts total about ${money(shop.total)} before tax and shipping. Printing is quoted separately by the print service.`, '',
       'HOW TO PRINT', ...MAKING.print.map(x => `• ${x}`), MAKING.plastic, '', 'HOW IT GOES TOGETHER', ...MAKING.assembly.map((x, i) => `${i + 1}. ${x}`), '', MAKING.click, '', `Repair: ${MAKING.repair}`, `Moving it: ${MAKING.transport}`, '', `Test first: ${MAKING.risk}`, '',
       'PIECES', ...rows.map(r => `${r.name}.stl — ${r.what} — ${r.mm.join(' × ')} mm${r.fits ? '' : ' — LARGER THAN THE PRINTER, print at a service bureau or split'}`), '',
       'Planning file. Petals are 1.6 mm thick; have the print service check thin areas before printing. Have an electrician look over the power and wiring before install.'].join('\n');
     const html = `<!doctype html><meta charset="utf-8"><title>Bloom idea ${cur + 1} build sheet</title><style>body{font:15px/1.5 Georgia,serif;max-width:860px;margin:32px auto;padding:0 20px;color:#2a2530}h1{font-weight:400}h2{font:600 12px system-ui;letter-spacing:.12em;color:#6d4bd1;margin-top:28px}table{border-collapse:collapse;width:100%;font:13px system-ui}td,th{border-bottom:1px solid #e5e0ec;padding:6px 4px;text-align:left;vertical-align:top}.warn{color:#a3361f}</style>
 <h1>Bloom · idea ${cur + 1}</h1><p>${inch(box.W)} wide × ${inch(box.H)} tall × ${inch(box.D)} deep · ${esc(STYLES[s.style].label)} · ${esc(PALETTES[s.palette].label)}<br>${rows.length} printed pieces · ${shop.lights} lights · ${esc(fade)}</p>
+${petalFades.length ? `<h2>PETAL COLOUR GUIDE</h2><p>STL files contain geometry only.</p><ul>${petalFades.map(line=>`<li>${esc(line)}</li>`).join('')}</ul>` : ''}
 <h2>BASE</h2><p>${esc(baseTxt)}</p><h2>SHOPPING LIST</h2><table><tr><th>Qty</th><th>Part</th><th>Each</th><th>Why</th></tr>${shop.rows.map(r => `<tr><td>${r.qty}</td><td><a href="${r.part.url}">${esc(r.part.name)}</a><br><small>${esc(r.note)}</small></td><td>${money(r.part.each)}</td><td>${esc(r.part.why)}</td></tr>`).join('')}</table><p>Parts total about <b>${money(shop.total)}</b> before tax and shipping. Printing is quoted separately.</p>
 <h2>HOW TO PRINT</h2><ul>${MAKING.print.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>${esc(MAKING.plastic)}</p>
 <h2>HOW IT GOES TOGETHER</h2><ol>${MAKING.assembly.map(x => `<li>${esc(x)}</li>`).join('')}</ol><p>${esc(MAKING.click)}</p><p><b>Repair:</b> ${esc(MAKING.repair)}<br><b>Moving it:</b> ${esc(MAKING.transport)}</p><p class="warn"><b>Test first:</b> ${esc(MAKING.risk)}</p>
@@ -492,8 +497,8 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   function talkSubject(){return active()&&step==='studio'&&idea()?.state==='done'?[{id:`bloom:${cur}`,name:`Floral arrangement${sel.size?` · ${sel.size} flowers selected`:''}`,revision:talkToken()}]:[];}
   function stageTalk(request){
     const it=idea();if(!talkSubject().length||!piece)throw Error('Wait for this idea to finish generating.');
-    const {state,summary}=stageBloom(box,it.s,sel,request.ops,isBacked());
-    return {bloom:true,token:talkToken(),state,summary:`Idea ${cur+1} · ${summary}`,label:`Bloom idea ${cur+1} · ${summary}`};
+    const {state,summary,changes}=stageBloom(box,it.s,sel,request.ops,isBacked());
+    return {bloom:true,token:talkToken(),state,changes:[`Idea ${cur+1}`,...changes],summary:`Idea ${cur+1} · ${summary}`,label:`Bloom idea ${cur+1} · ${summary}`};
   }
   function previewTalk(p){
     if(p.token!==talkToken())throw Error('The Bloom idea changed. Preview it again.');

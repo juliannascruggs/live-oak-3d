@@ -22,7 +22,7 @@ function clause(text){
  if(m)return {kind:'tone',target:targets[m[1]||m[4]]||'petals',value:m[2]||m[3],label:`${m[1]||m[4]||'petals'}: ${m[2]||m[3]}`};
  let target='petals', explicit=false;
  m=t.match(new RegExp(`^(${targetRE}) (?:in |to |with )?(.+)$`));if(m){target=targets[m[1]];explicit=true;t=m[2];}
- m=t.match(/^(.+?) (?:fading to|fade to|into|to) (.+)$/);if(m&&m.slice(1).every(color)&&target!=='lights')return {kind:'fade',target,explicit,colors:m.slice(1).map(color),label:`${target}: ${m[1]} → ${m[2]} from base to tip`};
+ m=t.match(/^(.+?) (?:fading to|fade to|into|to) (.+)$/);if(m&&m.slice(1).every(color)&&target!=='lights')return {kind:'fade',target,explicit,colors:m.slice(1).map(color),label:`${target}: ${m[1]} fading to ${m[2]} (base to tip)`};
  const names=t.split(/,\s*(?:and )?|\s+and\s+/);if(names.length<=4&&names.every(color))return {kind:'color',target,explicit,colors:names.map(color),label:`${target}: ${names.join(' and ')}`};
  return null;
 }
