@@ -405,7 +405,18 @@
    "src": "permit elevation west"
   },
   {
-   "id": "pe_north_9",
+   "id": "pe_east_9",
+   "level": 1,
+   "wall": "w1_34",
+   "kind": "window",
+   "at": 36.0,
+   "w": 1.8,
+   "sill": 3.8,
+   "head": 7.5,
+   "src": "permit elevation east"
+  },
+  {
+   "id": "pe_north_10",
    "level": 1,
    "wall": "w1_1",
    "kind": "window",
@@ -416,7 +427,7 @@
    "src": "permit elevation north"
   },
   {
-   "id": "pe_north_10",
+   "id": "pe_north_11",
    "level": 0,
    "wall": "w0_1",
    "kind": "door",
@@ -427,7 +438,7 @@
    "src": "permit elevation north"
   },
   {
-   "id": "pe_south_11",
+   "id": "pe_south_12",
    "level": 1,
    "wall": "w1_0",
    "kind": "window",
@@ -438,7 +449,7 @@
    "src": "permit elevation south"
   },
   {
-   "id": "pe_south_12",
+   "id": "pe_south_13",
    "level": 0,
    "wall": "w0_3",
    "kind": "window",
@@ -449,7 +460,7 @@
    "src": "permit elevation south"
   },
   {
-   "id": "pe_south_13",
+   "id": "pe_south_14",
    "level": 0,
    "wall": "w0_4",
    "kind": "window",
