@@ -339,17 +339,6 @@
    "src": "west elevation p13: glazed entry assembly ~4.5-5 x 9 ft; photo 044"
   },
   {
-   "id": "x_primary",
-   "level": 0,
-   "wall": "w0_6",
-   "kind": "slider",
-   "at": 4.0,
-   "w": 6.0,
-   "sill": 0,
-   "head": 8.0,
-   "src": "plan p10: primary bedroom double doors to rear yard"
-  },
-  {
    "id": "x_deck3",
    "level": 1,
    "wall": "w1_34",
@@ -370,6 +359,17 @@
    "sill": 0,
    "head": 8.0,
    "src": "east elevation p14: ~3 ft tall glazed opening at balcony left end"
+  },
+  {
+   "id": "x_primary",
+   "level": 0,
+   "wall": "w0_6",
+   "kind": "slider",
+   "at": 4.0,
+   "w": 6.0,
+   "sill": 0,
+   "head": 8.0,
+   "src": "plan p10: primary bedroom double doors to rear yard"
   },
   {
    "id": "xg_doors",
