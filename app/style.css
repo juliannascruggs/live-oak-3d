@@ -592,8 +592,9 @@ main:has(#shop-applied-label:not([hidden])) .zero-subtotal #budget-no-priced{dis
  .workspace:has(#shop-this[data-kind=countertop]:not([hidden])) .viewbottom button{border-radius:0;box-shadow:none;border-color:transparent;background:transparent}
  .panels:has(#shop-this[data-kind=countertop]:not([hidden])){padding-top:8px}
  #shop-this[data-kind=countertop] .shop-this-head h2{font-size:1.3rem}
- #shop-this[data-kind=countertop] #budget-shop-preview{font-size:.875rem;column-gap:6px}
- #shop-this[data-kind=countertop] #budget-shop-preview .shop-price-line{white-space:nowrap}
+ #shop-this[data-kind=countertop] #budget-shop-preview{grid-template-columns:minmax(0,1fr);font-size:.875rem}
+ #shop-this[data-kind=countertop]:has(#shop-this-review:not([hidden])) #shop-this-review{padding-top:2px}
+ #shop-this[data-kind=countertop] #shop-this-review .seg{margin-block:2px}
 }
 
 @media(max-width:740px){
