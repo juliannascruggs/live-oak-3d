@@ -65,7 +65,7 @@ const api='https://api.designease.org/house3d-api/scene';
    if(JSON.stringify(style[0])!==JSON.stringify(style[2]))checks.push('Lot only looks selected while inactive');
    if(checks.length)throw Error(checks.join('; '));
    await shot('kinney-hero');
-   const section=page.getByRole('button',{name:'Section',exact:true}), street=page.getByRole('button',{name:'Street view',exact:true});
+   const section=page.getByRole('button',{name:'Section',exact:true}), street=page.getByRole('button',{name:process.env.QA_OLD?'Street view':'Street perspective',exact:true});
    assert.ok((await section.boundingBox()).height>=44);
    const hero=await canvas.screenshot();
    await page.evaluate(()=>scrollTo(0,0)); // Canvas capture scrolls on short viewports; start the tap from the real top-of-page view.
