@@ -21,7 +21,7 @@ def journey(page, touch, shots=None):
     assert len(added)==2 and obj['id']!=other['id']
     tab('add')
     page.locator('#ground').click()
-    page.evaluate('o=>qaEditView([o.x,8,o.z+.5],[o.x,o.h/12,o.z])',obj)
+    page.evaluate('o=>qaEditView([o.x,6,o.z+.5],[o.x,o.h/12-.05,o.z])',obj)
     tab('objects')
     page.locator('#object-list').select_option('')
     page.evaluate('scrollTo(0,0)')
@@ -84,8 +84,8 @@ if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--webkit',action='store_true');p.add_argument('--shots',type=Path);args=p.parse_args()
     if args.shots: args.shots.mkdir(parents=True,exist_ok=True)
     with sync_playwright() as pw, serve(APP) as url:
-        browser=pw.webkit.launch() if args.webkit else pw.chromium.launch(executable_path=os.getenv('QA_CHROMIUM'),args=['--enable-unsafe-swiftshader'])
-        context,page,errors=open_editor(browser,url,touch=args.webkit)
+        browser=pw.webkit.launch() if args.webkit else pw.chromium.launch(channel='chromium',executable_path=os.getenv('QA_CHROMIUM'),args=['--enable-unsafe-swiftshader'])
+        context,page,errors=open_editor(browser,url+'&scene=900-w-live-oak-st',touch=args.webkit)
         journey(page,args.webkit,args.shots)
         assert not errors,errors
         print('PASS selected Tell Ace, original target isolation, Undo, drag, camera, History')
