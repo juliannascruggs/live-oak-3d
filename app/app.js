@@ -147,7 +147,7 @@ for(const type of ['bench','shelf','hooks','sink','toilet','dishwasher','partiti
 const uuid=()=>globalThis.crypto?.randomUUID?.()??`item-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 function definition(type,x,z,level){const [label,w,d,h,color]=library[type];return {id:uuid(),type,label,w,d,h,color,x:snap(x),z:snap(z),level,turn:0};}
 let design={version:1,finishes:structuredClone(finishDefaults),objects:[],scoped:{},cabinets:{},removed:[],requests:[],productDetails:{},estimate:cleanEstimate(),estimateLines:{},surfaceOps:[],directEdits:[],house:houseKey()};
-let pointTalk, shopThis, planUI, planData;
+let pointTalk, shopThis, planUI;
 let mode='orbit',floor='both',active=null,measuring=false,front=false,selected=null,points=[], yaw=0,pitch=0,walkLevel=0;
 let nodes=new Map(),activeTextures=new Map(),surfaceSources=new Map(),imageCache=new Map();
 const ray=new T.Raycaster(), v2=new T.Vector2(), joy=new T.Vector2(), keys=new Set();
@@ -594,9 +594,10 @@ const {queueView,resolveProduct,stripHiddenSources,updateScale,cabinetView,queue
 // Resolve a selected body or countertop to its wall-backed run, never to the island.
 function instantRows(){
  root.updateMatrixWorld(true);
+ const walls=currentPlan().flatMap(p=>p.walls);
  return direct.editableRows().filter(r=>/^[A-Za-z0-9_:.@/ \-]+$/.test(r.id)&&r.id.length<=120).map(r=>{
   const u=r.parts[0]?.userData??{}, item=design.objects.find(o=>`object:${o.id}`===r.id), box=r.box;
-  const wall=r.parts.map(m=>planData?.flatMap(p=>p.walls).find(w=>w.id===m.userData.surfaceId&&w.cuttable&&w.active())).find(Boolean);
+  const wall=r.parts.map(m=>walls.find(w=>w.id===m.userData.surfaceId&&w.cuttable&&w.active())).find(Boolean);
   return {wall,id:r.id,name:r.name,kind:item?.type??(u.wallSolid?'wall':u.cabinet?'cabinet':u.kind??r.name.split(' ')[0]),bbox:[...box.min.toArray(),...box.max.toArray()],dims:item?[item.w,item.d,item.h]:[(box.max.x-box.min.x)*12,(box.max.z-box.min.z)*12,(box.max.y-box.min.y)*12],finish:item?.finish?.key??item?.color??direct.finishName({id:r.id})??'original',level:u.designLevel,movable:!roomFloors.has(r.id)&&!u.wallSolid&&!u.openingId&&!fixedToRoof(item)};
  });
 }
@@ -623,7 +624,7 @@ function ownerContext(request){
  return {...request.payload,selection:unique(request.payload.selection),axes:{right:[-v.z,v.x],forward:[v.x,v.z],east:[Math.sin(a),Math.cos(a)],north:[Math.cos(a),-Math.sin(a)]}};
 }
 function planOwnerContext(text,level,ink,rooms){
- const data=planData[level], walls=data.walls.filter(w=>w.active()&&w.cuttable&&touchedWall(ink,w));
+ const data=currentPlan()[level], walls=data.walls.filter(w=>w.active()&&w.cuttable&&touchedWall(ink,w));
  const points=ink.strokes.flatMap(s=>s.points.flatMap(([x,z])=>[[x-s.radius,z-s.radius],[x+s.radius,z+s.radius]])).concat(ink.rooms.flatMap(r=>r.poly));
  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]), x=Math.min(...xs),z=Math.min(...zs),X=Math.max(...xs),Z=Math.max(...zs);
  const raw=ink.rooms.length===1&&!ink.strokes.length?ink.rooms[0].poly:[[x,z],[X,z],[X,Z],[x,Z]];
@@ -1447,8 +1448,10 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
  window.qaFloor=f=>{floor=f;visibility();};
  window.qaTop=(f,cx,cz,h)=>{floor=f;visibility();roof.visible=false;levels[0].visible=f!=='upper';camera.fov=40;camera.updateProjectionMatrix();camera.position.set(cx,h,cz+.01);camera.up.set(0,0,-1);camera.lookAt(cx,0,cz);orbit.enabled=false;mode='photo';renderer.render(scene,camera);};
 }
-planData=planGeometry(levels,floorY,m=>direct.hidden(m)||design.surfaceOps.some(o=>o.target===m.userData.surfaceId&&o.kind==='delete'));
-planUI=wirePlan({$,outlines:P.floors.map(f=>f.outline),rooms,geometry:planData,ops:()=>design.surfaceOps,openTab:tab,canEdit:()=>!loadBusy&&!baked.enabled,
+function currentPlan(){
+ return planGeometry(levels,floorY,{edited:surfaceModel.displayRows(),placed:design.objects.flatMap(o=>{const node=nodes.get(o.id);return Number.isInteger(o.level)&&node?[{id:`object:${o.id}`,name:o.label,level:o.level,node}]:[];})});
+}
+planUI=wirePlan({$,outlines:P.floors.map(f=>f.outline),rooms,geometry:currentPlan,ops:()=>design.surfaceOps,openTab:tab,canEdit:()=>!loadBusy&&!baked.enabled,
  prepareOwner:prepareOwnerAce,makeRequest:planOwnerContext,
  showWork(level,area){
   const group=new T.Group(), material=new T.MeshBasicMaterial({color:0x317961,transparent:true,opacity:.48,depthWrite:false,depthTest:false,side:T.DoubleSide});

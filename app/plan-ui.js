@@ -53,7 +53,7 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,s
   try{r.start();mic.textContent='Stop listening';report('Listening…');}catch{stopVoice();report('Microphone unavailable. Type the request instead.');}return true;
  }
  mic.onclick=dictate;
- const area=()=>areas[level], data=()=>geometry[level], open=()=>!view.hidden;
+ const area=()=>areas[level], data=()=>geometry()[level], open=()=>!view.hidden;
  levelPick.replaceChildren(...names.map((n,i)=>new Option(n,String(i))));
  function drawInk(){ink($('plan-ink'),area(),stroke);const work=$('plan-work');if(work){work.replaceChildren();for(const job of [...pending,...runner.jobs.filter(j=>['running','ready'].includes(j.state)).map(j=>j.ctx)]){if(job.level!==level)continue;const layer=el('g');ink(layer,job.area);work.append(layer);}} }
  function scope(){const a=area(), usable=!!a.anchor;let text=usable?`Painted area · ${names[level]} · ~${areaSummary(a,outlines[level])} sq ft`:`Paint an area on the ${names[level].toLowerCase()}.`;
@@ -68,7 +68,7 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,s
   for(const f of data().features.filter(f=>f.active())){const [x,y,X,Y]=f.bounds;group.append(el('rect',{class:f.opening?'plan-existing-opening':'plan-fixture',x,y,width:X-x,height:Y-y}));}
   group.append(el('g',{id:'plan-ink'}),el('g',{id:'plan-work','pointer-events':'none'}));map.append(group);
   for(const wall of data().walls.filter(w=>w.active())){
-   const edits=ops().filter(o=>o.target===wall.id&&o.kind==='opening'), attrs={class:'plan-wall','stroke-width':Math.max(wall.depth,.12)};
+   const edits=wall.openings, attrs={class:'plan-wall','stroke-width':Math.max(wall.depth,.12)};
    let point=wall.a;
    for(const e of edits.sort((a,b)=>a.station-b.station)){const [a,b]=openingLine(wall,e);map.append(line(point,a,attrs),line(a,b,{class:'plan-opening','data-plan-opening':e.openingType??'opening','stroke-width':Math.max(.15,wall.depth*.6)}));point=b;
     if(e.openingType==='door'){const tip=[a[0]-(b[1]-a[1]),a[1]+(b[0]-a[0])];map.append(line(a,tip,{class:'plan-swing'}),el('path',{class:'plan-swing',d:`M ${b.join(' ')} A ${e.w/12} ${e.w/12} 0 0 1 ${tip.join(' ')}`}));}

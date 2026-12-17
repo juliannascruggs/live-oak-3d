@@ -120,10 +120,11 @@ export function createSurfaceEdits({root,levels,roof,rooms,placed,patches,floorY
     const generatedVertical=row.vertical==='z';let H=generatedVertical?d:h;const depth=generatedVertical?h:d;let bottom=-H/2;
     for(const o of changes)if(o.kind==='extend'){if(o.axis==='width')w+=o.amount/12;else H+=o.amount/12;}
     state.wallSize={width:w,height:generatedVertical?depth:H,depth:generatedVertical?H:depth};state.cut=changes.some(o=>o.kind==='opening');
+    state.planOpenings=[];
     const borders=[-w/2,w/2,...(changes.some(o=>o.kind==='split')?[0]:[])];const openings=[];
     for(const o of changes.filter(o=>o.kind==='opening')){
      const a=o.station-o.w/24,b=o.station+o.w/24,sill=(o.sill??0)/12,head=sill+o.h/12;if(a<=-w/2||b>=w/2||head>=H||openings.some(p=>p.a<b&&p.b>a))continue;
-     borders.push(a,b);openings.push({a,b,head,sill,type:o.openingType});
+     borders.push(a,b);openings.push({a,b,head,sill,type:o.openingType});state.planOpenings.push({station:o.station,w:o.w,openingType:o.openingType});
     }
     const cuts=[...new Set(borders)].sort((a,b)=>a-b);
     for(let i=1;i<cuts.length;i++){
