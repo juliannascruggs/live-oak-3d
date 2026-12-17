@@ -298,6 +298,19 @@
     4.940705295181026
    ],
    "fov": 13.831386777020406
+  },
+  "deckglass": {
+   "pos": [
+    11.34234694123876,
+    5.638800000000001,
+    3.181766124877213
+   ],
+   "target": [
+    6.884840936025685,
+    4.8768,
+    1.2034288296999303
+   ],
+   "fov": 60
   }
  },
  "street": [
@@ -343,22 +356,22 @@
    "level": 1,
    "wall": "w1_34",
    "kind": "slider",
-   "at": 13.0,
+   "at": 3.0,
    "w": 11.0,
    "sill": 0,
    "head": 8.0,
-   "src": "east elevation p14: three-panel tall glazed assembly ~11 x 7.5 ft facing the balcony; photo 038/039"
+   "src": "plan p11: 11-0x7-8 glass centred 8.5 ft along w1_34 (Bedroom 4); photo 038/039"
   },
   {
    "id": "x_deck1",
    "level": 1,
    "wall": "w1_34",
    "kind": "slider",
-   "at": 30.0,
+   "at": 24.4,
    "w": 3.0,
    "sill": 0,
    "head": 8.0,
-   "src": "east elevation p14: ~3 ft tall glazed opening at balcony left end"
+   "src": "plan p11: 3-0x6-0 door centred 25.9 ft along w1_34"
   },
   {
    "id": "x_primary",
@@ -1733,7 +1746,8 @@
   "w1_11",
   "w1_12",
   "w1_13",
-  "w1_14"
+  "w1_14",
+  "w1_27"
  ],
  "front_land": {
   "shrub": [
