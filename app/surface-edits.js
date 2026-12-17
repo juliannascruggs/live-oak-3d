@@ -19,7 +19,10 @@ export function cleanOps(ops=[]){
    case 'finish':if(Object.hasOwn(palette,o.finish)&&o.finish!=='custom')return {...z,finish:o.finish};break;
    case 'label':if(typeof o.label==='string'&&o.label.trim()&&o.label.length<=120)return {...z,label:o.label.trim()};break;
    case 'add':if(shapes.includes(o.shape)&&o.shape!=='opening'&&vec(o.at,3,1e6)&&number(o.yaw,-Math.PI*2,Math.PI*2)&&vec(o.size,3,600)&&o.size.every(n=>n>=1)&&Number.isInteger(o.level)&&o.level>=0&&o.level<100)return {...z,shape:o.shape,at:o.at,yaw:o.yaw,size:o.size,level:o.level};break;
-   case 'opening':if(number(o.station,-1e5,1e5)&&number(o.w,1,600)&&number(o.h,1,600))return {...z,station:o.station,w:o.w,h:o.h};break;
+   case 'opening':if(number(o.station,-1e5,1e5)&&number(o.w,1,600)&&number(o.h,1,600)){
+    if(o.openingType===undefined)return {...z,station:o.station,w:o.w,h:o.h};
+    if(['door','window','opening'].includes(o.openingType)&&number(o.sill,0,120))return {...z,station:o.station,w:o.w,h:o.h,openingType:o.openingType,sill:o.sill};
+   }break;
    case 'move':if(vec(o.delta,3,600))return {...z,delta:o.delta};break;
    case 'extend':if(number(o.amount,1,600)&&['width','height'].includes(o.axis))return {...z,amount:o.amount,axis:o.axis};break;
   }
@@ -41,6 +44,7 @@ const direction=n=>Math.abs(n.y)>.55?(n.y>0?'top':'bottom'):Math.abs(n.x)>Math.a
 
 export function createSurfaceEdits({root,levels,roof,rooms,placed,patches,floorY,visible,design,showLevel}){
  const edits=new T.Group();edits.name='Surface design edits';root.add(edits);
+ const glazing=new T.MeshStandardMaterial({color:0xa1c6ce,transparent:true,opacity:.46,roughness:.2,depthWrite:false});
  const byMesh=new WeakMap(), byId=new Map(), roomRows=new Map(), generated=new Map(), hidden=new Map(), cached=new Map();
  let labels=new Map();
  root.updateMatrixWorld(true);
@@ -116,13 +120,24 @@ export function createSurfaceEdits({root,levels,roof,rooms,placed,patches,floorY
     state.wallSize={width:w,height:generatedVertical?depth:H,depth:generatedVertical?H:depth};state.cut=changes.some(o=>o.kind==='opening');
     const borders=[-w/2,w/2,...(changes.some(o=>o.kind==='split')?[0]:[])];const openings=[];
     for(const o of changes.filter(o=>o.kind==='opening')){
-     const a=o.station-o.w/24,b=o.station+o.w/24;if(a<=-w/2||b>=w/2||o.h/12>=H||openings.some(p=>p.a<b&&p.b>a))continue;
-     borders.push(a,b);openings.push({a,b,h:o.h/12});
+     const a=o.station-o.w/24,b=o.station+o.w/24,sill=(o.sill??0)/12,head=sill+o.h/12;if(a<=-w/2||b>=w/2||head>=H||openings.some(p=>p.a<b&&p.b>a))continue;
+     borders.push(a,b);openings.push({a,b,head,sill,type:o.openingType});
     }
     const cuts=[...new Set(borders)].sort((a,b)=>a-b);
     for(let i=1;i<cuts.length;i++){
-     const a=cuts[i-1],b=cuts[i],x=(a+b)/2,cut=openings.find(o=>x>o.a&&x<o.b)?.h??0,y=bottom+(H+cut)/2;
-     mesh(group,cut?'Opening header':row.name,b-a,generatedVertical?depth:H-cut,generatedVertical?H-cut:depth,x,generatedVertical?0:y,generatedVertical?y:0,material);
+     const a=cuts[i-1],b=cuts[i],x=(a+b)/2,cut=openings.find(o=>x>o.a&&x<o.b);
+     const piece=(name,w,lo,hi,x,d=depth,matl=material)=>{const y=bottom+(hi+lo)/2;return mesh(group,name,w,generatedVertical?d:hi-lo,generatedVertical?hi-lo:d,x,generatedVertical?0:y,generatedVertical?y:0,matl);};
+     piece(cut?'Opening header':row.name,b-a,cut?.head??0,H,x);
+     if(cut?.sill)piece('Window sill',b-a,0,cut.sill,x);
+     if(cut?.type==='door'||cut?.type==='window'){
+      const window=cut.type==='window', frame=mat(window?'steel':'walnut'),k=.055;
+      for(const edge of [a+k/2,b-k/2])piece('Opening jamb',k,cut.sill,cut.head,edge,depth,frame);
+      piece('Opening trim',b-a,cut.head-k,cut.head,x,depth,frame);
+      if(window)piece('Window trim',b-a,cut.sill,cut.sill+k,x,depth,frame);
+      const panel=piece(window?'Window glass':'Door leaf',b-a-k*2,cut.sill+k,cut.head-k,x,window?.05:.12,window?glazing:mat('white'));
+      panel.userData.planOpening=cut.type;
+      if(!window)piece('Door handle',.16,3,3.06,b-.22,.26,frame);
+     }
     }
    }else if(add){base=mesh(group,row.name,w,h,d,0,0,0,material);}
    else if(row.m.isMesh){base=new T.Mesh(row.m.geometry.clone(),material);base.castShadow=row.m.castShadow;base.receiveShadow=row.m.receiveShadow;group.add(base);}

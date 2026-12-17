@@ -46,6 +46,8 @@ import {bounds as islandBounds, inside as insideIsland, IN, FT} from './island-p
 import {wireCabinetStudio} from './cabinet-studio.js';
 import {wireWallStudio} from './wall-studio.js';
 import {findScene,sceneKey,sceneParts,sceneURL,showScenes} from './scenes.js';
+import {wirePlan} from './plan-ui.js';
+import {planGeometry} from './plan-geometry.js';
 import {wireDesignTools} from './design-ui.js';
 import {editContext,stageSceneEdits} from './instant-edits.js';
 import {viewBookmarks} from './view-bookmarks.js';
@@ -142,7 +144,7 @@ const library={cabinet:['Cabinet',30,24,36,'#a8977d'],island:['Island',72,36,36,
 const uuid=()=>globalThis.crypto?.randomUUID?.()??`item-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 function definition(type,x,z,level){const [label,w,d,h,color]=library[type];return {id:uuid(),type,label,w,d,h,color,x:snap(x),z:snap(z),level,turn:0};}
 let design={version:1,finishes:structuredClone(finishDefaults),objects:[],scoped:{},cabinets:{},removed:[],requests:[],productDetails:{},estimate:cleanEstimate(),estimateLines:{},surfaceOps:[],directEdits:[],house:houseKey()};
-let pointTalk, shopThis;
+let pointTalk, shopThis, planUI;
 let mode='orbit',floor='both',active=null,measuring=false,front=false,selected=null,points=[], yaw=0,pitch=0,walkLevel=0;
 let nodes=new Map(),activeTextures=new Map(),surfaceSources=new Map(),imageCache=new Map();
 const ray=new T.Raycaster(), v2=new T.Vector2(), joy=new T.Vector2(), keys=new Set();
@@ -155,7 +157,7 @@ function redraw(){
  for(const o of design.objects){const n=o.sculpt?buildSculptedIsland(o):renderObject(placed,o,deckY(),{shopRangeMesh,roof:roofDesign,access:design.objects.some(o=>o.type==='extstairs'),stairBase:o.type==='extstairs'?stairBase(roofDesign,grade,deckY()):0});if(o.sculpt)placed.add(n);nodes.set(o.id,n);n.traverse(m=>{if(m.isMesh)m.userData.designLevel=o.level;});position(o);}
  for(const item of built.appliances)item.m.visible=!design.removed.includes(item.id)&&!design.objects.some(o=>o.replaces===item.id);
  refreshDesignFinishes();
- visibility();list();deckForm();surfaceUI.view();renderEstimate();shop.refresh();floorStudio.render();
+ visibility();list();deckForm();surfaceUI.view();renderEstimate();shop.refresh();floorStudio.render();planUI?.draw();
 }
 const originalMaterials=new WeakMap(), originalGroups=new WeakMap();
 function remember(mesh){if(!originalMaterials.has(mesh)){originalMaterials.set(mesh,mesh.material);originalGroups.set(mesh,mesh.geometry.groups.map(x=>({...x})));}return originalMaterials.get(mesh);}
@@ -256,7 +258,7 @@ function showDirectory(open){
  toolToggle.setAttribute('aria-expanded',String(open));
  if(open)toolDirectory.scrollTop=0;
 }
-function tab(id){shopThis?.close();pointTalk?.close();direct.cancelDrag();showDirectory(false);active=id;
+function tab(id){if(id!=='plan-panel')planUI?.hide();shopThis?.close();pointTalk?.close();direct.cancelDrag();showDirectory(false);active=id;
  $('tool-close').hidden=!id;
  document.querySelector('.panels').scrollTop=0;aceSelectionLabel();if(id!=='measure-panel'){measuring=false;showFront(false);clearPoints();}
  for(const p of document.querySelectorAll('.panel'))p.hidden=p.id!==id;
@@ -1237,6 +1239,8 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
  window.qaFloor=f=>{floor=f;visibility();};
  window.qaTop=(f,cx,cz,h)=>{floor=f;visibility();roof.visible=false;levels[0].visible=f!=='upper';camera.fov=40;camera.updateProjectionMatrix();camera.position.set(cx,h,cz+.01);camera.up.set(0,0,-1);camera.lookAt(cx,0,cz);orbit.enabled=false;mode='photo';renderer.render(scene,camera);};
 }
+planUI=wirePlan({$,outlines:P.floors.map(f=>f.outline),rooms,geometry:planGeometry(levels,floorY,m=>direct.hidden(m)||design.surfaceOps.some(o=>o.target===m.userData.surfaceId&&o.kind==='delete')),ops:()=>design.surfaceOps,openTab:tab,canEdit:()=>!loadBusy&&!baked.enabled,
+ commit(op,label){const before=history.json().cursor,id=uuid();design.surfaceOps=cleanOps([...design.surfaceOps,{...op,id}]);redraw();const saved=persist(label),token=history.token();return {message:saved?label:`${label} · Could not save`,undo:()=>undoAce(before,token)};}});
 scopes();redraw();materialForm();objectForm();queueView();history.start();
 try{const saved=localStorage.getItem(key);if(saved)await restore(saved);}catch{/* Storage can be disabled. */}
 renderEstimate();frame(performance.now());$('startup').hidden=true;document.body.dataset.ready='true';
