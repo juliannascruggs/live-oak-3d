@@ -163,7 +163,30 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,n
   }catch(err){report((err.message||'Could not contact Ace.')+' Your request is still here.');}
   finally{pending.delete(job);draw();}
  };
- function setView(plan){view.hidden=!plan;$('plan-toggle').setAttribute('aria-pressed',String(plan));$('plan-close').setAttribute('aria-pressed',String(!plan));}
+ const viewport=window.visualViewport, phone=matchMedia('(max-width:740px)');
+ const sendHome=send.parentElement, sendNext=send.nextElementSibling;
+ send.setAttribute('form',sendHome.id);
+ function dockPlanAction(){
+  if(open()&&phone.matches)document.querySelector('main').append(send);
+  else if(send.parentElement!==sendHome)sendHome.insertBefore(send,sendNext);
+  fitPlanViewport();
+ }
+ function fitPlanViewport(){
+  const style=document.body.style;
+  if(open()&&phone.matches&&viewport&&viewport.scale===1){
+   style.setProperty('--plan-visible-height',`${viewport.height}px`);
+   style.setProperty('--plan-visible-top',`${viewport.offsetTop}px`);
+  }else{
+   style.removeProperty('--plan-visible-height');
+   style.removeProperty('--plan-visible-top');
+  }
+ }
+ function setView(plan){
+  view.hidden=!plan;$('plan-toggle').setAttribute('aria-pressed',String(plan));$('plan-close').setAttribute('aria-pressed',String(!plan));
+  if(plan){phone.addEventListener('change',dockPlanAction);viewport?.addEventListener('resize',fitPlanViewport);viewport?.addEventListener('scroll',fitPlanViewport);}
+  else{phone.removeEventListener('change',dockPlanAction);viewport?.removeEventListener('resize',fitPlanViewport);viewport?.removeEventListener('scroll',fitPlanViewport);}
+  dockPlanAction();
+ }
  function hide(){if(!open())return false;setView(false);bloomSelected=false;delete document.body.dataset.editMode;stopVoice();stroke=null;return true;}
  $('plan-close').onclick=()=>{if(hide())openTab(null);};
  $('plan-toggle').onclick=()=>{if(open())return;setView(true);document.body.dataset.editMode='plan';openTab('plan-panel');draw();};

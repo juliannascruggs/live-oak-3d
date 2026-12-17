@@ -740,3 +740,17 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
 }
 
 .studio-save-line:not(:has([hidden] + button[hidden])) {padding: .35rem 1rem; font-size: .8rem;}
+
+@media(max-width:740px){
+ /* The mobile workspace scrolls, but the primary Plan action has its own row.
+    Keep that row inside the visible viewport when the keyboard opens. */
+ body[data-edit-mode=plan]:has(#plan-panel:not([hidden])){
+  top:var(--plan-visible-top,0px);
+  height:var(--plan-visible-height,100dvh);
+ }
+ main:has(>#plan-send){grid-template-rows:auto auto minmax(0,1fr) auto}
+ main>#plan-send{
+  grid-row:4;margin:8px 15px calc(8px + env(safe-area-inset-bottom, 0px));min-height:44px;
+ }
+ body:not([data-edit-mode=plan]) main>#plan-send,main:not(:has(#plan-panel:not([hidden])))>#plan-send{display:none}
+}
