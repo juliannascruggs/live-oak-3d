@@ -103,6 +103,38 @@ function outcome(expected,before,after,item,control){
   const chosen=(process.env.QA_CASES||'').split(',').filter(Boolean).map(Number);
   await fixture(p);const savedFixture=await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('live-oak-design-v1'));for(const d of [s,...s.history.entries.map(e=>e.state.design)])for(const o of d.objects)o.x-=4;return JSON.stringify(s);});const fixtureBase=JSON.parse(savedFixture).objects;
   const navigate=async()=>{const reply=p.waitForResponse(r=>r.url()===api&&r.request().method()==='POST'&&r.request().postDataJSON().action==='editor');await p.reload({waitUntil:'domcontentloaded'});assert.equal(sha((await (await reply).json()).html),editorSHA);await p.locator('[data-ready=true]').waitFor({timeout:45000});};
+  if(process.env.QA_CONCURRENT){
+   const tagged=await context.request.post(api,{headers:{Origin:root.slice(0,-1)},data:{action:'submit',token,lane:'eval',id:crypto.randomUUID(),scene:'900-w-live-oak-st',context:{text:'Plan a compact half bath with carefully spaced toilet, sink and privacy partitions.',selection:[],nearby:[],area:{level:0,polygon:[[2,-10],[13,-10],[13,-1],[2,-1]],rooms:['Entry']}}}});
+   assert.equal(tagged.status(),200);const evalId=(await tagged.json()).id;
+   p.on('pageerror',e=>console.log(e.message));const marks=[];p.on('response',async r=>{if(r.url()===api&&r.request().method()==='POST'){const body=r.request().postDataJSON();if(body.action==='status'){const j=await r.json().catch(()=>({}));if(j.status==='ready')marks.push(j.id);if(j.status==='ready'||j.status==='failed')console.log(JSON.stringify({status:j.status,id:j.id,plan:j.plan}));}}});
+   const first=await p.locator('#ace-submit').isEnabled();assert.ok(first);
+   const submit=async(text)=>{await p.locator('#ace-request').fill(text);await p.locator('#ace-submit').click();};
+   const start=Date.now();await submit('Paint this cabinet navy (#26364d) and raise it 6 inches.');
+   await p.locator('#ace-progress[data-active=true]').waitFor();
+   assert.ok(await p.locator('#ace-submit').isEnabled());
+   await p.locator('#object-list').selectOption(fixtureBase[1].id,{force:true});
+   await submit('Paint the selected Dining Console cream (#f1e8d7) and raise it 4 inches.');
+   const active=p.locator('#ace [data-owner-job]');assert.equal(await active.count(),2);
+   const firstCard=active.filter({hasText:'navy'});await firstCard.locator('img').waitFor({timeout:20000});const firstPreview=Date.now()-start;assert.ok(firstPreview<=20000);
+
+   for(const word of ['navy','cream']){
+    const card=active.filter({hasText:word});await card.locator('img').waitFor({timeout:25000}).catch(async e=>{console.log(await p.locator('#ace').evaluate(e=>({hidden:e.hidden,cards:[...e.querySelectorAll('.ace-preview-card')].map(c=>[c.id,c.hidden,c.dataset.ownerJob,c.innerText]),status:document.querySelector('#ace-result').textContent})));throw e;});
+    await card.getByRole('button',{name:'Keep preview'}).click({timeout:45000});
+    await card.waitFor({state:'hidden'});
+   }
+   const after=await state(p);for(const [i,color,dy] of [[0,'#26364d',6],[1,'#f1e8d7',4]]){const edits=after.directEdits.filter(e=>e.target===`object:${fixtureBase[i].id}`);assert.ok(edits.some(e=>e.color===color));assert.ok(edits.some(e=>e.delta?.[1]===dy));}
+   assert.equal(new Set(marks).size,2);assert.ok(!marks.includes(evalId));
+   await context.request.post(api,{headers:{Origin:root.slice(0,-1)},data:{action:'cancel',token,id:evalId}});
+   await p.locator('#plan-toggle').click();await p.locator('#plan-close').click();await paint(p,false);
+   const ps=p.locator('#plan-send'), pi=p.locator('#plan-request');
+   await pi.fill('Make this a mudroom with a bench and coat hooks.');await ps.click();
+   await p.locator('#plan-progress[data-active=true]').waitFor();assert.ok(await ps.isEnabled());
+   await pi.fill('Add a pantry here with shelving and a tall cabinet.');await ps.click();
+   const cards=p.locator('#plan-panel [data-owner-job]');assert.equal(await cards.count(),2);
+   for(const prompt of ['mudroom','pantry'])await cards.filter({hasText:prompt}).getByRole('button',{name:'Discard'}).click();
+   await cards.first().waitFor({state:'hidden'});same(await state(p),after);assert.deepEqual(errors,[]);
+   console.log(JSON.stringify({firstPreview,parallelOwnerCards:2,independentKeeps:2,parallelPlanCards:2,discarded:2,editorSHA}));return;
+  }
   const rows=[];let requestContext,plan,submitted;
   p.on('request',r=>{if(r.url()===api&&r.method()==='POST'&&r.postDataJSON()?.action==='submit'){requestContext=r.postDataJSON().context;submitted=Date.now();}});
   p.on('response',async r=>{if(r.url()===api&&r.request().method()==='POST'&&r.request().postDataJSON()?.action==='status'){const j=await r.json().catch(()=>({}));if(j.plan)plan=j.plan;}});

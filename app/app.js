@@ -735,7 +735,7 @@ function stageOwner(plan,request,initial){
   if(op.op==='move'&&item){
    const [dx,,dz]=op.delta_in??[];const poly=P.floors[item.level]?.outline;
    const box=r.bbox;
-   if(poly&&[[box[0],box[2]],[box[0],box[5]],[box[3],box[2]],[box[3],box[5]]].some(([x,z])=>!inside([x+dx/12,z+dz/12],poly)))throw Error(`${r.name} would leave this floor.`);
+   if(poly&&(dx||dz)&&[[box[0],box[2]],[box[0],box[5]],[box[3],box[2]],[box[3],box[5]]].some(([x,z])=>!inside([x+dx/12,z+dz/12],poly)))throw Error(`${r.name} would leave this floor.`);
   }
   if(op.op==='duplicate'){
    if(!item||!Array.isArray(op.offset)||op.offset.length!==3||op.offset[1]!==0||!op.offset.every(v=>bounded(v,-600,600))||next.objects.length>=250)throw Error('Invalid copy offset.');
