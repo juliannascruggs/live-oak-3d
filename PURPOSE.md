@@ -109,3 +109,5 @@ Julianna's own words, kept and added to and never rewritten away. Newest clarifi
 - Release ancestry receipt: Pages `44f1735` packaged source `71bbef4`, descended from `662bcb5` (prior live editor) and preserving unrelated Pages comparison updates.
 
 - Match a look was first published from source `32a7f7c` (Pages `9ad5f74`) and retained by `a3ca5fb` (Pages `b1c18d7`); future editors must include the live source. Check the reference button after publish alongside the existing signatures.
+
+- Bloom release ancestry: Pages `b1c18d7` packaged source `a3ca5fb`, which contains the prior live Match a look source `32a7f7c` (Pages `9ad5f74`). Verified public SHA-256 `df735b30ed71b02ebb83462028548136e7f349ec3ffd04b52df4ed54e2b9f579`.
