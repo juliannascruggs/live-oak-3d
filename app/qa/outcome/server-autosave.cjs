@@ -77,9 +77,14 @@ const platform=process.platform==='darwin'?'Meta':'Control';
   await cdp.send('Storage.clearDataForOrigin',{origin:new URL(base).origin,storageTypes:'all'});
   await p.close();const reset=await open(first);
   assert.equal((await state(reset)).objects.find(o=>o.label===label)?.label,label);
-  await q.locator('#viewport canvas').click({position:{x:10,y:10}});
- await q.keyboard.press(`${platform}+z`);await q.getByText('Saved to studio',{exact:true}).waitFor();
- const undone=await state(q);assert(!undone.objects.some(o=>o.label===label));
+  // Clicking the canvas can add a selection History row, making Undo
+  // reverse the test's click instead of the object addition.
+  await q.locator('#viewport canvas').focus();
+  const undoSave=q.waitForResponse(r=>r.url()===api&&r.request().method()==='POST'&&r.request().postDataJSON().action==='design_save',{timeout:15000});
+  undoSave.catch(()=>{});
+  await q.keyboard.press(`${platform}+z`);assert((await undoSave).ok(),'Undo must autosave');
+  await q.getByText('Saved to studio',{exact:true}).waitFor();
+  const undone=await state(q);assert(!undone.objects.some(o=>o.label===label));
  await q.keyboard.press(`${platform}+Shift+z`);await q.getByText('Saved to studio',{exact:true}).waitFor();
  assert((await state(q)).objects.some(o=>o.label===label));
  console.log('PASS automatic edit save, separate empty browser, reset/re-unlock, and restored History Undo/Redo.');
