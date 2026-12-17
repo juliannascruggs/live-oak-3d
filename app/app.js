@@ -372,6 +372,7 @@ for(const b of document.querySelectorAll('[data-back-tab]'))b.onclick=()=>tab(b.
 function showFrontView(){orbitMode();setFloor('ground');const dist=Math.max(70,99/camera.aspect);focusView([29.875,21,dist],[29.875,0,0]);showFront(true);}
 $('front-view').onclick=showFrontView;$('clear-measure').onclick=clearPoints;
 $('rotate').onclick=()=>{const label=direct.rotate(direct.selection()?.id,90);if(label)status(label);};
+$('wall-finishes-open').onclick=()=>wallStudio.start(direct.wallFaces());
 $('selected-ace').onclick=()=>{tab('ace');$('ace-request').focus({preventScroll:true});};
 $('object-list').onchange=e=>selectObject(e.target.value);
 
@@ -395,6 +396,7 @@ function installMaterial(g,scope,s,img){
  if(scope)design.scoped[k]=s;else design.finishes[g]=s;
  refreshDesignFinishes();persist(`Applied ${palette[s.key][0]} · ${g}`);materialForm();deckForm();
 }
+$('material-selected').onclick=()=>{const finish=$('finish').value;if(finish==='custom'){status('Choose a library finish to apply to the selection.');return;}if(direct.finishSelected({finish}))status(`${palette[finish][0]} applied to the selection. Use History to undo.`);};
 $('surface').onchange=()=>{scopes();materialForm();};scopeEl.onchange=materialForm;$('finish').onchange=()=>chooseFinish($('finish').value);
 $('material-form').onsubmit=async e=>{
  e.preventDefault();const g=$('surface').value,scope=scopeEl.value,key=$('finish').value,spec={key,w:+$('tile-w').value,l:+$('tile-l').value},button=e.submitter;
@@ -557,7 +559,8 @@ function cleanHistory(raw,state){
    if(typeof label!=='string'||label.length>350)throw Error('Invalid history');
    const sel=s.selection;
    if(sel&&(typeof sel.id!=='string'||sel.id.length>240))throw Error('Invalid selection');
-   if(sel?.extra&&(!Array.isArray(sel.extra)||sel.extra.length>250||sel.extra.some(id=>typeof id!=='string'||id.length>240)))throw Error('Invalid selection');
+   if(sel?.extra&&(!Array.isArray(sel.extra)||sel.extra.length>250||sel.extra.some(x=>typeof x==='string'?x.length>240:!x||typeof x.id!=='string'||x.id.length>240||!x.face)))throw Error('Invalid selection');
+   for(const x of sel?.extra??[])if(typeof x!=='string')cleanDirectEdits([{target:x.id,kind:'face',face:x.face,amount:0}]);
    if(sel?.face)cleanDirectEdits([{target:sel.id,kind:'face',face:sel.face,amount:0}]);
    return {label,state:{design:modelState(validate(s.design)),selection:sel??null,floorSelection:cleanFloorSelection(s.floorSelection)}};
   });
@@ -587,7 +590,7 @@ function instantRows(){
  root.updateMatrixWorld(true);
  return direct.editableRows().filter(r=>/^[A-Za-z0-9_:.@/ \-]+$/.test(r.id)&&r.id.length<=120).map(r=>{
   const u=r.parts[0]?.userData??{}, item=design.objects.find(o=>`object:${o.id}`===r.id), box=r.box;
-  return {id:r.id,name:r.name,kind:item?.type??(u.wallSolid?'wall':u.cabinet?'cabinet':u.kind??r.name.split(' ')[0]),bbox:[...box.min.toArray(),...box.max.toArray()],dims:item?[item.w,item.d,item.h]:[(box.max.x-box.min.x)*12,(box.max.z-box.min.z)*12,(box.max.y-box.min.y)*12],finish:item?.finish?.key??item?.color??direct.finishName(r.id)??'original',level:u.designLevel,movable:!roomFloors.has(r.id)&&!u.wallSolid&&!u.openingId&&!fixedToRoof(item)};
+  return {id:r.id,name:r.name,kind:item?.type??(u.wallSolid?'wall':u.cabinet?'cabinet':u.kind??r.name.split(' ')[0]),bbox:[...box.min.toArray(),...box.max.toArray()],dims:item?[item.w,item.d,item.h]:[(box.max.x-box.min.x)*12,(box.max.z-box.min.z)*12,(box.max.y-box.min.y)*12],finish:item?.finish?.key??item?.color??direct.finishName({id:r.id})??'original',level:u.designLevel,movable:!roomFloors.has(r.id)&&!u.wallSolid&&!u.openingId&&!fixedToRoof(item)};
  });
 }
 function instantContext(text){const subjects=direct.selectedSubjects();return {payload:editContext(text,instantRows(),subjects),token:history.token(),subjects};}
@@ -598,6 +601,7 @@ function applyInstant(ops, request){
  if(!Array.isArray(ops)||!ops.length||ops.some(op=>!admitted.has(op.id??op.near_id)))throw Error('Could not identify that target.');
  const cabinet=ops.every(op=>['fit_run_to_wall','counter_flush'].includes(op.op))&&ops.every(op=>op.id===ops[0].id);
  if(cabinet)return applyCabinetFit(ops[0].id,{fitWall:ops.some(op=>op.op==='fit_run_to_wall'),overhangIn:ops.find(op=>op.op==='counter_flush')?.overhang_in});
+ if(request.subjects.length>1&&request.subjects.some(x=>x.face)&&ops.some(op=>request.subjects.some(x=>x.id===op.id)))throw Error('Use Materials or name a color to change the selected faces together.');
  const face=new Map(request.subjects.map(x=>[x.id,x.face]));
  const island=ops.length===1&&ops[0].op==='resize'&&rows.find(r=>r.id===ops[0].id&&r.name==='Kitchen island');
  if(island&&!island.id.startsWith('object:')&&!face.get(island.id)){
@@ -669,7 +673,9 @@ function localCabinetFit(text){
 $('fit-cabinet-wall').onclick=()=>{const r=applyCabinetFit(direct.selection()?.id,{fitWall:true,overhangIn:0});status(r.message+(r.saved===false?' · Browser save unavailable':''));};
 function aceSelectionLabel(){
  const el=$('ace-selection'), subject=$('edit-surfaces').hidden&&direct.subject();
- $('fit-cabinet-wall').hidden=!subject||!fitLayout(subject.id)||direct.ids().length!==1;
+ $('fit-cabinet-wall').hidden=!subject||subject.hasSurfaces||!fitLayout(subject.id)||subject.subjects.length!==1;
+ $('wall-finishes-open').hidden=!subject?.subjects.some(s=>s.face);
+ $('material-selected').hidden=!subject;
  el.hidden=!subject;el.textContent=subject?`Selected: ${subject.name}`:'';
 }
 function selectedAce(text){
@@ -679,14 +685,15 @@ function selectedAce(text){
  const categories=new Set(`${s.objectName} ${item?.type??''} ${s.parts.map(m=>`${m.userData.fixture??''} ${m.userData.kind??''}`).join(' ')}`.toLowerCase().match(/\b(?:desk|cabinet|island|vanity|wall|floor|door|window|sofa|chair|table|rug|furniture|counter|appliance|shelf|bench|toilet|tub|box|tree|deck|stairs)\b/g)||[]);
  if(s.parts.some(m=>m.userData.cabinet))categories.add('cabinet');
  if(s.face)categories.add('face');
- const command=selectedRequest(text,palette,{names:[s.name,s.objectName],categories:[...categories]});
+ const command=selectedRequest(text,palette,{names:[s.name,s.objectName,...s.subjects.map(s=>s.name)],categories:[...categories]});
  if(command?.target==='named')return {name:s.name,named:true,command};
  const fail=()=>({name:s.name,command,apply:()=>null});
  if(!command)return fail();
  return {name:s.name,command,apply:()=>{
   const moveable=!fixedToRoof(item);
   let label;
-  const targetName=direct.ids().length>1?`${direct.ids().length} selected objects`:s.objectName;
+  const targetName=s.subjects.length>1?s.name:s.objectName;
+  if(command.kind==='height')return direct.heightTo(command.dir,command.size);
   if(command.kind==='rotate')return direct.rotate(s.id,command.degrees);
   if(command.kind==='move'&&moveable){
    const forward=camera.getWorldDirection(new T.Vector3());forward.y=0;
@@ -700,16 +707,16 @@ function selectedAce(text){
   }
   if(command.kind==='delete'){
    // A face can be painted on its own; deleting it is not the same as deleting its entire owner.
-   if(s.face)return null;
+   if(s.hasSurfaces&&s.subjects.every(s=>s.face||s.id.startsWith('floor:')))throw Error('Select a whole object to remove it.');
    label=`Removed ${targetName}`;
    return direct.commitTarget(s.id,'delete',null,label)?label:null;
   }
   if(command.kind==='finish'){
    label=`Changed ${s.name} to ${command.label}`;
-   const props={...(s.face?{face:s.face}:{}),...(command.finish?{finish:command.finish}:{color:command.color})};
-   return direct.commitTarget(s.id,'finish',null,label,props)?label:null;
+   const props=command.finish?{finish:command.finish}:{color:command.color};
+   return direct.finishSelected(props,label)?label:null;
   }
-  if(direct.ids().length>1&&!['resize'].includes(command.kind))return null;
+  if(s.subjects.length>1||s.hasSurfaces)return null;
   if(command.kind==='resize'&&command.dim==='d'&&!item&&!s.face){
    const m=s.parts.find(p=>p.userData.cabinet), id=m&&`${m.userData.designLevel}:${m.userData.cabinet.id}`, run=built.cabinets.get(id);
    if(run){const depth=design.cabinets[id]?.d??run.d,size=command.relative?depth+command.sign*command.size:command.size;
@@ -796,7 +803,7 @@ const direct=directSelection({root,levels,roof,rooms,roomContains:inPoly,floorRo
  if(h.face.normal.clone().transformDirection(h.object.matrixWorld).y<.6)return null;
  if(h.object.userData.surface!=='floors'&&!h.object.parent?.userData.surfaceId?.startsWith('floor:'))return null;
  return [...roomFloors.values()].find(r=>(r.m===h.object||h.object.userData.roomScope===roomKey(r.room)||h.object.parent?.userData.surfaceId===r.id)&&inPoly(h.point.x,h.point.z,r.room.poly))?.id;
-},placed,canvas,camera,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!island?.busy()&&!baked.enabled,canRotate:r=>r.name==='Kitchen island'||r.name.includes(' · Module ')||(r.owner.parent===placed&&!fixedToRoof(design.objects.find(o=>nodes.get(o.id)===r.owner)))||r.owner.userData.editObject===true,draggable:id=>!roomFloors.has(id)&&mode==='orbit'&&!fixedToRoof(design.objects.find(o=>`object:${o.id}`===id)),design:()=>design,nodes:()=>nodes,surface:()=>surfaceModel,persist,status,legacy:()=>!$('edit-surfaces').hidden,shopOwnsSelection:()=>!$('shop-this').hidden&&$('shop-this').dataset.kind==='countertop',
+},placed,canvas,camera,ray:eventRay,visible:isVisible,enabled:()=>active!=='floor-studio'&&mode!=='walk'&&!measuring&&!loadBusy&&!bloom?.busy()&&!cabStudio?.busy()&&!island?.busy()&&!baked.enabled,canRotate:r=>r.name==='Kitchen island'||r.name.includes(' · Module ')||(r.owner.parent===placed&&!fixedToRoof(design.objects.find(o=>nodes.get(o.id)===r.owner)))||r.owner.userData.editObject===true,canLift:r=>!!r&&!r.room&&!r.owner.userData.sculptedIsland&&(r.owner.parent===placed&&!fixedToRoof(design.objects.find(o=>nodes.get(o.id)===r.owner))||r.owner.userData.editObject===true&&!r.owner.userData.renderWall&&!r.owner.userData.openingId),draggable:id=>!roomFloors.has(id)&&mode==='orbit'&&!fixedToRoof(design.objects.find(o=>`object:${o.id}`===id)),design:()=>design,nodes:()=>nodes,surface:()=>surfaceModel,persist,status,legacy:()=>!$('edit-surfaces').hidden,shopOwnsSelection:()=>!$('shop-this').hidden&&$('shop-this').dataset.kind==='countertop',
  changed:label=>{selected=direct.placed();list();if(label)persist(label);pointTalk?.refresh();shopThis?.refresh();},
  redraw,
  removePlaced:id=>{const removed=design.objects.find(o=>o.id===id);const ids=new Set(design.objects.filter(o=>o.id===id||(removed?.type==='deck'&&o.level==='roof')).map(o=>o.id));design.objects=design.objects.filter(o=>!ids.has(o.id));design.directEdits=design.directEdits.filter(op=>!op.target.startsWith('object:')||!ids.has(op.target.slice(7)));},
@@ -1200,6 +1207,7 @@ if(new URLSearchParams(location.search).has('qa')&&['localhost','127.0.0.1'].inc
  window.qaCamera=()=>[...camera.position.toArray(),...orbit.target.toArray(),floor];
  window.qaDesign=()=>structuredClone(design);
  window.qaPointTargets=direct.selectedSubjects;
+ window.qaLiftBox=id=>{const b=direct.box(id);return b&&[...b.min.toArray(),...b.max.toArray()];};
  window.qaHit=(x,y)=>{camera.updateMatrixWorld();const hit=eventRay({clientX:x,clientY:y}).intersectObject(root,true).find(h=>isVisible(h.object));return hit&&{name:hit.object.name,point:hit.point.toArray(),normal:hit.face.normal.clone().transformDirection(hit.object.matrixWorld).toArray()};};
  window.qaCabinetModules=()=>sourceModules.filter(m=>m.parts.some(p=>p.role==='body'&&p.m.visible)).map(m=>{
   const body=m.parts.find(p=>p.role==='body'),b=new T.Box3().setFromObject(body.m,true), front=b.getCenter(new T.Vector3());front[body.axis]=body.axis==='z'?b.max.z:b.min.x;

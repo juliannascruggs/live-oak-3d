@@ -114,7 +114,7 @@ export function wireWallStudio({$, scene, root, camera, orbit, canvas, ray, visi
       const e = new T.LineSegments(new T.EdgesGeometry(g, 30), new T.LineBasicMaterial({color: PURPLE, depthTest: false})); e.renderOrder = 26; hl.add(e); }
   }
   canvas.addEventListener('pointerup', e => {
-    if (e.button !== 0 || !enabled() || !data) return;
+    if (e.button !== 0 || !enabled() || !data || !addMode) return;
     const now = e.timeStamp, twice = tap && now - tap.t < 450 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 9; tap = twice ? null : {t: now, x: e.clientX, y: e.clientY};
     if (!twice) return;
     const f = faceAt(e); if (!f || !f.tris.length) return;
@@ -190,5 +190,5 @@ export function wireWallStudio({$, scene, root, camera, orbit, canvas, ray, visi
   $('wf-close').onclick = () => { faces = []; addMode = false; $('wf-add').setAttribute('aria-pressed', 'false'); chat.hidden = true; hl.clear(); clearPreview(); };
   $('wf-more').onclick = () => { if (!lastQ) return; queue?.(`Wall finishes: find more options for “${lastQ.raw}” (${Math.round(sel().area)} sq ft)`, 'Wall finish research'); say('Asked Ace to research more options for this. They’ll show up in this list once added.'); };
   addEventListener('keydown', e => { if (e.key === 'Escape' && !chat.hidden && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) $('wf-close').click(); });
-  return {ready, toggleFx: v => { fx.visible = v; }, open: () => !chat.hidden, qa: () => ({faces: faces.map(f => ({name: f.name, area: f.m.area, w: f.m.w, h: f.m.h})), options: options.map(o => ({id: o.p.id, cat: o.c.id, fit: o.fit, qty: o.t.qty, material: o.t.material, low: o.t.low, high: o.t.high})), cur, preview: fx.children.length, log: [...log.children].map(p => p.textContent)})};
+  return {ready, start: async picked=>{await ready;if(!data||!picked.length)return;tap=null;faces=picked.map(f=>({...f,m:measure(f)}));open();}, toggleFx: v => { fx.visible = v; }, open: () => !chat.hidden, qa: () => ({faces: faces.map(f => ({name: f.name, area: f.m.area, w: f.m.w, h: f.m.h})), options: options.map(o => ({id: o.p.id, cat: o.c.id, fit: o.fit, qty: o.t.qty, material: o.t.material, low: o.t.low, high: o.t.high})), cur, preview: fx.children.length, log: [...log.children].map(p => p.textContent)})};
 }
