@@ -1,3 +1,4 @@
+import {lookPhotoStyle} from './match-look.js';
 const API='https://api.designease.org/house3d-api/photo';
 const by=id=>document.getElementById(id);
 
@@ -43,7 +44,7 @@ export function lotPhoto(renderer,scene,camera,canvas,current,showModel){
    frame.getContext('2d').drawImage(canvas,0,0,frame.width,frame.height);
    const input=await new Promise(resolve=>frame.toBlob(resolve,'image/png'));
    if(!input||input.size>2000000)throw Error('This view is too large to send.');
-   const reply=await fetch(API,{method:'POST',headers:{'Content-Type':'image/png','X-Concept-Style':house.kind},body:await input.arrayBuffer(),signal});
+   const reply=await fetch(API,{method:'POST',headers:{'Content-Type':'image/png','X-Concept-Style':lookPhotoStyle(house)},body:await input.arrayBuffer(),signal});
    if(reply.status===429)throw Error('AI rendering is busy or at its limit. Try again later.');
    if(!reply.ok)throw Error();
    const {id}=await reply.json();if(!/^[a-f0-9]{32}$/.test(id))throw Error();

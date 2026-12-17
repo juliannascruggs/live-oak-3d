@@ -15,6 +15,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 import uuid
 
 from PIL import Image, ImageFilter, ImageOps
+from reference_style import photo_style, read_style, provider as vision_provider
 
 PATH = '/house3d-api/photo'
 LIMIT = 2_000_000
@@ -65,7 +66,7 @@ def geometry(source, result):
     return match/total if total >= 100 else 0
 
 
-def finish(source, edit):
+def finish(source, edit, threshold=THRESHOLD):
     deadline = time.monotonic()+120
     best, score = None, -1
     # Give a retry a chance without extending the total render budget.
@@ -79,10 +80,10 @@ def finish(source, edit):
             break
         s = geometry(source, image)
         if s > score: best, score = image, s
-        if score >= THRESHOLD: break
+        if score >= threshold: break
     if best is None: raise TimeoutError()
     out = BytesIO(); best.save(out, 'JPEG', quality=92, optimize=True)
-    return out.getvalue(), round(score, 4), score < THRESHOLD
+    return out.getvalue(), round(score, 4), score < threshold
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -102,7 +103,7 @@ def key():
 def provider(source, deadline, retry, style='modern'):
     bound = uuid.uuid4().hex
     packet = BytesIO(); source.save(packet,'PNG')
-    prompt = PROMPT + ' ' + STYLES[style] + (' Retain all architectural edges precisely at the original image coordinates.' if retry else '')
+    prompt = PROMPT + ' ' + photo_style(style) + (' Retain all architectural edges precisely at the original image coordinates.' if retry else '')
     body = bytearray()
     for name, value in [('model','codex/gpt-image-2'), ('size','1536x1024'), ('prompt',prompt)]:
         body.extend(f'--{bound}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode())
@@ -141,7 +142,7 @@ class Jobs:
     def sweep(self):
         now = time.monotonic()
         for job,(digest,expiry,state,_) in list(self.jobs.items()):
-            if state != 'rendering' and expiry <= now:
+            if state not in ('rendering','reading') and expiry <= now:
                 self.jobs.pop(job)
                 if self.keys.get(digest)==job: self.keys.pop(digest)
 
@@ -156,7 +157,7 @@ class Jobs:
         with self.lock:
             self.sweep()
             if digest in self.keys: return self.keys[digest]
-            if sum(j[2]=='rendering' for j in self.jobs.values()) >= 2: raise Limit()
+            if sum(j[2] in ('rendering','reading') for j in self.jobs.values()) >= 2: raise Limit()
             self.admit(ip)
             job = uuid.uuid4().hex
             self.keys[digest] = job
@@ -164,9 +165,30 @@ class Jobs:
             self.pool.submit(self.run, job, digest, source, style)
             return job
 
+    def submit_reference(self, raw, ip):
+        items = json.loads(raw)
+        if not isinstance(items,list) or not 1 <= len(items) <= 3: raise ValueError('Reference count')
+        with self.lock:
+            self.sweep()
+            if any(j[2]=='reading' for j in self.jobs.values()) or sum(j[2] in ('rendering','reading') for j in self.jobs.values()) >= 2: raise Limit()
+            self.admit(ip)
+            job=uuid.uuid4().hex
+            self.jobs[job]=None,0,'reading',None
+            self.pool.submit(self.run_reference,job,items)
+            return job
+
+    def run_reference(self,job,items):
+        try: state,result='reference',read_style(items,vision_provider)
+        except (ValueError,OSError): state,result='reference_failed',None
+        except Exception as exc:
+            logging.warning('Reference read unavailable (%s)',type(exc).__name__)
+            state,result='reference_failed',None
+        finally: items.clear()
+        with self.lock: self.jobs[job]=None,time.monotonic()+300,state,result
+
     def run(self, job, digest, source, style):
         try:
-            result = finish(source, self.edit or (lambda im,d,r: provider(im,d,r,style)))
+            result = finish(source, self.edit or (lambda im,d,r: provider(im,d,r,style)), .85 if "~" in style else THRESHOLD)
             state = 'ready'
             logging.info('Photo concept ready: edge overlap %.3f; warning=%s', result[1], result[2])
         except Exception as exc:
@@ -197,9 +219,12 @@ class PhotoHandler:
             return self.reply(400, {'error':'Invalid image upload'})
         size = int(sizes[0])
         if not 0 < size <= LIMIT: return self.reply(413, {'error':'Image is too large'})
-        if self.headers.get('Content-Type')!='image/png': return self.reply(415, {'error':'Expected a PNG snapshot'})
+        media=self.headers.get('Content-Type')
+        if media not in ('image/png','application/json'): return self.reply(415, {'error':'Expected a PNG snapshot or reference request'})
         style = self.headers.get('X-Concept-Style','modern')
-        if style not in STYLES: return self.reply(422, {'error':'Invalid concept style'})
+        if media=='image/png':
+            try: photo_style(style)
+            except ValueError: return self.reply(422, {'error':'Invalid concept style'})
         # Trust only the last address appended by the public CDN, never the visitor's prefix.
         ip = self.headers.get('X-DesignEase-Client', '').split(',')[-1].strip()
         import ipaddress
@@ -215,8 +240,8 @@ class PhotoHandler:
                 chunk = self.rfile.read1(min(size-len(data),65536))
                 if not chunk: raise ValueError()
                 data.extend(chunk)
-            job = self.server.photo_jobs.submit(bytes(data),ip,style)
-        except (ValueError, OSError): return self.reply(422, {'error':'Could not read this 3D snapshot'})
+            job = (self.server.photo_jobs.submit_reference(bytes(data),ip) if media=='application/json' else self.server.photo_jobs.submit(bytes(data),ip,style))
+        except (ValueError, OSError): return self.reply(422, {'error':'Could not read this image request'})
         except Limit: return self.reply(429, {'error':'Photo view is busy or at its limit. Try again later.'})
         return self.reply(202, {'id':job})
 
@@ -226,6 +251,7 @@ class PhotoHandler:
         if not self.authorized(): return
         status, result = self.server.photo_jobs.read(match[1])
         if status=='expired': return self.reply(404, {'status':status})
+        if status=='reference': return self.reply(200, {'status':status,'look':result})
         if status=='ready':
             image, score, warning = result
             return self.reply(200, {'status':status, 'image':base64.b64encode(image).decode(), 'score':score, 'warning':warning})
