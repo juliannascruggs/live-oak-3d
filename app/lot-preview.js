@@ -226,6 +226,7 @@ export function showLot({house,site},back){
  }
  function selectConcept(i){if(active===i)return;active=i;sync();reset();}
  lotOnly.onclick=()=>selectConcept(-1);
+ el('lot-return').onclick=()=>{compareLink.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});};
  compareLink.onclick=e=>{e.preventDefault();el('lot-compare-scroll').scrollLeft=0;el('lot-compare-title').focus();el('lot-compare-title').scrollIntoView({block:'start'});};
  const tbody=table.tBodies[0],thead=table.tHead;
  function buildComparison(){

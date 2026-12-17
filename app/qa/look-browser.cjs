@@ -37,7 +37,8 @@ const {PNG}=require('pngjs');
    }
    await p.locator('#lot-section-view').click();assert.equal(await cv.isVisible(),false);await p.locator('#lot-street-eye').click();
    await p.locator('#lot-context-view').click();await p.locator('#lot-sun').click();assert.match(await p.locator('#lot-sun').textContent(),/winter/);await p.locator('#lot-sun').click();
-   await p.locator('#lot-compare-link').click();assert.ok(await table.isVisible());await p.screenshot({path:`${process.env.QA_SHOTS}/${name}-ui-compare.png`});
+   await p.locator('#lot-compare-link').click();assert.ok(await table.isVisible());await p.screenshot({path:`${process.env.QA_SHOTS}/${name}-ui-compare.png`,fullPage:name==='desktop'});
+   await p.locator('#lot-return').click();assert.ok(await p.locator('#lot-compare-link').evaluate(e=>e===document.activeElement));
    await p.locator('#lot-use').click();assert.ok(await p.locator('#lot-house-kept').isVisible());await p.locator('#lot-undo').click();assert.match(await p.locator('#lot-budget').textContent(),/No design yet/);
    assert.deepEqual(errors,[]);console.log(`PASS ${name} ${fixture?'real-lot fixture':'public lookup'} concept panels`,files.join(' '));
   }finally{await b.close();}
