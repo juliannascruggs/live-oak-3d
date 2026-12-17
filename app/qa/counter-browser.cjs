@@ -7,12 +7,12 @@ const {chromium,webkit,devices}=require(process.env.QA_PLAYWRIGHT||'playwright')
  const base=process.env.QA_URL||'https://designease.org/';
  const pose={floor:'ground',eye:[19.2,9,-4],target:[19.2,2.5,-14]};
  await p.addInitScript(pose=>{if(!localStorage.getItem('live-oak-design-v1:views'))localStorage.setItem('live-oak-design-v1:views',JSON.stringify([{name:'QA Counter',view:pose}]));},pose);
- await p.goto(base+'?scene=900-w-live-oak-st&qa');await p.locator('body[data-ready=true] canvas').first().waitFor();
+ await p.goto(base+'?scene=900-w-live-oak-st'+(new URL(base).hostname==='127.0.0.1'?'&qa':''),{waitUntil:'domcontentloaded'});await p.locator('body[data-ready=true] canvas').first().waitFor();
  assert.equal(await p.locator('#password').count(),0);
  const tap=async s=>{const l=p.locator(s);await (opts.hasTouch?l.tap({timeout:10000}):l.click({timeout:10000}));};
  const local=new URL(base).hostname==='127.0.0.1';
  if(local){await tap('#ground');await p.evaluate(v=>qaEditView(v.eye,v.target),pose);}else{
-  await tap('#tool-toggle');await tap('[aria-controls=group-project]');await tap('[data-tab=files]');await tap('#view-bookmarks button:text-is("QA Counter")');
+  await tap('#tool-toggle');await tap('[aria-controls=group-project]');await tap('[data-tab=files]');await tap('#files summary:text-is("Camera bookmarks")');await tap('#view-bookmarks button:text-is("QA Counter")');
  }
  const canvas=p.locator('#viewport canvas');await canvas.scrollIntoViewIfNeeded();
  const xy=local?await p.evaluate(()=>qaProject(18.7,3.045,-13.4)):JSON.parse(process.env.QA_HIT)[name];
