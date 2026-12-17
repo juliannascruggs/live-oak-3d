@@ -8,7 +8,7 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit})
  const view=$('plan-view'), map=$('plan-map'), levelPick=$('plan-level'), selection=$('plan-selection'), clear=$('plan-clear'), unpaint=$('plan-unpaint'), input=$('plan-request'), send=$('plan-send'), result=$('plan-result'), undo=$('plan-undo');
  const names=outlines.map((_,i)=>i===0?'Ground floor':i===1?'Upstairs':`Level ${i+1}`);
  const areas=names.map(()=>({strokes:[],rooms:[],anchor:null})), past=names.map(()=>[]);
- let level=0, stroke, prev, pending=0;
+ let level=0, stroke, prev;
  const area=()=>areas[level], data=()=>geometry[level], open=()=>!view.hidden;
  levelPick.replaceChildren(...names.map((n,i)=>new Option(n,String(i))));
  function drawInk(){const clip=$('plan-ink');if(!clip)return;clip.replaceChildren();for(const r of area().rooms)clip.append(el('polygon',{points:polygon(r.poly)}));for(const s of [...area().strokes,...(stroke?[stroke]:[])]){
@@ -17,7 +17,7 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit})
  }}
  function scope(){const a=area(), usable=!!a.anchor;let text=usable?`Painted area · ${names[level]} · ~${areaSummary(a,outlines[level])} sq ft`:`Paint an area on the ${names[level].toLowerCase()}.`;
   if(usable){const near=[...new Set([...rooms.filter(r=>r.level===level&&(a.rooms.includes(r)||r.poly.some(p=>touches(a,p))||a.strokes.some(s=>s.points.some(p=>inside(p,r.poly))))).map(r=>title(r.name)),...data().features.filter(f=>f.active()&&touches(a,[(f.bounds[0]+f.bounds[2])/2,(f.bounds[1]+f.bounds[3])/2])).map(f=>f.name),...data().walls.filter(w=>w.cuttable&&w.active()&&touchedWall(a,w)).map(()=> 'Interior wall')])];if(near.length)text+=` · Touches ${near.slice(0,5).join(', ')}`;}
-  selection.textContent=text;clear.disabled=!usable;unpaint.disabled=!past[level].length;send.disabled=!usable||!!pending;
+  selection.textContent=text;clear.disabled=!usable;unpaint.disabled=!past[level].length;send.disabled=!usable;
  }
  function draw(){if(!open())return;const p=outlines[level], xs=p.map(q=>q[0]),ys=p.map(q=>q[1]), x=Math.min(...xs)-1.5,y=Math.min(...ys)-1.5, w=Math.max(...xs)-x+1.5,h=Math.max(...ys)-y+1.5;
   map.setAttribute('viewBox',`${x} ${y} ${w} ${h}`);map.dataset.level=level;
@@ -50,7 +50,7 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit})
  clear.onclick=()=>{remember();areas[level]={strokes:[],rooms:[],anchor:null};draw();input.focus({preventScroll:true});};
  unpaint.onclick=()=>{if(past[level].length){areas[level]=past[level].pop();draw();}};
  levelPick.onchange=()=>{stroke=null;level=+levelPick.value;result.textContent='';draw();};
- $('plan-form').onsubmit=async e=>{e.preventDefault();const text=input.value.trim();if(!text||!area().anchor||pending)return;
+ $('plan-form').onsubmit=async e=>{e.preventDefault();const text=input.value.trim();if(!text||!area().anchor)return;
   if(!canEdit()){result.textContent='Switch back to the editable model to make this change.';return;}
   const kind=openingIntent(text);
   if(!kind){result.textContent='On a painted area, try “put a door here”, “add a window here”, or “open this up”.';return;}

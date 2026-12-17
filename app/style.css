@@ -663,3 +663,5 @@ main:has(#shop-applied-label:not([hidden])) .zero-subtotal #budget-no-priced{dis
 .plan-tools{align-items:center;flex-wrap:wrap}#plan-panel form{margin-top:8px}#plan-panel p{margin:6px 0}#plan-selection{font-weight:650}
 .workspace:has(#plan-view:not([hidden])) #selected-panel{display:none}
 @media(max-width:740px){#plan-panel :is(p,label,textarea){font-size:1rem}#view:has(#plan-view:not([hidden])){height:clamp(230px,39dvh,340px);min-height:0}}
+
+.plan-toolbar button{flex:none;white-space:nowrap}.plan-tools select{min-width:110px;width:auto}.plan-tools label{width:auto}.plan-label{font-size:.95px}
