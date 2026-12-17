@@ -40,6 +40,21 @@ export function showLot({house,site},back){
    controls.target.copy(pos(h.w*.52,0,eye));
    camera.position.copy(pos(eyeX,eyeY,eye));
    camera.fov=camera.aspect<1?52:31;camera.updateProjectionMatrix();
+   // Back up along the street-eye sightline until the entire house and walk fit.
+   const back=camera.position.clone().sub(controls.target).normalize();
+   camera.lookAt(controls.target);camera.updateMatrix();m.updateWorldMatrix(true,true);
+   const right=new T.Vector3(),up=new T.Vector3();camera.matrix.extractBasis(right,up,new T.Vector3());
+   const tan=Math.tan(T.MathUtils.degToRad(camera.fov/2))*.90;
+   const point=new T.Vector3();let retreat=0;
+   m.traverse(o=>{
+    if(!o.isMesh)return;
+    const a=o.geometry.attributes.position;
+    for(let i=0;i<a.count;i++){
+     point.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld).sub(camera.position);
+     retreat=Math.max(retreat,point.dot(back)+Math.max(Math.abs(point.dot(right))/(tan*camera.aspect),Math.abs(point.dot(up))/tan,camera.near*2));
+    }
+   });
+   camera.position.addScaledVector(back,retreat);
    controls.minDistance=10;
   }
   else{
@@ -74,7 +89,19 @@ export function showLot({house,site},back){
   observer.disconnect();controls.dispose();group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});sun.shadow.dispose();renderer.dispose();
   canvas.remove();section.replaceChildren();panel.hidden=true;delete panel.dataset.ready;back(lost);
  };
- const canvas=renderer.domElement;canvas.setAttribute('aria-label','3D terrain and mapped lot boundary');canvas.setAttribute('role','img');
+ const canvas=renderer.domElement;
+ if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa-lot'))canvas.qaStreetFrame=()=>{
+  const model=models[active],p=new T.Vector3(),result={roof:[],approach:[]};
+  camera.updateMatrixWorld();model.updateWorldMatrix(true,true);
+  model.traverse(o=>{
+   const points=result[o.userData.role==='roof'?'roof':o.userData.role==='grade-walk'?'approach':''];
+   if(!points)return;
+   const a=o.geometry.attributes.position;
+   for(let i=0;i<a.count;i++)points.push(p.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld).project(camera).toArray());
+  });
+  return result;
+ };
+ canvas.setAttribute('aria-label','3D terrain and mapped lot boundary');canvas.setAttribute('role','img');
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;close();},{once:true});
  controls.addEventListener('change',render);outline.onclick=()=>{line.visible=!line.visible;outline.setAttribute('aria-pressed',String(line.visible));outline.textContent=`Lot outline: ${line.visible?'On':'Off'}`;render();};
  const propose=el('lot-propose'),choices=el('lot-choices'),budget=el('lot-budget'),review=el('lot-house-review'),kept=el('lot-house-kept'),message=el('lot-proposal-message'),assumptions=el('lot-assumptions');

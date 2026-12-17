@@ -6,8 +6,10 @@ const out=process.env.QA_SHOTS;
 const api='https://api.designease.org/house3d-api/scene';
 (async()=>{
  if(out)await mkdir(out,{recursive:true});
- for(const [name,engine,params] of [['desktop',chromium,{viewport:{width:1440,height:900}}],['phone',webkit,devices['iPhone 13']]]){
- const b=await engine.launch(name==='desktop'?{channel:'chromium',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{});
+ const sizes=[['desktop',chromium,{viewport:{width:1440,height:900}}],['phone',webkit,devices['iPhone 13']]];
+ if(process.env.QA_KINNEY&&!process.env.QA_LIVE)sizes.push(['ipad',webkit,{...devices['iPad (gen 7) landscape'],viewport:{width:1180,height:820}}],['small-phone',webkit,{...devices['iPhone SE'],viewport:{width:375,height:667}}]);
+ for(const [name,engine,params] of sizes){
+ const b=await engine.launch(name==='desktop'?{channel:'chromium',args:process.platform==='darwin'&&process.arch==='arm64'?[]:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{});
  try{
  const page=await b.newPage(params),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const shot=async state=>{if(out)await page.screenshot({path:`${out}/${name}-${state}.png`});};
@@ -21,7 +23,7 @@ const api='https://api.designease.org/house3d-api/scene';
  return r.fulfill({headers,json:[{state:'finding'},{state:'elevation'},mock][Math.min(count++,2)]});
  });
  }
- await page.goto(base);await page.locator('#scene-form button[type=submit]').waitFor();await shot('entry');
+ await page.goto(process.env.QA_KINNEY&&!process.env.QA_LIVE?new URL('?qa-lot',base).href:base);await page.locator('#scene-form button[type=submit]').waitFor();await shot('entry');
  const input=page.locator('#scene-address'), submit=page.locator('#scene-form button[type=submit]');
  const start=Date.now();
  const address=process.env.QA_ADDRESS||(process.env.QA_LIVE&&name==='phone'?'1805 Barbara St':process.env.QA_LIVE||process.env.QA_REAL_FIXTURE?'1208 Kinney Ave':'1504 Princeton Ave');
@@ -44,11 +46,31 @@ const api='https://api.designease.org/house3d-api/scene';
   await page.getByRole('button',{name:names[0],exact:true}).waitFor({timeout:6000});
   if(!process.env.QA_OLD){const header=await page.locator('header').boundingBox();assert.ok(header.y>=-1,'Masthead clipped on initial concept view');}
   if(process.env.QA_KINNEY){
+   const checks=[];
+   const checkFrame=async()=>{
+    const geometry=await canvas.evaluate(c=>c.qaStreetFrame?.());
+    if(process.env.QA_LIVE)return;
+    for(const [part,points] of Object.entries(geometry)){
+     assert.ok(points.length,`missing ${part} geometry`);
+     const extent=Math.max(...points.flatMap(([x,y])=>[Math.abs(x),Math.abs(y)]));
+     if(extent>.92||points.some(([, ,z])=>Math.abs(z)>=1))checks.push(`${part} exceeds 4% framing margin (${extent.toFixed(3)})`);
+    }
+   };
+   await checkFrame();
+   const row=page.getByRole('group',{name:'House concepts'});
+   const lot=row.getByRole('button',{name:'Lot only',exact:true});
+   if(name==='desktop')await lot.hover();
+   const style=await row.locator('button').evaluateAll(bs=>bs.map(b=>{const s=getComputedStyle(b);return [b.getAttribute('aria-pressed'),s.backgroundColor,s.borderColor];}));
+   assert.deepEqual(style.map(s=>s[0]),['false','true','false','false']);
+   if(JSON.stringify(style[0])!==JSON.stringify(style[2]))checks.push('Lot only looks selected while inactive');
+   if(checks.length)throw Error(checks.join('; '));
    await shot('kinney-hero');
    const section=page.getByRole('button',{name:'Section',exact:true}), street=page.getByRole('button',{name:'Street view',exact:true});
    assert.ok((await section.boundingBox()).height>=44);
    const hero=await canvas.screenshot();
+   await page.evaluate(()=>scrollTo(0,0)); // Canvas capture scrolls on short viewports; start the tap from the real top-of-page view.
    await section.click();assert.equal(await section.getAttribute('aria-pressed'),'true');assert.equal(await canvas.isVisible(),false);
+   assert.ok((await page.locator('#lot-mode').boundingBox()).y>=0,'Concept heading scrolled off-screen when opening Section');
    assert.match(await page.locator('#lot-section').innerText(),/existing ground.*proposed walk and floors/s);
    assert.match(await page.locator('#lot-section svg').getAttribute('aria-label'),/entry steps.*inside steps/);
    await shot('kinney-section');
