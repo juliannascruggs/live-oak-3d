@@ -19,6 +19,7 @@ from reference_style import photo_style, read_style, provider as vision_provider
 
 PATH = '/house3d-api/photo'
 LIMIT = 2_000_000
+REFERENCE_LIMIT = 12_000_000
 TTL = 600
 THRESHOLD = .8
 STYLES = dict.fromkeys(('modern', 'stack', 'court', 'porch', 'kinney-split'),
@@ -223,9 +224,9 @@ class PhotoHandler:
         if len(sizes)!=1 or not re.fullmatch(r'[0-9]{1,8}',sizes[0]) or self.headers.get('Transfer-Encoding'):
             return self.reply(400, {'error':'Invalid image upload'})
         size = int(sizes[0])
-        if not 0 < size <= LIMIT: return self.reply(413, {'error':'Image is too large'})
         media=self.headers.get('Content-Type')
         if media not in ('image/png','application/json'): return self.reply(415, {'error':'Expected a PNG snapshot or reference request'})
+        if not 0 < size <= (REFERENCE_LIMIT if media=='application/json' else LIMIT): return self.reply(413, {'error':'Image is too large'})
         style = self.headers.get('X-Concept-Style','modern')
         if media=='image/png':
             try: photo_style(style)

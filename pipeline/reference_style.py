@@ -13,6 +13,9 @@ from urllib.parse import urlsplit
 from urllib.request import Request, build_opener
 
 from PIL import Image, ImageOps
+from pillow_heif import register_heif_opener
+
+register_heif_opener()
 
 LIMIT = 8_000_000
 OPTIONS = {
@@ -58,7 +61,7 @@ def fetch_image(url):
             except BaseException:
                 raw.close();raise
     with closing(Pinned(host,timeout=5,context=ssl.create_default_context())) as conn:
-        conn.request('GET',(u.path or '/')+('?' +u.query if u.query else ''),headers={'Accept':'image/jpeg,image/png,image/webp','User-Agent':'DesignEase reference reader'})
+        conn.request('GET',(u.path or '/')+('?' +u.query if u.query else ''),headers={'Accept':'image/jpeg,image/png,image/webp','User-Agent':'DesignEase/1.0 (https://designease.org/; reference image reader)'})
         res=conn.getresponse()
         if res.status!=200 or res.headers.get_content_type() not in ('image/jpeg','image/png','image/webp'): raise ValueError('Use a direct image link (no redirects)')
         data=bytearray()
@@ -72,7 +75,7 @@ def fetch_image(url):
 
 def clean_image(raw):
     if not 0<len(raw)<=LIMIT: raise ValueError('Image size')
-    with Image.open(BytesIO(raw),formats=('PNG','JPEG','WEBP')) as im:
+    with Image.open(BytesIO(raw),formats=('PNG','JPEG','WEBP','HEIF')) as im:
         if min(im.size)<64 or im.width*im.height>24_000_000 or getattr(im,'is_animated',False): raise ValueError('Image dimensions')
         image=ImageOps.exif_transpose(im).convert('RGB')
         image.thumbnail((1024,1024),Image.Resampling.LANCZOS)
