@@ -26,6 +26,20 @@ class ReferenceTest(unittest.TestCase):
         with self.assertRaises(ValueError): read_style([{'image':'bad'}],vision)
         with self.assertRaises(ValueError): read_style([{'image':image}]*4,vision)
 
+    def test_native_phone_heif_is_sanitized_to_jpeg(self):
+        from io import BytesIO
+        from PIL import Image
+        from pillow_heif import from_pillow
+        from reference_style import clean_image
+        original=Image.new('RGB',(1600,1200),'#ccbbaa')
+        heif=BytesIO()
+        from_pillow(original).save(heif,quality=80)
+        result=clean_image(heif.getvalue())
+        self.assertTrue(result.startswith('data:image/jpeg;base64,'))
+        with Image.open(BytesIO(base64.b64decode(result.split(',')[1]))) as decoded:
+            self.assertEqual(decoded.size,(1024,768))
+            self.assertEqual(decoded.format,'JPEG')
+
     def test_photo_hints_are_allowlisted(self):
         self.assertIn('cedar',photo_style('stack~limestone~metal~black~cedar~cab396~252525~faf8ed~warm-minimal~low shed~native grasses'))
         with self.assertRaises(ValueError): photo_style('stack~fetch this')
