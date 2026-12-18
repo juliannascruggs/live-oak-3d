@@ -17,7 +17,12 @@ for(const id of ['1208','1805'])test(`Hill Country Modern is an editable, priced
  for(const role of ['roof','window','wall','street-entry','plinth','arrival-court','court-planting'])assert.ok(roles.has(role),role);
  const r=refineHouse(site,h,'flat roof');assert.ok(r.house?.flatRoof,r.error);
  assert.equal(r.house.sqft,h.sqft);
- const b=projectBudget(site,h);assert.equal(b.unpriced.length,0);
+ const b=projectBudget(site,h);
+ // No mapped footprints is not evidence of a vacant lot (Dec 17 first-visit audit).
+ const demolition=b.lines.find(l=>l.id==='demolition');
+ assert.ok(demolition);assert.equal(demolition.priced,false);
+ assert.match(demolition.label,/unverified.*demolition not priced/);
+ assert.deepEqual(b.unpriced,[demolition.label]);
  assert.deepEqual(arrival(h).point,h.origin.map((v,i)=>v+h.u[i]*(h.courtX+h.courtWidth*.47)+h.n[i]*h.courtDepth));
  for(const [command,id,role] of [['deeper overhang','overhang','overhang'],['remove the court planting','court-planting','court-planting']]){
   const edit=refineHouse(site,h,command);assert.ok(edit.house,edit.error);
