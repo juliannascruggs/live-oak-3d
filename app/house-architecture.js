@@ -1,3 +1,4 @@
+import {proposalPlan} from './proposal-plan.js';
 import * as T from 'three';
 import {finish,conceptGrasses} from './concept-look.js';
 import {terrainHeight} from './site-terrain.js';
@@ -46,6 +47,8 @@ export function houseMassing(h,dem){
    skin([p,q,[q[0]+(alongX?0:.045),q[1]+(alongX?.045:0)],[p[0]+(alongX?0:.045),p[1]+(alongX?.045:0)]].map(([x,y])=>[x,y,zAt(x,y)+.062]),seam,'roof-skin');
   }
  }
+ const plan=h.plan??proposalPlan(h);
+ const facade=[];g.userData.planFacade=facade;
  let wallIndex=0;
  function wall(x,y,length,z,height,dir,m,openings=[]){
   const wallId=wallIndex++;
@@ -72,6 +75,7 @@ export function houseMassing(h,dem){
    const maxWidth=Math.max(b.w,2*Math.min(center-left,right-center)),maxHeight=Math.max(b.high,height-b.sill-.5);
    b.opening={id:b.id,width:b.w,height:b.high,sill:b.sill,maxWidth,maxHeight,originalArea:b.originalArea,side:dir,floor:z>=9?2:1};
   }
+  facade.push({a:[x,y],b:[x+dx*length,y+dy*length],z,depth:.34,openings:bays.map(b=>({start:b.a,width:b.w,kind:b.kind,sill:b.sill}))});
   function cladding(a,b,w,k){
    if(w<=.01||k<=.01)return;
    prism(a,b,w,k,-.17,.34,m,'wall');
@@ -216,7 +220,32 @@ export function houseMassing(h,dem){
    const low=flight.low-h.base-(role==='entry-step'?.65:.15);
    box(x,step.y,low,h.width,step.depth,step.top-h.base-low,paver,role);
   }
-  siteWorks();garage();const planting=conceptGrasses(plants);if(planting)g.add(planting);return g;
+  interiors();siteWorks();garage();const planting=conceptGrasses(plants);if(planting)g.add(planting);return g;
+ }
+ function interiors(){
+  const plaster=mat('#ece6dc'),fixture=mat('#b8afa0');
+  for(const l of plan.levels){
+   if(l.id===0&&l.stairs&&h.kind!=='kinney-split'&&plan.levels.length===2){
+    const [x,y,w,d]=l.stairs,z=plan.levels[1].z,vertical=d>w;
+    const run=(vertical?d:w)-3,wide=(vertical?w:d)/2;
+    for(let i=0;i<9;i++)for(let flight=0;flight<2;flight++){
+     const j=flight?8-i:i,at=run*j/9,top=z*(flight*9+i+1)/18;
+     box(x+(vertical?flight*wide:at),y+(vertical?at:flight*wide),l.z,vertical?wide:run/9,vertical?run/9:wide,top,plaster,'interior-stair');
+    }
+    box(x+(vertical?0:run),y+(vertical?run:0),l.z+z/2-.2,vertical?w:3,vertical?3:d,.2,plaster,'interior-stair');
+   }
+   if(l.id>0&&h.kind!=='kinney-split')for(const [x,y,w,d] of l.footprint){
+    const a=l.stairs;if(!a){box(x,y,l.z-.16,w,d,.16,paving,'upper-floor');continue;}
+    const [u,v,p,q]=a;
+    for(const r of [[x,y,w,v-y],[x,v,u-x,q],[u+p,v,x+w-u-p,q],[x,v+q,w,y+d-v-q]])box(r[0],r[1],l.z-.16,r[2],r[3],.16,paving,'upper-floor');
+   }
+   for(const w of l.partitions){
+    const dx=w.b[0]-w.a[0],dy=w.b[1]-w.a[1],len=Math.hypot(dx,dy);
+    const part=(a,b,z,height)=>{if(b-a<.001)return;const o=box(dx?Math.min(w.a[0]+dx*a/len,w.a[0]+dx*b/len):w.a[0]-.25,dy?Math.min(w.a[1]+dy*a/len,w.a[1]+dy*b/len):w.a[1]-.25,l.z+.16+z,dx?b-a:.5,dy?b-a:.5,height,plaster,'interior-partition');o.userData.planRoom=w.room;};
+    if(w.door){const {start,width}=w.door;part(0,start,0,8);part(start+width,len,0,8);part(start,start+width,7,1);}else part(0,len,0,8);
+   }
+   for(const r of l.rooms)for(const f of r.fixtures){const o=box(f.rect[0],f.rect[1],l.z+.17,f.rect[2],f.rect[3],f.kind==='shower'?.14:f.kind==='toilet'?1.5:3,fixture,'interior-fixture');o.userData.planRoom=r.id;}
+  }
  }
  function garage(){
   if(!h.garage)return;
@@ -261,6 +290,7 @@ export function houseMassing(h,dem){
   steps(width*at-doorWidth*.61,0,doorWidth*1.22,.12);
  }
  function glazing(x,y,w,z,height,m=glass){
+  facade.push({a:[x,y],b:[x+w,y],z:10,depth:.27,openings:[{start:0,width:w,kind:'window',sill:.22}]});
   box(x,y,z,w,.10,height,m,'window');
   for(let j=0;j<=3;j++)box(x+w*j/3-.055,y-.06,z,.11,.22,height,trim);
   for(const v of [z,z+height-.11])box(x,y-.06,v,w,.22,.11,trim);
@@ -311,7 +341,7 @@ export function houseMassing(h,dem){
    }
   }
   for(let i=0;i<9;i++)plant(x*.13+i*x*.09,-.62,.56+(i%2)*.21,i);
-  siteWorks();garage();const planting=conceptGrasses(plants);if(planting)g.add(planting);return g;
+  interiors();siteWorks();garage();const planting=conceptGrasses(plants);if(planting)g.add(planting);return g;
  }
  if(h.kind==='stack'){
   const recess=h.recess,depth=h.entryDepth;
@@ -323,8 +353,8 @@ export function houseMassing(h,dem){
   // The return is on the living side, not across the walking axis.
   wall(recess,depth,depth,0,10,'left',stone);
   box(0,depth,0,W,D-depth,.16,paving);box(recess,0,0,W-recess,depth,.16,paving);
-  if(h.stories===1){panel(-.85,-.85,W+.85,D+.85,()=>10.24,'flat','flat-roof');siteWorks();garage();return g;}
-  const [ux,uy,uw,ud]=h.levels[1],x=ux*h.sx,y=uy*h.sy,w=uw*h.sx,d=ud*h.sy;
+  if(h.stories===1){panel(-.85,-.85,W+.85,D+.85,()=>10.24,'flat','flat-roof');interiors();siteWorks();garage();return g;}
+  const [ux,uy,uw,ud]=h.levels[1]??[2,1,31,43],x=ux*h.sx,y=uy*h.sy,w=uw*h.sx,d=ud*h.sy;
   const top=X=>19.48+(h.flatRoof?0:(X-(x-.85))/(w+1.7)*2.48),end=x+w;
   const H=9.15, lounge=w*.65, jamb=end-lounge;
   wall(x,y,w-lounge,10,H,'front',wood,[win(.51,.47,5.16,2.65)]);
@@ -407,14 +437,13 @@ export function houseMassing(h,dem){
   const x=2.5,y=h.kind==='porch'?h.porchDepth??9*h.sy:2,w=W-5,d=(h.kind==='court'?18*h.sy:D)-4,z=10.1,H=9;
   // A recessed upper volume; its floor area shares the estimator's dimensions.
   const px=h.kind==='porch'?Math.min(y+2,D-d-1):y;
-  box(x,px,z,w,d,.22,paving,'upper-floor');
   wall(x,px,w,z,H,'front',wood,[win(.31,.40,.58,6.9),win(.75,.24,1.94,5.4)]);
   wall(x+w,px,d,z,H,'right',wood,[win(.50,.36,1.94,5.4)]);
   wall(x+w,px+d,w,z,H,'back',wood,[win(.50,.55,.58,6.9)]);
   wall(x,px+d,d,z,H,'left',wood,[win(.50,.36,1.94,5.4)]);
   panel(x-.4,px-.4,x+w+.4,px+d+.4,()=>z+H+.27,'flat','upper-roof');
  }
- siteWorks();garage();
+ interiors();siteWorks();garage();
  const planting=conceptGrasses(plants);if(planting)g.add(planting);
  return g;
 }

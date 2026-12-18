@@ -826,3 +826,12 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
  #lot-preview[data-house].lot-applied-fit:not([data-decision]):not([data-composing]) #lot-viewport{height:var(--lot-applied-height,190px);min-height:0}
  #lot-preview[data-house].lot-applied-fit #lot-next:not([hidden]) + #lot-refine{margin-top:4px}
 }
+
+/* Proposed house plan replaces the canvas, with the existing edit dock below. */
+#lot-plan-box:not([hidden]){height:100%;display:flex;flex-direction:column;background:#faf8f2;padding:6px 10px;gap:4px}
+.lot-plan-level{display:flex;align-items:center;justify-content:space-between;gap:8px}.lot-plan-level button{min-width:44px;min-height:44px}.lot-plan-level strong{font-size:.9rem;text-align:center}
+#lot-plan-svg{display:block;flex:1;min-height:0;width:100%;touch-action:manipulation}#lot-plan-svg [data-room]{cursor:pointer}#lot-plan-svg [data-room]:focus-visible{outline:2px solid #38654d}#lot-plan-svg > :not([data-room]){pointer-events:none}
+#lot-plan-note{font-size:.78rem;line-height:1.2;text-align:center;color:#39463d}
+#lot-preview[data-plan] #lot-refine{margin-top:4px}#lot-preview[data-plan] #lot-refine > .lot-controls:first-child{display:none}#lot-preview[data-plan] #lot-viewport{min-height:240px}#lot-preview[data-plan] #lot-viewport canvas{display:none}
+
+#lot-plan-tip{font-size:.875rem;text-align:center;color:#39463d}#lot-plan-tip:empty{display:none}

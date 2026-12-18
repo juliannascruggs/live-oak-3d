@@ -1,17 +1,19 @@
+import {proposalPlan,editProposalPlan} from './proposal-plan.js';
 import {siteContext,treeDistance,responseFor} from "./lot-context.js";
 import {terrainHeight} from './site-terrain.js';
 import {foundationStations} from './graded-terrain.js';
 
-import {programArea,roomAllowance} from './buyer-program.js';
+import {programArea} from './buyer-program.js';
 import {projectBudget,streetReference,arrival} from './project-budget.js';
 import {nearest} from './lot-context.js';
 import {siteLed} from './site-led.js';
 import {interpretPointWords,resizeOpening,featureRing,featureArea} from './point-words.js';
 
-function finishConcept(h,{terrain,fits,lot,context}){
+function finishConcept(h,{terrain,fits,lot,context},program){
  const response=responseFor(h,context);
  const design=siteLed(h,{terrain,fits,inside:ring=>ring.every(p=>inside(p,lot))&&ring.every((p,i)=>lot.every((a,j)=>segmentDist(p,ring[(i+1)%ring.length],a,lot[(j+1)%lot.length])>.25)),clear:(ring,r)=>treeDistance(ring,context.trees)>=r,response});
- return {...h,...houseCost(h),response,...design};
+ const plan=proposalPlan(h,program);
+ return {...h,sqft:Math.round(plan.gross),plan,rooms:{beds:plan.beds,baths:plan.baths,partial:plan.partial},...houseCost({...h,sqft:Math.round(plan.gross)}),response,...design};
 }
 
 import {houseCost} from './house-comparison.js';
@@ -126,7 +128,7 @@ export function proposeHouses(site,{rules,program}={}){
    }
    if(!found)continue;
    if(!program)break;
-   let h=finishConcept(found,layout);
+   let h=finishConcept(found,layout,program);
    if(rules&&program.garage){const trial=refineHouse(site,h,'add a garage',null,{rules,program});if(trial.house)h=trial.house;}
    if(rules){
     let metrics=screenSite(site,h,rules);
@@ -134,7 +136,7 @@ export function proposeHouses(site,{rules,program}={}){
     if(!metrics)continue;
     h.metrics=metrics;
    }
-   h.rooms=roomAllowance(program,h.sqft);
+
    const total=projectBudget(site,h,{program}).total;
    const delta=program.cap!==null&&program.land!==null?Math.max(0,total.likely-program.cap):0;
    const styleFit=program.style==='any'||program.style===def.kind||program.style==='modern'&&['stack','hill'].includes(def.kind);
@@ -223,6 +225,7 @@ export function refineHouse(site,h,text,point,{rules,program,target}={}){
  const help='I can change the roof, stories, width, entry, porch, garage or house position. Tap a lot spot for a pool, patio or deck, or tap a window to enlarge it. Try one change at a time.';
  const layout=placement(site,rules);if(!layout||!h)return no('Choose a proposed house first.');
  const {fits,terrain,context,area2}=layout;
+ if(target?.kind==='room')return editProposalPlan(h,text,target,program);
  const parsed=interpretPointWords(say,target??(point?{kind:'lot',point}:null));
  if(parsed?.error)return no(parsed.error);
  if(parsed?.op){
@@ -285,6 +288,7 @@ export function refineHouse(site,h,text,point,{rules,program,target}={}){
   if(!h.terrace?.length)return no('This concept has no terrace to remove.');
   next.terraceOff=true;label='Remove the terrace';
  }else return no(help);
+ if(h.planEdits&&(resize||next.stories!==h.stories||next.porchDepth!==h.porchDepth))return no('Undo the room plan edits before changing the envelope.');
  if(Object.keys(h.openingEdits??{}).length&&(resize||next.stories!==h.stories||next.entryShift!==h.entryShift||next.porchDepth!==h.porchDepth||move))return no('Undo the window edits before changing house placement, width, stories, entry or porch; those changes can alter opening clearances.');
  if(h.kind==='kinney-split'&&(move||resize))return no('This split-level study is fitted to this slope. Choose Stack House or Courtyard L to move or resize a house.');
  if(JSON.stringify(next)===JSON.stringify(h))return no('This concept already has that change.');
@@ -322,10 +326,10 @@ export function refineHouse(site,h,text,point,{rules,program,target}={}){
   next.garageGrade=grade;next.garageBase=Math.max(...zs)+.12;next.footprint+=264;next.coverage=next.footprint/(Math.abs(area2)/2);
  }else{delete next.garageBase;delete next.garageGrade;}
  if(!rules&&(next.coverage>.4||next.height>32))return no('That change exceeds the concept’s 40% lot coverage or 32 ft height assumption.');
- const house=finishConcept(next,layout);
+ const house=finishConcept(next,layout,program);
  if(label==='Deeper overhang'&&!(house.shadeCanopy?.depth>h.shadeCanopy.depth))return no('A deeper overhang does not fit within the estimated setbacks and mapped tree clearance.');
  if(rules){const metrics=screenSite(site,house,rules);if(!metrics)return no('That change exceeds this lot’s early height, floor area, building cover or impervious cover screen.');house.metrics=metrics;}
  for(const f of house.features??[]){const fit=featureFit(house,f,layout,site);if(typeof fit==='string')return no(fit);}
- if(program)house.rooms=roomAllowance(program,house.sqft);
+
  return {label,house};
 }
