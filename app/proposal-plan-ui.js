@@ -2,7 +2,7 @@ const NS='http://www.w3.org/2000/svg';
 const node=(tag,attrs={},text)=>{const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text)n.textContent=text;return n;};
 const rect=(r,attrs)=>node('rect',{x:r[0],y:r[1],width:r[2],height:r[3],...attrs});
 const line=(a,b,attrs)=>node('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],...attrs});
-const dim=n=>`${Math.floor(n)}′${Math.round((n%1)*12)}″`;
+const dim=n=>{const inches=Math.round(n*12);return `${Math.floor(inches/12)}′${inches%12}″`;};
 export function drawProposalPlan(svg,plan,facade,index,selected,onPick){
  const l=plan.levels[index];svg.replaceChildren();if(!l)return;
  const all=[...l.footprint,...(index===0&&plan.garage?[plan.garage.rect]:[])], minX=Math.min(...all.map(r=>r[0])),minY=Math.min(...all.map(r=>r[1])),maxX=Math.max(...all.map(r=>r[0]+r[2])),maxY=Math.max(...all.map(r=>r[1]+r[3]));

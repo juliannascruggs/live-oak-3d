@@ -193,5 +193,5 @@ export function editProposalPlan(h,text,target,program){
  if(!changed||next.rooms.length<level.rooms.length||next.rooms.some(r=>r.enclosed&&!next.partitions.some(w=>w.room===r.id&&w.door))||
   (resize&&(area(changed.rect)-area(room.rect))*Math.sign(edit.resize.delta-(old.resize?.delta??0))<=.001)||(edit.split!==old.split&&house.plan.beds<=plan.beds))return no('That room change does not fit without losing a room or its doorway. Try a smaller change.');
  house.rooms={beds:house.plan.beds,baths:house.plan.baths,partial:house.plan.partial};
- return {house,label,op:{type:'edit_room',id:room.id},fitNote:'House allowance unchanged. Partition and fixture changes are not priced separately.'};
+ return {house,label,op:{type:'edit_room',id:room.id},detail:resize?`${Math.round(area(room.rect))} → ${Math.round(area(changed.rect))} sq ft gross.`:''};
 }
