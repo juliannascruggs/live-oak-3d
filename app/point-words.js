@@ -9,7 +9,7 @@ export function interpretPointWords(text,target){
   if(target?.kind!=='lot'||target.point?.length!==2||!target.point.every(Number.isFinite))return fail('Tap an open spot on the lot first.');
   const feature=m[3], [width,depth]=m[1]?[+m[1],+m[2]]:featureDefaults[feature];
   if(width<6||depth<6||width>40||depth>50)return fail('Use dimensions between 6 and 40 ft wide and 6 and 50 ft long.');
-  return {op:{type:'add_feature',feature,width,depth,point:[...target.point]}};
+  return {op:{type:'add_feature',feature,width,depth,point:[...target.point]},fixedSize:!!m[1]};
  }
  m=s.match(/^(?:make (?:this window|the window|this|it) (?:(\d+(?:\.\d+)?)\s*% )?(bigger|larger|wider|taller)|(?:enlarge|widen) (?:this |the )?window)$/);
  if(m&&(target?.kind==='window'||/window/.test(s))){
@@ -35,7 +35,7 @@ export function resizeOpening(opening,op){
  return {width:w,height:k,sill,extraArea:w*k-opening.originalArea};
 }
 export function featureRing(h,f){
- const margin=f.feature==='pool'?2:0,w=f.width/2+margin,d=f.depth/2+margin;
+ const margin=f.feature==='pool'?2:0,w=(f.turned?f.depth:f.width)/2+margin,d=(f.turned?f.width:f.depth)/2+margin;
  return [[-w,-d],[w,-d],[w,d],[-w,d]].map(([x,y])=>f.point.map((v,i)=>v+x*h.u[i]+y*h.n[i]));
 }
 export const featureArea=f=> (f.width+(f.feature==='pool'?4:0))*(f.depth+(f.feature==='pool'?4:0));

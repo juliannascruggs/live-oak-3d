@@ -181,11 +181,41 @@ function featureFit(h,f,layout,site){
  const entry=arrival(h).point, street=streetReference(site), end=street&&nearest(entry,street.paths).point;
  if(end&&ring.some((p,i)=>segmentDist(p,ring[(i+1)%ring.length],entry,end)<6)||end&&inside(end,ring))return 'That spot overlaps the estimated arrival or driveway.';
  let stations;try{stations=foundationStations(terrain,ring,terrainHeight);}catch{return 'Not enough measured ground for this footprint.';}
- const zs=[...stations.map(p=>p[2]),...terrain.vertices.filter(p=>inside(p,ring)).map(p=>p[2])];
+ const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]),loX=Math.min(...xs),hiX=Math.max(...xs),loY=Math.min(...ys),hiY=Math.max(...ys);
+ const zs=[...stations.map(p=>p[2]),...terrain.vertices.filter(p=>p[0]>=loX&&p[0]<=hiX&&p[1]>=loY&&p[1]<=hiY&&inside(p,ring)).map(p=>p[2])];
  if(!zs.every(Number.isFinite))return 'Not enough measured ground for this footprint.';
  const top=Math.max(...zs),low=Math.min(...zs);
  if(top-low>1.5)return 'That spot is too steep for this level outdoor feature. Try a flatter spot.';
  return {top:top+.18};
+}
+const nearbyPoolRadius=15;
+const poolOffsets=Array.from({length:121},(_,i)=>[(i%11-5)*3,(Math.floor(i/11)-5)*3]).map(([x,y])=>({x,y,distance:Math.hypot(x,y)})).filter(o=>o.distance<=nearbyPoolRadius).sort((a,b)=>a.distance-b.distance);
+function poolPlacement(site,h,layout,feature,rules,fixedSize){
+ const [x,y]=feature.point, [ux,uy]=h.u,[nx,ny]=h.n;
+ const check=f=>{
+  const fit=featureFit(h,f,layout,site);if(typeof fit==='string')return {error:fit};
+  const house={...h,features:[...(h.features??[]),{...f,...fit}]};
+  if(rules){const metrics=screenSite(site,house,rules);if(!metrics)return {error:'That change exceeds the lot’s early impervious cover or building limits.'};house.metrics=metrics;}
+  return {house};
+ };
+ const exact=check(feature);if(exact.house)return exact;
+ const sizes=[[feature.width,feature.depth],...fixedSize?[]:[[11,22],[10,20]]];
+ for(const [width,depth] of sizes)for(const o of poolOffsets)for(const turned of [false,true]){
+  if(!turned&&!o.distance&&width===feature.width&&depth===feature.depth)continue;
+  const f={...feature,width,depth,point:[x+ux*o.x+nx*o.y,y+uy*o.x+ny*o.y],...(turned?{turned}: {})};
+  const result=check(f);if(result.house)return {...result,adjustment:{distance:o.distance,turned,resized:width!==feature.width||depth!==feature.depth,point:f.point}};
+ }
+ const [a,b,c,d]=layout.bounds,step=Math.max(4,layout.span/28),centers=[];
+ for(let u=a+step/2;u<b;u+=step)for(let n=c+step/2;n<d;n+=step){const p=layout.world(u,n),distance=Math.hypot(p[0]-x,p[1]-y);if(distance>nearbyPoolRadius)centers.push({point:p,distance});}
+ centers.sort((a,b)=>a.distance-b.distance);
+ const alternatives=[];
+ for(const {point} of centers){
+  if(alternatives.some(f=>Math.hypot(f.point[0]-point[0],f.point[1]-point[1])<12))continue;
+  let found;
+  for(const [width,depth] of sizes){for(const turned of [false,true]){const f={...feature,width,depth,point,...(turned?{turned}: {})};const result=check(f);if(result.house){found={...f,...result};break;}}if(found)break;}
+  if(found)alternatives.push(found);if(alternatives.length===2)break;
+ }
+ return {...exact,alternatives};
 }
 export function refineHouse(site,h,text,point,{rules,program,target}={}){
  const say=String(text).trim().toLowerCase().replace(/[.!?]+$/,'');
@@ -196,12 +226,20 @@ export function refineHouse(site,h,text,point,{rules,program,target}={}){
  const parsed=interpretPointWords(say,target??(point?{kind:'lot',point}:null));
  if(parsed?.error)return no(parsed.error);
  if(parsed?.op){
-  const op=parsed.op;let house={...h},label;
+  const op=parsed.op;let house={...h},label,adjustment;
   if(op.type==='add_feature'){
    const existing=h.features??[],id=`feature:${Math.max(0,...existing.map(f=>Number(f.id.split(':').at(-1))||0))+1}`;
    const feature={id,feature:op.feature,width:op.width,depth:op.depth,point:op.point};
-   const fit=featureFit(h,feature,layout,site);if(typeof fit==='string')return no(fit);
-   house.features=[...existing,{...feature,...fit}];label=`${op.width} × ${op.depth} ft ${op.feature==='deck'?'freestanding garden deck':op.feature}`;
+   if(op.feature==='pool'){
+    const result=poolPlacement(site,h,layout,feature,rules,parsed.fixedSize);
+    const poolLabel=f=>`${f.width} × ${f.depth} ft pool`;
+    const fitNote='Concept fit checked; survey, utilities and permits still needed.';
+    if(!result.house)return {...result,alternatives:result.alternatives.map(({house,width,depth,point,turned})=>({house,label:poolLabel({width,depth}),op,fitNote,point,turned}))};
+    ({house,adjustment}=result);label=poolLabel(house.features.at(-1));
+   }else{
+    const fit=featureFit(h,feature,layout,site);if(typeof fit==='string')return no(fit);
+    house.features=[...existing,{...feature,...fit}];label=`${op.width} × ${op.depth} ft ${op.feature==='deck'?'freestanding garden deck':op.feature}`;
+   }
   }else if(op.type==='remove'){
    const f=h.features?.find(f=>f.id===op.id);if(!f)return no('That feature is no longer selected. Tap it again.');
    const remaining=h.features.filter(f=>f.id!==op.id);if(remaining.length)house.features=remaining;else delete house.features;label=`Remove ${f.feature}`;
@@ -210,7 +248,7 @@ export function refineHouse(site,h,text,point,{rules,program,target}={}){
    house.openingEdits={...h.openingEdits,[op.id]:edit};label=`Window ${edit.width.toFixed(1)} × ${edit.height.toFixed(1)} ft`;
   }
   if(rules){const metrics=screenSite(site,house,rules);if(!metrics)return no('That change exceeds the lot’s early impervious cover or building limits.');house.metrics=metrics;}
-  return {house,label,op,fitNote:op.type==='resize'?'Opening clearance checked in model; structural review needed.':op.type==='add_feature'?'Concept fit checked; survey, utilities and permits still needed.':''};
+  return {house,label,op,adjustment,fitNote:op.type==='resize'?'Opening clearance checked in model; structural review needed.':op.type==='add_feature'?'Concept fit checked; survey, utilities and permits still needed.':''};
  }
  let next={...h},label,match,move=false,resize=false;
  if(/^(?:(?:make (?:this|it|the roof)|give (?:it|this house)) (?:a )?(?:flat(?: roof)?|flat-roofed)|(?:use|add) a flat roof|flat roof)$/.test(say)){

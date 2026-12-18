@@ -115,7 +115,8 @@ export function houseMassing(h,dem){
  }
  function siteWorks(){
   // Site objects are registered in parcel coordinates, not house coordinates.
-  for(const f of h.features??[]){
+  for(const original of h.features??[]){
+   const f=original.turned?{...original,width:original.depth,depth:original.width}:original;
    const delta=f.point.map((v,i)=>v-h.origin[i]),cx=delta[0]*h.u[0]+delta[1]*h.u[1],cy=delta[0]*h.n[0]+delta[1]*h.n[1];
    const x=cx-f.width/2,y=cy-f.depth/2,z=f.top-h.base,first=g.children.length;
    if(f.feature==='pool'){
