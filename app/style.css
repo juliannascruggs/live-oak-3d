@@ -861,3 +861,8 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
 #lot-preview[data-composing]:has(#lot-fit-message:not([hidden])) #lot-refine-text{min-height:44px;height:44px}
 #lot-preview[data-composing]:has(#lot-fit-message:not([hidden])) #lot-refine-hint{display:none}
 #lot-part-cues:not([hidden]) ~ #lot-gesture-hint{visibility:hidden}
+
+/* Bloom camera navigation is separate from changing the sculpture. */
+#lot-viewport:has(#lot-bloom-back:not([hidden])) #lot-view-state{right:8px;width:max-content;max-width:calc(100% - 16px);overflow-wrap:anywhere}
+#lot-bloom-back{position:absolute;right:8px;bottom:8px;z-index:1;min-height:44px;max-width:calc(100% - 16px);background:#fffef9;color:var(--ink)}
+#lot-fit-message{overflow-wrap:anywhere}
