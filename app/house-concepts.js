@@ -201,7 +201,7 @@ export function refineHouse(site,h,text,point,{rules,program,target}={}){
    const existing=h.features??[],id=`feature:${Math.max(0,...existing.map(f=>Number(f.id.split(':').at(-1))||0))+1}`;
    const feature={id,feature:op.feature,width:op.width,depth:op.depth,point:op.point};
    const fit=featureFit(h,feature,layout,site);if(typeof fit==='string')return no(fit);
-   house.features=[...existing,{...feature,...fit}];label=`${op.width} × ${op.depth} ft ${op.feature}`;
+   house.features=[...existing,{...feature,...fit}];label=`${op.width} × ${op.depth} ft ${op.feature==='deck'?'freestanding garden deck':op.feature}`;
   }else if(op.type==='remove'){
    const f=h.features?.find(f=>f.id===op.id);if(!f)return no('That feature is no longer selected. Tap it again.');
    const remaining=h.features.filter(f=>f.id!==op.id);if(remaining.length)house.features=remaining;else delete house.features;label=`Remove ${f.feature}`;

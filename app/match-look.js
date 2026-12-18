@@ -42,6 +42,9 @@ export function matchLook(open,preview){
  let items=[],look=null,request=null,from='';
  const heading=by('heading');
  by('replace').onclick=()=>{look=null;from='';draw();source.focus();};
+ by('close').onclick=()=>{hide(false);toggle.focus();};
+ // Measure the actual sticky budget before bringing the review into view.
+ function showPanel(){const bar=document.getElementById('lot-budget-bar');if(bar)panel.style.scrollMarginTop=`${Math.ceil(bar.getBoundingClientRect().height)+12}px`;panel.scrollIntoView({block:'start',behavior:'instant'});}
  function draw(){
   list.replaceChildren();items.forEach((item,i)=>{const li=make('li'),b=make('button','Remove');b.type='button';b.setAttribute('aria-label',`Remove reference ${i+1}: ${item.name}`);b.disabled=!!request;b.onclick=()=>{items.splice(i,1);look=null;draw();(list.querySelector('button')||source).focus();};li.append(make('span',item.name),b);list.append(li);});
   read.disabled=!items.length||!!request;cancel.hidden=!request;review.hidden=!look;by('inputs').hidden=!!look;by('receipt').textContent=from;chips.replaceChildren();
@@ -57,7 +60,7 @@ export function matchLook(open,preview){
  function add(files){if(request)return;const next=Array.from(files);if(next.length+items.length>3){status.textContent='Choose up to three reference photos.';return;}
  if(next.some(f=>!allowed(f))){status.textContent='Use JPEG, PNG, WebP or HEIC photos under 8 MB each.';return;}
  items.push(...next.map(file=>({file,name:file.name})));look=null;status.textContent='';draw();}
- toggle.onclick=()=>{if(panel.hidden){open();panel.hidden=false;toggle.setAttribute('aria-expanded','true');panel.scrollIntoView({block:'start',behavior:'instant'});source.focus({preventScroll:true});}else hide(false);};
+ toggle.onclick=()=>{if(panel.hidden){open();panel.hidden=false;toggle.setAttribute('aria-expanded','true');showPanel();source.focus({preventScroll:true});}else hide(false);};
  source.onchange=()=>{add(source.files);source.value='';};
  panel.onpaste=e=>{const files=Array.from(e.clipboardData?.files||[]);if(files.length){e.preventDefault();add(files);}};
  drop.ondragover=e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault();};drop.ondrop=e=>{e.preventDefault();add(e.dataTransfer.files);};
@@ -75,7 +78,7 @@ export function matchLook(open,preview){
    if(!reply.ok)throw Error();const {id}=await reply.json();if(!/^[0-9a-f]{32}$/.test(id))throw Error();
    while(!signal.aborted){await new Promise(r=>setTimeout(r,1250));const poll=await fetch(`${api}/${id}`,{signal});if(!poll.ok)throw Error();const data=await poll.json();if(data.status==='reading')continue;
     if(data.status!=='reference'||!Array.isArray(data.look?.palette))throw Error();if(request!==task)return;
-    look=data.look;from=`Read from ${items.map(item=>item.name).join(', ')}`;items=[];request=null;status.textContent='';draw();panel.scrollIntoView({block:'start',behavior:'instant'});heading.focus({preventScroll:true});return;
+    look=data.look;from=`Read from ${items.map(item=>item.name).join(', ')}`;items=[];request=null;status.textContent='';draw();showPanel();heading.focus({preventScroll:true});return;
    }
   }catch(err){if(request===task){request=null;status.textContent=err.message.startsWith('The reader is busy')||err.message.startsWith('Use a')?err.message:'Couldn’t read the photos. Try a direct image link or upload a different photo. Your house is unchanged.';draw();read.focus();}}
   finally{clearTimeout(timeout);}
