@@ -687,7 +687,17 @@ test('Approved exterior screenshot has not changed', {timeout:60_000},()=>withSt
   },{width:approved.width,height:approved.height});
   await h.page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.equal(await h.page.evaluate(()=>designView().realistic),true,'Owner requested realistic lighting by default');
-  const current=PNG.sync.read(await h.shot('default-canvas',canvas));
+  // The full-size SwiftShader render is CPU-bound. Locator screenshots add a
+  // second animation-frame stability wait after size and render are established.
+  // Capture the same unscaled on-screen rectangle directly instead.
+  const clip=await canvas.boundingBox();
+  assert.deepEqual([clip.width,clip.height],[approved.width,approved.height]);
+  const viewportNow=h.page.viewportSize();
+  assert(clip.x>=0&&clip.y>=0&&clip.x+clip.width<=viewportNow.width&&clip.y+clip.height<=viewportNow.height,'Exterior canvas must be fully on screen');
+  const pixels=await h.page.screenshot({clip,animations:'disabled',timeout:15000});
+  assert.deepEqual(await canvas.boundingBox(),clip,'Canvas moved during capture');
+  if(process.env.QA_SHOTS){await require('node:fs/promises').mkdir(process.env.QA_SHOTS,{recursive:true});await require('node:fs/promises').writeFile(path.join(process.env.QA_SHOTS,'desktop-default-canvas.png'),pixels);}
+  const current=PNG.sync.read(pixels);
   assert.equal(current.width,approved.width);assert.equal(current.height,approved.height);
   assert(current.data.equals(approved.data),'Default exterior pixels changed; inspect compared views, never silently re-baseline');
 },{pixelBaseline:true}));
