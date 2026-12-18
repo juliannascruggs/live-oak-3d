@@ -465,6 +465,9 @@ export function showLot(bundle,back,kept){
    th.append(basis);row.append(th);
    const td=row.insertCell();td.textContent=!l.priced?'Not priced':l.shop?spread(l.low,l.high):l.delta?(l.low===0&&l.high===0?(h.shop&&Object.values(h.shop).some(Boolean)?'House unchanged':'No change'):spread(l.low,l.high)):`${currency.format(l.low)}–\u2060${currency.format(l.high)}`;
   }
+  const subtotal=el('lot-house-reconcile'),change=p.lines.find(l=>l.id==='changes');
+  subtotal.hidden=!change.low&&!change.high;
+  subtotal.textContent=subtotal.hidden?'':`House only after applied edits: ${showRange(h)}. This is the original house construction estimate above plus the edit adjustment (${spread(change.low,change.high)}).`;
   el('lot-project-total').textContent=totalText(p.total);
   el('lot-project-likely-row').hidden=!program;el('lot-project-likely').textContent=program?money(p.total.likely):'';
   el('lot-project-summary').textContent=`Whole-project breakdown · ${p.lines.filter(l=>l.priced).length} lines${p.unpriced.length?` · ${p.unpriced.length} not priced`:''}`;
@@ -667,9 +670,10 @@ export function showLot(bundle,back,kept){
  shopOpen.onclick=()=>{
   if(!shopPanel.hidden){hideShop();return;}
   if(draft||active<0)return;lookEditor.hide(false);open=false;spot=null;selected='';syncRefinement();
-  drawShop();shopPanel.hidden=false;shopOpen.setAttribute('aria-expanded','true');el('lot-shop-heading').focus({preventScroll:true});
+  drawShop();shopPanel.hidden=false;shopOpen.setAttribute('aria-expanded','true');projectPanel.open=false;
+  shopPanel.scrollIntoView({block:'start',behavior:'instant'});el('lot-shop-heading').focus({preventScroll:true});
  };
- function spread(a,b){return a===b?signed(a):`${signed(a)} to ${signed(b)}`;}
+ function spread(a,b){return a===b?signed(a):`${signed(a)} in low estimate · ${signed(b)} in high estimate`;}
  function signed(v){return v===0?'unchanged':`${v<0?'−':'+'}${currency.format(Math.abs(v))}`;}
  el('lot-refine-discard').onclick=()=>{
   const matched=draft?.label==='Matched look',draftShop=!!draft?.shop;

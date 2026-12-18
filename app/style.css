@@ -767,3 +767,11 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
  #plan-panel h2{font-size:1.45rem}
  @media(max-width:350px){#plan-panel .plan-tools{grid-template-columns:auto minmax(112px,1fr)}#plan-panel .plan-tools button{grid-row:2}}
 }
+
+/* Keep scroll targets below the running total, not behind it. */
+#lot-preview :is(#lot-project summary,#lot-shop-open,#lot-shop-panel,#lot-shop-heading,#lot-shop-list button){scroll-margin-top:var(--lot-bar-h,150px)}
+#lot-house-reconcile{margin:0 0 6px;color:var(--ink);font-size:.94rem}
+.workspace:has(#bloom[data-drawing]:not([hidden])) #view-hint{display:none}
+@media(max-width:740px){
+ .workspace:has(#bloom[data-drawing]:not([hidden])) #view{height:clamp(230px,43dvh,340px);min-height:0}
+}

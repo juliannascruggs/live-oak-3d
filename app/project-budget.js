@@ -115,7 +115,7 @@ const line=(id,label,range,basis,{source=id,...extra}={})=>({id,label,low:range?
 // base: the concept as first proposed; changes: labels of applied edits, oldest first.
 export function projectBudget(site,h,{base=h,changes=[],program}={}){
  const lines=[];
- lines.push(line('house','House construction',base.range,`${base.name} as proposed: ${fmt(base.sqft)} conditioned sq ft × $${base.rate.join('–$')}/sq ft plus ${money(base.range.map((v,i)=>v-base.sqft*base.rate[i])).map(v=>'$'+fmt(Math.max(0,v))).join('–')} for roof, porch, garage and finishes, rounded out to $5,000.`,{group:'Construction'}));
+ lines.push(line('house','House construction as proposed',base.range,`${base.name} as proposed: ${fmt(base.sqft)} conditioned sq ft × $${base.rate.join('–$')}/sq ft plus planning allowances for roof, porch, garage and finishes where applicable. The house range is rounded outward to $5,000.`,{group:'Construction'}));
  // Additional outdoor construction stays out of conditioned square footage.
  const sArea=h.shadeCanopy?h.shadeCanopy.w*h.shadeCanopy.d:0;
  const tArea=h.terrace?.reduce((sum,t)=>sum+t.w*t.d,0)??0;

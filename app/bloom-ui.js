@@ -251,7 +251,7 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
     box.W = Math.max(12, +$('bl-w').value) / 12; box.H = Math.max(12, +$('bl-h').value) / 12; box.D = Math.max(6, +$('bl-d').value) / 12;
     box.touch = contacts(); drawGuide(); if (step === 'studio') { for (const it of ideas) { it.state = 'queued'; it.thumb = null; } show(cur); pump(); } save();
   };
-  const startDraw = () => { reset();save(); step = 'draw'; $('bl-size').open=true; ui(); say('Click the floor, a wall, or any surface to place a bloom box, or drag to size it.'); };
+  const startDraw = () => { reset();save(); step = 'draw'; $('bl-size').open=true; ui(); say('Drawing is on. Tap or click a surface to place the box, or drag on it to size the box.'); };
   $('bl-draw').onclick = startDraw;
   $('bl-go').onclick = () => {
     if (!box) return; $('bl-size').open=false; step = 'studio'; box.touch = contacts(); drawGuide(); frameBox();
@@ -270,7 +270,10 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   function reset() { cancelTalk();clearTimeout(genTimer);clearTimeout(building);for(const it of ideas)clearTimeout(it.thumbTimer);pendingThumbs.clear();building=null;drag=null;brush.hidden=true; box = null; ideas = []; cur = -1; sel.clear(); swap(null); fuzz.clear(); drawSel(); drawGuide(); step = 'idle'; $('bl-made').hidden = true; }
   function ui() {
     $('bl-start').hidden = step === 'studio'; $('bl-go').hidden = step !== 'ready'; $('bl-size').hidden = !box;
-    $('bl-draw').setAttribute('aria-pressed', String(step === 'draw' || step === 'height'));
+    const drawing=step==='draw'||step==='height';
+    $('bl-draw').setAttribute('aria-pressed',String(drawing));
+    $('bl-draw').textContent=drawing?'Drawing on':step==='ready'?'Redraw bloom box':'Draw bloom box';
+    $('bloom').toggleAttribute('data-drawing',drawing);
     $('bl-studio').hidden = step !== 'studio'; $('budget-preview').hidden = step !== 'studio'; syncOrbit();guide.visible=active()&&!talkReview;selFx.visible=active()&&!talkReview;
     $('bl-tray').hidden = !(step === 'studio' && active()); drawGuide();
   }
