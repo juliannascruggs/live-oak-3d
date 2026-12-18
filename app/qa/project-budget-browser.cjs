@@ -31,15 +31,15 @@ const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
    await tap('#lot-propose');
    const bar=p.locator('#lot-budget');
    // Phones show the estimate as one tappable line; open it to read the full card.
-   const fold=p.locator('#lot-budget-toggle');await fold.waitFor({state:'attached'});if(await fold.isVisible()){assert.match(await fold.innerText(),/^House \$[\d.]+[KM]–\$[\d.]+[KM] · Project \$[\d.]+[KM]–\$[\d.]+[KM]$/);await fold.click();}
+   const fold=p.locator('#lot-budget-toggle');await fold.waitFor({state:'attached'});if(await fold.isVisible()){assert.match(await fold.innerText(),/^House \$[\d.]+[KM]–\$[\d.]+[KM] · Priced \$[\d.]+[KM]–\$[\d.]+[KM]$/);await fold.click();}
    await p.locator('#lot-budget-project').waitFor();
    const firstBar=await bar.innerText();assert.match(firstBar,/House-only estimate \$[\d,]+–\$[\d,]+[\s\S]*Priced project estimate \$[\d,]+–\$[\d,]+/);
    const tall=await p.evaluate(()=>innerHeight>700);assert.equal(await p.locator('#lot-budget-excludes').isVisible(),tall,'exclusion note shown unless the screen is short');if(tall)assert.match(firstBar,/Not counting land, power and gas hookups, survey · See breakdown/);
-   const [hl,hh,pl,ph]=money(firstBar);assert.ok(pl>hl&&ph>hh,'whole project must exceed house only');
-   // Compare: one Whole project cell per concept, each > its house-only cell.
+   const [hl,hh,pl,ph]=money(firstBar);assert.ok(pl>hl&&ph>hh,'priced project estimate must exceed house only');
+   // Compare: one Priced project estimate cell per concept, each > its house-only cell.
    const table=p.getByRole('table',{name:'House concepts'});
    const est=await table.getByRole('row',{name:/House-only estimate/}).getByRole('cell').allTextContents();
-   const whole=await table.getByRole('row',{name:/Whole project/}).getByRole('cell').allTextContents();
+   const whole=await table.getByRole('row',{name:/Priced project estimate/}).getByRole('cell').allTextContents();
    assert.equal(whole.length,est.length);assert.ok(whole.length>=2);
    whole.forEach((w,i)=>{const [a,b2]=money(w),[c,d]=money(est[i]);assert.ok(a>c&&b2>d,`${w} vs ${est[i]}`);assert.match(w,/House, site work, permits, design and contingency/);});
    // Breakdown panel: every required line, ranges or "Not priced", never $0 for unknowns.
@@ -54,19 +54,19 @@ const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
    assert.match(await p.locator('#lot-project-excluded').innerText(),/Not included: Land/);
    if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${process.env.QA_SHOTS}/budget-${name}-${address.slice(0,4)}-open.png`,fullPage:false});}
    // Change: preview shows a separate whole-project preview and leaves committed total alone; apply moves it; undo restores exactly.
-   const committed=async()=>[await bar.innerText(),await p.locator('#lot-project-total').innerText(),(await table.getByRole('row',{name:/Whole project/}).allTextContents()).join('|')];
+   const committed=async()=>[await bar.innerText(),await p.locator('#lot-project-total').innerText(),(await table.getByRole('row',{name:/Priced project estimate/}).allTextContents()).join('|')];
    const before=await committed();
    const stack=table.getByRole('button',{name:'Stack House',exact:true});
    if(await stack.count()){await tap('#lot-compare-link');await stack.click();await tap('#lot-return');await p.evaluate(()=>scrollTo(0,0));}
    const base=await committed();
    await tap('#lot-refine-open');await p.locator('#lot-refine-text').fill('make it a flat roof');await tap('#lot-refine-preview');
-   const prev=await p.locator('#lot-refine-status').innerText();assert.match(prev,/Preview: Flat roof[\s\S]*Whole project would be \$[\d,]+–\$[\d,]+ \(now \$[\d,]+–\$[\d,]+\)[\s\S]*Not applied/);
+   const prev=await p.locator('#lot-refine-status').innerText();assert.match(prev,/Preview: Flat roof[\s\S]*Priced project estimate would be \$[\d,]+–\$[\d,]+ \(now \$[\d,]+–\$[\d,]+\)[\s\S]*Not applied/);
    assert.deepEqual(await committed(),base,'preview must not change the committed total');
-   assert.match(await p.locator('#lot-project-preview').innerText(),/^Preview, not applied: whole project \$/);
+   assert.match(await p.locator('#lot-project-preview').innerText(),/^Preview, not applied: priced project estimate \$/);
    if(process.env.QA_SHOTS)await p.screenshot({path:`${process.env.QA_SHOTS}/budget-${name}-${address.slice(0,4)}-preview.png`});
    await tap('#lot-refine-apply');
    const after=await committed();assert.notDeepEqual(after[1],base[1],'apply must move the whole-project total');
-   assert.match(await p.locator('#lot-refine-status').innerText(),/Applied: Flat roof[\s\S]*Whole project \$/);
+   assert.match(await p.locator('#lot-refine-status').innerText(),/Applied: Flat roof[\s\S]*Priced project estimate \$/);
    const ch=await p.locator('#lot-project-table tr[data-line=changes]').innerText();assert.match(ch,/Flat roof/);assert.doesNotMatch(ch,/No change/);
    assert.equal(await p.locator('#lot-project-preview').isVisible(),false);
    if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${process.env.QA_SHOTS}/budget-${name}-${address.slice(0,4)}-applied.png`});}
@@ -91,7 +91,7 @@ const money=s=>(s.match(/\$[\d,]+/g)||[]).map(v=>Number(v.replace(/\D/g,'')));
    const sl=await p.locator('#lot-project-table tr[data-line="shop:floor"]').innerText();assert.match(sl,/Floor from Shop this: MSI XL Lyon Valley White Oak · added to estimate/);assert.equal(await p.locator('#lot-refine-undo').innerText(),'Undo MSI XL Lyon Valley White Oak');assert.match(await p.locator('#lot-refine-status').innerText(),/^Added to estimate:[\s\S]*\nAdds \+.*\nNew project total \$/);assert.deepEqual(money(sl).slice(-2),quoted);assert.match(sl,/Builder-standard flooring credit/);
    const order=await p.locator('#lot-project-table tbody tr[data-line]').evaluateAll(rs=>rs.map(r=>r.dataset.line));assert.equal(order[order.indexOf('changes')+1],'shop:floor');
    const adj=(arr)=>arr.some((v,i)=>v===nl&&arr[i+1]===nh);
-   assert.ok(adj(money(shopped[2])),'Compare Whole project row reflects the pick: '+shopped[2]);
+   assert.ok(adj(money(shopped[2])),'Compare Priced project estimate row reflects the pick: '+shopped[2]);
    assert.ok(adj(money(shopped[0])),'pinned whole-project total includes the pick: '+shopped[0]);
    if(process.env.QA_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`${process.env.QA_SHOTS}/shop-budget-${name}-${address.slice(0,4)}-applied-top.png`});
     await p.evaluate(()=>{const s=document.getElementById('lot-refine');scrollBy(0,s.getBoundingClientRect().top-document.getElementById('lot-budget-bar').getBoundingClientRect().bottom-8);});

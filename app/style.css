@@ -790,3 +790,8 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
  .workspace:has(#bloom[data-drawing]:not([hidden])) #view > .viewbottom{grid-row:3}
  .workspace:has(#bloom[data-drawing]:not([hidden])) #view-options{display:block}
 }
+
+/* Keep the Bloom result and its next action adjacent to the actual model. */
+#lot-bloom-result:not([hidden]){display:grid;gap:6px;margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:10px}
+#lot-bloom-result .lot-controls{margin:0}
+#lot-preview[data-house][data-bloom-result] #lot-viewport{height:clamp(190px,32svh,300px);min-height:0}

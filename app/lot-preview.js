@@ -88,8 +88,9 @@ export function showLot(bundle,back,kept){
   restoreQuality=setTimeout(()=>{interacting=false;renderer.setPixelRatio(quality.dpr);render();},140);
   render();
  };
- let surroundings=false;
+ let surroundings=false, bloomFocus=false;
  const siteView=()=>{
+   bloomFocus=false;
   photoView.invalidate();
   surroundings=true;siteButton.setAttribute('aria-pressed','true');street.setAttribute('aria-pressed','false');
   controls.target.copy(center);controls.minDistance=span*.3;
@@ -99,6 +100,7 @@ export function showLot(bundle,back,kept){
   controls.update();render();
  };
  const reset=()=>{
+   bloomFocus=false;
   photoView.invalidate();
   surroundings=false;siteButton.setAttribute('aria-pressed','false');street.setAttribute('aria-pressed',String(!showCut));
   camera.clearViewOffset();camera.fov=37;camera.updateProjectionMatrix();
@@ -179,7 +181,7 @@ export function showLot(bundle,back,kept){
   }
   controls.update();render();
  };
- const resize=()=>{if(canvas.hidden)return;const {clientWidth:w,clientHeight:h}=viewport;if(!w||!h)return;const aspect=w/h,changed=Math.abs(camera.aspect-aspect)>.02;camera.aspect=aspect;camera.updateProjectionMatrix();renderer.setSize(w,h);if(changed){if(surroundings)siteView();else reset();}else render();};
+ const resize=()=>{if(canvas.hidden)return;const {clientWidth:w,clientHeight:h}=viewport;if(!w||!h)return;const aspect=w/h,changed=Math.abs(camera.aspect-aspect)>.02;camera.aspect=aspect;camera.updateProjectionMatrix();renderer.setSize(w,h);if(changed){if(bloomFocus&&(draft?.bloom||houses[active]?.bloom))frameBloom(draft?.house.bloom??houses[active].bloom);else if(surroundings)siteView();else reset();}else render();};
  const observer=new ResizeObserver(()=>{resize();if(!cues.hidden)flashParts();});
  const title=el('lot-address');title.textContent=site.address;
  el('lot-area').textContent=`${site.lot_area_sqft.toLocaleString('en-US')} sq ft`;
@@ -282,7 +284,7 @@ export function showLot(bundle,back,kept){
   keep.disabled=saved;
   const discarded=receipt==='discarded';
   keepStatus.hidden=discarded;
-  keepStatus.textContent=saved?'Saved on this browser':keptId?'Applied edits not saved to your kept design yet':'Not saved yet';
+  keepStatus.textContent=saved?'Saved on this browser':keptId?'Current design differs from saved copy':'Not saved yet';
  }
  keep.onclick=()=>{
   if(active<0||draft)return;
@@ -304,7 +306,7 @@ export function showLot(bundle,back,kept){
   el('lot-mode').textContent=h?`${chosen?'EDITING':'HOUSE CONCEPT'} · ${h.name.toUpperCase()}`:'TERRAIN ONLY';
   if(h)panel.dataset.house='';else delete panel.dataset.house;
   choices.hidden=!houses.length;review.hidden=!h;
-  el('lot-cost-scope').textContent=program?'Priced estimate includes the house (with finishes), site work, water and sewer, permits, design and contingency. '+(program.land!==null?'Your entered land price is included.':'Land is not priced; enter a price to compare against your all-in budget.')+' Open the breakdown for unpriced work and other exclusions.':'House only excludes site work, utilities, permits, design fees, land and contingency. Whole project adds site work, water and sewer lines, permits, design fees and contingency; it still excludes land, electric and gas service, survey and tree work.';
+  el('lot-cost-scope').textContent=program?'Priced estimate includes the house (with finishes), site work, water and sewer, permits, design and contingency. '+(program.land!==null?'Your entered land price is included.':'Land is not priced; enter a price to compare against your all-in budget.')+' Open the breakdown for unpriced work and other exclusions.':'House only excludes site work, utilities, permits, design fees, land and contingency. Priced project estimate adds site work, water and sewer lines, permits, design fees and contingency; it still excludes land, electric and gas service, survey and tree work.';
   panel.toggleAttribute('data-program-study',!!program);
   budget.replaceChildren();
   const label=document.createElement('strong');label.textContent=h?`${h.name} · House-only estimate`:'Running budget';budget.append(label);
@@ -312,7 +314,7 @@ export function showLot(bundle,back,kept){
   if(h){const p=budgetFor(active),total=document.createElement('span');total.id='lot-budget-project';const amt=document.createElement('span');amt.className='lot-money';amt.textContent=totalText(p.total);total.append('Priced project estimate ',amt);const ex=document.createElement('small');ex.id='lot-budget-excludes';ex.textContent=(program&&program.land!==null?'Includes entered land price · ':(program?'Land price not entered · ':'Land not included · '))+' ';const see=document.createElement('a');see.href='#lot-project';see.id='lot-budget-see';see.textContent=projectPanel.open?'Hide breakdown':'See breakdown';see.setAttribute('aria-controls','lot-project');see.setAttribute('aria-expanded',String(projectPanel.open));const label=o=>{see.textContent=o?'Hide breakdown':'See breakdown';see.setAttribute('aria-expanded',String(o));};see.onclick=e=>{e.preventDefault();if(projectPanel.open){projectPanel.open=false;label(false);return;}projectPanel.open=true;label(true);projectPanel.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});projectPanel.querySelector('summary').focus({preventScroll:true});};ex.append(see);total.append(ex);budget.append(total);}
   drawProject();
   budgetToggle.hidden=!h;
-  if(h){const p=budgetFor(active);budgetToggle.textContent=`House ${short(h.range[0],h.range[1])} · Project ${short(p.total.low,p.total.high)}`;budgetToggle.setAttribute('aria-label',`House-only estimate ${showRange(h)}. Priced project estimate ${totalText(p.total)}. ${budgetToggle.getAttribute('aria-expanded')==='true'?'Hide':'Show'} details.`);}
+  if(h){const p=budgetFor(active);budgetToggle.textContent=`House ${short(h.range[0],h.range[1])} · Priced ${short(p.total.low,p.total.high)}`;budgetToggle.setAttribute('aria-label',`House-only estimate ${showRange(h)}. Priced project estimate ${totalText(p.total)}. ${budgetToggle.getAttribute('aria-expanded')==='true'?'Hide':'Show'} details.`);}
   else{budgetToggle.setAttribute('aria-expanded','false');barBox.classList.remove('lot-open');}
   canvas.setAttribute('aria-label',h?`3D ${h.name} concept on the mapped terrain`:'3D terrain and mapped lot boundary');
   sun.shadow.needsUpdate=true;
@@ -342,7 +344,7 @@ export function showLot(bundle,back,kept){
   const head=thead.insertRow();
   function header(row,label,scope){const th=document.createElement('th');th.scope=scope;th.textContent=label;row.append(th);return th;}
   header(head,'Concept','col');
-  const rows=['House-only estimate',program?'Priced project estimate':'Whole project','Privacy','Outdoor space','Slope fit'].map(label=>{const row=tbody.insertRow();header(row,label,'row');return row;});
+  const rows=['House-only estimate','Priced project estimate','Privacy','Outdoor space','Slope fit'].map(label=>{const row=tbody.insertRow();header(row,label,'row');return row;});
   const programRow=program?tbody.insertRow():null;if(programRow)header(programRow,'Program allowance','row');
   table.style.setProperty('--compare-width',`${92+houses.length*190}px`);
   // All thumbnails use the same lot camera, scale and light, without carrying its pose into the live 3D view.
@@ -365,7 +367,7 @@ export function showLot(bundle,back,kept){
    rows[0].insertCell().textContent=h.range.map(v=>currency.format(v)).join('–');
    const rate=document.createElement('small');rate.textContent=`$${h.rate.join('–$')}/sq ft · ${number.format(h.sqft)} sq ft base + roof and covered entry allowances`+(h.look?`; ${lookNote(h)}`:'');rows[0].lastElementChild.append(rate);
    const p=budgetFor(i),cell=rows[1].insertCell();cell.textContent=totalText(p.total);
-   const why=document.createElement('small');why.textContent=`${program?.land!=null?'Includes entered land price':'Land not priced'}${p.unpriced.some(l=>l.startsWith('Existing structures'))?' · excludes demolition':''}${program?' · excludes power, gas, survey and tree work':''}`;cell.append(why);
+   const why=document.createElement('small');why.textContent=`${program?.land!=null?'Includes entered land price':'Land not priced'}${p.unpriced.some(l=>l.startsWith('Existing structures'))?' · excludes demolition':''}${program?' · excludes power, gas, survey and tree work':''}${h.bloom?' · excludes Bloom sculpture and installation':''}`;cell.append(why);
    if(program){const verdict=document.createElement('small');verdict.className='lot-fit-line';verdict.textContent=`Likely ${money(p.total.likely)} · ${budgetVerdict(p.total,program)}`;cell.append(verdict);
     const fitCell=programRow.insertCell();fitCell.textContent=programLine(h);const detail=document.createElement('small');
     detail.textContent=`${h.height.toFixed(1)} ft tall · ${Math.ceil(h.metrics.roof)} sq ft screened building cover · ${Math.ceil(h.metrics.impervious)} sq ft screened impervious${rules.gross?` · ${Math.ceil(h.metrics.gross)} sq ft screened gross floor area`:''}. Room layouts not drawn.`;fitCell.append(detail);
@@ -459,8 +461,8 @@ export function showLot(bundle,back,kept){
   const p=budgetFor(active),body=projectTable.tBodies[0];body.replaceChildren();let group='';
   const demo=p.lines.find(l=>l.id==='demolition');
   scope.textContent=`${demo?.priced?'Mapped demolition allowance':'Demolition not priced'} · ${program?'Early zoning screen':'Not a zoning check'}`;
-  if(h.bloom)scope.textContent+=' · Bloom not priced';
-  if(draft?.bloom)pendingBudget.textContent='Bloom preview · not priced';
+  if(h.bloom||draft?.bloom)scope.textContent+=' · Excludes Bloom sculpture and installation';
+  if(draft?.bloom)pendingBudget.textContent='Bloom preview · priced estimate unchanged';
   else if(draft){
    const next=budgetFor(active,draft.house,draft.label).total;
    const lo=next.low-p.total.low,hi=next.high-p.total.high;
@@ -482,7 +484,7 @@ export function showLot(bundle,back,kept){
   el('lot-project-likely-row').hidden=!program;el('lot-project-likely').textContent=program?money(p.total.likely):'';
   el('lot-project-summary').textContent=program?'Project breakdown · includes land line':'Project breakdown · construction and site costs';
   el('lot-project-excluded').textContent=`Not included: ${p.excluded.join(', ')}.${program?' *Likely is the midpoint of the priced range, not a quote.':''}`;
-  if(draft&&draft.index===active){const next=budgetFor(active,draft.house,draft.label);projectPreview.hidden=false;if(draft.shop)shopPrice(projectPreview,'Not applied yet',p.total,next.total,{line:next.lines.find(l=>l.id===`shop:${draft.shop}`)});else projectPreview.textContent=`Preview, not applied: whole project ${totalText(next.total)} (${spread(next.total.low-p.total.low,next.total.high-p.total.high)}).`;}
+  if(draft&&draft.index===active){const next=budgetFor(active,draft.house,draft.label);projectPreview.hidden=false;if(draft.shop)shopPrice(projectPreview,'Not applied yet',p.total,next.total,{line:next.lines.find(l=>l.id===`shop:${draft.shop}`)});else if(draft.bloom)projectPreview.textContent='Bloom preview: priced estimate unchanged; sculpture and installation excluded.';else projectPreview.textContent=`Preview, not applied: priced project estimate ${totalText(next.total)} (${spread(next.total.low-p.total.low,next.total.high-p.total.high)}).`;}
   else{projectPreview.hidden=true;projectPreview.textContent='';}
  }
  const cues=el('lot-part-cues');let cueTimer,hovered=null;
@@ -563,9 +565,16 @@ export function showLot(bundle,back,kept){
   panel.toggleAttribute('data-decision',!!draft);
   syncKeep();
   el('lot-bloom-panel').hidden=!draft?.bloom;
+   const bloomResult=el('lot-bloom-result'),bloom=houseBloom();
+   bloomResult.hidden=!!draft||open||showCut||canvas.hidden||!h||(!bloom&&!status.textContent.startsWith('Bloom removed'));
+   panel.toggleAttribute('data-bloom-result',!bloomResult.hidden);
+   el('lot-bloom-result-title').textContent=bloom?`Bloom sculpture · ${bloomName(bloom.idea)}`:'Bloom removed · house restored';
+   el('lot-bloom-edit').textContent=bloom?'Change Bloom':'Add a Bloom';
+   el('lot-bloom-view').hidden=!bloom;
+   el('lot-bloom-view').textContent=bloomFocus?'View whole house':'Focus on Bloom';
   decision.hidden=!draft;apply.textContent=draft?.bloom?'Apply Bloom':draft?.label==='Matched look'?'Apply look':draft?.shop?'Apply to estimate':'Apply change';el('lot-refine-preview').disabled=!!draft;
   undoEdit.hidden=!!draft||!history[active]?.length;
-  const lastEdit=history[active]?.at(-1)?.label??'';undoEdit.textContent=/^Shop this: /.test(lastEdit)?`Undo ${lastEdit.replace(/^Shop this: /,'')}`:'Undo last change';
+  const lastEdit=history[active]?.at(-1)?.label??'';undoEdit.textContent=lastEdit==='Bloom sculpture'?'Undo Bloom sculpture':/^Shop this: /.test(lastEdit)?`Undo ${lastEdit.replace(/^Shop this: /,'')}`:'Undo last change';
   marker.visible=!!spot&&!draft;
   next.hidden=!h||showCut||!!draft;trigger.hidden=open;trigger.setAttribute('aria-expanded',String(open));
   canvas.setAttribute('aria-describedby',draft?'lot-refine-status':open?'lot-refine-hint':'lot-gesture-hint');
@@ -573,7 +582,11 @@ export function showLot(bundle,back,kept){
   if(!h||showCut||canvas.hidden||draft){hideCues();hover(null);}
   gestureHint.hidden=(hintSeen&&!picking)||!h||showCut||canvas.hidden||!!draft;
  }
- function restoreBloomView(d){if(d.view){controls.minDistance=d.view.min;controls.target.copy(d.view.target);camera.position.copy(d.view.position);controls.update();}}
+ function houseBloom(){return houses[active]?.bloom;}
+  function frameBloom(b){if(!b)return;bloomFocus=true;surroundings=false;const center=group.localToWorld(new T.Vector3(...b.point,b.z+2.35));controls.target.copy(center);controls.minDistance=4;camera.fov=37;camera.updateProjectionMatrix();camera.position.copy(center).addScaledVector(new T.Vector3(4,3,8).normalize(),Math.max(12,9/camera.aspect));controls.update();render();}
+  el('lot-bloom-view').onclick=()=>{if(bloomFocus)reset();else frameBloom(houseBloom());syncRefinement();};
+  el('lot-bloom-edit').onclick=()=>{const h=houses[active];if(h.bloom){const bloom=structuredClone(h.bloom);createDraft(h,{house:{...h,bloom},label:'Bloom sculpture',bloom:true});}else{trigger.click();text.value='make a Bloom here';}};
+  function restoreBloomView(d){bloomFocus=false;if(d.view){controls.minDistance=d.view.min;controls.target.copy(d.view.target);camera.position.copy(d.view.position);controls.update();}}
  function dropDraft(){
   if(!draft)return;
   restoreBloomView(draft);free(draft.model);draft=null;if(models[active])models[active].visible=true;drawProject();
@@ -661,14 +674,14 @@ export function showLot(bundle,back,kept){
   const delta=result.house.range.map((v,i)=>v-h.range[i]);
   const change=delta.every(v=>v===0)?'House-only estimate unchanged':delta[0]===delta[1]?`${currency.format(Math.abs(delta[0]))} ${delta[0]<0?'less':'more'} at both ends`:`Low end ${signed(delta[0])} · High end ${signed(delta[1])}`;
   const now=budgetFor(active,h),next=budgetFor(active,result.house,result.label);
-  if(result.bloom){draft.view={position:camera.position.clone(),target:controls.target.clone(),min:controls.minDistance};status.textContent='Bloom preview · Not applied. Sculpture cost is not included.';draft.ideas=Array.from({length:3},(_,i)=>i===result.house.bloom.idea?result.house.bloom:bloomIdea(result.house.bloom,i));el('lot-bloom-title').textContent=`${result.house.bloom.idea+1} of 3 · ${bloomName(result.house.bloom.idea)}`;}
+  if(result.bloom){draft.view={position:camera.position.clone(),target:controls.target.clone(),min:controls.minDistance};status.textContent='Preview only · Not applied. Sculpture and installation excluded from priced estimate.';draft.ideas=Array.from({length:3},(_,i)=>i===result.house.bloom.idea?result.house.bloom:bloomIdea(result.house.bloom,i));el('lot-bloom-title').textContent=`${result.house.bloom.idea+1} of 3 · ${bloomName(result.house.bloom.idea)}`;}
   else if(result.shop){const line=next.lines.find(x=>x.id===`shop:${result.shop}`);shopPrice(status,`${result.label.replace(/^Shop this: /,'')} · Not applied yet. Estimate only; 3D view won’t change.`,now.total,next.total,{line});}
-  else status.textContent=`Preview: ${result.label} · ${showRange(result.house)} house only. ${change}. Whole project would be ${totalText(next.total)} (now ${totalText(now.total)}). Not applied.`+ (result.label==='Matched look'?` ${lookNote(result.house)}`:'');
+  else status.textContent=`Preview: ${result.label} · ${showRange(result.house)} house only. ${change}. Priced project estimate would be ${totalText(next.total)} (now ${totalText(now.total)}). Not applied.`+ (result.label==='Matched look'?` ${lookNote(result.house)}`:'');
   drawProject();
   syncRefinement();marker.visible=false;sun.shadow.needsUpdate=true;render();
   // Keep the live preview and its decision adjacent rather than placing a toolbar over the canvas.
   fitDock();
-  if(result.bloom){const b=result.house.bloom;const center=group.localToWorld(new T.Vector3(...b.point,b.z+2.35));controls.target.copy(center);controls.minDistance=4;camera.position.copy(center).addScaledVector(new T.Vector3(4,3,8).normalize(),Math.max(12,9/camera.aspect));controls.update();render();el('lot-bloom-next').focus({preventScroll:true});}
+  if(result.bloom){frameBloom(result.house.bloom);el('lot-bloom-next').focus({preventScroll:true});}
   else apply.focus({preventScroll:true});
  }
  function updateBloom(make){
@@ -706,12 +719,14 @@ export function showLot(bundle,back,kept){
  function spread(a,b){return a===b?signed(a):`${signed(a)} in low estimate · ${signed(b)} in high estimate`;}
  function signed(v){return v===0?'unchanged':`${v<0?'−':'+'}${currency.format(Math.abs(v))}`;}
  el('lot-refine-discard').onclick=()=>{
-  const matched=draft?.label==='Matched look',draftShop=!!draft?.shop;
+  const matched=draft?.label==='Matched look',draftShop=!!draft?.shop,wasBloom=draft?.bloom;
   dropDraft();
+  if(wasBloom){open=false;spot=null;selected='';}
   receipt='discarded';
   status.textContent=keptId&&savedSignature!==signature()?'Preview discarded. Applied edits not saved to your kept design yet.':'Preview discarded. Nothing from this preview was applied.';
   syncRefinement();
-  const focus=matched?el('lot-look-open'):draftShop?shopOpen:text;
+  if(wasBloom){resize();reset();}
+  const focus=wasBloom?trigger:matched?el('lot-look-open'):draftShop?shopOpen:text;
   if(!form.hidden)fitDock();else window.scrollTo(0,0);
   focus.focus({preventScroll:true});
  };
@@ -721,14 +736,15 @@ export function showLot(bundle,back,kept){
  }
  apply.onclick=()=>{
   if(!draft||draft.index!==active||draft.before!==houses[active])return;
-  const {house,model,label,before}=draft,draftKind=draft.shop;restoreBloomView(draft);draft=null;
+  const {house,model,label,before}=draft,draftKind=draft.shop,wasBloom=draft.bloom;restoreBloomView(draft);draft=null;
   (history[active]??=[]).push({before,label});free(models[active]);models[active]=model;houses[active]=house;
   open=false;text.value='';spot=null;selected='';
   photoView.invalidate();refreshComparison();sync();
   const next=budgetFor(active),line=next.lines.find(x=>x.id===`shop:${draftKind}`);
   if(draftKind)shopPrice(status,`Added to estimate: ${label.replace(/^Shop this: /,'')}`,budgetFor(active,before).total,next.total,{line});
-  else status.textContent=`Applied: ${label}. ${showRange(house)} house-only estimate. Whole project ${totalText(next.total)}.`;
-  syncKeep();fitDock();undoEdit.focus({preventScroll:true});
+  else if(wasBloom)status.textContent='Bloom applied to this proposal. Priced estimate unchanged; sculpture and installation excluded.';
+   else status.textContent=`Applied: ${label}. ${showRange(house)} house-only estimate. Priced project estimate ${totalText(next.total)}.`;
+  syncRefinement();fitDock();if(wasBloom){frameBloom(house.bloom);syncRefinement();}undoEdit.focus({preventScroll:true});
  };
  undoEdit.onclick=()=>{
   if(draft||!history[active]?.length)return;
@@ -736,8 +752,9 @@ export function showLot(bundle,back,kept){
   const {before,label}=history[active].pop();free(models[active]);models[active]=makeModel(before);houses[active]=before;
   open=false;text.value='';spot=null;selected='';photoView.invalidate();refreshComparison();sync();const restored=budgetFor(active).total;
   if(label.startsWith('Shop this: '))shopPrice(status,`Undid: ${label.slice(11)}.`,restored,restored,{undo:true});
-  else status.textContent=`Undid: ${label}. ${showRange(before)} house-only estimate. Whole project ${totalText(restored)}.`;
-  syncKeep();
+  else if(label==='Bloom sculpture')status.textContent=before.bloom?'Previous Bloom restored. Priced estimate unchanged.':'Bloom removed. Priced estimate unchanged.';
+   else status.textContent=`Undid: ${label}. ${showRange(before)} house-only estimate. Priced project estimate ${totalText(restored)}.`;
+  syncRefinement();if(label==='Bloom sculpture'){resize();if(before.bloom)frameBloom(before.bloom);else reset();fitDock();}
   (undoEdit.hidden?trigger:undoEdit).focus({preventScroll:true});
  };
  el('lot-reset').onclick=reset;el('lot-back').onclick=close;
