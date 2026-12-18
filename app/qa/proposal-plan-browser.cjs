@@ -12,10 +12,20 @@ const {withStudio}=require('./gate/harness.cjs');
   const kitchen=()=>svg.locator('[data-room]').filter({has:page.locator('title',{hasText:'Kitchen'})});
   const rect=()=>kitchen().locator('rect').first().getAttribute('height');
   const hit=async id=>assert.ok(await g(id).evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=Math.min(innerHeight,visualViewport.height)&&r.height>=44&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),id+' is not fully tappable');
-  const original=await rect(),budget=await g('project-total').textContent();await shot('plan');
-  await kitchen()[device==='phone'?'tap':'click']();assert.match(await g('refine-target').innerText(),/Kitchen/);await g('refine-text').fill('make this bigger');await press('#lot-refine-preview');assert.match(await g('refine-status').innerText(),/Preview: Resize Kitchen/);assert.notEqual(await rect(),original);assert.equal(await g('project-total').textContent(),budget);await hit('refine-apply');await hit('refine-discard');await shot('plan-preview');
+  const headline=async(phase=false)=>{
+   if(device!=='phone')return;
+   for(const [width,height] of phase?[[390,844]]:[[375,667],[390,844]]){
+    if(page.viewportSize().width!==width||page.viewportSize().height!==height)await page.setViewportSize({width,height});
+    const b=g('budget-toggle');await b.scrollIntoViewIfNeeded();
+    const fit=await b.evaluate(e=>{const r=document.createRange();r.selectNodeContents(e);const b=e.getBoundingClientRect();return [...r.getClientRects()].every(x=>x.left>=b.left&&x.right<=Math.min(b.right,innerWidth)-14);});
+    assert.ok(fit,`Estimate headline clips at ${width}x${height}`);
+    assert.match(await b.innerText(),/^House: .*\nProject so far: /);
+   }
+  };
+  const original=await rect(),budget=await g('project-total').textContent();await headline();await shot('plan');
+  await kitchen()[device==='phone'?'tap':'click']();assert.match(await g('refine-target').innerText(),/Kitchen/);await g('refine-text').fill('make this bigger');await press('#lot-refine-preview');assert.match(await g('refine-status').innerText(),/Preview: Resize Kitchen/);assert.notEqual(await rect(),original);assert.equal(await g('project-total').textContent(),budget);await headline(true);await hit('refine-apply');await hit('refine-discard');await shot('plan-preview');
   await press('#lot-refine-discard');assert.equal(await rect(),original);await g('refine-text').fill('make this incredible');await press('#lot-refine-preview');assert.match(await g('refine-status').innerText(),/Try/);assert.equal(await g('refine-text').inputValue(),'make this incredible');
-  await g('refine-text').fill('make this bigger');await press('#lot-refine-preview');await press('#lot-refine-apply');assert.notEqual(await rect(),original);await shot('plan-applied');
+  await g('refine-text').fill('make this bigger');await press('#lot-refine-preview');await press('#lot-refine-apply');assert.notEqual(await rect(),original);await headline(true);await shot('plan-applied');
   await press('#lot-keep');await page.goto(page.url()+'&qa-lot');await page.locator('#lot-preview[data-ready=true]').waitFor();await press('#lot-plan-open');assert.notEqual(await rect(),original);await press('#lot-refine-undo');assert.equal(await rect(),original);assert.equal(await g('project-total').textContent(),budget);await press('#lot-plan-level-next');assert.match(await svg.textContent(),/Family room/);await press('#lot-photo-model');assert.ok(await g('viewport').locator('canvas').isVisible());
   console.log('PASS '+device+' proposal plan edit/preview/discard/keep/reopen/undo/level');
  });

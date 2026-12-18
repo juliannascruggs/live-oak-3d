@@ -49,3 +49,13 @@ test('split creates a separately accessible bedroom, and swapping stays scoped t
  assert.deepEqual(swap.house.plan.levels[1].partitions,upper.partitions);
  assert.deepEqual(swap.house.plan.levels[0],lower);
 });
+
+test('bath fixture blocks stay out of inward door swing',()=>{
+ for(const h of proposals)for(const l of h.plan.levels)for(const w of l.partitions.filter(w=>w.door)){
+  const r=l.rooms.find(r=>r.id===w.room);if(!r.fixtures.length)continue;
+  const dx=w.b[0]-w.a[0],dy=w.b[1]-w.a[1],len=Math.hypot(dx,dy),u=[dx/len,dy/len];
+  const a=w.a.map((x,i)=>x+u[i]*w.door.start),b=a.map((x,i)=>x+u[i]*w.door.width),c=[a[0]-u[1]*w.door.width,a[1]+u[0]*w.door.width];
+  const swing=[Math.min(a[0],b[0],c[0]),Math.min(a[1],b[1],c[1]),Math.max(a[0],b[0],c[0])-Math.min(a[0],b[0],c[0]),Math.max(a[1],b[1],c[1])-Math.min(a[1],b[1],c[1])];
+  for(const f of r.fixtures)assert.ok(!overlap(f.rect,swing),`${h.name} ${r.name} ${f.kind} obstructs swing`);
+ }
+});

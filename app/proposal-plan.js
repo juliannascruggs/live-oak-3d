@@ -66,10 +66,19 @@ function partitions(room,all,space){
   });
  });
 }
-function fixtures(r){
+function fixtures(r,parts){
  const [x,y,w,d]=r.rect;
  if(r.name==='Kitchen'&&w>=6&&d>=5)return [{kind:'counter',rect:[x+.55,y+.55,2,Math.min(d-1.1,10)]}];
- if(/Bath|Powder/.test(r.name)&&w>=5&&d>=5)return [{kind:'vanity',rect:[x+.55,y+.55,2,1.7]},{kind:'toilet',rect:[x+w-2,y+d-2.55,1.35,2]},...(r.name==='Powder'?[]:[{kind:'shower',rect:[x+.55,y+d-3.05,2.5,2.5]}])];
+ if(/Bath|Powder/.test(r.name)&&w>=5&&d>=5){
+  const swings=parts.filter(p=>p.room===r.id&&p.door).map(p=>{const len=Math.hypot(p.b[0]-p.a[0],p.b[1]-p.a[1]),u=p.b.map((v,i)=>(v-p.a[i])/len),a=p.a.map((v,i)=>v+u[i]*p.door.start),b=a.map((v,i)=>v+u[i]*p.door.width),c=[a[0]-u[1]*p.door.width,a[1]+u[0]*p.door.width];return [Math.min(a[0],b[0],c[0]),Math.min(a[1],b[1],c[1]),Math.max(a[0],b[0],c[0])-Math.min(a[0],b[0],c[0]),Math.max(a[1],b[1],c[1])-Math.min(a[1],b[1],c[1])];});
+  const placed=[];
+  for(const [kind,W,D] of [...(r.name==='Powder'?[]:[['shower',2.5,2.5]]),['vanity',2,1.7],['toilet',1.35,2]]){
+   const candidates=[];for(const [a,b] of [[W,D],[D,W]])for(let i=.55;i+a<=w-.55+.001;i+=.25)for(let j=.55;j+b<=d-.55+.001;j+=.25){const rect=[x+i,y+j,a,b];if(![...swings,...placed.map(f=>f.rect)].some(q=>overlap(q,rect)))candidates.push(rect);}
+   candidates.sort((a,b)=>{const wall=q=>Math.min(q[0]-x,q[1]-y,x+w-q[0]-q[2],y+d-q[1]-q[3]);return wall(a)-wall(b);});
+   if(candidates.length)placed.push({kind,rect:candidates[0]});
+  }
+  return placed;
+ }
  return [];
 }
 function layoutLevel(h,env,index,stair,counts,edit){
@@ -144,7 +153,7 @@ function layoutLevel(h,env,index,stair,counts,edit){
  for(const r of rooms)if(edit.names?.[r.id])r.name=edit.names[r.id];
  const footprint=[core,...wings].filter(r=>r[2]>.001&&r[3]>.001);
  const partitionsOut=rooms.flatMap(r=>partitions(r,rooms,footprint));
- return {id:index,z,footprint,gross:footprint.reduce((s,r)=>s+area(r),0),stairs:stair,rooms:rooms.map(r=>({...dimensions(r),fixtures:fixtures(r)})),partitions:partitionsOut};
+ return {id:index,z,footprint,gross:footprint.reduce((s,r)=>s+area(r),0),stairs:stair,rooms:rooms.map(r=>({...dimensions(r),fixtures:fixtures(r,partitionsOut)})),partitions:partitionsOut};
 }
 const isBed=r=>/^(?:Primary|Bedroom)/.test(r.name);
 const isBath=r=>/^(?:Bath|Powder)/.test(r.name);

@@ -83,7 +83,7 @@ export function showLot(bundle,back,kept){
  const controls=new OrbitControls(camera,renderer.domElement);controls.enablePan=false;controls.minDistance=span*.5;controls.maxDistance=span*7;controls.maxPolarAngle=Math.PI*.48;
  let pending=null,frames=0,restoreQuality=null,interacting=false,userOrbit=false;
  controls.addEventListener("start",()=>{userOrbit=true;});controls.addEventListener("end",()=>{userOrbit=false;});
- const render=()=>{if(pending===null)pending=requestAnimationFrame(()=>{pending=null;highlight.visible=!!hovered&&!canvas.hidden&&(!draft||draft.op?.type==='resize');try{if(marker.visible){const distance=camera.position.distanceTo(marker.getWorldPosition(new T.Vector3()));marker.scale.setScalar(Math.max(1.5,distance*Math.tan(T.MathUtils.degToRad(camera.fov/2))*18/Math.max(1,viewport.clientHeight)));}renderer.render(scene,camera);labelLot();frames++;}finally{highlight.visible=false;}});};
+ const render=()=>{if(pending===null)pending=requestAnimationFrame(()=>{pending=null;highlight.visible=!!hovered&&!canvas.hidden&&(!draft||draft.op?.type==='resize');try{if(marker.visible){const distance=camera.position.distanceTo(marker.getWorldPosition(new T.Vector3()));marker.scale.setScalar(Math.max(1.5,distance*Math.tan(T.MathUtils.degToRad(camera.fov/2))*30/Math.max(1,viewport.clientHeight)));}renderer.render(scene,camera);labelLot();frames++;}finally{highlight.visible=false;}});};
  const interactiveRender=()=>{
   if(!interacting){interacting=true;renderer.setPixelRatio(Math.min(quality.dpr,.65));}
   clearTimeout(restoreQuality);
@@ -356,10 +356,10 @@ export function showLot(bundle,back,kept){
   budget.replaceChildren();
   const label=document.createElement('strong');label.textContent=h?`${h.name} · House-only estimate`:'Running budget';budget.append(label);
   budget.append(h?` ${h.range.map(v=>currency.format(v)).join('–')}`:' No design yet');
-  if(h){const p=budgetFor(active),total=document.createElement('span');total.id='lot-budget-project';const amt=document.createElement('span');amt.className='lot-money';amt.textContent=totalText(p.total);total.append('Priced project estimate ',amt);const ex=document.createElement('small');ex.id='lot-budget-excludes';ex.textContent=(program&&program.land!==null?'Includes entered land price · ':(program?'Land price not entered · ':'Land not included · '))+' ';const see=document.createElement('a');see.href='#lot-project';see.id='lot-budget-see';see.textContent=projectPanel.open?'Hide breakdown':'See breakdown';see.setAttribute('aria-controls','lot-project');see.setAttribute('aria-expanded',String(projectPanel.open));const label=o=>{see.textContent=o?'Hide breakdown':'See breakdown';see.setAttribute('aria-expanded',String(o));};see.onclick=e=>{e.preventDefault();if(projectPanel.open){projectPanel.open=false;label(false);return;}projectPanel.open=true;label(true);projectPanel.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});projectPanel.querySelector('summary').focus({preventScroll:true});};ex.append(see);total.append(ex);budget.append(total);}
+  if(h){const p=budgetFor(active),total=document.createElement('span');total.id='lot-budget-project';const amt=document.createElement('span');amt.className='lot-money';amt.textContent=totalText(p.total);total.append('Project so far (excludes unpriced work) ',amt);const ex=document.createElement('small');ex.id='lot-budget-excludes';ex.textContent=(program&&program.land!==null?'Includes entered land price · ':(program?'Land price not entered · ':'Land not included · '))+' ';const see=document.createElement('a');see.href='#lot-project';see.id='lot-budget-see';see.textContent=projectPanel.open?'Hide breakdown':'See breakdown';see.setAttribute('aria-controls','lot-project');see.setAttribute('aria-expanded',String(projectPanel.open));const label=o=>{see.textContent=o?'Hide breakdown':'See breakdown';see.setAttribute('aria-expanded',String(o));};see.onclick=e=>{e.preventDefault();if(projectPanel.open){projectPanel.open=false;label(false);return;}projectPanel.open=true;label(true);projectPanel.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});projectPanel.querySelector('summary').focus({preventScroll:true});};ex.append(see);total.append(ex);budget.append(total);}
   drawProject();
   budgetToggle.hidden=!h;
-  if(h){const p=budgetFor(active);budgetToggle.textContent=planOpen?`House only ${short(h.range[0],h.range[1])} · Partial project ${short(p.total.low,p.total.high)}`:`House ${short(h.range[0],h.range[1])} · Priced ${short(p.total.low,p.total.high)}`;budgetToggle.setAttribute('aria-label',`House-only estimate ${showRange(h)}. Priced project estimate ${totalText(p.total)}. ${budgetToggle.getAttribute('aria-expanded')==='true'?'Hide':'Show'} details.`);}
+  if(h){const p=budgetFor(active);const lines=document.createElement('span');lines.className='lot-budget-headlines';for(const value of [`House: ${short(...h.range)}`,`Project so far: ${short(p.total.low,p.total.high)}`]){const row=document.createElement('span');row.textContent=value;lines.append(row);}budgetToggle.replaceChildren(lines);budgetToggle.setAttribute('aria-label',`House-only estimate ${showRange(h)}. Project so far ${totalText(p.total)}, excluding unpriced work. ${budgetToggle.getAttribute('aria-expanded')==='true'?'Hide':'Show'} details.`);}
   else{budgetToggle.setAttribute('aria-expanded','false');barBox.classList.remove('lot-open');}
   canvas.setAttribute('aria-label',h?`3D ${h.name} concept on the mapped terrain`:'3D terrain and mapped lot boundary');
   sun.shadow.needsUpdate=true;
@@ -407,7 +407,7 @@ export function showLot(bundle,back,kept){
    sun.shadow.needsUpdate=true;renderer.setRenderTarget(preview);renderer.render(scene,thumbCamera);renderer.readRenderTargetPixels(preview,0,0,288,120,buffer);
    for(let y=0;y<120;y++)pixels.data.set(buffer.subarray((119-y)*1152,(120-y)*1152),y*1152);
    ctx.putImageData(pixels,0,0);img.src=thumb.toDataURL();
-   const b=document.createElement('button');b.type='button';b.textContent=h.name;b.onclick=()=>selectConcept(i);th.append(img,b);choiceButtons.push(b);
+   const b=document.createElement('button');b.type='button';b.textContent=h.name;b.onclick=()=>selectConcept(i);th.append(b,img);choiceButtons.push(b);
    let windows=false;models[i].traverse(o=>{windows ||= o.userData.role==='privacy-window';});
    rows[0].insertCell().textContent=h.range.map(v=>currency.format(v)).join('–');
    const rate=document.createElement('small');rate.textContent=`$${h.rate.join('–$')}/sq ft · ${number.format(h.sqft)} sq ft base + roof and covered entry allowances`+(h.look?`; ${lookNote(h)}`:'');rows[0].lastElementChild.append(rate);
@@ -508,9 +508,10 @@ export function showLot(bundle,back,kept){
   if(!h)return;
   const p=budgetFor(active),body=projectTable.tBodies[0];body.replaceChildren();let group='';
   const demo=p.lines.find(l=>l.id==='demolition');
-  scope.textContent=`Planning allowance · ${demo?.priced?'Mapped demolition allowance':'Demolition not priced'} · ${program?'Early zoning screen':'Not a zoning check'}`;
-  scope.textContent+=h.bloom||draft?.bloom?' · Excludes Bloom sculpture and installation':' · Bloom sculpture + installation not priced if added';
-  if(planOpen)scope.textContent='Partial project includes house, site work, permits, design and contingency. '+(program&&program.land!==null?'Includes entered land. ':'Excludes land. ')+(demo?.priced?'Includes mapped demolition. ':'Demolition not priced. ')+'Other exclusions in estimate details.';
+  const excluded=[...(program?.land!=null?[]:['land']),...(!demo?.priced?['demolition']:[]),'power/gas','survey','trees',...(h.bloom||draft?.bloom?['Bloom sculpture and installation']:[])];
+  scope.textContent=`Not included: ${excluded.join(', ')}. ${program?'Early zoning screen.':'Not a zoning check.'}`;
+  if(h.planEdits&&Object.keys(h.planEdits).length)scope.textContent+=' Room changes not separately priced.';
+  scope.title=`House and site allowances, permits, design and contingency; ${program?'early zoning screen':'not a zoning check'}.`;
   if(draft?.op?.type==='edit_room')pendingBudget.textContent='Room changes not separately priced';
   else if(draft?.bloom)pendingBudget.textContent='Bloom preview · priced estimate unchanged';
   else if(draft){
@@ -628,7 +629,7 @@ export function showLot(bundle,back,kept){
    el('lot-bloom-edit').textContent=bloom?'Change Bloom':'Add a Bloom';
    el('lot-bloom-view').hidden=!bloom;
    el('lot-bloom-view').textContent=bloomFocus?'View whole house':'Focus on Bloom';
-  decision.hidden=!draft;apply.textContent=draft?.bloom?'Apply Bloom':draft?.label==='Matched look'?'Apply look':draft?.shop?'Apply to estimate':'Apply change';el('lot-refine-preview').disabled=!!draft;
+  decision.hidden=!draft;apply.textContent=draft?.bloom?'Apply Bloom':draft?.label==='Matched look'?'Apply look':draft?.shop?'Apply to estimate':'Apply change';el('lot-refine-preview').disabled=!!draft||!el('lot-fit-message').hidden;
   undoEdit.hidden=!!draft||!history[active]?.length;
   const lastEdit=history[active]?.at(-1)?.label??'';undoEdit.textContent=lastEdit==='Bloom sculpture'?'Undo Bloom sculpture':/^Shop this: /.test(lastEdit)?`Undo ${lastEdit.replace(/^Shop this: /,'')}`:'Undo last change';
   marker.visible=!!spot&&!draft;
@@ -699,7 +700,7 @@ export function showLot(bundle,back,kept){
    createDraft(h,{house:{...h,bloom},label:'Bloom sculpture',bloom:true});return;
   }
   const result=refineHouse(site,h,text.value,spot,{rules,program,selected,target:selectedTarget});
-  if(!result.house){status.textContent=result.error;const pool=/pool/i.test(text.value)&&selectedTarget?.kind==='lot';if(pool&&result.alternatives){const notice=el('lot-fit-message');notice.hidden=false;notice.textContent=result.alternatives.length?'No pool fit near this spot. Try a checked position below.':'No modeled pool fit found. Try smaller dimensions or another location.';status.textContent=result.error.replace(/ Try (a smaller size or another|a flatter) spot\.$/,'');fitDock();suggestions.replaceChildren(...result.alternatives.map(a=>{const b=document.createElement('button');b.type='button';b.textContent=`Preview ${a.label} · ${Math.round(Math.hypot(a.point[0]-spot[0],a.point[1]-spot[1]))} ft away`;b.onclick=()=>createDraft(h,{...a,adjustment:{distance:Math.hypot(a.point[0]-spot[0],a.point[1]-spot[1]),turned:a.turned,resized:false}});return b;}));suggestions.hidden=!result.alternatives.length;return;}const examples=planOpen?['Make this bigger','Make this smaller','Add a bedroom here']:selectedTarget?.kind==='lot'?['Put a pool here','Add a patio here','Build a deck here']:selectedTarget?.kind==='window'?['Make this window 10% wider','Make this window 10% taller']:selectedTarget?.kind==='feature'?['Remove this']:['Make it a flat roof','Make it 2 feet wider'];suggestions.replaceChildren(...examples.map(example=>{const b=document.createElement('button');b.type='button';b.textContent=example;b.onclick=()=>{text.value=example;text.oninput();text.focus();};return b;}));suggestions.hidden=false;return;}
+  if(!result.house){status.textContent=result.error;const pool=/pool/i.test(text.value)&&selectedTarget?.kind==='lot';if(pool&&result.alternatives){const notice=el('lot-fit-message');notice.hidden=false;notice.textContent=result.alternatives.length?'No pool fit near this spot. Try a checked position below.':'No modeled pool fit found. Try smaller dimensions or another location.';status.textContent=result.error.replace(/ Try (a smaller size or another|a flatter) spot\.$/,'');fitDock();suggestions.replaceChildren(...result.alternatives.map(a=>{const b=document.createElement('button');b.type='button';b.textContent=`Preview ${a.label} · ${Math.round(Math.hypot(a.point[0]-spot[0],a.point[1]-spot[1]))} ft away`;b.onclick=()=>createDraft(h,{...a,adjustment:{distance:Math.hypot(a.point[0]-spot[0],a.point[1]-spot[1]),turned:a.turned,resized:false}});return b;}));suggestions.hidden=!result.alternatives.length;el('lot-refine-preview').disabled=true;suggestions.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('primary',i===0));return;}const examples=planOpen?['Make this bigger','Make this smaller','Add a bedroom here']:selectedTarget?.kind==='lot'?['Put a pool here','Add a patio here','Build a deck here']:selectedTarget?.kind==='window'?['Make this window 10% wider','Make this window 10% taller']:selectedTarget?.kind==='feature'?['Remove this']:['Make it a flat roof','Make it 2 feet wider'];suggestions.replaceChildren(...examples.map(example=>{const b=document.createElement('button');b.type='button';b.textContent=example;b.onclick=()=>{text.value=example;text.oninput();text.focus();};return b;}));suggestions.hidden=false;return;}
   createDraft(h,result);
  };
  // Differences follow the low and high estimate endpoints (they aren't sorted).
@@ -809,6 +810,7 @@ export function showLot(bundle,back,kept){
   const next=budgetFor(active),line=next.lines.find(x=>x.id===`shop:${draftKind}`);
   if(draftKind)shopPrice(status,`Added to estimate: ${label.replace(/^Shop this: /,'')}`,budgetFor(active,before).total,next.total,{line});
   else if(wasBloom)status.textContent='Bloom applied to this proposal. Priced estimate unchanged; sculpture and installation excluded.';
+   else if(label.startsWith('Resize ')||label.startsWith('Swap ')||label==='Add a bedroom')status.textContent=`Applied: ${label}. Estimate unchanged; room changes not separately priced.`;
    else status.textContent=`Applied: ${label}. ${showRange(house)} house-only estimate. Priced project estimate ${totalText(next.total)}.`;
   syncRefinement();fitDock();if(wasBloom){frameBloom(house.bloom);syncRefinement();}else if(poolView)framePool(house.features.at(-1));undoEdit.focus({preventScroll:true});
  };
