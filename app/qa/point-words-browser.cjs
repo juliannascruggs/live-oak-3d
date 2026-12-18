@@ -10,7 +10,7 @@ const {withStudio}=require('./gate/harness.cjs');
   await page.goto(url('?qa-lot'));const g=id=>page.locator('#lot-'+id),cv=g('viewport').locator('canvas');
   await page.locator('#scene-address').fill('123 Test Study St');await press('#scene-form button[type=submit]');await page.locator('#lot-preview[data-ready=true]').waitFor();await press('#lot-propose');
   await g('choices').getByRole('button',{name:'Stack House',exact:true}).click();await press('#lot-return');
-  const read=()=>cv.evaluate(c=>c.qaPointWords());const amount=()=>g('project-total').textContent();const compare=()=>g('choices').getByRole('row',{name:/Whole project/}).textContent();
+  const read=()=>cv.evaluate(c=>c.qaPointWords());const amount=()=>g('project-total').textContent();const compare=()=>g('choices').getByRole('row',{name:/Priced project estimate/}).textContent();
   const field=g('refine-text');const submit=async value=>{await field.fill(value);await press('#lot-refine-preview');};
   const tap=async uv=>{await cv.scrollIntoViewIfNeeded();const r=await cv.boundingBox();const [x,y]=[r.x+r.width*uv[0],r.y+r.height*uv[1]];assert.ok(await page.evaluate(([x,y])=>document.elementFromPoint(x,y)?.matches('#lot-viewport canvas'),[x,y]),'Tap occluded');await point([x,y]);};
   const baseline=await amount(),row=await compare();
