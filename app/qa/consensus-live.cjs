@@ -65,7 +65,8 @@ async function main() {
       await l('#lot-refine-text').fill('make it a flat roof');await click('#lot-refine-preview');
       assert.match(await text('#lot-refine-status'),/Preview: Flat roof.*Not applied/s);assert.equal(await total(),base);await shot('edit-preview');
       await click('#lot-refine-apply');assert.match(await text('#lot-refine-status'),/Applied: Flat roof/);const edited=await total();assert.notEqual(edited,base);
-      await click('#lot-project summary');await show('#lot-project');
+      await click('#lot-project summary');
+      await p.waitForFunction(()=>{const bar=document.querySelector('#lot-budget-bar').getBoundingClientRect(),summary=document.querySelector('#lot-project summary').getBoundingClientRect(),reconcile=document.querySelector('#lot-house-reconcile').getBoundingClientRect();return summary.top>=bar.bottom-1&&reconcile.top>=bar.bottom&&reconcile.bottom<=innerHeight;});
       assert.match(await text('#lot-house-reconcile'),/House only after applied edits/);
       await shot('estimate');
       await click('#lot-shop-open');await l('#lot-shop-heading').waitFor();

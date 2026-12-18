@@ -443,7 +443,13 @@ export function showLot(bundle,back,kept){
  }
  const barObserver=new ResizeObserver(()=>{panel.style.setProperty('--lot-bar-h',`${Math.ceil(barBox.getBoundingClientRect().height)+8}px`);if(draft)sizeDecision();});barObserver.observe(barBox);
  const projectPanel=el('lot-project'),projectTable=el('lot-project-table'),projectPreview=el('lot-project-preview');
- projectPanel.addEventListener('toggle',()=>{const see=el('lot-budget-see');if(see){see.textContent=projectPanel.open?'Hide breakdown':'See breakdown';see.setAttribute('aria-expanded',String(projectPanel.open));}});
+ projectPanel.addEventListener('toggle',()=>{
+  const see=el('lot-budget-see');if(see){see.textContent=projectPanel.open?'Hide breakdown':'See breakdown';see.setAttribute('aria-expanded',String(projectPanel.open));}
+  if(projectPanel.open&&!projectPanel.hidden){
+   // Anchor the summary below the actual pinned bar, not the center of the tall details panel.
+   requestAnimationFrame(()=>{if(projectPanel.open){const top=projectPanel.getBoundingClientRect().top+scrollY-barBox.getBoundingClientRect().height-8;window.scrollTo({top:Math.max(0,top),behavior:'instant'});}});
+  }
+ });
  function drawProject(){
   const h=houses[active],scope=el('lot-budget-scope'),pendingBudget=el('lot-budget-decision');
   projectPanel.hidden=scope.hidden=!h;pendingBudget.hidden=!draft||!h;
