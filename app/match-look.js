@@ -23,7 +23,7 @@ export function lookPhotoStyle(h){
 const by=s=>document.getElementById('lot-look-'+s);
 const make=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
 const readable=v=>v.replaceAll('-',' ').replace(/^./,c=>c.toUpperCase());
-const isHeif=file=>['image/heic','image/heif'].includes(file.type)||(!file.type&&/\.(heic|heif)$/i.test(file.name));
+const isHeif=file=>['image/heic','image/heif'].includes(file.type)||((!file.type||file.type==='application/octet-stream')&&/\.(heic|heif)$/i.test(file.name));
 const allowed=file=>file.size<=8_000_000&&(['image/jpeg','image/png','image/webp'].includes(file.type)||isHeif(file));
 async function packet(file){
  if(!allowed(file))throw Error('Use JPEG, PNG, WebP or HEIC photos under 8 MB each.');
