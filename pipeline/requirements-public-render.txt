@@ -1,0 +1,3 @@
+# Install in permanent copied venv (not uv run --with / uv cache).
+pillow==13.0.0
+pillow-heif==1.8.1

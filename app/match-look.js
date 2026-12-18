@@ -23,8 +23,13 @@ export function lookPhotoStyle(h){
 const by=s=>document.getElementById('lot-look-'+s);
 const make=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
 const readable=v=>v.replaceAll('-',' ').replace(/^./,c=>c.toUpperCase());
+const isHeif=file=>['image/heic','image/heif'].includes(file.type)||((!file.type||file.type==='application/octet-stream')&&/\.(heic|heif)$/i.test(file.name));
+const allowed=file=>file.size<=8_000_000&&(['image/jpeg','image/png','image/webp'].includes(file.type)||isHeif(file));
 async function packet(file){
- if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8_000_000)throw Error('Use a JPEG, PNG or WebP image under 8 MB.');
+ if(!allowed(file))throw Error('Use JPEG, PNG, WebP or HEIC photos under 8 MB each.');
+ // Native iPhone photos may not decode in browser canvas. The reader also
+ // accepts HEIF and sanitizes its pixels before sending them to the AI.
+ if(isHeif(file))return {image:await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);})};
  const src=URL.createObjectURL(file);const im=new Image();im.src=src;
  try{await im.decode();if(Math.min(im.width,im.height)<64||im.width*im.height>24_000_000)throw Error('Use a photo at least 64 pixels wide and tall, up to 24 megapixels.');
  const scale=Math.min(1,1024/Math.max(im.width,im.height)),canvas=make('canvas');canvas.width=Math.round(im.width*scale);canvas.height=Math.round(im.height*scale);
@@ -50,7 +55,7 @@ export function matchLook(open,preview){
   });
  }
  function add(files){if(request)return;const next=Array.from(files);if(next.length+items.length>3){status.textContent='Choose up to three reference photos.';return;}
- if(next.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>8_000_000)){status.textContent='Use JPEG, PNG or WebP files under 8 MB each.';return;}
+ if(next.some(f=>!allowed(f))){status.textContent='Use JPEG, PNG, WebP or HEIC photos under 8 MB each.';return;}
  items.push(...next.map(file=>({file,name:file.name})));look=null;status.textContent='';draw();}
  toggle.onclick=()=>{if(panel.hidden){open();panel.hidden=false;toggle.setAttribute('aria-expanded','true');panel.scrollIntoView({block:'start',behavior:'instant'});source.focus({preventScroll:true});}else hide(false);};
  source.onchange=()=>{add(source.files);source.value='';};
@@ -63,7 +68,9 @@ export function matchLook(open,preview){
   const task=new AbortController(),{signal}=task;request=task;look=null;draw();status.textContent='Reading your references…';
   const timeout=setTimeout(()=>task.abort(),65000);
   try{const payload=await Promise.all(items.map(item=>item.file?packet(item.file):{url:item.url}));
-   const reply=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal});
+   const body=JSON.stringify(payload);
+   if(body.length>12_000_000)throw Error('Use smaller photos or read fewer at a time (12 MB total encoded upload).');
+   const reply=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body,signal});
    if(reply.status===429)throw Error('The reader is busy. Try again later.');
    if(!reply.ok)throw Error();const {id}=await reply.json();if(!/^[0-9a-f]{32}$/.test(id))throw Error();
    while(!signal.aborted){await new Promise(r=>setTimeout(r,1250));const poll=await fetch(`${api}/${id}`,{signal});if(!poll.ok)throw Error();const data=await poll.json();if(data.status==='reading')continue;
