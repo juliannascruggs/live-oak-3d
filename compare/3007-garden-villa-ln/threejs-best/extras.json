@@ -345,7 +345,7 @@
    "level": 0,
    "wall": "w0_42",
    "kind": "entry",
-   "at": 1.5,
+   "at": 0.39,
    "w": 4.6,
    "sill": 0,
    "head": 9.0,
@@ -374,23 +374,12 @@
    "src": "v181: 3-0x6-0 door centred ~29.5 ft along w1_34 - registered p11 dimension chain AND photo 001 (door at 0.82-0.86 of railing; old model 0.71-0.80)"
   },
   {
-   "id": "x_primary",
-   "level": 0,
-   "wall": "w0_6",
-   "kind": "french",
-   "at": 4.0,
-   "w": 6.0,
-   "sill": 0,
-   "head": 8.0,
-   "src": "plan p10: primary bedroom double doors to rear yard"
-  },
-  {
    "id": "xg_doors",
    "level": 0,
    "wall": "xw0_0",
    "kind": "french",
-   "at": 2.867936214908922,
-   "w": 5.0,
+   "at": 0.0,
+   "w": 5.8,
    "sill": 0,
    "head": 8.0,
    "src": "photo 001/018: pair of glass doors, primary wing"
@@ -444,8 +433,8 @@
    "level": 0,
    "wall": "w0_3",
    "kind": "window",
-   "at": 18.49,
-   "w": 2.2,
+   "at": 18.04,
+   "w": 1.8,
    "sill": 3.1,
    "head": 7.8,
    "src": "permit elevation south"
@@ -466,22 +455,33 @@
    "level": 0,
    "wall": "xg_cpwall",
    "kind": "door",
-   "at": 1.718500000000011,
+   "at": 0.3,
    "w": 3.0,
    "sill": 0,
    "head": 8.0,
    "src": "plan p10 3-0x8-0; A3.1 north elevation door"
   },
   {
-   "id": "xd_laundry",
-   "level": 0,
-   "wall": "w0_29",
-   "kind": "door",
-   "at": 0.1,
-   "w": 3.0,
-   "sill": 0,
-   "head": 8.0,
-   "src": "Dos QA r1 #4: plan tag 3-0x8-0"
+   "id": "x_b2win",
+   "level": 1,
+   "wall": "w1_0",
+   "kind": "window",
+   "at": 23.7,
+   "w": 2.0,
+   "sill": 3.0,
+   "head": 6.67,
+   "src": "Dos r2 #11: A2.2 2-0x4-0 over Bath 2 toilet"
+  },
+  {
+   "id": "x_b4win",
+   "level": 1,
+   "wall": "w1_1",
+   "kind": "window",
+   "at": 7.0,
+   "w": 2.0,
+   "sill": 3.8,
+   "head": 7.6,
+   "src": "Dos r2 #12: A2.2 2-0x4-0 over Bedroom 4 toilet"
   }
  ],
  "openings_remove": [
@@ -494,6 +494,7 @@
   "o0_18",
   "o0_19",
   "o0_9",
+  "o1_0",
   "o1_3"
  ],
  "siding_zones": [
@@ -1970,12 +1971,12 @@
   "w0_21",
   "w0_22",
   "w0_23",
+  "w0_33",
   "w0_72",
   "w0_73",
   "w0_74",
   "w0_75",
   "w0_76",
-  "w1_11",
   "w1_12",
   "w1_13",
   "w1_14",
@@ -1983,6 +1984,7 @@
   "w1_17",
   "w1_18",
   "w1_19",
+  "w1_25",
   "w1_27"
  ],
  "front_land": {
@@ -2165,6 +2167,34 @@
    "t": 0.5,
    "ext": true,
    "src": "plan p10: 3-0x8-0 garage door to carport at end of w0_5 (gap had no wall)"
+  },
+  {
+   "id": "xw1_cl0",
+   "level": 1,
+   "a": [
+    1.465,
+    -27.003
+   ],
+   "b": [
+    1.76,
+    -26.325
+   ],
+   "t": 0.375,
+   "src": "A2.2 closet front stub"
+  },
+  {
+   "id": "xw1_cl1",
+   "level": 1,
+   "a": [
+    3.869,
+    -21.473
+   ],
+   "b": [
+    4.04,
+    -21.079
+   ],
+   "t": 0.375,
+   "src": "A2.2 closet front stub"
   }
  ],
  "openings_raise": {
@@ -2218,9 +2248,6 @@
   }
  },
  "wall_end_ext": {
-  "w0_33": {
-   "a": 0.427
-  },
   "w0_39": {
    "b": 0.319
   },
@@ -2250,6 +2277,9 @@
   },
   "w1_36": {
    "a": 0.37
+  },
+  "w1_45": {
+   "b": 0.41
   }
  },
  "door_leaves": [
@@ -2348,6 +2378,32 @@
     -16.272
    ],
    "w": 2.61
+  }
+ ],
+ "closet_panels": [
+  {
+   "level": 1,
+   "a": [
+    1.76,
+    -26.325
+   ],
+   "b": [
+    3.869,
+    -21.473
+   ],
+   "tag": "5-0x8-0 Bedroom 2 closet"
+  },
+  {
+   "level": 1,
+   "a": [
+    10.489,
+    -11.714
+   ],
+   "b": [
+    16.258,
+    -14.222
+   ],
+   "tag": "6-0x8-0 Bedroom 3 closet"
   }
  ]
 }
