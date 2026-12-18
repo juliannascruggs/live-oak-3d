@@ -305,7 +305,7 @@ export function showLot(bundle,back,kept){
   catch{keepStatus.hidden=false;keepStatus.textContent='Couldn’t save in this browser. Your design is still open.';return;}
   window.history.replaceState(null,'',keptURL(keptId));
   if(receipt==='discarded'){receipt='';status.textContent='';}
-  syncRefinement();
+  syncRefinement();fitDock();
  };
  let planOpen=false,planLevel=0,roomIds=[];
  const planButton=el('lot-plan-open'),planBox=el('lot-plan-box'),planSvg=el('lot-plan-svg');
@@ -491,8 +491,8 @@ export function showLot(bundle,back,kept){
   const shopPick=l=>/^Shop this: /.test(l);
   return projectBudget(site,house,{base,program,changes:[...past.map(x=>x.label),...(extra?[extra]:[])].filter(l=>!shopPick(l)&&l!=='Bloom sculpture')});
  }
- const barObserver=new ResizeObserver(()=>{panel.style.setProperty('--lot-bar-h',`${Math.ceil(barBox.getBoundingClientRect().height)+8}px`);if(draft)sizeDecision();
-  else if(!open&&!undoEdit.hidden)sizeApplied();});barObserver.observe(barBox);
+ const barObserver=new ResizeObserver(()=>requestAnimationFrame(()=>{if(!barBox.isConnected||panel.hidden)return;panel.style.setProperty('--lot-bar-h',`${Math.ceil(barBox.getBoundingClientRect().height)+8}px`);if(draft)sizeDecision();
+  else if(!open&&!keepRow.hidden)sizeApplied();}));barObserver.observe(barBox);
  const projectPanel=el('lot-project'),projectTable=el('lot-project-table'),projectPreview=el('lot-project-preview');
  el('lot-budget-back').onclick=()=>{projectPanel.open=false;viewport.scrollIntoView({block:'start',behavior:'instant'});(planOpen?planButton:trigger).focus({preventScroll:true});};
  projectPanel.addEventListener('toggle',()=>{
@@ -619,7 +619,7 @@ export function showLot(bundle,back,kept){
  function syncRefinement(){
   el('lot-view-state').hidden=active<0||canvas.hidden;el('lot-view-state').textContent=draft?.shop?'Current 3D · estimate preview only':draft?'Preview · not applied':spot?'Current · selected location':'Current design';
   if(!spot||draft||!open)el('lot-fit-message').hidden=true;
-  const h=houses[active];panel.classList.toggle('lot-applied-fit',!!h&&!open&&!draft&&!!history[active]?.length);el('lot-refine').hidden=!h||showCut||(canvas.hidden&&!planOpen);
+  const h=houses[active];panel.classList.toggle('lot-applied-fit',!!h&&!open&&!draft);el('lot-refine').hidden=!h||showCut||(canvas.hidden&&!planOpen);
   form.hidden=!open||!h||!!draft;el('lot-look-open').hidden=shopOpen.hidden=!!draft||planOpen;if(draft||!h)hideShop();
   target.textContent=open&&h?(selected||'Whole house'):'';
   text.placeholder=planOpen?'Make this room bigger':selectedTarget?.kind==='lot'?'Put a pool here':selectedTarget?.kind==='window'?'Make this window bigger':selectedTarget?.kind==='feature'?'Remove this':'Make it a flat roof';
@@ -708,7 +708,7 @@ export function showLot(bundle,back,kept){
    createDraft(h,{house:{...h,bloom},label:'Bloom sculpture',bloom:true});return;
   }
   const result=refineHouse(site,h,text.value,spot,{rules,program,selected,target:selectedTarget});
-  if(!result.house){status.textContent=result.error;const pool=/pool/i.test(text.value)&&selectedTarget?.kind==='lot';if(pool&&result.alternatives){const notice=el('lot-fit-message');notice.hidden=false;notice.textContent=result.alternatives.length?`No pool fit within ${nearbyPoolRadius} ft. Try a schematic fit below (site verification needed).`:'No modeled pool fit found. Try smaller dimensions or another location.';status.textContent=result.error.replace(/ Try (a smaller size or another|a flatter) spot\.$/,'');fitDock();suggestions.replaceChildren(...result.alternatives.map(a=>{const b=document.createElement('button');b.type='button';b.textContent=`Preview ${a.label} · ${Math.round(Math.hypot(a.point[0]-spot[0],a.point[1]-spot[1]))} ft away`;b.onclick=()=>createDraft(h,{...a,adjustment:{distance:Math.hypot(a.point[0]-spot[0],a.point[1]-spot[1]),turned:a.turned,resized:a.house.features.at(-1).width!==a.op.width||a.house.features.at(-1).depth!==a.op.depth}});return b;}));const quick=(title,run)=>{const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=run;return b;};suggestions.append(quick('Try a smaller one',()=>{text.value='Put an 8 × 16 ft pool here';text.oninput();form.requestSubmit();}),quick('Pick another spot',()=>{el('lot-fit-message').hidden=true;suggestions.hidden=true;status.textContent='Tap another spot on the lot.';el('lot-refine-preview').disabled=false;viewport.scrollIntoView({block:'start'});}));suggestions.hidden=false;el('lot-refine-preview').disabled=true;suggestions.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('primary',i===0));return;}const examples=planOpen?['Make this bigger','Make this smaller','Add a bedroom here']:selectedTarget?.kind==='lot'?['Put a pool here','Add a patio here','Build a deck here']:selectedTarget?.kind==='window'?['Make this window 10% wider','Make this window 10% taller']:selectedTarget?.kind==='feature'?['Remove this']:['Make it a flat roof','Make it 2 feet wider'];suggestions.replaceChildren(...examples.map(example=>{const b=document.createElement('button');b.type='button';b.textContent=example;b.onclick=()=>{text.value=example;text.oninput();text.focus();};return b;}));suggestions.hidden=false;return;}
+  if(!result.house){status.textContent=result.error;const pool=/pool/i.test(text.value)&&selectedTarget?.kind==='lot';if(pool&&result.alternatives){const notice=el('lot-fit-message');notice.hidden=false;notice.textContent=result.alternatives.length?`No pool fit within ${nearbyPoolRadius} ft. Try a schematic fit below (site verification needed).`:'No modeled pool fit found. Try smaller dimensions or another location.';status.textContent=result.error.replace(/ Try (a smaller size or another|a flatter) spot\.$/,'');suggestions.replaceChildren(...result.alternatives.map(a=>{const b=document.createElement('button');b.type='button';b.textContent=`Preview ${a.label} · ${Math.round(Math.hypot(a.point[0]-spot[0],a.point[1]-spot[1]))} ft away`;b.onclick=()=>createDraft(h,{...a,adjustment:{distance:Math.hypot(a.point[0]-spot[0],a.point[1]-spot[1]),turned:a.turned,resized:a.house.features.at(-1).width!==a.op.width||a.house.features.at(-1).depth!==a.op.depth}});return b;}));const quick=(title,run)=>{const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=run;return b;};suggestions.append(quick('Try a smaller one',()=>{text.value='Put an 8 × 16 ft pool here';text.oninput();form.requestSubmit();}),quick('Pick another spot',()=>{el('lot-fit-message').hidden=true;suggestions.hidden=true;status.textContent='Tap another spot on the lot.';el('lot-refine-preview').disabled=false;viewport.scrollIntoView({block:'start'});}));suggestions.hidden=false;el('lot-refine-preview').disabled=true;suggestions.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('primary',i===0));fitDock();return;}const examples=planOpen?['Make this bigger','Make this smaller','Add a bedroom here']:selectedTarget?.kind==='lot'?['Put a pool here','Add a patio here','Build a deck here']:selectedTarget?.kind==='window'?['Make this window 10% wider','Make this window 10% taller']:selectedTarget?.kind==='feature'?['Remove this']:['Make it a flat roof','Make it 2 feet wider'];suggestions.replaceChildren(...examples.map(example=>{const b=document.createElement('button');b.type='button';b.textContent=example;b.onclick=()=>{text.value=example;text.oninput();text.focus();};return b;}));suggestions.hidden=false;return;}
   createDraft(h,result);
  };
  // Differences follow the low and high estimate endpoints (they aren't sorted).
@@ -729,10 +729,11 @@ export function showLot(bundle,back,kept){
   const other=decision.getBoundingClientRect().bottom-viewport.getBoundingClientRect().bottom;
   panel.style.setProperty('--lot-decision-height',`${Math.max(140,Math.floor(available-barBox.offsetHeight-other-58))}px`);
  }
- function sizeApplied(){const available=Math.min(innerHeight,window.visualViewport?.height??innerHeight);const other=Math.max(undoEdit.getBoundingClientRect().bottom,keepRow.getBoundingClientRect().bottom)-viewport.getBoundingClientRect().bottom;panel.style.setProperty('--lot-applied-height',`${Math.max(150,Math.floor(available-barBox.offsetHeight-other-58))}px`);}
+ function sizeApplied(){const available=Math.min(innerHeight,window.visualViewport?.height??innerHeight);const other=Math.max(undoEdit.getBoundingClientRect().bottom,keepRow.getBoundingClientRect().bottom)-viewport.getBoundingClientRect().bottom;panel.style.setProperty('--lot-applied-height',`${Math.max(150,Math.floor(available-barBox.offsetHeight-other-82))}px`);}
  function fitDock(){
   if(draft)sizeDecision();
-  else if(!open&&!undoEdit.hidden)sizeApplied();
+  else if(!open&&!keepRow.hidden)sizeApplied();
+  else if(open&&!el('lot-fit-message').hidden){const other=el('lot-refine-close').getBoundingClientRect().bottom-viewport.getBoundingClientRect().bottom;panel.style.setProperty('--lot-refusal-height',`${Math.max(140,Math.floor(Math.min(innerHeight,visualViewport?.height??innerHeight)-barBox.offsetHeight-other-48))}px`);}
   resize();
   panel.style.setProperty('--lot-bar-h',`${Math.ceil(barBox.getBoundingClientRect().height)+8}px`);
   viewport.scrollIntoView({block:'start',behavior:'instant'});

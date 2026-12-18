@@ -850,3 +850,7 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
 #lot-preview[data-house]:has(#lot-shop-panel:not([hidden])) #lot-budget-bar{position:relative;top:auto}
 #lot-preview[data-house]:has(#lot-shop-panel:not([hidden])) #lot-shop-panel{scroll-margin-top:8px}
 @media(max-width:710px){#lot-compare-scroll tr>*:first-child{position:static}#lot-compare-scroll{scroll-padding-left:0}#lot-compare-scroll thead th:not(:first-child){scroll-snap-align:start}}
+
+/* Keep save and recovery controls within the decision view after Keep or Undo. */
+#lot-preview[data-house].lot-applied-fit:not([data-plan]):not([data-decision]):not([data-composing]):not([data-bloom-result]) #lot-viewport{height:var(--lot-applied-height,245px);min-height:0}
+#lot-preview[data-house][data-composing]:has(#lot-fit-message:not([hidden])) #lot-viewport{height:var(--lot-refusal-height,160px);min-height:0}
