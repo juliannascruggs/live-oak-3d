@@ -9,7 +9,8 @@ const inside=(p,ring)=>ring.reduce((on,a,i)=>{const b=ring[(i+1)%ring.length];re
 const distance=(p,a,b)=>{const x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y||1)));return Math.hypot(p[0]-a[0]-t*x,p[1]-a[1]-t*y);};
 const edgeDistance=(p,ring)=>Math.min(...ring.map((a,i)=>distance(p,a,ring[(i+1)%ring.length])));
 export const bloomRequest=s=>/^(?:please )?(?:make|add|create|generate|put|place) (?:a |an )?bloom(?: sculpture)?(?: here| at this spot)?[.!]?$/i.test(s.trim());
-export const bloomBox=Object.freeze({W:3,H:5,D:3});
+import {BLOOM_BOX as bloomBox} from './scope-allowances.js';
+export {bloomBox};
 export const bloomName=i=>STYLES[ideaDefaults(i).style].label.split(' (')[0];
 export function groundBloom(site,h,point){
  if(!point)return {error:'Tap an open spot on the lot first, then say “make a Bloom here”.'};

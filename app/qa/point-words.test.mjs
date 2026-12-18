@@ -20,7 +20,9 @@ test('pool sentence maps to a bounded operation at the exact selected point',()=
 });
 test('pool checks parcel, house, grade, and mapped tree clearance',()=>{
  assert.ok(change(h,'put a pool here',{kind:'lot',point:[2,110]}).house);
- assert.ok(change(h,'put a pool here',{kind:'lot',point:h.origin.map((v,i)=>v+h.u[i]*15+h.n[i]*15)}).alternatives?.length);
+ const blocked=h.origin.map((v,i)=>v+h.u[i]*15+h.n[i]*15),fit=change(h,'put a pool here',{kind:'lot',point:blocked});
+ assert.ok(fit.alternatives?.length||fit.adjustment?.distance>0);
+ if(fit.house)assert.ok(fit.adjustment.distance<=25);
  const steep={...site,terrain:{...site.terrain,vertices:site.terrain.vertices.map(([x,y])=>[x,y,x*.4])}};
  assert.match(refineHouse(steep,h,'put a pool here',lot.point,{target:lot}).error,/steep|grade/);
  const trees={...site,context:{schema_version:1,frame:{epsg:2277,units:'us_survey_foot'},trees:{status:'ok',features:[{xy:lot.point}]}}};

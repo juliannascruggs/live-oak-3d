@@ -1,6 +1,6 @@
 # DesignEase whole-project budget: sources
 
-Every allowance in `app/project-budget.js` comes from one of these public sources, read on Dec 17 2026. These are planning ranges for a proposed house on a looked-up Austin lot, not bids or quotes. Nothing in the budget is invented: where an input is missing (no mapped street, no measured ground), the line says "Not priced" instead of $0.
+Public benchmarks were read on Dec 17 2026; project-specific allowances are explicitly identified below. These are planning ranges for a proposed house on a looked-up Austin lot, not bids or quotes. Allowances are not quotes: where an input is missing (no mapped street, no measured ground), the line says "Not priced" instead of $0.
 
 | Line | What is used | Rate(s) | Source |
 |---|---|---|---|
@@ -32,3 +32,7 @@ Land, electric and gas service, survey and engineering, tree work, landscaping, 
 ## Point + words allowances (Dec 18, 2026)
 - Concrete pool $165–$300/sq ft of water (https://homeguide.com/costs/concrete-pool-cost) plus 2 ft paver apron at $10–$17/sq ft. Patio uses the same installed paver rate (https://homeguide.com/costs/patio-cost). Floating, freestanding wood deck $20–$25/sq ft (https://homeguide.com/costs/cost-to-build-a-deck). Specialty excavation, drainage, fencing/barriers, permits and utility upgrades separately unpriced.
 - Window enlargement: incremental planning assumption $50–$150 per added sq ft (not the entire window again), informed by installed double-pane window costs of $400–$2,000 and large units up to $6,000 (https://homeguide.com/costs/double-pane-windows-cost). Not an installed-area quote; engineering and structural framing upgrades unpriced.
+
+## Proposal room edits and Bloom
+- Room edits reallocate existing conditioned space, so there is no extra per-square-foot house charge. Count changed partitions against the original layout; $24–$52 per linear foot (inflated finish-inclusive planning rate, not a rate quoted by https://www.homewyse.com/services/cost_to_frame_interior_wall.html). Changed bath fixture locations use an assumed $350–$950 each; a changed counter uses $250–$700. A new bedroom has a $1,600–$4,200 allowance for a door, closet and egress window in addition to modeled partitions. A label-only bedroom swap adds $0. These amounts enter the house and construction fee bases once.
+- Bloom: 3 × 3 × 5 ft proposal recipe; modeled head/light counts and steel base dimensions. Steel shell $45–$90/sq ft and printing $35–$95 per flower/stem assembly are assumed shop rates. Lighting and spines use `bloom-data.js` supplier prices (Dec 2026) and estimated quantities; parts allow 8–30% incidentals and tax. Assembly and setting/anchoring are modeled as two installers at $65–$115 per installer-hour. Outdoor electrical permits, new power, trenching and engineered footings are excluded. Bloom is its own project category; no separate house design/contingency percentages are added to these allowances.

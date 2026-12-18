@@ -190,8 +190,8 @@ function featureFit(h,f,layout,site){
  if(top-low>1.5)return 'That spot is too steep for this level outdoor feature. Try a flatter spot.';
  return {top:top+.18};
 }
-const nearbyPoolRadius=15;
-const poolOffsets=Array.from({length:121},(_,i)=>[(i%11-5)*3,(Math.floor(i/11)-5)*3]).map(([x,y])=>({x,y,distance:Math.hypot(x,y)})).filter(o=>o.distance<=nearbyPoolRadius).sort((a,b)=>a.distance-b.distance);
+export const nearbyPoolRadius=25;
+const poolOffsets=Array.from({length:625},(_,i)=>[(i%25-12)*2,(Math.floor(i/25)-12)*2]).map(([x,y])=>({x,y,distance:Math.hypot(x,y)})).filter(o=>o.distance<=nearbyPoolRadius).sort((a,b)=>a.distance-b.distance);
 function poolPlacement(site,h,layout,feature,rules,fixedSize){
  const [x,y]=feature.point, [ux,uy]=h.u,[nx,ny]=h.n;
  const check=f=>{
@@ -202,7 +202,9 @@ function poolPlacement(site,h,layout,feature,rules,fixedSize){
  };
  const exact=check(feature);if(exact.house)return exact;
  const sizes=[[feature.width,feature.depth],...fixedSize?[]:[[11,22],[10,20]]];
- for(const [width,depth] of sizes)for(const o of poolOffsets)for(const turned of [false,true]){
+ // Prefer a near fit while keeping the requested size when placements are close.
+ const candidates=sizes.flatMap(([width,depth],i)=>poolOffsets.map(o=>({width,depth,o,rank:o.distance+i*3}))).sort((a,b)=>a.rank-b.rank);
+ for(const {width,depth,o} of candidates)for(const turned of [false,true]){
   if(!turned&&!o.distance&&width===feature.width&&depth===feature.depth)continue;
   const f={...feature,width,depth,point:[x+ux*o.x+nx*o.y,y+uy*o.x+ny*o.y],...(turned?{turned}: {})};
   const result=check(f);if(result.house)return {...result,adjustment:{distance:o.distance,turned,resized:width!==feature.width||depth!==feature.depth,point:f.point}};

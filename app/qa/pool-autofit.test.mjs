@@ -21,3 +21,9 @@ test('real lookup: tight Stack House yard yields a nearby modeled pool fit',{ski
  const r=pool(site,h,point);assert.ok(r.house,r.error);assert.ok(r.adjustment&&r.adjustment.distance<=15);
  const f=r.house.features[0];assert.ok(f.width>=10&&f.depth>=20);assert.ok(Number.isFinite(f.top));
 });
+
+test('nearby search extends to 25 ft before proposing a distant alternative',()=>{
+ const h=stack(site),point=[10,20],r=pool(site,h,point);
+ assert.ok(r.house,r.error);assert.ok(r.adjustment.distance<=25);
+ assert.deepEqual(r.adjustment.point,r.house.features[0].point);
+});

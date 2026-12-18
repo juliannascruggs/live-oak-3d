@@ -1,13 +1,16 @@
 // Whole-project planning budget for a proposed house on a looked-up Austin lot.
-// Every rate below is copied from a public source listed in BUDGET-SOURCES.md;
+// Rate sources and planning assumptions are documented in BUDGET-SOURCES.md;
 // the source id on each line points there. Planning allowances, not bids.
 import {nearest} from './lot-context.js';
 import {terrainHeight} from './site-terrain.js';
 import {calculate,RATES as COST,TAX} from './estimate.js';
 import {shopProduct} from './shop-catalog.js';
+import {roomAllowances,bloomAllowances} from './scope-allowances.js';
 import {featureArea} from './point-words.js';
 
 export const SOURCES={
+ partition:{url:"https://www.homewyse.com/services/cost_to_frame_interior_wall.html"},
+ bloomParts:{url:"https://www.adafruit.com/product/4776"},
  pool:{url:'https://homeguide.com/costs/concrete-pool-cost'},
  patio:{url:'https://homeguide.com/costs/patio-cost'},
  deck:{url:'https://homeguide.com/costs/cost-to-build-a-deck'},
@@ -144,6 +147,9 @@ export function projectBudget(site,h,{base=h,changes=[],program}={}){
  const looked=!!h.look;
  const picks=SHOP_KINDS.filter(k=>h.shop?.[k]).map(k=>shopProduct(h.shop[k].id)).map((p,i)=>p?`${p.brand} ${p.name}`:'unpriced pick');
  lines.push(line('changes','Finishes & changes you applied',delta,changes.length?`${changes.join(', ')}. Change in the house estimate${looked?', including the matched-look finish allowance':''}.`:picks.length?`No change to the house estimate. Applied from Shop this: ${picks.join(', ')} (own ${picks.length===1?'line':'lines'} below).`:'None applied yet. Match a look, Tell it what to change and Shop this update this section.',{group:'Construction',source:'house',delta:true}));
+ const roomRows=roomAllowances(h,program);
+ for(const r of roomRows)lines.push(line(r.id,r.label,r.range,r.basis,{group:'Construction',source:r.source}));
+ const houseTotal={low:h.range[0]+roomRows.reduce((v,r)=>v+r.range[0],0),high:h.range[1]+roomRows.reduce((v,r)=>v+r.range[1],0)};
  for(const kind of SHOP_KINDS)if(h.shop?.[kind])lines.push(shopItemLine(kind,h.shop[kind],h));
  const street=streetReference(site),go=arrival(h);
  const reach=street&&nearest(go.point,street.paths).distance;
@@ -164,12 +170,16 @@ export function projectBudget(site,h,{base=h,changes=[],program}={}){
  lines.push(line('design','Design fees',money([build[0]*RATES.design[0],build[1]*RATES.design[1]]),`Architect ${RATES.design.map(v=>v*100).join('–')}% of construction and site work (typical for custom homes).`,{group:'Design & contingency'}));
  lines.push(line('contingency','Contingency',money([build[0]*RATES.contingency[0],build[1]*RATES.contingency[1]]),`${RATES.contingency.map(v=>v*100).join('–')}% of construction and site work, typical for a custom build on your own lot; go higher on sloped lots.`,{group:'Design & contingency'}));
  if(program){
-  if(Number.isFinite(program.land))lines.push(line('land','Land purchase',[program.land,program.land],'Buyer-entered purchase price; closing and financing not included.',{group:'Land'}));
+  if(Number.isFinite(program.land))lines.push(line('land','Land purchase',[Math.round(program.land),Math.round(program.land)],'Buyer-entered purchase price, shown to the nearest dollar; closing and financing not included.',{group:'Land'}));
   else lines.push(line('land','Land purchase',null,'Enter the lot price (or $0 if already owned) to compare against an all-in target.',{group:'Land'}));
  }
- if(h.bloom)lines.push(line('bloom','Bloom sculpture',null,'Sculpture, installation and outdoor electrical work are not priced.',{group:'Site work'}));
+ if(h.bloom){
+  const rows=bloomAllowances(h.bloom);
+  if(rows)for(const r of rows)lines.push(line(r.id,r.label,r.range,r.basis,{group:'Bloom',source:r.source}));
+  else lines.push(line('bloom','Bloom sculpture and installation',null,'Not priced: this sculpture is missing fabrication details.',{group:'Bloom'}));
+ }
  const priced=lines.filter(l=>l.priced);
  const total={low:priced.reduce((a,l)=>a+l.low,0),high:priced.reduce((a,l)=>a+l.high,0)};
  total.likely=Math.round((total.low+total.high)/2);
- return {lines,total,unpriced:[...lines.filter(l=>!l.priced).map(l=>l.label),...lines.filter(l=>l.partial).map(l=>`${l.label} installation`)],excluded:[...(!program?['Land']:[]),...(program?['Closing and financing']:[]),'Electric & gas service','Survey & engineering','Tree work',h.kind==='hill'?'Landscaping outside the arrival court':'Landscaping','Furniture',...((h.features??[]).length?['Outdoor feature permits, barriers, specialty excavation & drainage']:[]),...(Object.keys(h.openingEdits??{}).length?['Window structural engineering and framing upgrades']:[])]};
+ return {lines,total,houseTotal,unpriced:[...lines.filter(l=>!l.priced).map(l=>l.label),...lines.filter(l=>l.partial).map(l=>`${l.label} installation`)],excluded:[...(!program?['Land']:[]),...(program?['Closing and financing']:[]),'Electric & gas service','Survey & engineering','Tree work',h.kind==='hill'?'Landscaping outside the arrival court':'Landscaping','Furniture',...(h.bloom?['Bloom new power, trenching and engineered footing']:[]),...((h.features??[]).length?['Outdoor feature permits, barriers, specialty excavation & drainage']:[]),...(Object.keys(h.openingEdits??{}).length?['Window structural engineering and framing upgrades']:[])]};
 }
