@@ -5,7 +5,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 export function batchFinishMeshes(group, allowed=new Set()){
  const buckets=new Map();
  for(const o of group.children){
-  if(!o.isMesh||o.isInstancedMesh||o.name||(o.userData.role&&!allowed.has(o.userData.role)))continue;
+  if(!o.isMesh||o.isInstancedMesh||o.name||o.userData.opening||o.userData.featureId||(o.userData.role&&!allowed.has(o.userData.role)))continue;
   const key=[o.material.id,o.userData.role,Object.keys(o.geometry.attributes).sort().join(),o.castShadow,o.receiveShadow].join(':');
   if(!buckets.has(key))buckets.set(key,[]);
   buckets.get(key).push(o);

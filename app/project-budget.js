@@ -5,8 +5,13 @@ import {nearest} from './lot-context.js';
 import {terrainHeight} from './site-terrain.js';
 import {calculate,RATES as COST,TAX} from './estimate.js';
 import {shopProduct} from './shop-catalog.js';
+import {featureArea} from './point-words.js';
 
 export const SOURCES={
+ pool:{url:'https://homeguide.com/costs/concrete-pool-cost'},
+ patio:{url:'https://homeguide.com/costs/patio-cost'},
+ deck:{url:'https://homeguide.com/costs/cost-to-build-a-deck'},
+ window:{name:"HomeGuide double-pane window cost; incremental area assumption",url:"https://homeguide.com/costs/double-pane-windows-cost"},
  house:{name:'Austin custom-builder ranges (Mission Home Builders; Levesque & Co., 2025–26)',url:'https://www.missionhomebuilders.com/cost-to-build-custom-home-austin'},
  grading:{name:'HomeGuide, cost to level or regrade land (Jan 2026)',url:'https://homeguide.com/costs/cost-to-level-or-regrade-yard'},
  retaining:{name:'HomeGuide, retaining wall cost per sq ft of wall face',url:'https://homeguide.com/costs/retaining-wall-cost'},
@@ -125,6 +130,16 @@ export function projectBudget(site,h,{base=h,changes=[],program}={}){
   const bed=h.courtWidth*.23*h.courtDepth*.44+(h.w*h.sx-h.courtX-h.courtWidth-.8)*(h.courtDepth*.33-.27);
   lines.push(line('court-planting','Arrival court planting',money([bed*35,bed*65]),`${fmt(bed)} sq ft of raised beds at $35–$65/sq ft for low masonry, gravel and grasses. Planning allowance, not a quote.`,{group:'Site work',source:'terrace'}));
  }
+ for(const f of h.features??[]){
+  const a=f.width*f.depth, apron=featureArea(f)-a;
+  const rate=f.feature==='pool'?[165,300]:f.feature==='patio'?[10,17]:[20,25];
+  const source=f.feature;
+  lines.push(line(f.id,`${f.width} × ${f.depth} ft ${f.feature}`,money(rate.map((v,i)=>a*v+apron*[10,17][i])),`${fmt(a)} sq ft × $${rate.join('–$')}/sq ft${apron?` plus ${fmt(apron)} sq ft coping/paver apron at $10–$17/sq ft`:''}. Planning allowance; specialty excavation, drainage, barriers, permits and utility upgrades not priced.`,{group:'Site work',source}));
+ }
+ for(const [id,e] of Object.entries(h.openingEdits??{})){
+  // Incremental glazing allowance, not a second full window purchase.
+  lines.push(line(`opening:${id}`,'Enlarged window allowance',money([e.extraArea*50,e.extraArea*150]),`${e.extraArea.toFixed(1)} added sq ft × $50–$150/sq ft incremental glazing assumption; structural changes not priced.`,{group:'Construction',source:'window'}));
+ }
  const delta=[h.range[0]-base.range[0],h.range[1]-base.range[1]];
  const looked=!!h.look;
  const picks=SHOP_KINDS.filter(k=>h.shop?.[k]).map(k=>shopProduct(h.shop[k].id)).map((p,i)=>p?`${p.brand} ${p.name}`:'unpriced pick');
@@ -156,5 +171,5 @@ export function projectBudget(site,h,{base=h,changes=[],program}={}){
  const priced=lines.filter(l=>l.priced);
  const total={low:priced.reduce((a,l)=>a+l.low,0),high:priced.reduce((a,l)=>a+l.high,0)};
  total.likely=Math.round((total.low+total.high)/2);
- return {lines,total,unpriced:[...lines.filter(l=>!l.priced).map(l=>l.label),...lines.filter(l=>l.partial).map(l=>`${l.label} installation`)],excluded:[...(!program?['Land']:[]),...(program?['Closing and financing']:[]),'Electric & gas service','Survey & engineering','Tree work',h.kind==='hill'?'Landscaping outside the arrival court':'Landscaping','Furniture']};
+ return {lines,total,unpriced:[...lines.filter(l=>!l.priced).map(l=>l.label),...lines.filter(l=>l.partial).map(l=>`${l.label} installation`)],excluded:[...(!program?['Land']:[]),...(program?['Closing and financing']:[]),'Electric & gas service','Survey & engineering','Tree work',h.kind==='hill'?'Landscaping outside the arrival court':'Landscaping','Furniture',...((h.features??[]).length?['Outdoor feature permits, barriers, specialty excavation & drainage']:[]),...(Object.keys(h.openingEdits??{}).length?['Window structural engineering and framing upgrades']:[])]};
 }

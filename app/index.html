@@ -43,7 +43,8 @@
   <form id="lot-refine-form" hidden>
    <div class="lot-refine-caption"><label for="lot-refine-text">What should change?</label><span id="lot-refine-target" aria-live="polite"></span></div>
    <textarea id="lot-refine-text" rows="2" maxlength="180" aria-describedby="lot-refine-hint" placeholder="Make it a flat roof"></textarea>
-   <small id="lot-refine-hint" tabindex="-1">Type (or use your keyboard’s mic).</small>
+   <small id="lot-refine-hint" tabindex="-1">Tap a lot spot or a house part, then type (or use your keyboard’s mic).</small>
+   <div id="lot-refine-suggestions" class="lot-controls" hidden></div>
    <div class="lot-controls"><button class="primary" id="lot-refine-preview" type="submit">Preview change</button><button id="lot-refine-close" type="button">Close</button></div>
   </form>
   <section id="lot-look-panel" aria-label="Match a look" hidden>
