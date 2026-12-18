@@ -843,3 +843,10 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
 .lot-budget-headlines>span:first-child{font-weight:500;color:var(--muted)}
 #lot-compare-scroll thead th{vertical-align:top}
 #lot-compare-scroll thead button{margin:0 0 6px}
+
+/* Estimate detail navigation and unobscured product controls. */
+#lot-budget-back{margin-bottom:8px}
+#lot-project[open]{scroll-margin-top:var(--lot-bar-h,150px)}
+#lot-preview[data-house]:has(#lot-shop-panel:not([hidden])) #lot-budget-bar{position:relative;top:auto}
+#lot-preview[data-house]:has(#lot-shop-panel:not([hidden])) #lot-shop-panel{scroll-margin-top:8px}
+@media(max-width:710px){#lot-compare-scroll tr>*:first-child{position:static}#lot-compare-scroll{scroll-padding-left:0}#lot-compare-scroll thead th:not(:first-child){scroll-snap-align:start}}

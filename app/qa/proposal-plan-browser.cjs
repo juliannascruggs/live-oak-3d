@@ -19,7 +19,7 @@ const {withStudio}=require('./gate/harness.cjs');
     const b=g('budget-toggle');await b.scrollIntoViewIfNeeded();
     const fit=await b.evaluate(e=>{const r=document.createRange();r.selectNodeContents(e);const b=e.getBoundingClientRect();return [...r.getClientRects()].every(x=>x.left>=b.left&&x.right<=Math.min(b.right,innerWidth)-14);});
     assert.ok(fit,`Estimate headline clips at ${width}x${height}`);
-    assert.match(await b.innerText(),/^House: .*\nProject so far: /);
+    assert.match(await b.innerText(),/^House: .*\nProject estimate: /);
    }
   };
   const original=await rect(),budget=await g('project-total').textContent();await headline();await shot('plan');
