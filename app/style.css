@@ -813,9 +813,10 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
 /* Point editing: keep the result and recovery in view, and contain native selects. */
 #lot-view-state{position:absolute;top:8px;left:8px;pointer-events:none;background:#fffef9ed;color:var(--ink);padding:4px 8px;border-radius:6px;font-size:.86rem;font-weight:650;z-index:1}
 #lot-fit-message{position:absolute;bottom:8px;left:8px;right:8px;background:#fffef9;color:#783827;border:2px solid #b86b44;padding:8px;border-radius:8px;pointer-events:none;z-index:2}
+/* When reviewing a reference, let the estimate scroll out with the rest of the proposal. */
+#lot-preview[data-house]:has(#lot-look-panel:not([hidden])) #lot-budget-bar{position:relative;top:auto}
+#lot-preview[data-house]:has(#lot-look-panel:not([hidden])) #lot-look-panel{scroll-margin-top:8px!important}
 @media(max-width:480px){
- #lot-preview[data-house]:has(#lot-look-panel:not([hidden])) #lot-budget-bar{position:relative;top:auto}
- #lot-preview[data-house]:has(#lot-look-panel:not([hidden])) #lot-look-panel{scroll-margin-top:8px!important}
  #lot-look-chips{--cue-row:56px;--cue-gap:8px;max-height:248px;padding:0 4px;gap:var(--cue-gap);scroll-snap-type:y mandatory}
  #lot-look-chips>*{height:var(--cue-row);min-height:var(--cue-row);box-sizing:border-box;scroll-snap-align:start;overflow:hidden}
  #lot-look-chips>label{height:var(--cue-row);min-height:var(--cue-row);padding:5px 8px;align-items:center}
