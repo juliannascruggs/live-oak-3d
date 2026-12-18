@@ -771,7 +771,14 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
 /* Keep scroll targets below the running total, not behind it. */
 #lot-preview :is(#lot-project summary,#lot-shop-open,#lot-shop-panel,#lot-shop-heading,#lot-shop-list button){scroll-margin-top:var(--lot-bar-h,150px)}
 #lot-house-reconcile{margin:0 0 6px;color:var(--ink);font-size:.94rem}
+#view-options{display:none}
 .workspace:has(#bloom[data-drawing]:not([hidden])) #view-hint{display:none}
 @media(max-width:740px){
- .workspace:has(#bloom[data-drawing]:not([hidden])) #view{height:clamp(230px,43dvh,340px);min-height:0}
+ .workspace:has(#bloom[data-drawing]:not([hidden])) #view{height:auto;min-height:0;grid-template-rows:auto auto auto auto}
+ .workspace:has(#bloom[data-drawing]:not([hidden])) #viewport{height:clamp(230px,39dvh,330px)}
+ .workspace:has(#bloom[data-drawing]:not([hidden])) #view > :is(.viewtop,.viewbottom){position:static;grid-column:1;background:var(--paper);padding:4px 8px}
+ .workspace:has(#bloom[data-drawing]:not([hidden])) #view > .viewtop{grid-row:4;flex-flow:row wrap;justify-content:flex-start}
+ .workspace:has(#bloom[data-drawing]:not([hidden])) #view > .viewtop:not(:has(~ .viewbottom #view-options[aria-expanded=true])){display:none}
+ .workspace:has(#bloom[data-drawing]:not([hidden])) #view > .viewbottom{grid-row:3}
+ .workspace:has(#bloom[data-drawing]:not([hidden])) #view-options{display:block}
 }

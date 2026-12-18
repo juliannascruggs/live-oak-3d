@@ -268,12 +268,15 @@ export function wireBloom({$, scene, root, camera, orbit, canvas, renderer, ray,
   $('bl-clear').onclick = () => { reset(); ui(); save(); say('Cleared. Tap Draw bloom box to start again.'); };
   $('bl-generate').onclick = () => generate();
   function reset() { cancelTalk();clearTimeout(genTimer);clearTimeout(building);for(const it of ideas)clearTimeout(it.thumbTimer);pendingThumbs.clear();building=null;drag=null;brush.hidden=true; box = null; ideas = []; cur = -1; sel.clear(); swap(null); fuzz.clear(); drawSel(); drawGuide(); step = 'idle'; $('bl-made').hidden = true; }
+  const viewOptions=$('view-options');
+  viewOptions.onclick=()=>viewOptions.setAttribute('aria-expanded',String(viewOptions.getAttribute('aria-expanded')!=='true'));
   function ui() {
     $('bl-start').hidden = step === 'studio'; $('bl-go').hidden = step !== 'ready'; $('bl-size').hidden = !box;
     const drawing=step==='draw'||step==='height';
     $('bl-draw').setAttribute('aria-pressed',String(drawing));
     $('bl-draw').textContent=drawing?'Drawing on':step==='ready'?'Redraw bloom box':'Draw bloom box';
     $('bloom').toggleAttribute('data-drawing',drawing);
+    if(!drawing||!active())viewOptions.setAttribute('aria-expanded','false');
     $('bl-studio').hidden = step !== 'studio'; $('budget-preview').hidden = step !== 'studio'; syncOrbit();guide.visible=active()&&!talkReview;selFx.visible=active()&&!talkReview;
     $('bl-tray').hidden = !(step === 'studio' && active()); drawGuide();
   }

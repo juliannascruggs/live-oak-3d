@@ -515,7 +515,13 @@ for (const device of ['desktop','ipad','phone']) {
   assert(await page.locator('#pt-form').isHidden());
   assert.equal(await page.locator('#objects').isVisible(),false);
   assert(await page.locator('#running-budget').isHidden());
-  assert.deepEqual(await page.evaluate(()=>qaDesign()),roomBefore,'Saving a Bloom idea must not place it in the room');
+  // Placed Bloom recipes are part of the design since 3b8d741; the edit must
+  // change only the current variation, not its placement or the house.
+  const roomAfter=await page.evaluate(()=>qaDesign());
+  assert.deepEqual({...roomAfter,bloom:null},{...roomBefore,bloom:null});
+  assert.deepEqual({...roomAfter.bloom,ideas:null},{...roomBefore.bloom,ideas:null});
+  assert.notDeepEqual(roomAfter.bloom.ideas[0],roomBefore.bloom.ideas[0]);
+  assert.deepEqual(roomAfter.bloom.ideas.slice(1),roomBefore.bloom.ideas.slice(1));
   await checkLayout(page,['#pt-status','#pt-status-detail','#pt-undo','#pt-back']);
   assert.equal(await text(page,'#pt-back'),'Back to Bloom');
   assert(await page.locator('.pt-receipt-actions #pt-back.primary').isVisible());
@@ -527,7 +533,7 @@ for (const device of ['desktop','ipad','phone']) {
   const draft=page.locator('#pt-input');
   const model=()=>page.evaluate(()=>{const p=qaBloomPiece(), f=p.children.find(x=>x.name.startsWith('Flower ')).children[0], c=f.geometry.attributes.color, a=f.geometry.attributes.petalT;let lo=0,hi=0;for(let i=0;i<a.count;i++){if(a.getX(i)<a.getX(lo))lo=i;if(a.getX(i)>a.getX(hi))hi=i;}return {base:p.children.find(x=>x.name==='Black steel base').geometry.parameters.height,colors:c?[lo,hi].map(i=>[c.getX(i),c.getY(i),c.getZ(i)]):null};});
   const before=await model();
-  const persisted=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bloom-v1')).ideas.map(x=>x.s));
+  const persisted=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('live-oak-design-v1')).bloom.ideas.map(x=>x.s));
   await draft.fill('warmer lights and do a cartwheel');await press('#pt-preview');await waitText(page,'#pt-message','couldn’t understand');
   assert.deepEqual(await persisted(),original);
   await draft.fill('blush pink fading to ivory, warmer lights, base 24 inches');await press('#pt-preview');await waitText(page,'#pt-summary','Base height: 24 in');
@@ -538,6 +544,7 @@ for (const device of ['desktop','ipad','phone']) {
   const applied=await model();assert.equal(applied.base,2);assert(applied.colors&&applied.colors[0][1]<applied.colors[1][1]-.2,'Rendered petal geometry must contain both gradient stops');
   assert.deepEqual((await persisted())[0].flowers[0].colorFade,['#e8a7b6','#fffff0']);
   await press('#pt-undo');assert.deepEqual(await model(),before);assert.deepEqual(await persisted(),original);
+  assert.deepEqual(await page.evaluate(()=>qaDesign()),roomBefore,'Undo must restore the placed recipe and house');
 
  }));
 }
@@ -592,6 +599,7 @@ for(const device of ['desktop','ipad','phone']) test(`Point + talk wall and mult
 test('Walk, pointing plus words, History and local save', {timeout:100_000},()=>withStudio('desktop',async h=>{
   const {page,press,point,shown,shot}=h;
   await open(h);await press('#walk');
+  await page.locator('#viewport canvas').focus();
   const before=await page.evaluate(()=>qaWalkPose());
   await page.keyboard.down('w');await new Promise(r=>setTimeout(r,1250));await page.keyboard.up('w');
   const after=await page.evaluate(()=>qaWalkPose());
@@ -605,7 +613,7 @@ test('Walk, pointing plus words, History and local save', {timeout:100_000},()=>
   await point(hit);await waitText(page,'#selection-label','Kitchen island');
   const camera=await page.evaluate(()=>qaCamera());
   await page.locator('#ace-request').fill('delete this');await press('#ace-submit');
-  await waitText(page,'#ace-delivery','Sent to Ace.');
+  await waitText(page,'#ace-result','Done: Removed');
   await page.waitForFunction(()=>!qaScene.getObjectByName('Island counter').visible);
   assert.equal(await page.locator('#ace-request').inputValue(),'');
   assert.deepEqual(await page.evaluate(()=>qaCamera()),camera,'Edit moved the camera');
@@ -615,7 +623,7 @@ test('Walk, pointing plus words, History and local save', {timeout:100_000},()=>
   await press('[data-tab=ace]'); await page.locator('#ace-request').fill('delete this');
   // History resets selection; point at the island again before the second edit.
   await page.locator('#viewport canvas').scrollIntoViewIfNeeded();await point(hit);
-  await press('#ace-submit');await waitText(page,'#ace-delivery','Sent to Ace.');
+  await press('#ace-submit');await waitText(page,'#ace-result','Done: Removed');
   await page.waitForFunction(()=>!qaScene.getObjectByName('Island counter').visible);
   await press('[data-tab=files]');await press('#save');await page.reload();await h.ready();
   assert.equal(await page.evaluate(()=>qaScene.getObjectByName('Island counter').visible),false,'Saved edit was lost on reload');
@@ -645,6 +653,22 @@ test('Shopping and floor options without sending a request outside', {timeout:80
   assert.match(await readFile(await csv.path(),'utf8'),/Gate fixture chair/);
 }));
 
+for(const size of [{width:390,height:844},{width:375,height:667}]) test(`Bloom drawing keeps the phone canvas clear: ${size.width}`, {timeout:60_000},()=>withStudio('phone',async h=>{
+ const {page,press}=h;
+ await page.setViewportSize(size);await open(h);await press('[data-tab=bloom]');
+ const clear=async()=>assert.deepEqual(await page.evaluate(()=>{
+  const canvas=document.querySelector('#viewport canvas').getBoundingClientRect();
+  return [...document.querySelectorAll('#view-controls button,.viewbottom button')].filter(e=>{
+   const r=e.getBoundingClientRect();return r.width&&r.height&&r.right>canvas.left+.2*canvas.width&&r.left<canvas.right-.2*canvas.width&&r.bottom>canvas.top+.2*canvas.height&&r.top<canvas.bottom-.2*canvas.height;
+  }).map(e=>e.id);
+ }),[],'Camera and floor controls overlap the drawing target');
+ await clear();
+ assert(await page.locator('#view-options').isVisible(),'Drawing keeps camera and floor settings accessible');
+ await press('#view-options');await clear();await press('#ground');
+ assert.equal(await page.locator('#ground').getAttribute('aria-pressed'),'true');
+ await press('#view-options');await clear();
+}));
+
 test('Approved exterior screenshot has not changed', {timeout:60_000},()=>withStudio('desktop',async h=>{
   const dir=process.env.QA_BASELINE;
   assert(dir,'BLOCKED: supply QA_BASELINE with an independently approved default-canvas.png; never accept the candidate as its own baseline');
@@ -662,6 +686,7 @@ test('Approved exterior screenshot has not changed', {timeout:60_000},()=>withSt
     return rect.width===width && rect.height===height && canvas.width===width && canvas.height===height;
   },{width:approved.width,height:approved.height});
   await h.page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await h.page.evaluate(()=>designView().realistic),true,'Owner requested realistic lighting by default');
   const current=PNG.sync.read(await h.shot('default-canvas',canvas));
   assert.equal(current.width,approved.width);assert.equal(current.height,approved.height);
   assert(current.data.equals(approved.data),'Default exterior pixels changed; inspect compared views, never silently re-baseline');

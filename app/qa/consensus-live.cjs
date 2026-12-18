@@ -67,6 +67,10 @@ async function main() {
       await click('#lot-refine-apply');assert.match(await text('#lot-refine-status'),/Applied: Flat roof/);const edited=await total();assert.notEqual(edited,base);
       await click('#lot-project summary');
       await p.waitForFunction(()=>{const bar=document.querySelector('#lot-budget-bar').getBoundingClientRect(),summary=document.querySelector('#lot-project summary').getBoundingClientRect(),reconcile=document.querySelector('#lot-house-reconcile').getBoundingClientRect();return summary.top>=bar.bottom-1&&reconcile.top>=bar.bottom&&reconcile.bottom<=innerHeight;});
+      assert.match(await text('#lot-project-summary'),/construction and site costs/i);
+      assert.match(await text('#lot-budget-excludes'),/Land not included/);
+      const asProposed=(await text('#lot-project-table tr[data-line=house] td')).replace(/\u2060/g,'');
+      assert((await text('#lot-house-reconcile')).includes(`as proposed: ${asProposed}`));
       assert.match(await text('#lot-house-reconcile'),/House only after applied edits/);
       await shot('estimate');
       await click('#lot-shop-open');await l('#lot-shop-heading').waitFor();
