@@ -356,11 +356,11 @@
    "level": 1,
    "wall": "w1_34",
    "kind": "slider",
-   "at": 3.0,
+   "at": 6.16,
    "w": 11.0,
    "sill": 0,
    "head": 8.0,
-   "src": "plan p11: 11-0x7-8 glass centred 8.5 ft along w1_34 (Bedroom 4); photo 038/039"
+   "src": "A2.2 glazing lines 6.16-17.16 on w1_34 (Bedroom 4), Dos QA r1-r4"
   },
   {
    "id": "x_deck1",
@@ -1969,11 +1969,15 @@
   "w0_12",
   "w0_13",
   "w0_14",
+  "w0_19",
   "w0_20",
   "w0_21",
   "w0_22",
   "w0_23",
   "w0_33",
+  "w0_35",
+  "w0_37",
+  "w0_61",
   "w0_72",
   "w0_73",
   "w0_74",
@@ -2230,6 +2234,20 @@
    ],
    "t": 0.375,
    "src": "A2.2 Bedroom 3 closet return E"
+  },
+  {
+   "id": "xw0_shw",
+   "level": 0,
+   "a": [
+    40.186,
+    -44.809
+   ],
+   "b": [
+    42.044,
+    -45.628
+   ],
+   "t": 0.33,
+   "src": "A2.1 shower north wall return (Dos r4 #15)"
   }
  ],
  "openings_raise": {
@@ -2421,8 +2439,8 @@
     -36.102
    ],
    "open": [
-    13.255,
-    -38.469
+    11.992,
+    -37.203
    ],
    "closed": [
     11.994,
