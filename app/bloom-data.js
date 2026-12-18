@@ -6,21 +6,21 @@
 // DRIFT, Azuma Makoto, Tiffany pond lily, Kim Da-jung). Each style builds its SILHOUETTE first (form), then places
 // species-true flowers on it, with buds and half-open heads mixed in and only a share of heads lit.
 export const STYLES = {
-  plume: {label: 'Orchid plume (Boutemy, Bottega Veneta)', form: 'plume', mix: {orchid: .85, blossom: .15}, density: 1, leaves: 0, lean: 0, palette: 'blush', lightShare: .14, wood: '#4a3a30'},
-  branch: {label: 'Ink-wash branch (Seoul, ikebana line)', form: 'branch', mix: {blossom: .9, cosmos: .1}, density: 1.4, leaves: 0, lean: 0, palette: 'ink', lightShare: .12, wood: '#2b2421'},
-  wisteria: {label: 'Wisteria canopy (Met Gala 2026)', form: 'wisteria', mix: {raceme: 1}, density: 1, leaves: 0, lean: 0, palette: 'wisteria', lightShare: .12, wood: '#4b3b31'},
-  cascade: {label: 'Monochrome cascade (Jeff Leatham)', form: 'cascade', mix: {orchid: .7, peony: .3}, density: 1, leaves: 0, lean: 0, palette: 'amethyst', lightShare: .16, wood: '#3a2a35'},
-  rise: {label: 'Narcissus constellation (Met Gala 2025)', form: 'rise', mix: {narcissus: .85, tulip: .15}, density: 1.1, leaves: .35, lean: 0, palette: 'narcissus', lightShare: .15},
-  giant: {label: 'Giant blooms (Grand Palais, Loewe)', form: 'giant', oversize: 2.2, mix: {tulip: .4, peony: .35, poppy: .25}, density: 1, leaves: .6, lean: 0, palette: 'calyx', lightShare: .5},
-  drift: {label: 'Meadow drift (Native Poppy)', form: 'drift', mix: {cosmos: .35, allium: .15, ruffle: .2, lace: .18, tulip: .12}, crest: 'allium', density: 1, leaves: .5, lean: 0, palette: 'meadow', lightShare: .12},
-  peony: {label: 'Old-master peonies', form: 'clusters', mix: {peony: .7, ruffle: .18, lace: .12}, density: 1, leaves: .7, lean: 0, palette: 'dutch', lightShare: .2},
-  tulips: {label: 'Massed tulips, one colour', form: 'clusters', mix: {tulip: 1}, density: 1.2, leaves: .9, lean: .15, palette: 'tulip', lightShare: .2},
+  plume: {label: 'Orchid plume (Boutemy, Bottega Veneta)', mass: .42, massMix: {orchid: .4, peony: .3, ruffle: .3}, form: 'plume', mix: {orchid: .85, blossom: .15}, density: 1, leaves: 0, lean: 0, palette: 'blush', lightShare: .14, wood: '#4a3a30'},
+  branch: {label: 'Ink-wash branch (Seoul, ikebana line)', mass: .42, massMix: {blossom: .45, peony: .35, ruffle: .2}, form: 'branch', mix: {blossom: .9, cosmos: .1}, density: 1.4, leaves: 0, lean: 0, palette: 'ink', lightShare: .12, wood: '#2b2421'},
+  wisteria: {label: 'Wisteria canopy (Met Gala 2026)', mass: .42, massMix: {hydrangea: .45, peony: .3, blossom: .25}, form: 'wisteria', mix: {raceme: 1}, density: 1, leaves: 0, lean: 0, palette: 'wisteria', lightShare: .12, wood: '#4b3b31'},
+  cascade: {label: 'Monochrome cascade (Jeff Leatham)', mass: .42, massMix: {peony: .5, orchid: .3, ruffle: .2}, form: 'cascade', mix: {orchid: .7, peony: .3}, density: 1, leaves: 0, lean: 0, palette: 'amethyst', lightShare: .16, wood: '#3a2a35'},
+  rise: {label: 'Narcissus constellation (Met Gala 2025)', mass: .68, massMix: {narcissus: .45, tulip: .3, ruffle: .25}, form: 'rise', mix: {narcissus: .85, tulip: .15}, density: 1.1, leaves: .35, lean: 0, palette: 'narcissus', lightShare: .15},
+  giant: {label: 'Giant blooms (Grand Palais, Loewe)', mass: .55, massMix: {peony: .4, ruffle: .3, poppy: .3}, form: 'giant', oversize: 2.2, mix: {tulip: .4, peony: .35, poppy: .25}, density: 1, leaves: .6, lean: 0, palette: 'calyx', lightShare: .5},
+  drift: {label: 'Meadow drift (Native Poppy)', mass: .55, massMix: {cosmos: .3, ruffle: .3, peony: .2, allium: .2}, form: 'drift', mix: {cosmos: .35, allium: .15, ruffle: .2, lace: .18, tulip: .12}, crest: 'allium', density: 1, leaves: .5, lean: 0, palette: 'meadow', lightShare: .12},
+  peony: {label: 'Old-master peonies', form: 'bouquet', low: .6, tall: ['lace'], massMix: {low: {peony: .4, ruffle: .4, hydrangea: .2}, mid: {peony: .65, ruffle: .35}, top: {peony: .8, ruffle: .2}}, mix: {peony: .7, ruffle: .18, lace: .12}, density: 1, leaves: .7, lean: 0, palette: 'dutch', lightShare: .2},
+  tulips: {label: 'Massed tulips, one colour', form: 'bouquet', low: .62, mix: {tulip: 1}, density: 1.2, leaves: .9, lean: .15, palette: 'tulip', lightShare: .2},
   // From Julianna's reference photo (Dec 14 2026): a low lush mound of hydrangea, poppies and ruffled roses,
   // airy lace flowers on tall thin stems above, bare curling twigs, ivy vines spilling over the edge.
-  garden: {label: 'Lush garden (your photo)', mix: {hydrangea: .3, poppy: .2, ruffle: .22, lace: .16, spray: .12}, density: 1.7, leaves: 1, lean: .2,
-    low: .55, tall: ['lace'], twigs: 5, vines: 4, palette: 'studio', lightShare: .2},
+  garden: {label: 'Lush garden (your photo)', form: 'bouquet', massMix: {low: {hydrangea: .4, ruffle: .3, poppy: .15, spray: .15}, mid: {poppy: .35, ruffle: .35, hydrangea: .15, spray: .15}, top: {poppy: .45, ruffle: .4, spray: .15}}, mix: {hydrangea: .3, poppy: .2, ruffle: .22, lace: .16, spray: .12}, density: 1.7, leaves: 1, lean: .2,
+    low: .58, tall: ['lace'], twigs: 5, vines: 4, palette: 'studio', lightShare: .2},
 };
-export const STYLE_ORDER = Object.keys(STYLES);
+export const STYLE_ORDER = ['garden', ...Object.keys(STYLES).filter(k => k !== 'garden')];
 
 export const PALETTES = {
   blush: {label: 'Blush orchid', petals: ['#e3adc4', '#c97a9e', '#f0c9d6', '#9b597d'], centers: '#fff1d6', leaves: '#65705a'},

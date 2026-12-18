@@ -328,7 +328,26 @@ function planForm(box, s, back, st, R, {G, baseH, baseR, r0, up}) {
   };
   const mix = () => pick(st.mix, R);
   const dens = clamp(st.density * Math.sqrt(W * H / 20), .6, 2.6);
-  if (st.form === 'plume') { // one foot, three unequal fans: leader, shoulder, sideways gesture
+  // A packed bouquet mass (Julianna's reference, Dec 18 2026): heads touch and hide each other on a domed shell,
+  // a second inner shell fills every gap, no stems or air visible. Low band = filler/hydrangea, crown = focal heads.
+  const mound = ({cx = G.x, hf = .55, wf = .96, df = .95, mixIn = st.mix, scale = 1} = {}) => {
+    const a = W / 2 * wf, c = Math.max(D / 2 * df, .35), h = top * hf, cz = D / 2;
+    const rr = r0 * .78 * scale, area = 2 * Math.PI * (a * c + a * h + c * h) / 3, n = Math.round(clamp(area / (Math.PI * rr * rr) * 1.15, 14, 150));
+    const low = mixIn.low ? {...mixIn.low} : null, top2 = mixIn.top ? {...mixIn.top} : null, mid = mixIn.mid ?? mixIn;
+    for (const [shell, count] of [[1, n], [.74, Math.round(n * .5)], [.48, Math.round(n * .25)]]) for (let i = 0; i < count; i++) {
+      const y = 1 - (i + .5) / count * 1.08, ring = Math.sqrt(Math.max(0, 1 - Math.min(y, 1) ** 2)), ang = i * 2.39996 + R() * .5;
+      const yy = Math.max(y, -.08), dir = V(Math.cos(ang) * ring, yy, Math.sin(ang) * ring).normalize();
+      const band = yy < .3 ? 'low' : yy > .7 ? 'top' : 'mid', m = band === 'low' && low ? low : band === 'top' && top2 ? top2 : mid;
+      const type = pick(m, R), big = band !== 'low' && R() < .18 ? 1.35 : 1;
+      const p = V(cx + dir.x * a * shell * lerp(.92, 1.04, R()), G.y + Math.max(0, dir.y) * h * shell * lerp(.92, 1.04, R()) + r0 * .25, cz + dir.z * c * shell);
+      add(type, rr * lerp(.8, 1.15, R()) * big * (shell < 1 ? .9 : 1), p, {face: dir.clone().add(V(0, .45, back ? .35 : 0)).normalize(), packed: true, leaf: false});
+    }
+  };
+  if (st.form === 'bouquet') { // the reference: one lush domed mass, airy tall flowers floating above it
+    mound({hf: st.low ?? .55, mixIn: st.massMix ?? st.mix});
+    for (const t of st.tall ?? []) for (let k = 0; k < Math.round(5 * dens); k++)
+      add(t, r0 * lerp(.6, .85, R()), V(G.x + (R() - .5) * W * .7, G.y + top * lerp(.62, .92, R()), D / 2 + (R() - .5) * D * .5));
+  } else if (st.form === 'plume') { // one foot, three unequal fans: leader, shoulder, sideways gesture
     const f0 = V(G.x + side * W * .05, G.y, zf);
     [[.0, .97, .06], [.33, .74, .1], [-.46, .52, .02]].forEach(([dx, hy, lean], fan) => {
       for (let k = 0; k < 3 + (fan === 0 ? 1 : 0); k++) {
@@ -372,7 +391,7 @@ function planForm(box, s, back, st, R, {G, baseH, baseR, r0, up}) {
       if (R() < .95) { const c = branches[b].curve, t = lerp(.55, .9, R()), p = c.getPointAt(t), r = r0 * .5; if (p.y - r * TYPE_SCALE.raceme * 3.2 > G.y + .3) add('raceme', r, p.clone().add(V(0, -r * .25, 0)), {branch: b, t, face: V(0, -1, 0)}); }
     }
   } else if (st.form === 'rise') { // a tight central rise that opens into a constellation, two lower arms reaching out and down
-    const n = Math.round(clamp(17 * dens, 10, 45));
+    const n = Math.round(clamp(11 * dens, 7, 30));
     for (let i = 0; i < n; i++) {
       const arm = i % 5 === 4, a = R() * Math.PI * 2, h = arm ? lerp(.35, .6, R()) : lerp(.45, 1, Math.sqrt(R()));
       const spread = arm ? lerp(.55, .95, R()) * (i % 10 === 4 ? 1 : -1) : Math.pow(h, 2.4) * .7 * Math.cos(a);
@@ -403,6 +422,7 @@ function planForm(box, s, back, st, R, {G, baseH, baseR, r0, up}) {
       add(crest ? st.crest ?? mix() : mix(), r0 * lerp(.45, .75, R()), V(x, y, lerp(D * .15, D * .85, R())));
     }
   }
+  if (st.form !== 'bouquet' && st.mass) mound({hf: st.mass, mixIn: st.massMix ?? st.mix, wf: st.massW ?? .96, scale: .9});
   const sy=s.heightScale??1, lean=(s.upright-.5)*.22;
   if(sy!==1||lean!==0){
     const reshape=p=>{p.y=clamp(G.y+(p.y-G.y)*(sy+lean*(1-Math.abs(p.x-G.x)/Math.max(W,.1))),G.y,H-.04);};
@@ -414,12 +434,16 @@ function planForm(box, s, back, st, R, {G, baseH, baseR, r0, up}) {
   const free = blooms.filter(b => b.branch === undefined);
   for (let k = 0; k < 30; k++) {
     for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
-      const a = free[i], b = free[j], d = a.p.distanceTo(b.p), need = (a.r + b.r) * .78;
+      const a = free[i], b = free[j], d = a.p.distanceTo(b.p), need = (a.r + b.r) * (a.packed && b.packed ? .62 : .78);
       if (d < need && d > 1e-6) { const v = b.p.clone().sub(a.p).multiplyScalar((need - d) / d / 2); a.p.sub(v); b.p.add(v); }
     }
     free.forEach(keep);
   }
   for (const b of blooms) if (b.branch !== undefined && b.type !== 'raceme') keep(b);
+  for (const b of blooms) if (b.packed) { // packed heads face outward: shrink any head that would poke through a box face
+    const room = Math.min(b.p.x, W - b.p.x, b.p.z, D - b.p.z, H - b.p.y), need = b.r * (REACH[b.type] ?? 1.05) * 1.2;
+    if (need > room) b.r = Math.max(room, .02) / ((REACH[b.type] ?? 1.05) * 1.2);
+  }
   return {box: {W, H, D}, back, G, baseH, baseR, baseW: W, baseD: D, r0, stemR: clamp(r0 * .07, .045, .18), blooms, branches, form: st.form};
 }
 
@@ -478,6 +502,7 @@ export function build(box, s, back = true) {
       const start = P.form === 'giant' ? new T.Vector3(lerp(P.G.x, b.p.x, .35), P.G.y, clamp(b.p.z, .1, P.baseD - .1))
         : P.form === 'drift' ? new T.Vector3(clamp(b.p.x + (R() - .5) * .3, .1, P.baseW - .1), P.G.y, clamp(b.p.z, .1, P.baseD - .1))
         : P.form === 'rise' ? P.G.clone().add(new T.Vector3((R() - .5) * .25, 0, (R() - .5) * .2))
+        : b.packed ? b.p.clone().lerp(new T.Vector3(P.G.x, P.G.y, P.G.z), .3) // packed heads sit on the mass; their short stem is hidden inside it
         : b.root ? b.root.clone() : P.G.clone().add(new T.Vector3((R() - .5) * P.baseW * .6, 0, (R() - .5) * P.baseD * .5));
       const L = start.distanceTo(b.p);
       const c1 = start.clone().add(up.clone().multiplyScalar(L * .45));
