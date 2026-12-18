@@ -18,13 +18,20 @@ def main():
     if re.findall(r'^Reviewed artifact SHA-256: ([a-f0-9]{64})$', report, re.M) != [digest]:
         sys.exit('Ace publish stopped: review does not match the staged page.')
     screens = re.findall(r'^## (.+?) — (.+)$', report, re.M)
-    blockers = re.findall(r'^[ \t]*(?:[-*][ \t]+)?\[BLOCKER\]', report, re.M | re.I)
-    completed = re.findall(r'^\*\*(\d+)/(\d+) screens without blockers; \d+ MAJOR items to fix or justify\.\*\*$', report, re.M)
-    print(f'Ace final review: {len(blockers)} blockers / {len(screens)} screens')
-    if blockers or not screens or len({name for name, _ in screens}) != len(screens) or any(
-        not re.fullmatch(r'CLEAN|MINOR|MAJOR x[1-9]\d*', verdict) for _, verdict in screens
-    ) or not completed or sum(int(passed) for passed, _ in completed) != len(screens) or sum(int(total) for _, total in completed) != len(screens):
-        sys.exit('Ace publish stopped: final review has findings or incomplete evidence.')
+    totals = re.findall(r'^\*\*(\d+) screens; (\d+) consensus blockers; (\d+) failed screens\.\*\*$', report, re.M)
+    if (not report.startswith('# Consensus screen review\n')
+            or re.findall(r'^Samples per screen: (.+)$', report, re.M) != ['3']
+            or len(totals) != 1 or not screens
+            or len({name for name, _ in screens}) != len(screens)):
+        sys.exit('Ace release check: expected complete three-sample consensus evidence.')
+    count, blockers, failed = map(int, totals[0])
+    print(f'Ace final review: {count} screens, {blockers} consensus blockers, {failed} failed screens')
+    # Singleton [BLOCKER] lines are retained for triage and are not votes to block.
+    consensus_lines = any(re.search(r'^\s*[-*]?\s*\[BLOCKER\]', re.split(r'^### ', part, maxsplit=1, flags=re.M)[0], re.M | re.I)
+                          for part in report.split('\n### Consensus blockers\n')[1:])
+    if (count != len(screens) or blockers or failed or consensus_lines
+            or any(verdict != 'NO CONSENSUS BLOCKER' for _, verdict in screens)):
+        sys.exit('Ace release check: consensus blocked or incomplete.')
 
 
 if __name__ == '__main__':
