@@ -28,3 +28,7 @@ Land, electric and gas service, survey and engineering, tree work, landscaping, 
 - "Existing structures" come from City footprint layers captured 2012–2021; a building torn down since then can still appear.
 - The retaining high end assumes one wall the full width of the uphill side at the measured drop. Real need depends on design and soils.
 - National per-foot and per-sq-ft guides are used where no Austin-specific public price exists.
+
+## Point + words allowances (Dec 18, 2026)
+- Concrete pool $165–$300/sq ft of water (https://homeguide.com/costs/concrete-pool-cost) plus 2 ft paver apron at $10–$17/sq ft. Patio uses the same installed paver rate (https://homeguide.com/costs/patio-cost). Floating, freestanding wood deck $20–$25/sq ft (https://homeguide.com/costs/cost-to-build-a-deck). Specialty excavation, drainage, fencing/barriers, permits and utility upgrades separately unpriced.
+- Window enlargement: incremental planning assumption $50–$150 per added sq ft (not the entire window again), informed by installed double-pane window costs of $400–$2,000 and large units up to $6,000 (https://homeguide.com/costs/double-pane-windows-cost). Not an installed-area quote; engineering and structural framing upgrades unpriced.

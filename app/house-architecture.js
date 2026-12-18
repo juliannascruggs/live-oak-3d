@@ -46,18 +46,32 @@ export function houseMassing(h,dem){
    skin([p,q,[q[0]+(alongX?0:.045),q[1]+(alongX?.045:0)],[p[0]+(alongX?0:.045),p[1]+(alongX?.045:0)]].map(([x,y])=>[x,y,zAt(x,y)+.062]),seam,'roof-skin');
   }
  }
+ let wallIndex=0;
  function wall(x,y,length,z,height,dir,m,openings=[]){
+  const wallId=wallIndex++;
   const [dx,dy]=dir==='front'?[1,0]:dir==='back'?[-1,0]:dir==='right'?[0,1]:[0,-1];
   const nx=dy,ny=-dx;
   const prism=(a,b,w,k,offset,depth,material,role)=>{
    const p=[x+dx*(a+w/2)+nx*offset,y+dy*(a+w/2)+ny*offset];
    return box(p[0]-(dx?w:depth)/2,p[1]-(dx?depth:w)/2,z+b,dx?w:depth,dx?depth:w,k,material,role);
   };
-  const bays=openings.map(([u,f,sill,high,kind])=>{
+  const bays=openings.map(([u,f,sill,high,kind],i)=>{
    const privacy=kind==='window'&&h.response?.privacy===dir&&!(h.kind==='court'&&m===stucco);
    if(privacy){sill=Math.max(sill,5.75);high=Math.min(high,2.15);}
-   return {a:length*(u-f/2),w:length*f,sill,high,kind,privacy};
+   return {a:length*(u-f/2),w:length*f,sill,high,kind,privacy,id:`window:${wallId}:${i}`};
   }).sort((a,b)=>a.a-b.a);
+  for(const b of bays){
+   if(b.kind!=='window')continue;
+   b.originalArea=b.w*b.high;
+   const edit=h.openingEdits?.[b.id];
+   if(edit){b.a+=(b.w-edit.width)/2;b.w=edit.width;b.high=edit.height;}
+  }
+  for(let i=0;i<bays.length;i++){
+   const b=bays[i];if(b.kind!=='window')continue;
+   const center=b.a+b.w/2,left=i?bays[i-1].a+bays[i-1].w+.5:.5,right=i+1<bays.length?bays[i+1].a-.5:length-.5;
+   const maxWidth=Math.max(b.w,2*Math.min(center-left,right-center)),maxHeight=Math.max(b.high,height-b.sill-.5);
+   b.opening={id:b.id,width:b.w,height:b.high,sill:b.sill,maxWidth,maxHeight,originalArea:b.originalArea,side:dir,floor:z>=9?2:1};
+  }
   function cladding(a,b,w,k){
    if(w<=.01||k<=.01)return;
    prism(a,b,w,k,-.17,.34,m,'wall');
@@ -71,12 +85,13 @@ export function houseMassing(h,dem){
    }
   }
   let head=0;
-  for(const {a,w,sill,high,kind,privacy} of bays){
+  for(const {a,w,sill,high,kind,privacy,opening} of bays){
    cladding(head,0,a-head,height);cladding(a,0,w,sill);cladding(a,sill+high,w,height-sill-high);head=a+w;
    if(kind==='passage')continue;
    const door=kind==='door',frame=.11, leaf=door?wood:glass;
    const role=door?'street-entry':privacy?'privacy-window':'window';
-   const plate=prism(a,sill,w,high,-.29,.08,leaf,role);if(door)plate.userData.facing=dir;
+   const start=g.children.length;
+   const plate=prism(a,sill,w,high,-.29,.08,leaf,role);if(door)plate.userData.facing=dir;else if(opening)plate.userData.primaryOpening=true;
    if(!door)prism(a+w*.58,sill,w*.42,high,-.235,.024,glass2,role);
    for(const u of [a,a+w-frame])prism(u,sill,frame,high,-.083,.27,trim);
    for(const v of [sill,sill+high-frame])prism(a,v,w,frame,-.083,.27,trim);
@@ -91,6 +106,7 @@ export function houseMassing(h,dem){
     prism(a+w*.72,sill+.16,w*.18,high-.33,-.23,.048,glass2,'door-detail');
     prism(a+w*.56,sill+3.12,.07,.7,-.195,.06,trim);
    }
+   if(opening)for(const o of g.children.slice(start)){o.userData.opening=opening;}
   }
   cladding(head,0,length-head,height);
  }
@@ -98,6 +114,25 @@ export function houseMassing(h,dem){
   box(x,y,z,w,d,k,m,'arrival-edge').userData.finish=material;
  }
  function siteWorks(){
+  // Site objects are registered in parcel coordinates, not house coordinates.
+  for(const f of h.features??[]){
+   const delta=f.point.map((v,i)=>v-h.origin[i]),cx=delta[0]*h.u[0]+delta[1]*h.u[1],cy=delta[0]*h.n[0]+delta[1]*h.n[1];
+   const x=cx-f.width/2,y=cy-f.depth/2,z=f.top-h.base,first=g.children.length;
+   if(f.feature==='pool'){
+    const water=mat('#388fa6',{roughness:.18,metalness:.25});
+    box(x,y,z-.07,f.width,f.depth,.07,water,'pool').userData.water=true;
+    for(const [a,b,w,d] of [[x-2,y-2,f.width+4,2],[x-2,y+f.depth,f.width+4,2],[x-2,y,2,f.depth],[x+f.width,y,2,f.depth]])box(a,b,z-.12,w,d,.30,paving,'pool');
+   }else if(f.feature==='patio'){
+    box(x,y,z-.25,f.width,f.depth,.25,paving,'patio');
+    for(let a=2;a<f.width;a+=2)box(x+a-.025,y,z,.05,f.depth,.012,joint,'patio');
+    for(let b=2;b<f.depth;b+=2)box(x,y+b-.025,z,f.width,.05,.012,joint,'patio');
+   }else{
+    box(x,y,z-.45,f.width,f.depth,.45,wood,'deck');
+    for(let a=.45;a<f.width;a+=.45)box(x+a-.018,y,z,.036,f.depth,.015,batten,'deck');
+    for(const a of [x+.25,x+f.width-.65])for(const b of [y+.25,y+f.depth-.65]){const low=ground(a,b);if(low!==null)box(a,b,low,.4,.4,z-low,wood,'deck');}
+   }
+   for(const o of g.children.slice(first)){o.userData.featureId=f.id;o.userData.feature=f.feature;}
+  }
   for(const {x,y,w,d,z,grade} of h.terrace??[]){
    box(x,y,z-.14,w,d,.14,paving,'terrace');
    for(let i=0;i<grade.length;i++){

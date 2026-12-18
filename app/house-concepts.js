@@ -6,6 +6,7 @@ import {programArea,roomAllowance} from './buyer-program.js';
 import {projectBudget,streetReference,arrival} from './project-budget.js';
 import {nearest} from './lot-context.js';
 import {siteLed} from './site-led.js';
+import {interpretPointWords,resizeOpening,featureRing,featureArea} from './point-words.js';
 
 function finishConcept(h,{terrain,fits,lot,context}){
  const response=responseFor(h,context);
@@ -160,19 +161,57 @@ function screenSite(site,h,r){
  const roof=ringArea(h.roofOutline??h.outline)+(h.garage?14*24:0)+(h.shadeCanopy?h.shadeCanopy.w*h.shadeCanopy.d:0);
  const street=streetReference(site),reach=street?nearest(arrival(h).point,street.paths).distance:null;
  if(!Number.isFinite(reach))return null;
- const paving=12*reach+(h.terrace??[]).reduce((s,t)=>s+t.w*t.d,0);
+ const paving=(h.features??[]).reduce((sum,f)=>sum+featureArea(f),0)+12*reach+(h.terrace??[]).reduce((s,t)=>s+t.w*t.d,0);
  const W=h.w*h.sx,D=h.d*h.sy;
  const upper=h.stories===2?(h.kind==='stack'?31*43*h.sx*h.sy:(W-5)*(Math.min(D,h.kind==='court'?18*h.sy:D)-4)):0;
  const gross=ringArea(h.outline)+upper+(h.garage?264:0);
  if(h.height+.15>r.height||roof>area*r.coverage||(roof+paving)>area*r.impervious||(r.gross!==null&&gross>r.gross))return null;
  return {roof,impervious:roof+paving,gross};
 }
-export function refineHouse(site,h,text,point,{rules,program}={}){
+function featureFit(h,f,layout,site){
+ const {fits,terrain,context}=layout, ring=featureRing(h,f);
+ if(!fits(ring))return 'That footprint crosses the estimated setback or lot boundary. Try a smaller size or another spot.';
+ if(treeDistance(ring,context.trees)<6)return 'That spot is too close to a mapped tree.';
+ const world=([x,y])=>h.origin.map((v,i)=>v+x*h.u[i]+y*h.n[i]);
+ const localRing=({x,y,w,d})=>rect(w,d).map(([a,b])=>world([x+a,y+b]));
+ const blocked=[h.roofOutline??h.outline,...(h.terrace??[]).map(localRing),...(h.shadeCanopy?[localRing(h.shadeCanopy)]:[]),...(h.garage?[localRing({x:h.w*h.sx,y:-1,w:14,d:24})]:[]),...(h.features??[]).filter(o=>o.id!==f.id).map(o=>featureRing(h,o))];
+ const overlaps=(a,b)=>a.some(p=>inside(p,b))||b.some(p=>inside(p,a))||a.some((p,i)=>b.some((q,j)=>segmentDist(p,a[(i+1)%a.length],q,b[(j+1)%b.length])<.5));
+ if(blocked.some(b=>overlaps(ring,b)))return 'That footprint would overlap the house, terrace, garage, canopy or another outdoor feature.';
+ // Reserve the conceptual driveway corridor to the mapped street.
+ const entry=arrival(h).point, street=streetReference(site), end=street&&nearest(entry,street.paths).point;
+ if(end&&ring.some((p,i)=>segmentDist(p,ring[(i+1)%ring.length],entry,end)<6)||end&&inside(end,ring))return 'That spot overlaps the estimated arrival or driveway.';
+ let stations;try{stations=foundationStations(terrain,ring,terrainHeight);}catch{return 'Not enough measured ground for this footprint.';}
+ const zs=[...stations.map(p=>p[2]),...terrain.vertices.filter(p=>inside(p,ring)).map(p=>p[2])];
+ if(!zs.every(Number.isFinite))return 'Not enough measured ground for this footprint.';
+ const top=Math.max(...zs),low=Math.min(...zs);
+ if(top-low>1.5)return 'That spot is too steep for this level outdoor feature. Try a flatter spot.';
+ return {top:top+.18};
+}
+export function refineHouse(site,h,text,point,{rules,program,target}={}){
  const say=String(text).trim().toLowerCase().replace(/[.!?]+$/,'');
  const no=error=>({error});
- const help='I can change the roof, number of stories, width, entry, porch, garage, or house position. Try one change at a time.';
+ const help='I can change the roof, stories, width, entry, porch, garage or house position. Tap a lot spot for a pool, patio or deck, or tap a window to enlarge it. Try one change at a time.';
  const layout=placement(site,rules);if(!layout||!h)return no('Choose a proposed house first.');
  const {fits,terrain,context,area2}=layout;
+ const parsed=interpretPointWords(say,target??(point?{kind:'lot',point}:null));
+ if(parsed?.error)return no(parsed.error);
+ if(parsed?.op){
+  const op=parsed.op;let house={...h},label;
+  if(op.type==='add_feature'){
+   const existing=h.features??[],id=`feature:${Math.max(0,...existing.map(f=>Number(f.id.split(':').at(-1))||0))+1}`;
+   const feature={id,feature:op.feature,width:op.width,depth:op.depth,point:op.point};
+   const fit=featureFit(h,feature,layout,site);if(typeof fit==='string')return no(fit);
+   house.features=[...existing,{...feature,...fit}];label=`${op.width} × ${op.depth} ft ${op.feature}`;
+  }else if(op.type==='remove'){
+   const f=h.features?.find(f=>f.id===op.id);if(!f)return no('That feature is no longer selected. Tap it again.');
+   const remaining=h.features.filter(f=>f.id!==op.id);if(remaining.length)house.features=remaining;else delete house.features;label=`Remove ${f.feature}`;
+  }else if(op.type==='resize'){
+   const edit=resizeOpening(target?.opening,op);if(edit.error)return edit;
+   house.openingEdits={...h.openingEdits,[op.id]:edit};label=`Window ${edit.width.toFixed(1)} × ${edit.height.toFixed(1)} ft`;
+  }
+  if(rules){const metrics=screenSite(site,house,rules);if(!metrics)return no('That change exceeds the lot’s early impervious cover or building limits.');house.metrics=metrics;}
+  return {house,label,op,fitNote:op.type==='resize'?'Opening clearance checked in model; structural review needed.':op.type==='add_feature'?'Concept fit checked; survey, utilities and permits still needed.':''};
+ }
  let next={...h},label,match,move=false,resize=false;
  if(/^(?:(?:make (?:this|it|the roof)|give (?:it|this house)) (?:a )?(?:flat(?: roof)?|flat-roofed)|(?:use|add) a flat roof|flat roof)$/.test(say)){
   next.flatRoof=true;label='Flat roof';
@@ -208,6 +247,7 @@ export function refineHouse(site,h,text,point,{rules,program}={}){
   if(!h.terrace?.length)return no('This concept has no terrace to remove.');
   next.terraceOff=true;label='Remove the terrace';
  }else return no(help);
+ if(Object.keys(h.openingEdits??{}).length&&(resize||next.stories!==h.stories||next.entryShift!==h.entryShift||next.porchDepth!==h.porchDepth||move))return no('Undo the window edits before changing house placement, width, stories, entry or porch; those changes can alter opening clearances.');
  if(h.kind==='kinney-split'&&(move||resize))return no('This split-level study is fitted to this slope. Choose Stack House or Courtyard L to move or resize a house.');
  if(JSON.stringify(next)===JSON.stringify(h))return no('This concept already has that change.');
  const W=next.w*next.sx,D=next.d*next.sy,world=([x,y])=>next.origin.map((v,i)=>v+x*h.u[i]+y*h.n[i]);
@@ -247,6 +287,7 @@ export function refineHouse(site,h,text,point,{rules,program}={}){
  const house=finishConcept(next,layout);
  if(label==='Deeper overhang'&&!(house.shadeCanopy?.depth>h.shadeCanopy.depth))return no('A deeper overhang does not fit within the estimated setbacks and mapped tree clearance.');
  if(rules){const metrics=screenSite(site,house,rules);if(!metrics)return no('That change exceeds this lot’s early height, floor area, building cover or impervious cover screen.');house.metrics=metrics;}
+ for(const f of house.features??[]){const fit=featureFit(house,f,layout,site);if(typeof fit==='string')return no(fit);}
  if(program)house.rooms=roomAllowance(program,house.sqft);
  return {label,house};
 }

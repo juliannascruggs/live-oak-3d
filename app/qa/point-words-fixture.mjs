@@ -1,0 +1,2 @@
+const site={address:'Synthetic study lot',lot:[[0,0],[120,0],[120,150],[0,150]],lot_area_sqft:18000,relief_ft:0,streetPoint:[60,-1],context:{schema_version:1,frame:{epsg:2277,units:"us_survey_foot"},street:{status:"ok",centerline_paths:[[[0,-1],[120,-1]]] }},terrain:{vertices:[[-20,170,0],[140,170,0],[-20,-20,0],[140,-20,0]],triangles:[[0,2,1],[1,2,3]],grid_size:[2,2],cell_ft:[160,190]}};
+export {site};
