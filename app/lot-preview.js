@@ -290,13 +290,13 @@ export function showLot(bundle,back,kept){
  const keepRow=el('lot-keep-row'),keep=el('lot-keep'),keepStatus=el('lot-keep-status');
  const signature=()=>JSON.stringify({active,houses,history});
  function syncKeep(){
-  keepRow.hidden=active<0||!!draft;
+  keepRow.hidden=active<0||!!draft||open;
   const saved=!!keptId&&savedSignature===signature();
   keep.textContent=saved?'Keep this design':keptId?'Save changes to kept design':'Keep this design';
   keep.disabled=saved;
   const discarded=receipt==='discarded';
   keepStatus.hidden=discarded;
-  keepStatus.textContent=saved?'Saved on this browser':keptId?'Current design differs from saved copy':'Not saved yet';
+  keepStatus.textContent=saved?'Saved on this browser':keptId?'Changes not saved · this browser only':'Not saved · this browser only';
  }
  keep.onclick=()=>{
   if(active<0||draft)return;
@@ -304,7 +304,7 @@ export function showLot(bundle,back,kept){
   catch{keepStatus.hidden=false;keepStatus.textContent='Couldn’t save in this browser. Your design is still open.';return;}
   window.history.replaceState(null,'',keptURL(keptId));
   if(receipt==='discarded'){receipt='';status.textContent='';}
-  syncKeep();
+  syncRefinement();
  };
  const photoView=lotPhoto(renderer,scene,camera,canvas,()=>showCut||draft?null:houses[active],showing=>{canvas.hidden=showing||!!(houses[active]?.kind==='kinney-split'&&showCut);if(!canvas.hidden)render();syncRefinement();});
  function selectView(value){clearRefinement();showCut=value;photoView.invalidate();sync();if(!value)reset();}
@@ -682,7 +682,7 @@ export function showLot(bundle,back,kept){
   const other=decision.getBoundingClientRect().bottom-viewport.getBoundingClientRect().bottom;
   panel.style.setProperty('--lot-decision-height',`${Math.max(140,Math.floor(available-barBox.offsetHeight-other-34))}px`);
  }
- function sizeApplied(){const available=Math.min(innerHeight,window.visualViewport?.height??innerHeight);const other=undoEdit.getBoundingClientRect().bottom-viewport.getBoundingClientRect().bottom;panel.style.setProperty('--lot-applied-height',`${Math.max(150,Math.floor(available-barBox.offsetHeight-other-34))}px`);}
+ function sizeApplied(){const available=Math.min(innerHeight,window.visualViewport?.height??innerHeight);const other=Math.max(undoEdit.getBoundingClientRect().bottom,keepRow.getBoundingClientRect().bottom)-viewport.getBoundingClientRect().bottom;panel.style.setProperty('--lot-applied-height',`${Math.max(150,Math.floor(available-barBox.offsetHeight-other-34))}px`);}
  function fitDock(){
   if(draft)sizeDecision();
   else if(!open&&!undoEdit.hidden)sizeApplied();

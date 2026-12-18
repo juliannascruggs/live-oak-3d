@@ -816,7 +816,12 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
 @media(max-width:480px){
  #lot-preview[data-house]:has(#lot-look-panel:not([hidden])) #lot-budget-bar{position:relative;top:auto}
  #lot-preview[data-house]:has(#lot-look-panel:not([hidden])) #lot-look-panel{scroll-margin-top:8px!important}
- #lot-look-chips>label{height:auto;min-height:56px;padding:5px 8px;align-items:center}
+ #lot-look-chips{--cue-row:56px;--cue-gap:8px;max-height:248px;padding:0 4px;gap:var(--cue-gap);scroll-snap-type:y mandatory}
+ #lot-look-chips>*{height:var(--cue-row);min-height:var(--cue-row);box-sizing:border-box;scroll-snap-align:start;overflow:hidden}
+ #lot-look-chips>label{height:var(--cue-row);min-height:var(--cue-row);padding:5px 8px;align-items:center}
+ #lot-look-chips>div{min-height:var(--cue-row)}
+ #lot-preview[data-house].lot-applied-fit #lot-keep-row{margin:0 0 12px}
+ #lot-preview[data-house].lot-applied-fit #lot-refine{margin-bottom:6px}
  #lot-look-chips>label select{height:44px;min-height:44px;max-width:58%;padding:0 4px;box-sizing:border-box;line-height:normal}
  #lot-preview[data-house].lot-applied-fit:not([data-decision]):not([data-composing]) #lot-viewport{height:var(--lot-applied-height,190px);min-height:0}
  #lot-preview[data-house].lot-applied-fit #lot-next:not([hidden]) + #lot-refine{margin-top:4px}
