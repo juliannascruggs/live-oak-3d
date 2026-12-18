@@ -22,8 +22,13 @@ async function main() {
       await context.route('**/*', async route => {
         const r = route.request(), url = new URL(r.url());
         if (staged && studioRequest(r) && r.method()==='POST' && r.postDataJSON().action==='editor') {
-          const response=await route.fetch(); assert(response.ok());
-          return route.fulfill({response,json:{...await response.json(),html:await fs.readFile(staged,'utf8')}});
+          try {
+            const response=await route.fetch(); assert(response.ok());
+            return await route.fulfill({response,json:{...await response.json(),html:await fs.readFile(staged,'utf8')}});
+          } catch {
+            denied.push('Staged editor substitution failed');
+            return route.abort().catch(()=>{});
+          }
         }
         if (studioRequest(r) || ['GET','HEAD'].includes(r.method()) ||
             (url.origin === 'https://api.designease.org' && url.pathname === '/house3d-api/scene' && ['POST','OPTIONS'].includes(r.method()))) return route.continue();
@@ -48,6 +53,14 @@ async function main() {
       if(staged)assert.equal(editor,sha(await fs.readFile(staged)));
       assert(editor, 'No protected editor digest');
       if (receipts.length) assert.deepEqual([entry,editor],[receipts[0].entry,receipts[0].editor],'Live build changed between devices');
+      const reopen=async()=>{
+        const payload=p.waitForResponse(r=>studioRequest(r.request())&&r.request().method()==='POST'&&r.request().postDataJSON().action==='editor');
+        payload.catch(()=>{});
+        const shell=await p.reload({waitUntil:'domcontentloaded'});assert(shell.ok());
+        const response=await payload;assert(response.ok());
+        await l('#scene-address:visible,body[data-ready=true] #viewport canvas:visible').first().waitFor({timeout:35000});
+        assert.deepEqual([sha(await shell.body()),sha((await response.json()).html)],[entry,editor],'Editor identity changed after reload');
+      };
       await l('#scene-address').waitFor({state:'visible'});
       await shot('address');
       if(!process.env.QA_PLAN_ONLY){
@@ -87,7 +100,7 @@ async function main() {
       await click('#lot-refine-apply');assert.match(await text('#lot-refine-status'),/Added to estimate/);assert.notEqual(await total(),edited);
       await click('#lot-refine-undo');assert.equal(await total(),edited);await click('#lot-refine-undo');assert.equal(await total(),base);
       console.log(`${device}: address, concepts, scoped roof edit, budget, Shop and both undos passed`);
-      const back=await p.reload({waitUntil:'domcontentloaded'});assert.equal(sha(await back.body()),entry);assert.equal(await studioLogin(p),editor);
+      await reopen();
       }
       await click('#scene-list a[href*="900-w-live-oak-st"]');
       await l('body[data-ready=true] #viewport canvas').waitFor({state:'visible',timeout:35000});
@@ -113,10 +126,7 @@ async function main() {
       else throw Error('Bloom tool not reachable');
       assert.deepEqual(denied,[],'Unexpected attempted writes');
       // Read both identities again without another password submission.
-      const reload = await p.reload({waitUntil:'domcontentloaded'});
-      assert(reload.ok());
-      const after = [sha(await reload.body()), await studioLogin(p)];
-      assert.deepEqual(after,[entry,editor],'Live build changed during capture');
+      await reopen();
       receipts.push({device,engine:phone?'WebKit':'Chromium',version:browser.version(),entry,editor,viewport:p.viewportSize(),staged:Boolean(staged),denied});
     } finally { await browser.close(); }
   }
