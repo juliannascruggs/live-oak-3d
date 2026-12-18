@@ -146,7 +146,8 @@ export function projectBudget(site,h,{base=h,changes=[],program}={}){
  const delta=[h.range[0]-base.range[0],h.range[1]-base.range[1]];
  const looked=!!h.look;
  const picks=SHOP_KINDS.filter(k=>h.shop?.[k]).map(k=>shopProduct(h.shop[k].id)).map((p,i)=>p?`${p.brand} ${p.name}`:'unpriced pick');
- lines.push(line('changes','Finishes & changes you applied',delta,changes.length?`${changes.join(', ')}. Change in the house estimate${looked?', including the matched-look finish allowance':''}.`:picks.length?`No change to the house estimate. Applied from Shop this: ${picks.join(', ')} (own ${picks.length===1?'line':'lines'} below).`:'None applied yet. Match a look, Tell it what to change and Shop this update this section.',{group:'Construction',source:'house',delta:true}));
+ const houseChanges=changes.filter(l=>!/^Resize |^Swap |^Add a bedroom$/.test(l));
+ lines.push(line('changes','House envelope & finish adjustment',delta,houseChanges.length?`${houseChanges.join(', ')}. Change in the house estimate${looked?', including the matched-look finish allowance':''}.`:picks.length?`No change to the house estimate. Applied from Shop this: ${picks.join(', ')} (own ${picks.length===1?'line':'lines'} below).`:'No additional envelope or finish cost. Room, window, site and product allowances have their own rows.',{group:'Construction',source:'house',delta:true}));
  const roomRows=roomAllowances(h,program);
  for(const r of roomRows)lines.push(line(r.id,r.label,r.range,r.basis,{group:'Construction',source:r.source}));
  const houseTotal={low:h.range[0]+roomRows.reduce((v,r)=>v+r.range[0],0),high:h.range[1]+roomRows.reduce((v,r)=>v+r.range[1],0)};

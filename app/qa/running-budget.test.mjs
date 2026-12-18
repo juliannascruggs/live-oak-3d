@@ -44,3 +44,5 @@ test('full priced ledger sums exactly after mixed edits, Shop and fractional lan
  assert.ok(b.lines.filter(l=>l.priced).every(l=>Number.isInteger(l.low)&&Number.isInteger(l.high)),'displayed whole dollars must sum');
  assert.deepEqual(price(h),base);
 });
+
+test("separately priced room work is not described as a zero-dollar house adjustment",()=>{const next=edit(h,lower.rooms.find(r=>r.name==="Kitchen"),"make this bigger");const result=projectBudget(site,next,{base:h,changes:["Resize Kitchen"]});assert.doesNotMatch(result.lines.find(l=>l.id==="changes").basis,/Resize Kitchen/);});

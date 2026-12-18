@@ -854,3 +854,10 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
 /* Keep save and recovery controls within the decision view after Keep or Undo. */
 #lot-preview[data-house].lot-applied-fit:not([data-plan]):not([data-decision]):not([data-composing]):not([data-bloom-result]) #lot-viewport{height:var(--lot-applied-height,245px);min-height:0}
 #lot-preview[data-house][data-composing]:has(#lot-fit-message:not([hidden])) #lot-viewport{height:var(--lot-refusal-height,160px);min-height:0}
+
+/* Recovery takes priority over the disabled normal action; retain an editable field. */
+#lot-preview[data-composing]:has(#lot-fit-message:not([hidden])) #lot-refine-suggestions{gap:4px 6px;margin-top:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#lot-preview[data-composing]:has(#lot-fit-message:not([hidden])) #lot-refine-suggestions button{white-space:normal;padding:4px 6px;font-size:.88rem;line-height:1.15}
+#lot-preview[data-composing]:has(#lot-fit-message:not([hidden])) #lot-refine-text{min-height:44px;height:44px}
+#lot-preview[data-composing]:has(#lot-fit-message:not([hidden])) #lot-refine-hint{display:none}
+#lot-part-cues:not([hidden]) ~ #lot-gesture-hint{visibility:hidden}

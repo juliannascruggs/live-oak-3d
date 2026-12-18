@@ -305,7 +305,7 @@ export function showLot(bundle,back,kept){
   catch{keepStatus.hidden=false;keepStatus.textContent='Couldn’t save in this browser. Your design is still open.';return;}
   window.history.replaceState(null,'',keptURL(keptId));
   if(receipt==='discarded'){receipt='';status.textContent='';}
-  syncRefinement();fitDock();
+  hideCues();syncRefinement();fitDock();
  };
  let planOpen=false,planLevel=0,roomIds=[];
  const planButton=el('lot-plan-open'),planBox=el('lot-plan-box'),planSvg=el('lot-plan-svg');
@@ -733,7 +733,7 @@ export function showLot(bundle,back,kept){
  function fitDock(){
   if(draft)sizeDecision();
   else if(!open&&!keepRow.hidden)sizeApplied();
-  else if(open&&!el('lot-fit-message').hidden){const other=el('lot-refine-close').getBoundingClientRect().bottom-viewport.getBoundingClientRect().bottom;panel.style.setProperty('--lot-refusal-height',`${Math.max(140,Math.floor(Math.min(innerHeight,visualViewport?.height??innerHeight)-barBox.offsetHeight-other-48))}px`);}
+  else if(open&&!el('lot-fit-message').hidden){const other=Math.max(el('lot-refine-close').getBoundingClientRect().bottom,suggestions.getBoundingClientRect().bottom)-viewport.getBoundingClientRect().bottom;panel.style.setProperty('--lot-refusal-height',`${Math.max(140,Math.floor(Math.min(innerHeight,visualViewport?.height??innerHeight)-barBox.offsetHeight-other-48))}px`);}
   resize();
   panel.style.setProperty('--lot-bar-h',`${Math.ceil(barBox.getBoundingClientRect().height)+8}px`);
   viewport.scrollIntoView({block:'start',behavior:'instant'});
