@@ -748,9 +748,22 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
   top:var(--plan-visible-top,0px);
   height:var(--plan-visible-height,100dvh);
  }
- main:has(>#plan-send){grid-template-rows:auto auto minmax(0,1fr) auto}
- main>#plan-send{
-  grid-row:4;margin:8px 15px calc(8px + env(safe-area-inset-bottom, 0px));min-height:44px;
+ main:has(>#plan-composer){grid-template-rows:auto auto minmax(0,1fr) auto}
+ main>#plan-composer{
+   grid-row:4;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;
+   padding:8px 15px calc(8px + env(safe-area-inset-bottom, 0px));background:var(--paper);border-top:1px solid var(--line);
  }
- body:not([data-edit-mode=plan]) main>#plan-send,main:not(:has(#plan-panel:not([hidden])))>#plan-send{display:none}
+ #plan-composer label,#plan-composer textarea{grid-column:1/-1;font-size:16px}
+ #plan-composer textarea{width:100%;min-height:56px;height:56px;resize:none}
+ #plan-composer #plan-send{min-height:44px;margin:0;grid-column:1/-1}
+ #plan-composer:has(#plan-mic:not([hidden])) #plan-send{grid-column:1}
+ body:not([data-edit-mode=plan]) main>#plan-composer,main:not(:has(#plan-panel:not([hidden])))>#plan-composer{display:none}
+ #plan-panel .plan-tools{grid-template-columns:auto minmax(112px,1fr) auto auto;gap:6px}
+ #plan-panel .plan-tools button{grid-row:auto}
+ #plan-panel .plan-tools select{min-width:112px;padding:0 34px 0 10px}
+ body[data-edit-mode=plan] aside>nav{display:none}
+ #view:has(#plan-view:not([hidden])){height:clamp(190px,32dvh,290px)}
+ #plan-panel p{margin:4px 0}
+ #plan-panel h2{font-size:1.45rem}
+ @media(max-width:350px){#plan-panel .plan-tools{grid-template-columns:auto minmax(112px,1fr)}#plan-panel .plan-tools button{grid-row:2}}
 }

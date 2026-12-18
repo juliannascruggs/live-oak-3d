@@ -3,6 +3,24 @@ export function station(p,{a,b}){const l=dist(a,b);return ((p[0]-a[0])*(b[0]-a[0
 const point=(w,s)=>w.a.map((x,i)=>x+(w.b[i]-x)*s/w.length);
 export function inside(p,poly){let yes=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])yes=!yes;}return yes;}
 export function touches(area,p,margin=0){return area.strokes.some(s=>s.points.some(q=>dist(p,q)<=s.radius+margin))||area.rooms.some(r=>inside(p,r.poly));}
+// The SVG paint is a round-capped, round-joined stroke: a union of capsules.
+// A room is touched when any capsule intersects its polygon, including edges
+// where neither the room's vertices nor the stroke center lies inside the other.
+const segmentDistance=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],d=dx*dx+dz*dz,t=d?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/d)):0;return dist(p,[a[0]+t*dx,a[1]+t*dz]);};
+const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+function segmentGap(a,b,c,d){
+ const x=cross(a,b,c),y=cross(a,b,d),u=cross(c,d,a),v=cross(c,d,b);
+ if(x*y<0&&u*v<0)return 0;
+ return Math.min(segmentDistance(a,c,d),segmentDistance(b,c,d),segmentDistance(c,a,b),segmentDistance(d,a,b));
+}
+export function touchesRoom(area,room){
+ if(area.rooms.includes(room))return true;
+ const poly=room.poly;
+ return area.strokes.some(({points,radius})=>points.some((p,i)=>{
+  const q=points[i-1]??p;
+  return inside(p,poly)||inside(q,poly)||poly.some((a,j)=>segmentGap(p,q,a,poly[(j+1)%poly.length])<radius);
+ }));
+}
 export function touchedWall(area,w){return Array.from({length:Math.ceil(w.length*4)+1},(_,i)=>Math.min(i/4,w.length)).some(s=>touches(area,point(w,s),w.depth/2));}
 export function openingIntent(text){return text.trim().toLowerCase().replace(/[.!?]+$/,'').match(/^(?:please )?(?:put|add|place|install|cut)(?: in)? (?:a |an )?(door|window|opening)(?: (?:right )?here| in (?:this|the) wall)?$/)?.[1]??(/^(?:please )?open this up[.!?]*$/i.test(text)?'opening':null);}
 export function openingFor(area,walls,kind,ops){

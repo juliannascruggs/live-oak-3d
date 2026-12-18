@@ -782,3 +782,39 @@ for(const device of ['desktop','ipad','phone']) test(`Shop this single floor: ${
  assert.equal(await text(page,'#shop-this-status'),'Undid the floor change.\nNew total of priced changes $0.00');
  await shot('shop-undone');await press('#shop-this-close');
 }));
+
+// Regression: mobile Plan composer must remain entirely visible independently
+// of the scrolling plan, and a wide brush must report all intersected rooms.
+for(const device of ['phone','desktop']) test(`Plan paint scope and composer: ${device}`,{timeout:100_000},()=>withStudio(device,async h=>{
+ const {page,press,shot}=h;await open(h);await press('#plan-toggle');
+ const map=page.locator('#plan-map');
+ const check=async()=>{
+  const sizes=await page.evaluate(()=>{
+   const select=document.querySelector('#plan-brush'),input=document.querySelector('#plan-request'),send=document.querySelector('#plan-send');
+   const c=getComputedStyle(select),ctx=document.createElement('canvas').getContext('2d');ctx.font=`${c.fontSize} ${c.fontFamily}`;
+   const r=input.getBoundingClientRect(),v=visualViewport,workspace=document.querySelector('.workspace').getBoundingClientRect();
+   return {clearance:select.clientWidth-parseFloat(c.paddingLeft)-ctx.measureText('Medium').width, reserve:parseFloat(c.paddingRight),custom:c.appearance==='none',inputVisible:r.top>=v.offsetTop&&r.bottom<=v.offsetTop+v.height&&[r.top+5,r.bottom-5].every(y=>input.contains(document.elementFromPoint(r.x+r.width/2,y))),sendVisible:send.getBoundingClientRect().bottom<=v.offsetTop+v.height};
+  });
+  if(device==='phone'){assert(sizes.clearance>=28&&sizes.reserve>=28,`Brush label overlaps arrow: ${JSON.stringify(sizes)}`);assert(sizes.inputVisible&&sizes.sendVisible,`Composer clipped: ${JSON.stringify(sizes)}`);}
+ };
+ await check();await shot('plan-entry');
+ // Find the Powder polygon and a brush center just outside an edge, but
+ // within the room's brush radius. The original vertex/center test misses it.
+ const hit=await map.evaluate(svg=>{
+  const label=[...svg.querySelectorAll('.plan-label')].find(e=>e.textContent==='Powder');if(!label)return null;
+  const xy=[+label.getAttribute('x'),+label.getAttribute('y')];
+  const inside=(p,poly)=>{let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p[1])!==(b.y>p[1])&&p[0]<(b.x-a.x)*(p[1]-a.y)/(b.y-a.y)+a.x)hit=!hit;}return hit;};
+  const polys=[...svg.querySelectorAll('.plan-room')].map(e=>Array.from(e.points));const poly=polys.find(p=>inside(xy,p));const floor=Array.from(svg.querySelector('.plan-floor').points);if(!poly)return null;
+  for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],len=Math.hypot(b.x-a.x,b.y-a.y);if(len<2)continue;
+   for(const side of [-1,1]){const p=[(a.x+b.x)/2+side*(b.y-a.y)/len*1.5,(a.y+b.y)/2-side*(b.x-a.x)/len*1.5];if(inside(p,poly)||!inside(p,floor)||poly.some(q=>Math.hypot(q.x-p[0],q.y-p[1])<=2.1))continue;
+    const m=svg.getScreenCTM(),q=new DOMPoint(...p).matrixTransform(m);if(q.x>4&&q.y>4&&q.x<innerWidth-4&&q.y<innerHeight-4)return {x:q.x,y:q.y};
+   }
+  }return null;
+ });
+ assert(hit,'Need a brush crossing Powder edge without enclosing its vertices');
+ // Mouse drag produces a paint stroke even on touch-capable WebKit.
+ await page.mouse.move(hit.x-2,hit.y);await page.mouse.down();await page.mouse.move(hit.x+2,hit.y,{steps:5});await page.mouse.up();
+ assert.match(await text(page,'#plan-selection'),/Touches .*Powder/,'Paint crosses Powder but summary omits it');
+ await check();await shot('plan-selection');await press('#plan-close');
+ assert(await page.locator('#plan-request').isHidden());
+}));

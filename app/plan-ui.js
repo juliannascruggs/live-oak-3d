@@ -1,6 +1,6 @@
 import {areaJobs} from './area-jobs.js';
 import {ownerAce} from './owner-ace.js';
-import {areaSummary,inside,openingIntent,openingFor,openingLine,touchedWall,touches} from './plan-area.js';
+import {areaSummary,inside,openingIntent,openingFor,openingLine,touchedWall,touchesRoom} from './plan-area.js';
 import {roomCorrectionIntent,planRoomCorrection,planRoomName} from './plan-room-corrections.js';
 const ns='http://www.w3.org/2000/svg';
 const el=(type,attrs={})=>{const e=document.createElementNS(ns,type);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;};
@@ -71,7 +71,7 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,n
  }
 
  const report=text=>{result.textContent=text;};
- const touchedRooms=(a,l)=>rooms.filter(r=>r.level===l&&(a.rooms.includes(r)||r.poly.some(p=>touches(a,p))||a.strokes.some(s=>s.points.some(p=>inside(p,r.poly)))));
+ const touchedRooms=(a,l)=>rooms.filter(r=>r.level===l&&touchesRoom(a,r));
  const visibleName=r=>planRoomName(nameOf(r));
  const roomNames=(a,l)=>touchedRooms(a,l).map(visibleName).filter(Boolean);
  const runOwner=ownerAce({$,base:aceBase,prepare:prepareOwner,result:text=>report(/^(?:Failed to fetch|Load failed|NetworkError)/i.test(text)?'Couldn’t reach Ace. Nothing changed. Your request is still here.':text),prefix:'plan'});
@@ -95,7 +95,7 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,n
  levelPick.replaceChildren(...names.map((n,i)=>new Option(n,String(i))));
  function drawInk(){ink($('plan-ink'),area(),stroke);const work=$('plan-work');if(work){work.replaceChildren();for(const job of [...pending,...runner.jobs.filter(j=>['running','ready'].includes(j.state)).map(j=>j.ctx)]){if(job.level!==level)continue;const layer=el('g');ink(layer,job.area);work.append(layer);}} }
  function scope(){const a=area(), usable=!!a.anchor;let text=usable?`Painted area · ${names[level]} · ~${areaSummary(a,outlines[level])} sq ft`:`Paint an area on the ${names[level].toLowerCase()}.`;
-  if(usable){const near=[...new Set([...roomNames(a,level).map(title),...data().features.filter(f=>f.active()&&touches(a,[(f.bounds[0]+f.bounds[2])/2,(f.bounds[1]+f.bounds[3])/2])).map(f=>f.name),...data().walls.filter(w=>w.cuttable&&w.active()&&touchedWall(a,w)).map(()=> 'Interior wall')])];if(near.length)text+=` · Touches ${near.slice(0,5).join(', ')}`;}
+  if(usable){const near=[...new Set(roomNames(a,level).map(title))];if(near.length)text+=` · Touches ${near.join(', ')}`;if(data().walls.some(w=>w.cuttable&&w.active()&&touchedWall(a,w)))text+=' · Interior wall';}
   $('plan-bloom-selection').hidden=!bloomSelected;selection.textContent=text;clear.disabled=!usable;unpaint.disabled=!past[level].length;send.disabled=!usable;
  }
  function draw(){if(!open())return;const p=outlines[level], xs=p.map(q=>q[0]),ys=p.map(q=>q[1]), x=Math.min(...xs)-1.5,y=Math.min(...ys)-1.5, w=Math.max(...xs)-x+1.5,h=Math.max(...ys)-y+1.5;
@@ -164,11 +164,16 @@ export function wirePlan({$,outlines,rooms,geometry,ops,commit,openTab,canEdit,n
   finally{pending.delete(job);draw();}
  };
  const viewport=window.visualViewport, phone=matchMedia('(max-width:740px)');
- const sendHome=send.parentElement, sendNext=send.nextElementSibling;
- send.setAttribute('form',sendHome.id);
+ const sendHome=send.parentElement, label=sendHome.querySelector('label[for=plan-request]'), next=mic.nextElementSibling;
+ const dock=document.createElement('div');dock.id='plan-composer';
+ for(const control of [input,send,mic])control.setAttribute('form',sendHome.id);
  function dockPlanAction(){
-  if(open()&&phone.matches)document.querySelector('main').append(send);
-  else if(send.parentElement!==sendHome)sendHome.insertBefore(send,sendNext);
+  if(open()&&phone.matches){
+   dock.append(label,input,send,mic);document.querySelector('main').append(dock);
+  }else if(dock.isConnected){
+   for(const node of [label,input,send,mic])sendHome.insertBefore(node,next);
+   dock.remove();
+  }
   fitPlanViewport();
  }
  function fitPlanViewport(){
