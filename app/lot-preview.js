@@ -474,7 +474,7 @@ export function showLot(bundle,back,kept){
   const p=budgetFor(active),body=projectTable.tBodies[0];body.replaceChildren();let group='';
   const demo=p.lines.find(l=>l.id==='demolition');
   scope.textContent=`Planning allowance · ${demo?.priced?'Mapped demolition allowance':'Demolition not priced'} · ${program?'Early zoning screen':'Not a zoning check'}`;
-  if(h.bloom||draft?.bloom)scope.textContent+=' · Excludes Bloom sculpture and installation';
+  scope.textContent+=h.bloom||draft?.bloom?' · Excludes Bloom sculpture and installation':' · Bloom sculpture + installation not priced if added';
   if(draft?.bloom)pendingBudget.textContent='Bloom preview · priced estimate unchanged';
   else if(draft){
    const next=budgetFor(active,draft.house,draft.label).total;

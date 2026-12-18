@@ -645,7 +645,8 @@ main:has(#shop-applied-label:not([hidden])) .zero-subtotal #budget-no-priced{dis
 #lot-preview[data-composing] #lot-next{display:none}
 #lot-preview[data-composing] #lot-refine{display:flex;flex-direction:column}
 #lot-preview[data-composing] #lot-refine-form{order:-1;margin-top:4px}
-#lot-preview[data-composing] #lot-refine > .lot-controls:first-child{margin-top:6px}
+/* Other editing tools return when the current instruction is closed. */
+#lot-preview[data-composing] #lot-refine > .lot-controls:first-child{display:none}
 @media(max-width:480px){
  #lot-preview[data-house] #lot-keep-row{order:1}
  #lot-preview[data-house] :is(#lot-budget-scope,#lot-budget-decision):not([hidden]){padding:0 8px 5px}
