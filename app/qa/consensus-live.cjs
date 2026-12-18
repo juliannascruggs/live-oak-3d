@@ -59,7 +59,14 @@ async function main() {
       const options=l('#lot-choices thead button');assert((await options.count())>=3);
       await options.first()[phone?'tap':'click']();await click('#lot-return');await shot('concept');
       await click('#lot-refine-open');
-      const roof=await l('#lot-part-cues [data-part="Roof"]').evaluate(e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});
+      // The dock's ResizeObserver can recalculate the cues after the first layout.
+      const cue=await p.waitForFunction(()=>{
+        const label=document.querySelector('#lot-part-cues [data-part="Roof"]');
+        if(!label)return;
+        const r=label.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+        if(r.width&&document.elementFromPoint(x,y)?.matches('#lot-viewport canvas'))return [x,y];
+      });
+      const roof=await cue.jsonValue();
       await (phone?p.touchscreen.tap(...roof):p.mouse.click(...roof));assert.equal(await text('#lot-refine-target'),'Roof');
       const total=()=>text('#lot-project-total');const base=await total();assert.match(base,/\$[\d,]+/);
       await l('#lot-refine-text').fill('make it a flat roof');await click('#lot-refine-preview');
