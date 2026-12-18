@@ -52,6 +52,10 @@
    <div id="lot-look-review" hidden><strong id="lot-look-heading" tabindex="-1">AI read of your reference</strong><p id="lot-look-receipt"></p><p>Edit before applying. Roof shape, landscape and mood guide the AI rendering only; they don’t change the model or estimate.</p><div id="lot-look-chips"></div><button class="primary" id="lot-look-preview" type="button">Preview look &amp; estimate</button><button type="button" id="lot-look-replace">Use different photos</button></div>
   </section>
   <section id="lot-shop-panel" aria-labelledby="lot-shop-heading" hidden><strong id="lot-shop-heading" tabindex="-1">Shop this house</strong><p>Pick a floor or range for the whole-project estimate. Countertops can be shopped on the Live Oak model; these concepts don’t have modeled kitchen counters. No purchase.</p><ul id="lot-shop-list"></ul></section>
+  <section id="lot-bloom-panel" aria-label="Bloom ideas" hidden>
+   <div class="lot-controls" role="group" aria-label="Cycle Bloom ideas"><button id="lot-bloom-prev" type="button" aria-label="Previous Bloom idea">‹</button><strong id="lot-bloom-title"></strong><button id="lot-bloom-next" type="button" aria-label="Next Bloom idea">›</button></div>
+   <label for="lot-bloom-text">Describe the colors</label><div class="lot-controls"><input id="lot-bloom-text" maxlength="180" placeholder="Coral and gold"><button id="lot-bloom-colors" type="button">Preview colors</button></div><p id="lot-bloom-status" role="status"></p>
+  </section>
   <p id="lot-refine-status" role="status"></p>
   <div id="lot-refine-decision" class="lot-controls" role="group" aria-label="Preview decision" aria-describedby="lot-refine-status lot-budget-decision" hidden><button class="primary" id="lot-refine-apply" type="button">Apply change</button><button id="lot-refine-discard" type="button">Discard preview</button></div>
   <button id="lot-refine-undo" type="button" hidden>Undo last change</button>

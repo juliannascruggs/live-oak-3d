@@ -152,6 +152,7 @@ export function projectBudget(site,h,{base=h,changes=[],program}={}){
   if(Number.isFinite(program.land))lines.push(line('land','Land purchase',[program.land,program.land],'Buyer-entered purchase price; closing and financing not included.',{group:'Land'}));
   else lines.push(line('land','Land purchase',null,'Enter the lot price (or $0 if already owned) to compare against an all-in target.',{group:'Land'}));
  }
+ if(h.bloom)lines.push(line('bloom','Bloom sculpture',null,'Sculpture, installation and outdoor electrical work are not priced.',{group:'Site work'}));
  const priced=lines.filter(l=>l.priced);
  const total={low:priced.reduce((a,l)=>a+l.low,0),high:priced.reduce((a,l)=>a+l.high,0)};
  total.likely=Math.round((total.low+total.high)/2);

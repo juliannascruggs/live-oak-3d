@@ -468,6 +468,14 @@ nav button[data-tab][aria-pressed=true]:hover{background:#cfe0d5;color:#1f3a2e}
 #lot-preview #lot-refine-status:empty{display:none}
 #lot-refine-decision[hidden]{display:none}
 #lot-refine-target:empty{display:none}
+#lot-bloom-panel:not([hidden]){display:grid;gap:5px}
+#lot-bloom-panel .lot-controls{display:flex;align-items:center;gap:8px;margin:0}
+#lot-bloom-panel strong{flex:1;text-align:center}
+#lot-bloom-panel button{min-width:44px}
+#lot-bloom-text{flex:1;min-width:0;font:inherit;min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+#lot-bloom-status{margin:0}
+#lot-bloom-status:empty{display:none}
+#lot-preview[data-decision]:has(#lot-bloom-panel:not([hidden])) #lot-viewport{height:clamp(145px,calc(100svh - 550px),300px)}
 #lot-photo-image{scroll-margin-top:8px}
 
 @media(max-width:480px){#lot-refine-decision{gap:8px}}
