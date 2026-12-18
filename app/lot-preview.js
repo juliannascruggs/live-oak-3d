@@ -752,7 +752,7 @@ export function showLot(bundle,back,kept){
   const {before,label}=history[active].pop();free(models[active]);models[active]=makeModel(before);houses[active]=before;
   open=false;text.value='';spot=null;selected='';photoView.invalidate();refreshComparison();sync();const restored=budgetFor(active).total;
   if(label.startsWith('Shop this: '))shopPrice(status,`Undid: ${label.slice(11)}.`,restored,restored,{undo:true});
-  else if(label==='Bloom sculpture')status.textContent=before.bloom?'Previous Bloom restored. Priced estimate unchanged.':'Bloom removed. Priced estimate unchanged.';
+  else if(label==='Bloom sculpture')status.textContent=before.bloom?'Previous Bloom restored. Priced estimate unchanged.':'Bloom removed. House restored. No sculpture or installation included in the priced estimate.';
    else status.textContent=`Undid: ${label}. ${showRange(before)} house-only estimate. Priced project estimate ${totalText(restored)}.`;
   syncRefinement();if(label==='Bloom sculpture'){resize();if(before.bloom)frameBloom(before.bloom);else reset();fitDock();}
   (undoEdit.hidden?trigger:undoEdit).focus({preventScroll:true});

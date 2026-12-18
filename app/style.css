@@ -795,3 +795,5 @@ body[data-edit-mode="plan"] [data-edit-mode="model"],body:not([data-edit-mode="p
 #lot-bloom-result:not([hidden]){display:grid;gap:6px;margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:10px}
 #lot-bloom-result .lot-controls{margin:0}
 #lot-preview[data-house][data-bloom-result] #lot-viewport{height:clamp(190px,32svh,300px);min-height:0}
+
+@media(max-width:480px){#lot-preview[data-house] > #lot-bloom-result{order:1} #lot-preview[data-bloom-result] #lot-refine{margin-top:6px} }
