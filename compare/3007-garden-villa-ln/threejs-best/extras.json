@@ -367,11 +367,12 @@
    "level": 1,
    "wall": "w1_34",
    "kind": "window",
-   "at": 28.0,
-   "w": 3.0,
-   "sill": 2.0,
-   "head": 8.0,
-   "src": "v181: 3-0x6-0 door centred ~29.5 ft along w1_34 - registered p11 dimension chain AND photo 001 (door at 0.82-0.86 of railing; old model 0.71-0.80)"
+   "at": 23.2,
+   "w": 6.2,
+   "sill": 2.25,
+   "head": 7.5,
+   "src": "photo 001 fit (Dos r8)",
+   "panels": 2
   },
   {
    "id": "xg_doors",
@@ -1752,7 +1753,8 @@
      0.917070056253235,
      -0.39872611141445
     ],
-    "width": 3.37
+    "width": 3.37,
+    "closed_under": true
    },
    {
     "steps": [
@@ -2067,18 +2069,18 @@
   "shrub": [
    {
     "c": [
-     -9.664,
-     -6.172
+     -9.601,
+     -0.514
     ],
-    "r": 1.6,
+    "r": 1.3,
     "h": 3.2
    }
   ],
   "shrub_stem": [
    {
     "c": [
-     -7.848,
-     -4.024
+     -8.9,
+     0.598
     ],
     "h": 7.5
    }
@@ -2086,8 +2088,8 @@
   "planter": [
    {
     "c": [
-     -10.309238163748056,
-     -11.017866214389802
+     -10.68,
+     -12.149
     ],
     "r": 0.8,
     "h": 3.4
@@ -2357,18 +2359,46 @@
    "src": "A2.1 hatched wall stair/kitchen (Dos r7 #7)"
   },
   {
+   "id": "xw0_laucorner",
+   "level": 0,
+   "a": [
+    5.104,
+    -41.431
+   ],
+   "b": [
+    6.274,
+    -41.95
+   ],
+   "t": 0.3,
+   "src": "laundry SE corner (Dos r8 #8)"
+  },
+  {
    "id": "xw0_porch",
    "level": 0,
    "a": [
-    -4.947,
-    -4.13
+    -4.644,
+    -3.433
    ],
    "b": [
     -5.569,
     -5.561
    ],
    "t": 0.46,
-   "src": "A2.1 hatched porch corner (Dos r7 #8)"
+   "src": "A2.1 porch corner from coat-closet jamb (Dos r7 #8, r8 #9)"
+  },
+  {
+   "id": "xw0_coatjamb",
+   "level": 0,
+   "a": [
+    -4.709,
+    -3.557
+   ],
+   "b": [
+    -4.067,
+    -3.837
+   ],
+   "t": 0.2,
+   "src": "coat closet strike jamb (Dos r8 #9 ray-traced)"
   }
  ],
  "openings_raise": {
