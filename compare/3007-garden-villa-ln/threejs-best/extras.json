@@ -2079,8 +2079,8 @@
   "shrub_stem": [
    {
     "c": [
-     -8.9,
-     0.598
+     -10.156,
+     -1.037
     ],
     "h": 7.5
    }
@@ -2088,8 +2088,8 @@
   "planter": [
    {
     "c": [
-     -10.68,
-     -12.149
+     -10.028,
+     -9.27
     ],
     "r": 0.8,
     "h": 3.4
@@ -2376,29 +2376,29 @@
    "id": "xw0_porch",
    "level": 0,
    "a": [
-    -4.644,
-    -3.433
+    -5.003,
+    -4.258
    ],
    "b": [
     -5.569,
     -5.561
    ],
    "t": 0.46,
-   "src": "A2.1 porch corner from coat-closet jamb (Dos r7 #8, r8 #9)"
+   "src": "A2.1 porch corner from the coat-closet south jamb n -5.7 (Dos r7 #8, r9)"
   },
   {
-   "id": "xw0_coatjamb",
+   "id": "xw0_coatN",
    "level": 0,
    "a": [
-    -4.709,
-    -3.557
+    -3.539,
+    -1.242
    ],
    "b": [
-    -4.067,
-    -3.837
+    -3.898,
+    -2.067
    ],
-   "t": 0.2,
-   "src": "coat closet strike jamb (Dos r8 #9 ray-traced)"
+   "t": 0.4,
+   "src": "coat closet north jamb, A2.1 ink (Dos r9)"
   }
  ],
  "openings_raise": {
@@ -2617,18 +2617,18 @@
   {
    "level": 0,
    "hinge": [
-    -3.207,
-    -1.586
+    -3.898,
+    -2.067
    ],
    "open": [
-    -4.178,
-    -3.649
+    -4.763,
+    -4.057
    ],
    "closed": [
-    -4.178,
-    -3.648
+    -4.763,
+    -4.057
    ],
-   "w": 2.28,
+   "w": 2.17,
    "tag": "2-4x8-0"
   },
   {
