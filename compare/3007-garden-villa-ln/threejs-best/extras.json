@@ -2376,15 +2376,15 @@
    "id": "xw0_porch",
    "level": 0,
    "a": [
-    -5.003,
-    -4.258
+    -4.915,
+    -4.057
    ],
    "b": [
     -5.569,
     -5.561
    ],
    "t": 0.46,
-   "src": "A2.1 porch corner from the coat-closet south jamb n -5.7 (Dos r7 #8, r9)"
+   "src": "A2.1 porch corner from the coat-closet south jamb n -5.7 (Dos r7 #8, r9; r10: was -5.9, left a 3 in slot at the closed latch end)"
   },
   {
    "id": "xw0_coatN",
@@ -2449,6 +2449,10 @@
    "sill": 4.1,
    "head": 7.8,
    "w": 2.8
+  },
+  "o0_2": {
+   "at": 19.017,
+   "w": 2.96
   }
  },
  "wall_end_ext": {
@@ -2617,18 +2621,35 @@
   {
    "level": 0,
    "hinge": [
+    32.275,
+    -46.293
+   ],
+   "open": [
+    30.466,
+    -44.905
+   ],
+   "closed": [
+    33.246,
+    -44.231
+   ],
+   "w": 2.28,
+   "tag": "2-4x8-0"
+  },
+  {
+   "level": 0,
+   "hinge": [
     -3.898,
     -2.067
    ],
    "open": [
-    -4.763,
-    -4.057
+    -4.779,
+    -4.094
    ],
    "closed": [
-    -4.763,
-    -4.057
+    -4.779,
+    -4.094
    ],
-   "w": 2.17,
+   "w": 2.21,
    "tag": "2-4x8-0"
   },
   {
@@ -2647,6 +2668,41 @@
    ],
    "w": 2.61,
    "tag": "2-8x8-0"
+  },
+  {
+   "level": 0,
+   "hinge": [
+    -0.372,
+    -2.837
+   ],
+   "open": [
+    -1.427,
+    -5.213
+   ],
+   "closed": [
+    -2.973,
+    -1.695
+   ],
+   "w": 2.6,
+   "tag": "3-0x8-0 entry closet",
+   "snap": false
+  },
+  {
+   "level": 0,
+   "hinge": [
+    37.842,
+    -43.779
+   ],
+   "open": [
+    36.913,
+    -45.916
+   ],
+   "closed": [
+    40.08,
+    -44.752
+   ],
+   "w": 2.33,
+   "tag": "2-4x8-0 shower"
   }
  ],
  "closet_panels": [
