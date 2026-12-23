@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><title>DesignEase · Test version</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9ede3;color:#24342d;font:16px system-ui,sans-serif}main{min-height:100dvh;display:grid;place-items:center;padding:24px}.card{width:min(100%,390px);padding:clamp(24px,7vw,38px);border:1px solid #d8ddd2;background:#fffef9;border-radius:18px;box-shadow:0 18px 70px #24342d1c}h1{font:normal 2.25rem Georgia;margin:8px 0}.brand{font-size:.75rem;font-weight:750;letter-spacing:.16em;color:#36594a}p{line-height:1.5;color:#49574e}label{display:grid;gap:6px;font-weight:650}input,button{width:100%;min-height:46px;font:inherit;border-radius:9px;padding:8px 12px}input{border:1px solid #758478}button{margin-top:12px;border:0;background:#36594a;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.6}#studio-message{margin:12px 0 0;color:#803f2a}[hidden]{display:none!important}
+</style></head><body><main><section class="card"><div class="brand">DESIGN STUDIO</div><h1>DesignEase test</h1><p id="studio-loading" role="status" hidden>Opening your studio…</p><form id="studio-entry"><p>Unlock the studio once on this browser.</p><label>Studio password<input type="password" name="password" autocomplete="current-password" maxlength="512" required></label><button>Open studio</button></form><p id="studio-message" role="status"></p></section></main>
+<script>
+function studioErrors(){
+ if(window.__studioErrors)window.__studioErrors.abort();
+ const ctl=window.__studioErrors=new AbortController(),seen=new Set();
+ const clean=s=>String(s||'').replace(/https?:\/\/[^\s)"']+/g,u=>{try{const x=new URL(u);return x.origin+x.pathname;}catch{return '[url]';}}).replace(/(["'`]).*?\1/g,'[text]').replace(/[^\s@]+@[^\s@]+/g,'[email]').replace(/\d{3,}/g,'#').slice(0,300);
+ const frames=st=>String(st||'').split('\n').map(l=>{const m=l.match(/^\s*(?:at\s+)?(?:(.*?)[\s@]+)?\(?((?:https?|blob):[^\s)]+?|<anonymous>):(\d+):(\d+)\)?$/);return m&&{function:(m[1]||'?').slice(0,80),filename:m[2].split(/[?#]/)[0],lineno:+m[3],colno:+m[4],in_app:true};}).filter(Boolean).slice(0,30).reverse();
+ const send=(e,how)=>{try{
+  const type=String(e&&e.name||'Error').slice(0,60),value=clean(e&&e.message||(typeof e==='string'?e:'Unknown error')),k=type+value;
+  if(seen.has(k)||seen.size>=10||/ResizeObserver loop/.test(value))return;seen.add(k);
+  const id=crypto.randomUUID().replace(/-/g,''),now=new Date().toISOString();
+  const ev={event_id:id,timestamp:now,platform:'javascript',level:'error',environment:'production',request:{url:location.origin+location.pathname,headers:{'User-Agent':navigator.userAgent}},exception:{values:[{type,value,mechanism:{type:how,handled:false},stacktrace:{frames:frames(e&&e.stack)}}]}};
+  fetch('https://o4512641843068928.ingest.us.sentry.io/api/4512641848115200/envelope/?sentry_version=7&sentry_client=designease-mini%2F1&sentry_key=1fdd1a5d30ddd0cce875f283900feb3b',{method:'POST',credentials:'omit',keepalive:true,body:JSON.stringify({event_id:id,sent_at:now})+'\n{"type":"event"}\n'+JSON.stringify(ev)}).catch(()=>{});
+ }catch{}};
+ addEventListener('error',e=>{if(e.error||e.message)send(e.error||e.message,'onerror');},{signal:ctl.signal});
+ addEventListener('unhandledrejection',e=>send(e.reason,'onunhandledrejection'),{signal:ctl.signal});
+}
+studioErrors();
+(()=>{
+ const key='designease-owner-ace-v1', endpoint='https://api.designease.org/house3d-api/owner-ace';
+ const form=document.querySelector('#studio-entry'),msg=document.querySelector('#studio-message'),loading=document.querySelector('#studio-loading');
+ const password=form.elements.password,button=form.querySelector('button');
+ async function call(body,url=endpoint){
+  const response=await fetch(url,{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});
+  if(response.status===401)return null;
+  if(!response.ok)throw Error(response.status===429?'Too many attempts. Try again in a few minutes.':'The studio is unavailable right now. Try again shortly.');
+  return response.json();
+ }
+ async function open(token){
+  form.hidden=true;loading.hidden=false;
+  const payload=await call({tryout:true,token},'https://api.designease.org/house3d-api/pico');
+  if(!payload){localStorage.removeItem(key);return false;}
+  if(!payload.html?.startsWith('<!doctype html>'))throw Error('The studio could not load. Try again shortly.');
+  const watch='<script>'+studioErrors+';studioErrors();<\/script>';
+  document.open();document.write(payload.html.replace('<head>',()=>'<head>'+watch));document.close();return true;
+ }
+ form.onsubmit=async e=>{
+  e.preventDefault();if(button.disabled)return;button.disabled=true;msg.textContent='';
+  try{const pending=call({action:'unlock',password:password.value});password.value='';const session=await pending;
+   if(!session){msg.textContent='That password didn’t match.';password.focus();return;}
+   localStorage.setItem(key,session.token);
+   if(!await open(session.token))msg.textContent='Could not open the studio. Try again.';
+  }catch(err){msg.textContent=err.message||'Could not open the studio.';}
+  finally{button.disabled=false;loading.hidden=true;form.hidden=false;}
+ };
+ try{const token=localStorage.getItem(key);if(token)open(token).then(opened=>{if(!opened){loading.hidden=true;form.hidden=false;}}).catch(()=>{loading.hidden=true;form.hidden=false;msg.textContent='Could not open the studio. Try again.';});}catch{}
+})();
+</script></body></html>
